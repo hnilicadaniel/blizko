@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
+import jsQR from 'jsqr'
 import * as game from './lib/game'
 import type { ArchiveEntry, FeedItem, GameState, PlayerView, Session, TestInfo } from './lib/game'
 import {
@@ -434,6 +435,76 @@ export default function App() {
   const [name, setName] = useState('')
   const [joinCode, setJoinCode] = useState('')
   const [joinName, setJoinName] = useState('')
+  const [scanOpen, setScanOpen] = useState(false)
+  const [scanError, setScanError] = useState('')
+  const scanVideoRef = useRef<HTMLVideoElement | null>(null)
+  const scanCanvasRef = useRef<HTMLCanvasElement | null>(null)
+  const scanStreamRef = useRef<MediaStream | null>(null)
+  const scanRafRef = useRef(0)
+
+  const stopScan = useCallback(() => {
+    cancelAnimationFrame(scanRafRef.current)
+    scanStreamRef.current?.getTracks().forEach((t) => t.stop())
+    scanStreamRef.current = null
+    setScanOpen(false)
+  }, [])
+
+  useEffect(() => {
+    if (!scanOpen) return
+    let cancelled = false
+    const start = async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'environment' },
+          audio: false,
+        })
+        if (cancelled) {
+          stream.getTracks().forEach((t) => t.stop())
+          return
+        }
+        scanStreamRef.current = stream
+        const video = scanVideoRef.current
+        if (!video) return
+        video.srcObject = stream
+        await video.play()
+        const tick = () => {
+          const canvas = scanCanvasRef.current
+          if (!video || !canvas || video.readyState < 2) {
+            scanRafRef.current = requestAnimationFrame(tick)
+            return
+          }
+          canvas.width = video.videoWidth
+          canvas.height = video.videoHeight
+          const ctx = canvas.getContext('2d')
+          if (ctx) {
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
+            const data = ctx.getImageData(0, 0, canvas.width, canvas.height)
+            const found = jsQR(data.data, data.width, data.height)
+            if (found?.data) {
+              const code = found.data.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4)
+              if (code.length === 4) {
+                setJoinCode(code)
+                stopScan()
+                return
+              }
+            }
+          }
+          scanRafRef.current = requestAnimationFrame(tick)
+        }
+        scanRafRef.current = requestAnimationFrame(tick)
+      } catch {
+        setScanError('Fotoaparát sa nepodarilo zapnúť. Skontroluj povolenie pre fotoaparát, alebo kód zadaj ručne.')
+        setScanOpen(false)
+      }
+    }
+    void start()
+    return () => {
+      cancelled = true
+      cancelAnimationFrame(scanRafRef.current)
+      scanStreamRef.current?.getTracks().forEach((t) => t.stop())
+      scanStreamRef.current = null
+    }
+  }, [scanOpen, stopScan])
   const [duration, setDuration] = useState<string>('none')
   const [createOpen, setCreateOpen] = useState(false)
   const [joinOpen, setJoinOpen] = useState(false)
@@ -709,7 +780,7 @@ export default function App() {
 
   const shareGame = async () => {
     if (!state) return
-    const text = `Pridaj sa k mojej hre Blízko! Otvor appku Blízko, ťukni na „Pripojiť sa“ a zadaj kód ${state.code}.`
+    const text = `Pridaj sa k mojej hre ?BLIZKO! Otvor appku ?BLIZKO!, ťukni na „Pripojiť sa“ a zadaj kód ${state.code}.`
     if (navigator.share) {
       try {
         await navigator.share({ text })
@@ -789,6 +860,20 @@ export default function App() {
             </button>
             {createOpen && (
               <div className="panel-body">
+                <button type="button" className="btn ghost big" onClick={() => { setScanError(''); setScanOpen(true) }}>
+                  📷 Naskenovať QR kód
+                </button>
+                {scanOpen && (
+                  <div className="scanner">
+                    <video ref={scanVideoRef} playsInline muted />
+                    <canvas ref={scanCanvasRef} hidden />
+                    <p className="muted small">Namier QR kód hry z hostiteľovho telefónu.</p>
+                    <button type="button" className="btn ghost" onClick={stopScan}>
+                      Zrušiť skenovanie
+                    </button>
+                  </div>
+                )}
+                {scanError && <p className="error">{scanError}</p>}
                 <label>
                   Tvoje meno
                   <input

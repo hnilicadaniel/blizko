@@ -252,6 +252,20 @@ input:focus {
   background: #fff;
 }
 
+.scanner {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.scanner video {
+  width: 100%;
+  border-radius: 12px;
+  border: 2px solid var(--accent);
+  background: #000;
+}
+
 input.code-input {
   text-transform: uppercase;
   letter-spacing: 0.5em;

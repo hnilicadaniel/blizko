@@ -287,9 +287,10 @@ input:focus {
 .bug-link {
   font-size: 17px;
   font-weight: 800;
-  color: var(--accent);
+  color: #ffffff;
   text-decoration: underline;
   text-underline-offset: 3px;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
 }
 
 .bug-link .bug-emoji {

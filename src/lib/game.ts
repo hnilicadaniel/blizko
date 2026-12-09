@@ -489,6 +489,34 @@ function bratislavaDayStartISO(now = new Date()): string {
   return `${parts.year}-${parts.month}-${parts.day}T00:00:00${offset}`
 }
 
+/** Dnešný dátum v Europe/Bratislava ako YYYY-MM-DD (kľúč denného počítadla). */
+function bratislavaDayString(now = new Date()): string {
+  const dtf = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Bratislava',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  })
+  return dtf.format(now)
+}
+
+/**
+ * Pripočíta odohrané hry/hráčov do denného počítadla. Počítadlo prežije
+ * vymazanie hry (keď poslední hráči odídu), takže štatistiky už neklesajú.
+ * Nikdy nevyhodí chybu — štatistika nesmie pokaziť vytvorenie hry ani pripojenie.
+ */
+async function bumpDailyStats(games: number, players: number): Promise<void> {
+  try {
+    await supabase.rpc('increment_daily_stats', {
+      p_day: bratislavaDayString(),
+      p_games: games,
+      p_players: players,
+    })
+  } catch {
+    // Štatistika je len doplnok — ticho ignorovať.
+  }
+}
+
 export interface TodayStats {
   games: number
   players: number
@@ -497,6 +525,15 @@ export interface TodayStats {
 /** Koľko partií a hráčov dnes už hralo — len súčty, bez mien a kódov. */
 export async function getTodayStats(): Promise<TodayStats | null> {
   try {
+    // Najprv denné počítadlo — prežije aj vymazanie hry po odchode hráčov.
+    const day = bratislavaDayString()
+    const { data, error } = await supabase
+      .from('daily_stats')
+      .select('games, players')
+      .eq('day', day)
+      .maybeSingle()
+    if (!error && data) return { games: data.games, players: data.players }
+    // Záloha (kým nie je migrácia 0004 nasadená): počítanie riadkov v DB.
     const since = bratislavaDayStartISO()
     const [g, p] = await Promise.all([
       supabase.from('games').select('id', { count: 'exact', head: true }).gte('created_at', since),
@@ -571,6 +608,7 @@ export async function createGame(
     .single()
   if (playerError || !player) throw new Error('Hráča sa nepodarilo pridať.')
   await supabase.from('games').update({ host_player_id: (player as Player).id }).eq('id', game.id)
+  await bumpDailyStats(1, 1)
   saveSession({ code, token })
   return { code, token, playerId: (player as Player).id }
 }
@@ -603,6 +641,7 @@ export async function joinGame(
     .select()
     .single()
   if (error || !player) throw new Error('Hráča sa nepodarilo pridať.')
+  await bumpDailyStats(0, 1)
   const upper = normalizeCode(code)
   saveSession({ code: upper, token })
   return { code: upper, token, playerId: (player as Player).id }

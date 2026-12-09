@@ -766,7 +766,7 @@ export default function App() {
         <Doodles />
         <main className="content">
           <header className="hero">
-            <h1>BLÍZKO</h1>
+            <h1>?BLIZKO!</h1>
             <div className="stamp">PRÍSNE TAJNÉ</div>
             <p className="rhyme">
               V Blízku ste si všetci blízko, tajnú úlohu si však drž nízko — každý loví

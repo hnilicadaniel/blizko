@@ -437,7 +437,6 @@ export default function App() {
   const [duration, setDuration] = useState<string>('none')
   const [createOpen, setCreateOpen] = useState(false)
   const [joinOpen, setJoinOpen] = useState(false)
-  const [rulesOpen, setRulesOpen] = useState(false)
   const [faqOpen, setFaqOpen] = useState<number | null>(null)
   const [archive, setArchive] = useState<ArchiveEntry[]>(() => game.loadArchive())
 
@@ -867,16 +866,8 @@ export default function App() {
           </section>
 
           <section className="card rules-card">
-            <button
-              type="button"
-              className="card-toggle"
-              onClick={() => setRulesOpen((o) => !o)}
-            >
-              <span>📖 Pravidlá</span>
-              <span>{rulesOpen ? '▲' : '▼'}</span>
-            </button>
-            {rulesOpen && (
-              <div className="card-body">
+            <h2>📖 Pravidlá</h2>
+            <div className="card-body">
                 <ol className="steps">
                   <li>
                     <strong>1.</strong> Dostaneš tajnú úlohu na iného hráča — nenápadne ho
@@ -907,7 +898,6 @@ export default function App() {
                   ))}
                 </ul>
               </div>
-            )}
           </section>
 
           {archive.length > 0 && (

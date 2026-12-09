@@ -4,15 +4,15 @@ import jsQR from 'jsqr'
 import * as game from './lib/game'
 import type { ArchiveEntry, FeedItem, GameState, PlayerView, Session, TestInfo } from './lib/game'
 import {
+  playBuzzer,
   playFinale,
   playGong,
-  playLaugh,
   playWinJingle,
   setSoundEnabled,
   soundEnabled,
-  startSuspenseLoop,
+  startHeartbeatLoop,
   startTicking,
-  stopSuspenseLoop,
+  stopHeartbeatLoop,
   stopTicking,
   unlockAudio,
 } from './lib/sounds'
@@ -628,10 +628,10 @@ export default function App() {
       incomingInitRef.current = true
     } else {
       const fresh = [...ids].filter((id) => !seenIncomingRef.current.has(id))
-      if (fresh.length > 0) startSuspenseLoop()
+      if (fresh.length > 0) startHeartbeatLoop()
       ids.forEach((id) => seenIncomingRef.current.add(id))
     }
-    if (ids.size === 0) stopSuspenseLoop()
+    if (ids.size === 0) stopHeartbeatLoop()
 
     // Gong + tikanie v poslednej minúte (aj pri pripojení do nej).
     if (state.status === 'playing' && state.endsAt) {
@@ -695,7 +695,7 @@ export default function App() {
     setLeaveConfirm(false)
     setEndConfirm(false)
     setKickId(null)
-    stopSuspenseLoop()
+    stopHeartbeatLoop()
     stopTicking()
   }, [])
 
@@ -757,7 +757,7 @@ export default function App() {
     setSoundEnabled(next)
     setSoundOn(next)
     if (!next) {
-      stopSuspenseLoop()
+      stopHeartbeatLoop()
       stopTicking()
     }
   }
@@ -796,8 +796,8 @@ export default function App() {
     if (!session) return
     void runAction(async () => {
       await game.respondClaim(session.code, session.token, missionId, confirm)
-      stopSuspenseLoop()
-      if (confirm) playLaugh()
+      stopHeartbeatLoop()
+      if (confirm) playBuzzer()
       else playWinJingle()
     })
   }

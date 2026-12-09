@@ -1,5 +1,6 @@
 // Syntetizované zvuky cez WebAudio — žiadne externé súbory.
-// Napínavá zvučka (štýl Milionára) hrá v slučke, kým cieľ nepotvrdí alebo neodmietne.
+// Pri čakaní na potvrdenie hrá len tlkot srdca. Pri potvrdení zaznie
+// buzzer ako v Česko Slovensko má talent, keď porotcovia odmietnu.
 
 let ctx: AudioContext | null = null
 let master: GainNode | null = null
@@ -23,7 +24,7 @@ export function setSoundEnabled(on: boolean): void {
     /* ignore */
   }
   if (!on) {
-    stopSuspenseLoop()
+    stopHeartbeatLoop()
     stopTicking()
   }
 }
@@ -70,54 +71,40 @@ function tone(
   osc.stop(startAt + duration + 0.05)
 }
 
-function playSuspensePhrase(): void {
+/** Jeden úder srdca „lub-dub": silný tlkot a hneď za ním slabší. */
+function playHeartbeatBeat(): void {
   const c = ensureCtx()
   if (!c || !soundEnabled()) return
   const t = c.currentTime + 0.05
-  // Drone + stúpajúce staby D–F–A, srdcové údery v strednom pásme (počuteľné na telefóne).
-  tone(146.83, t, 3.8, 'triangle', 0.22)
-  tone(220, t, 3.8, 'triangle', 0.12)
-  const notes = [293.66, 349.23, 440, 587.33]
-  notes.forEach((f, i) => tone(f, t + 0.4 + i * 0.7, 0.6, 'sawtooth', 0.1))
-  // Srdcový tep: dva údery.
-  ;[0, 1.9].forEach((off) => {
-    tone(180, t + off, 0.18, 'sine', 0.5)
-    tone(180, t + off + 0.22, 0.15, 'sine', 0.35)
-  })
+  // Lub — hlboký úder.
+  tone(58, t, 0.16, 'sine', 0.7)
+  tone(116, t, 0.12, 'sine', 0.25)
+  // Dub — slabší úder o štvrť sekundy neskôr.
+  tone(52, t + 0.28, 0.14, 'sine', 0.45)
+  tone(104, t + 0.28, 0.1, 'sine', 0.18)
 }
 
-export function startSuspenseLoop(): void {
+export function startHeartbeatLoop(): void {
   if (!soundEnabled() || suspenseTimer !== null) return
-  playSuspensePhrase()
-  suspenseTimer = window.setInterval(playSuspensePhrase, 3900)
+  playHeartbeatBeat()
+  suspenseTimer = window.setInterval(playHeartbeatBeat, 1100)
 }
 
-export function stopSuspenseLoop(): void {
+export function stopHeartbeatLoop(): void {
   if (suspenseTimer !== null) {
     window.clearInterval(suspenseTimer)
     suspenseTimer = null
   }
 }
 
-/** Smiech „ha-ha-ha" — dve vlny, ~2,6 s, s formantmi ľudského hlasu. */
-export function playLaugh(): void {
+/** Buzzer ako v Česko Slovensko má talent pri odmietnutí — hlasité, drsné „bzzz" ~1,4 s. */
+export function playBuzzer(): void {
   const c = ensureCtx()
   if (!c || !soundEnabled()) return
-  const t0 = c.currentTime + 0.05
-  let t = t0
-  const bursts = [0.16, 0.14, 0.18, 0.13, 0.2, 0.15, 0.12]
-  bursts.forEach((dur, i) => {
-    const f = 300 + Math.random() * 120 + (i % 2 === 0 ? 120 : 0)
-    tone(f, t, dur, 'sawtooth', 0.16)
-    tone(f * 2.2, t, dur, 'triangle', 0.08)
-    t += dur + 0.07 + Math.random() * 0.06
-  })
-  // Druhá vlna, o niečo vyššia.
-  bursts.forEach((dur, i) => {
-    const f = 340 + Math.random() * 140 + (i % 2 === 0 ? 100 : 0)
-    tone(f, t, dur, 'sawtooth', 0.14)
-    t += dur + 0.08 + Math.random() * 0.06
-  })
+  const t = c.currentTime + 0.05
+  tone(110, t, 1.4, 'sawtooth', 0.4)
+  tone(220, t, 1.4, 'sawtooth', 0.22)
+  tone(55, t, 1.4, 'square', 0.25)
 }
 
 /** Výherná zvučka, keď cieľ klikne „Nie, nestalo sa" — stúpajúce arpeggio C–E–G. */

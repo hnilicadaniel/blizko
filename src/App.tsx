@@ -562,7 +562,7 @@ export default function App() {
     }
     if (ids.size === 0) stopSuspenseLoop()
 
-    // Gong + tikanie v poslednej minúte (aj pri pripojení do nej; 10 s test hneď).
+    // Gong + tikanie v poslednej minúte (aj pri pripojení do nej).
     if (state.status === 'playing' && state.endsAt) {
       const rem = Date.parse(state.endsAt) - Date.now()
       if (rem <= 60000 && rem > 0 && !gongPlayedRef.current) {
@@ -805,7 +805,6 @@ export default function App() {
                     { v: '900', label: '15 min' },
                     { v: '1800', label: '30 min' },
                     { v: '3600', label: '60 min' },
-                    { v: '10', label: '10 s (test)' },
                   ].map((opt) => (
                     <button
                       key={opt.v}

@@ -580,15 +580,20 @@ export default function App() {
     }
   }, [refresh])
 
-  // Dnešné štatistiky na domovskej obrazovke (len keď nie si v hre).
+  // Dnešné štatistiky na domovskej obrazovke (len keď nie si v hre) — obnovujú sa každých 30 s.
   useEffect(() => {
     if (session) return
     let alive = true
-    void game.getTodayStats().then((s) => {
-      if (alive) setTodayStats(s)
-    })
+    const load = () => {
+      void game.getTodayStats().then((s) => {
+        if (alive) setTodayStats(s)
+      })
+    }
+    load()
+    const timer = window.setInterval(load, 30000)
     return () => {
       alive = false
+      window.clearInterval(timer)
     }
   }, [session])
 

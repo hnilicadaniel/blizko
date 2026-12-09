@@ -872,6 +872,22 @@ export default function App() {
             <button
               type="button"
               className="panel-header"
+              onClick={() => setModeOpen((o) => !o)}
+            >
+              <span>🎮 Režim hry</span>
+              <span>{modeOpen ? '▲' : '▼'}</span>
+            </button>
+            {modeOpen && (
+              <div className="panel-body">
+                <p className="muted">Už čoskoro!</p>
+              </div>
+            )}
+          </section>
+
+          <section className="panel">
+            <button
+              type="button"
+              className="panel-header"
               onClick={() => setCreateOpen((o) => !o)}
             >
               <span>🎲 Nová hra</span>
@@ -964,22 +980,6 @@ export default function App() {
                 <button type="button" className="btn primary big" disabled={acting} onClick={handleJoin}>
                   Pripojiť sa ku hre
                 </button>
-              </div>
-            )}
-          </section>
-
-          <section className="panel">
-            <button
-              type="button"
-              className="panel-header"
-              onClick={() => setModeOpen((o) => !o)}
-            >
-              <span>🎮 Režim hry</span>
-              <span>{modeOpen ? '▲' : '▼'}</span>
-            </button>
-            {modeOpen && (
-              <div className="panel-body">
-                <p className="muted">Už čoskoro!</p>
               </div>
             )}
           </section>

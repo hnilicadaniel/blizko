@@ -446,6 +446,7 @@ export default function App() {
   const [duration, setDuration] = useState<string>('none')
   const [createOpen, setCreateOpen] = useState(false)
   const [joinOpen, setJoinOpen] = useState(false)
+  const [modeOpen, setModeOpen] = useState(false)
   const [faqOpen, setFaqOpen] = useState<number | null>(null)
   const [archive, setArchive] = useState<ArchiveEntry[]>(() => game.loadArchive())
 
@@ -963,6 +964,22 @@ export default function App() {
                 <button type="button" className="btn primary big" disabled={acting} onClick={handleJoin}>
                   Pripojiť sa ku hre
                 </button>
+              </div>
+            )}
+          </section>
+
+          <section className="panel">
+            <button
+              type="button"
+              className="panel-header"
+              onClick={() => setModeOpen((o) => !o)}
+            >
+              <span>🎮 Režim hry</span>
+              <span>{modeOpen ? '▲' : '▼'}</span>
+            </button>
+            {modeOpen && (
+              <div className="panel-body">
+                <p className="muted">Už čoskoro!</p>
               </div>
             )}
           </section>

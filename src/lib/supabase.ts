@@ -13,10 +13,14 @@ export const supabase = createClient(url ?? '', anonKey ?? '')
 
 export type GameStatus = 'lobby' | 'playing' | 'finished'
 
+/** Herný režim: 'classic' = tajné úlohy, 'guess' = Hádaj slovo. */
+export type GameMode = 'classic' | 'guess'
+
 export interface Game {
   id: string
   code: string
   status: GameStatus
+  mode: GameMode
   host_player_id: string | null
   duration_seconds: number | null
   ends_at: string | null
@@ -67,6 +71,32 @@ export interface CustomWord {
   game_id: string
   word: string
   added_by: string | null
+  created_at: string
+}
+
+/** Stav hádania jedného slova v režime Hádaj slovo (tabuľka guess_state). */
+export type GuessStatus = 'hinting' | 'guessing' | 'judging' | 'done'
+
+export interface GuessState {
+  id: string
+  game_id: string
+  describer_id: string
+  word: string
+  word_no: number
+  round: number
+  status: GuessStatus
+  buzzed_by: string | null
+  eliminated: string[]
+  created_at: string
+}
+
+/** Nápoveda opisujúceho pre dané slovo a kolo (tabuľka guess_hints). */
+export interface GuessHint {
+  id: string
+  game_id: string
+  word_no: number
+  round: number
+  text: string
   created_at: string
 }
 

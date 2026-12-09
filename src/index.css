@@ -906,3 +906,33 @@ input.code-input {
     display: none;
   }
 }
+
+/* Režim Hádaj slovo */
+.guess-word {
+  letter-spacing: 1px;
+}
+
+.judge-box {
+  background: var(--bg2);
+  border: 2px solid var(--accent);
+  border-radius: 12px;
+  padding: 14px;
+  margin: 12px 0;
+}
+
+.eliminated-box {
+  background: var(--bg2);
+  border-radius: 12px;
+  padding: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.hints-list {
+  margin: 8px 0 4px 20px;
+  line-height: 1.6;
+}
+
+.hints-list li {
+  margin-bottom: 6px;
+}

@@ -2,7 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import jsQR from 'jsqr'
 import * as game from './lib/game'
-import type { ArchiveEntry, FeedItem, GameState, PlayerView, Session } from './lib/game'
+import type {
+  ArchiveEntry,
+  FeedItem,
+  GameMode,
+  GameState,
+  GuessView,
+  PlayerView,
+  Session,
+} from './lib/game'
 import {
   playBuzzer,
   playFinale,
@@ -149,11 +157,13 @@ function Scoreboard({
   title,
   byTotal,
   detailed,
+  hideStats,
 }: {
   players: PlayerView[]
   title: string
   byTotal?: boolean
   detailed?: boolean
+  hideStats?: boolean
 }) {
   const sorted = useMemo(() => {
     const arr = [...players]
@@ -192,9 +202,13 @@ function Scoreboard({
               {p.isMe && <span className="badge you">Ty</span>}
             </span>
             <span className="sb-stats">
-              🎯 {byTotal ? p.totalCatches : p.catches} · 😳 {byTotal ? p.totalCaught : p.caught}
-              {(byTotal ? p.totalGiveUps : p.giveUps) > 0 &&
-                ` · 🏳️ ${byTotal ? p.totalGiveUps : p.giveUps}`}
+              {!hideStats && (
+                <>
+                  🎯 {byTotal ? p.totalCatches : p.catches} · 😳 {byTotal ? p.totalCaught : p.caught}
+                  {(byTotal ? p.totalGiveUps : p.giveUps) > 0 &&
+                    ` · 🏳️ ${byTotal ? p.totalGiveUps : p.giveUps}`}
+                </>
+              )}
             </span>
             <span className="sb-points">
               {points(p)} {points(p) === 1 ? 'bod' : points(p) >= 2 && points(p) <= 4 ? 'body' : 'bodov'}
@@ -354,6 +368,155 @@ function CustomWordsPanel({
   )
 }
 
+function GuessModePanel({
+  guess,
+  acting,
+  onHint,
+  onBuzz,
+  onJudge,
+}: {
+  guess: GuessView
+  acting: boolean
+  onHint: (text: string) => Promise<void>
+  onBuzz: () => void
+  onJudge: (correct: boolean) => void
+}) {
+  const [hintInput, setHintInput] = useState('')
+  const [hintBusy, setHintBusy] = useState(false)
+  const submitHint = async () => {
+    if (!hintInput.trim() || hintBusy) return
+    setHintBusy(true)
+    try {
+      await onHint(hintInput)
+      setHintInput('')
+    } catch {
+      /* chyba sa ukáže ako toast v App */
+    } finally {
+      setHintBusy(false)
+    }
+  }
+  return (
+    <section className="card">
+      <h2>
+        🔍 Hádaj slovo · slovo {guess.wordNo} · {guess.round}. kolo
+      </h2>
+      {guess.isDescriber ? (
+        <>
+          <p className="muted">Ty opisuješ slovo — ostatní ho hádajú.</p>
+          <p className="big-code guess-word">{guess.word}</p>
+          {guess.status === 'judging' && (
+            <div className="judge-box">
+              <p>
+                <strong>{guess.buzzedByName}</strong> sa prihlásil, že vie slovo!
+              </p>
+              <p className="muted small">Povedal ti slovo ústne — je správne?</p>
+              <div className="row">
+                <button
+                  type="button"
+                  className="btn primary"
+                  disabled={acting}
+                  onClick={() => onJudge(true)}
+                >
+                  ✅ SPRÁVNE
+                </button>
+                <button
+                  type="button"
+                  className="btn danger"
+                  disabled={acting}
+                  onClick={() => onJudge(false)}
+                >
+                  ❌ NESPRÁVNE
+                </button>
+              </div>
+            </div>
+          )}
+          {guess.status === 'guessing' && (
+            <p className="muted">Čaká sa, kým sa niekto prihlási, že vie slovo…</p>
+          )}
+          {guess.status === 'hinting' && (
+            <>
+              <p className="muted">
+                {guess.round === 1
+                  ? 'Napíš prvú nápovedu — hádajúci ju uvidia a začnú sa pýtať.'
+                  : 'Predchádzajúce hádanie nevyšlo. Napíš ďalšiu nápovedu pre toto kolo.'}
+              </p>
+              <div className="row">
+                <input
+                  value={hintInput}
+                  onChange={(e) => setHintInput(e.target.value)}
+                  placeholder="Napr. Je to v kuchyni…"
+                  maxLength={200}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') void submitHint()
+                  }}
+                />
+                <button
+                  type="button"
+                  className="btn small"
+                  disabled={hintBusy || acting}
+                  onClick={() => void submitHint()}
+                >
+                  Poslať nápovedu
+                </button>
+              </div>
+            </>
+          )}
+        </>
+      ) : (
+        <>
+          <p className="muted">
+            Slovo opisuje <strong>{guess.describerName}</strong>. Každý má v kole jednu otázku
+            — pýtaj sa ústne. Keď si myslíš, že slovo vieš, prihlás sa tlačidlom.
+          </p>
+          {guess.isEliminated ? (
+            <p className="eliminated-box">
+              😔 Vypadol si z tohto slova — počkaj na ďalšie slovo.
+            </p>
+          ) : (
+            <>
+              {guess.status === 'guessing' && (
+                <button
+                  type="button"
+                  className="btn primary big"
+                  disabled={acting}
+                  onClick={onBuzz}
+                >
+                  🙋 Chcem hádať
+                </button>
+              )}
+              {guess.status === 'judging' && (
+                <p className="muted">
+                  <strong>{guess.buzzedByName}</strong> sa prihlásil, čaká sa na posúdenie.
+                </p>
+              )}
+              {guess.status === 'hinting' && (
+                <p className="muted">Opisujúci píše nápovedu…</p>
+              )}
+            </>
+          )}
+        </>
+      )}
+      {guess.hints.length > 0 && (
+        <>
+          <p className="label">Nápovedy</p>
+          <ol className="hints-list">
+            {guess.hints.map((h) => (
+              <li key={h.round}>
+                <strong>{h.round}. kolo:</strong> {h.text}
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+      <p className="muted small">
+        Ešte hádajú {guess.guessersLeft}{' '}
+        {guess.guessersLeft === 1 ? 'hráč' : guess.guessersLeft >= 2 && guess.guessersLeft <= 4 ? 'hráči' : 'hráčov'}.
+        Uhádnuté slovo = bod pre hádajúceho aj opisujúceho.
+      </p>
+    </section>
+  )
+}
+
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
   const [state, setState] = useState<GameState | null>(null)
@@ -447,6 +610,7 @@ export default function App() {
   const [createOpen, setCreateOpen] = useState(false)
   const [joinOpen, setJoinOpen] = useState(false)
   const [modeOpen, setModeOpen] = useState(false)
+  const [selectedMode, setSelectedMode] = useState<GameMode>('classic')
   const [faqOpen, setFaqOpen] = useState<number | null>(null)
   const [archive, setArchive] = useState<ArchiveEntry[]>(() => game.loadArchive())
 
@@ -675,8 +839,9 @@ export default function App() {
       return
     }
     const seconds = duration === 'none' ? null : Number(duration)
+    const mode = selectedMode
     void runAction(async () => {
-      const res = await game.createGame(cleanName, seconds)
+      const res = await game.createGame(cleanName, seconds, mode)
       enterGame({ code: res.code, token: res.token })
     })
   }
@@ -803,6 +968,32 @@ export default function App() {
     })
   }
 
+  const submitGuessHint = async (text: string) => {
+    if (!session) return
+    try {
+      await game.submitGuessHint(session.code, session.token, text)
+      await refresh()
+    } catch (e) {
+      showToast(errMsg(e))
+      throw e
+    }
+  }
+
+  const buzzToGuess = () => {
+    if (!session) return
+    void runAction(async () => {
+      await game.buzzToGuess(session.code, session.token)
+    })
+  }
+
+  const judgeGuess = (correct: boolean) => {
+    if (!session) return
+    void runAction(async () => {
+      await game.judgeGuess(session.code, session.token, correct)
+      if (correct) playWinJingle()
+    })
+  }
+
   const winnersText = (s: GameState): string => {
     const max = s.players.length > 0 ? Math.max(...s.players.map((p) => p.score)) : 0
     if (max <= 0) return 'Nikto nikoho nenachytal'
@@ -879,7 +1070,27 @@ export default function App() {
             </button>
             {modeOpen && (
               <div className="panel-body">
-                <p className="muted">Už čoskoro!</p>
+                <div className="pills">
+                  <button
+                    type="button"
+                    className={`pill ${selectedMode === 'classic' ? 'active' : ''}`}
+                    onClick={() => setSelectedMode('classic')}
+                  >
+                    🎯 Klasika
+                  </button>
+                  <button
+                    type="button"
+                    className={`pill ${selectedMode === 'guess' ? 'active' : ''}`}
+                    onClick={() => setSelectedMode('guess')}
+                  >
+                    🔍 Hádaj slovo
+                  </button>
+                </div>
+                <p className="muted small">
+                  {selectedMode === 'classic'
+                    ? 'Tajné úlohy na iného hráča — lovíš, cieľ potvrdzuje, zbieraš body.'
+                    : 'Jeden hráč opisuje slovo, ostatní ho hádajú. Uhádnuté slovo dá bod hádajúcemu aj opisujúcemu.'}
+                </p>
               </div>
             )}
           </section>
@@ -1189,6 +1400,9 @@ export default function App() {
                 )}
               </div>
               <p className="muted">⏱️ {durationLabel(state.durationSeconds)}</p>
+              <p className="muted">
+                {state.mode === 'guess' ? '🔍 Režim: Hádaj slovo' : '🎯 Režim: Klasika'}
+              </p>
             </section>
 
             <section className="card">
@@ -1234,15 +1448,23 @@ export default function App() {
                   </li>
                 ))}
               </ul>
-              {state.players.length === 2 && (
+              {state.players.length === 2 && state.mode === 'classic' && (
                 <p className="muted">
                   Hráte vo dvojici: lovíte jeden druhého — ale tajnú úlohu toho druhého
                   nepoznáte.
                 </p>
               )}
+              {state.mode === 'guess' && (
+                <p className="muted">
+                  Režim Hádaj slovo: jeden z vás dostane slovo a ostatní ho budú hádať
+                  za pomoci nápovedí.
+                </p>
+              )}
             </section>
 
-            <CustomWordsPanel words={state.customWords} canAdd onAdd={addCustomWord} />
+            {state.mode === 'classic' && (
+              <CustomWordsPanel words={state.customWords} canAdd onAdd={addCustomWord} />
+            )}
 
             {state.me.isHost ? (
               <button
@@ -1270,6 +1492,19 @@ export default function App() {
 
         {state && state.status === 'playing' && (
           <>
+            {state.mode === 'guess' &&
+              (state.guess ? (
+                <GuessModePanel
+                  guess={state.guess}
+                  acting={acting}
+                  onHint={submitGuessHint}
+                  onBuzz={buzzToGuess}
+                  onJudge={judgeGuess}
+                />
+              ) : (
+                <p className="center muted">Slovo sa práve rozdáva…</p>
+              ))}
+            {state.mode === 'classic' && (
             <div className={`sticky-mission ${lastMinute ? 'pulse' : ''}`}>
               {state.myMission ? (
                 <>
@@ -1300,8 +1535,10 @@ export default function App() {
                 <p className="muted">Tvoja úloha sa práve rozdáva…</p>
               )}
             </div>
+            )}
 
-            {state.incoming.map((inc) => (
+            {state.mode === 'classic' &&
+              state.incoming.map((inc) => (
               <section key={inc.missionId} className="card incoming-card">
                 <h2>😱 Nachytal ťa?</h2>
                 <p>
@@ -1329,6 +1566,7 @@ export default function App() {
               </section>
             ))}
 
+            {state.mode === 'classic' && (
             <section className="card dossier">
               <div className="dossier-head">
                 <h2>🕵️ Tvoja tajná úloha</h2>
@@ -1430,10 +1668,15 @@ export default function App() {
                 <p className="muted">Tvoja úloha sa práve rozdáva…</p>
               )}
             </section>
+            )}
 
-            <CustomWordsPanel words={state.customWords} canAdd onAdd={addCustomWord} />
-            <Scoreboard players={state.players} title="🏆 Rebríček večera" />
-            <Feed feed={state.feed} showRound={state.round > 1} onReact={onReact} />
+            {state.mode === 'classic' && (
+              <CustomWordsPanel words={state.customWords} canAdd onAdd={addCustomWord} />
+            )}
+            <Scoreboard players={state.players} title="🏆 Rebríček večera" hideStats={state.mode === 'guess'} />
+            {state.mode === 'classic' && (
+              <Feed feed={state.feed} showRound={state.round > 1} onReact={onReact} />
+            )}
 
             {state.me.isHost && (
               <div className="card center">
@@ -1482,15 +1725,17 @@ export default function App() {
               {state.round > 1 && <p className="muted">To bola {state.round}. hra tohto večera…</p>}
             </section>
 
-            <Scoreboard players={state.players} title="🏆 Poradie kola" detailed />
+            <Scoreboard players={state.players} title="🏆 Poradie kola" detailed hideStats={state.mode === 'guess'} />
             {state.round > 1 && (
-              <Scoreboard players={state.players} title="🌟 Celkové poradie večera" byTotal />
+              <Scoreboard players={state.players} title="🌟 Celkové poradie večera" byTotal hideStats={state.mode === 'guess'} />
             )}
 
-            <section className="card">
-              <h2>📜 Ako to celé bolo</h2>
-              <Feed feed={state.feed} showRound={state.round > 1} onReact={onReact} />
-            </section>
+            {state.mode === 'classic' && (
+              <section className="card">
+                <h2>📜 Ako to celé bolo</h2>
+                <Feed feed={state.feed} showRound={state.round > 1} onReact={onReact} />
+              </section>
+            )}
 
             {state.me.isHost ? (
               <button

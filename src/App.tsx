@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import jsQR from 'jsqr'
 import * as game from './lib/game'
-import type { ArchiveEntry, FeedItem, GameState, PlayerView, Session, TestInfo } from './lib/game'
+import type { ArchiveEntry, FeedItem, GameState, PlayerView, Session } from './lib/game'
 import {
   playBuzzer,
   playFinale,
@@ -94,7 +94,6 @@ function difficultyLabel(d: 'lahka' | 'stredna' | 'tazka' | null): string | null
 
 function durationLabel(seconds: number | null): string {
   if (seconds == null) return 'Bez časového limitu — hru ukončí hostiteľ.'
-  if (seconds < 60) return `${seconds} sekúnd (test)`
   return `${Math.round(seconds / 60)} minút`
 }
 
@@ -190,7 +189,6 @@ function Scoreboard({
               {p.name}
               {max > 0 && points(p) === max && <span className="crown" title="Vedie"> 👑</span>}
               {p.isHost && <span className="badge">Hostiteľ</span>}
-              {p.isBot && <span className="badge test">Test</span>}
               {p.isMe && <span className="badge you">Ty</span>}
             </span>
             <span className="sb-stats">
@@ -351,72 +349,6 @@ function CustomWordsPanel({
             </ul>
           )}
         </div>
-      )}
-    </section>
-  )
-}
-
-function TestPanel({
-  test,
-  onBotResponse,
-  onBotClaim,
-  onBotVsBot,
-}: {
-  test: TestInfo
-  onBotResponse: (missionId: string, confirm: boolean) => void
-  onBotClaim: () => void
-  onBotVsBot: (missionId: string) => void
-}) {
-  return (
-    <section className="card test-panel">
-      <h2>🧪 Testovací panel</h2>
-      {test.botPending.length > 0 && (
-        <div>
-          <p>
-            <strong>Čakajúce potvrdenia za botov:</strong>
-          </p>
-          {test.botPending.map((p) => (
-            <div key={p.missionId} className="test-item">
-              <p>
-                <strong>{p.hunterName}</strong> tvrdí, že nachytal hráča{' '}
-                <strong>{p.targetName}</strong>
-              </p>
-              <p className="muted">{p.text}</p>
-              <div className="row">
-                <button type="button" className="btn small" onClick={() => onBotResponse(p.missionId, true)}>
-                  Potvrdiť za bota
-                </button>
-                <button type="button" className="btn small ghost" onClick={() => onBotResponse(p.missionId, false)}>
-                  Odmietnuť za bota
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-      {test.botHuntingMeName && (
-        <div className="test-item">
-          <p>
-            <strong>{test.botHuntingMeName}</strong> ťa práve loví.
-          </p>
-          <button type="button" className="btn small" onClick={onBotClaim}>
-            Nechať bota, aby ma „nachytal“
-          </button>
-        </div>
-      )}
-      {test.botVsBotMissionId && (
-        <div className="test-item">
-          <p>Dvaja testovací hráči majú medzi sebou úlohu.</p>
-          <button type="button" className="btn small" onClick={() => onBotVsBot(test.botVsBotMissionId as string)}>
-            Odohrať bot vs. bot ako splnenú
-          </button>
-        </div>
-      )}
-      {test.botPending.length === 0 && !test.botHuntingMeName && !test.botVsBotMissionId && (
-        <p className="muted">
-          Splň svoju úlohu a klikni „Podarilo sa mi to!“ — ak je tvoj cieľ testovací hráč,
-          jeho potvrdenie sa objaví tu.
-        </p>
       )}
     </section>
   )
@@ -1250,7 +1182,6 @@ export default function App() {
                     <span>
                       {p.name}
                       {p.isHost && <span className="badge">Hostiteľ</span>}
-                      {p.isBot && <span className="badge test">Test</span>}
                       {p.isMe && <span className="badge you">Ty</span>}
                     </span>
                     {state.me.isHost && !p.isMe && (
@@ -1291,21 +1222,6 @@ export default function App() {
                   Hráte vo dvojici: lovíte jeden druhého — ale tajnú úlohu toho druhého
                   nepoznáte.
                 </p>
-              )}
-              {state.me.isHost && state.players.length < 2 && (
-                <button
-                  type="button"
-                  className="btn ghost"
-                  onClick={() => {
-                    if (!session) return
-                    const s = session
-                    void runAction(async () => {
-                      await game.addTestPlayers(s.code, s.token)
-                    })
-                  }}
-                >
-                  🧪 Pridať testovacích hráčov (hrám sám)
-                </button>
               )}
             </section>
 
@@ -1444,8 +1360,6 @@ export default function App() {
                     <div className="pending-box">
                       <p>
                         ⏳ Čaká sa na potvrdenie hráča <strong>{state.myMission.targetName}</strong>.
-                        {state.myMission.targetIsBot &&
-                          ' Potvrdenie za testovacieho hráča sa simuluje v testovacom paneli nižšie.'}
                       </p>
                       <button
                         type="button"
@@ -1499,33 +1413,6 @@ export default function App() {
                 <p className="muted">Tvoja úloha sa práve rozdáva…</p>
               )}
             </section>
-
-            {state.test && state.me.isHost && (
-              <TestPanel
-                test={state.test}
-                onBotResponse={(missionId, confirm) => {
-                  if (!session) return
-                  const s = session
-                  void runAction(async () => {
-                    await game.simulateBotResponse(s.code, s.token, missionId, confirm)
-                  })
-                }}
-                onBotClaim={() => {
-                  if (!session) return
-                  const s = session
-                  void runAction(async () => {
-                    await game.simulateBotClaim(s.code, s.token)
-                  })
-                }}
-                onBotVsBot={(missionId) => {
-                  if (!session) return
-                  const s = session
-                  void runAction(async () => {
-                    await game.simulateBotVsBot(s.code, s.token, missionId)
-                  })
-                }}
-              />
-            )}
 
             <CustomWordsPanel words={state.customWords} canAdd onAdd={addCustomWord} />
             <Scoreboard players={state.players} title="🏆 Rebríček večera" />

@@ -115,7 +115,6 @@ export interface PlayerView {
   name: string
   score: number
   isHost: boolean
-  isBot: boolean
   isMe: boolean
   catches: number
   caught: number
@@ -129,7 +128,6 @@ export interface PlayerView {
 export interface MyMissionView {
   id: string
   targetName: string
-  targetIsBot: boolean
   text: string
   status: 'active' | 'pending'
   difficulty: 'lahka' | 'stredna' | 'tazka' | null
@@ -167,12 +165,6 @@ export interface CustomWordView {
   mine: boolean
 }
 
-export interface TestInfo {
-  botPending: { missionId: string; hunterName: string; targetName: string; text: string }[]
-  botHuntingMeName: string | null
-  botVsBotMissionId: string | null
-}
-
 export interface GameState {
   gameId: string
   code: string
@@ -185,7 +177,6 @@ export interface GameState {
   customWords: CustomWordView[]
   myMission: MyMissionView | null
   incoming: IncomingView[]
-  test: TestInfo | null
   feed: FeedItem[]
 }
 
@@ -503,7 +494,7 @@ export interface TodayStats {
   players: number
 }
 
-/** Koľko partií a (skutočných, nie testovacích) hráčov dnes už hralo — len súčty, bez mien a kódov. */
+/** Koľko partií a hráčov dnes už hralo — len súčty, bez mien a kódov. */
 export async function getTodayStats(): Promise<TodayStats | null> {
   try {
     const since = bratislavaDayStartISO()
@@ -626,37 +617,9 @@ export async function rejoinGame(
   const players = await fetchPlayers(game.id)
   const found = players.find((p) => p.name.toLowerCase() === clean.toLowerCase())
   if (!found) throw new Error('Žiadny hráč s týmto menom v tejto hre nie je.')
-  if (found.is_bot) throw new Error('Toto meno patrí testovaciemu hráčovi bez telefónu.')
   const upper = normalizeCode(code)
   saveSession({ code: upper, token: found.token })
   return { code: upper, token: found.token, playerId: found.id }
-}
-
-export async function addTestPlayers(code: string, token: string): Promise<void> {
-  const { game, me } = await loadGame(code, token)
-  if (!me.is_host) throw new Error('Testovacích hráčov môže pridať len hostiteľ.')
-  if (game.status !== 'lobby') {
-    throw new Error('Testovací hráči sa dajú pridať len pred štartom hry.')
-  }
-  const players = await fetchPlayers(game.id)
-  if (players.length >= 2) {
-    throw new Error('Pri stole už máte dosť hráčov na spustenie hry.')
-  }
-  const need = 2 - players.length
-  for (let i = 0; i < need; i++) {
-    const taken = new Set((await fetchPlayers(game.id)).map((p) => p.name.toLowerCase()))
-    let n = 1
-    while (taken.has(`testovací kamarát ${n}`)) n++
-    const { error } = await supabase.from('players').insert({
-      game_id: game.id,
-      name: `Testovací kamarát ${n}`,
-      token: `bot-${generateToken()}`,
-      is_host: false,
-      is_bot: true,
-      active: true,
-    })
-    if (error) throw new Error('Testovacieho hráča sa nepodarilo pridať.')
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -742,7 +705,6 @@ export async function getState(code: string, token: string): Promise<GameState> 
         name: p.name,
         score: s.score,
         isHost: p.is_host,
-        isBot: p.is_bot,
         isMe: p.id === me.id,
         catches: s.catches,
         caught: s.caught,
@@ -780,7 +742,6 @@ export async function getState(code: string, token: string): Promise<GameState> 
     myMission = {
       id: myMissionRow.id,
       targetName: target?.name ?? '???',
-      targetIsBot: target?.is_bot ?? false,
       text: myMissionRow.template,
       status: myMissionRow.status as 'active' | 'pending',
       difficulty: myMissionRow.difficulty,
@@ -842,37 +803,6 @@ export async function getState(code: string, token: string): Promise<GameState> 
     }
   })
 
-  // Testovací panel — len hostiteľ, len počas hry, len ak sú boti.
-  let test: TestInfo | null = null
-  const hasBots = players.some((p) => p.is_bot)
-  if (me.is_host && hasBots && game.status === 'playing') {
-    const botPending = missions
-      .filter((m) => m.status === 'pending' && playerById.get(m.target_id)?.is_bot)
-      .map((m) => ({
-        missionId: m.id,
-        hunterName: playerById.get(m.hunter_id)?.name ?? '???',
-        targetName: playerById.get(m.target_id)?.name ?? '???',
-        text: m.template,
-      }))
-    const botHuntingMe = missions.find(
-      (m) =>
-        m.status === 'active' &&
-        m.target_id === me.id &&
-        playerById.get(m.hunter_id)?.is_bot,
-    )
-    const botVsBot = missions.find(
-      (m) =>
-        m.status === 'active' &&
-        playerById.get(m.hunter_id)?.is_bot &&
-        playerById.get(m.target_id)?.is_bot,
-    )
-    test = {
-      botPending,
-      botHuntingMeName: botHuntingMe ? (playerById.get(botHuntingMe.hunter_id)?.name ?? null) : null,
-      botVsBotMissionId: botVsBot ? botVsBot.id : null,
-    }
-  }
-
   const meStats = statsById.get(me.id) ?? computeStats(me.id, missions, game.round)
   return {
     gameId: game.id,
@@ -886,7 +816,6 @@ export async function getState(code: string, token: string): Promise<GameState> 
     customWords: customWordViews,
     myMission,
     incoming,
-    test,
     feed,
   }
 }
@@ -1063,80 +992,6 @@ export async function respondClaim(
     throw new Error('Táto žiadosť už nie je aktuálna.')
   }
   await resolveClaim(missionId, confirm, game)
-}
-
-// ---------------------------------------------------------------------------
-// Testovací režim s botmi
-// ---------------------------------------------------------------------------
-
-export async function simulateBotResponse(
-  code: string,
-  token: string,
-  missionId: string,
-  confirm: boolean,
-): Promise<void> {
-  const { game, me } = await loadGame(code, token)
-  if (!me.is_host) throw new Error('Testovaciu hru ovláda len hostiteľ.')
-  if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
-  const { data } = await supabase.from('missions').select('*').eq('id', missionId).maybeSingle()
-  const mission = (data as Mission | null) ?? null
-  if (!mission || mission.game_id !== game.id || mission.status !== 'pending') {
-    throw new Error('Táto žiadosť už nie je aktuálna.')
-  }
-  const { data: target } = await supabase
-    .from('players')
-    .select('*')
-    .eq('id', mission.target_id)
-    .single()
-  if (!target || !(target as Player).is_bot) {
-    throw new Error('Odpovedať sa dá len za testovacieho hráča.')
-  }
-  await resolveClaim(missionId, confirm, game)
-}
-
-export async function simulateBotClaim(code: string, token: string): Promise<void> {
-  const { game, me } = await loadGame(code, token)
-  if (!me.is_host) throw new Error('Testovaciu hru ovláda len hostiteľ.')
-  if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
-  const missions = await fetchMissions(game.id)
-  const players = await fetchPlayers(game.id)
-  const botIds = new Set(players.filter((p) => p.is_bot).map((p) => p.id))
-  const mission = missions.find(
-    (m) => m.status === 'active' && m.target_id === me.id && botIds.has(m.hunter_id),
-  )
-  if (!mission) throw new Error('Žiadny testovací hráč ťa práve neloví.')
-  const { error } = await supabase
-    .from('missions')
-    .update({ status: 'pending' })
-    .eq('id', mission.id)
-  if (error) throw new Error('Simulácia sa nepodarila.')
-}
-
-export async function simulateBotVsBot(
-  code: string,
-  token: string,
-  missionId: string,
-): Promise<void> {
-  const { game, me } = await loadGame(code, token)
-  if (!me.is_host) throw new Error('Testovaciu hru ovláda len hostiteľ.')
-  if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
-  const { data } = await supabase.from('missions').select('*').eq('id', missionId).maybeSingle()
-  const mission = (data as Mission | null) ?? null
-  if (!mission || mission.game_id !== game.id || mission.status !== 'active') {
-    throw new Error('Táto žiadosť už nie je aktuálna.')
-  }
-  const players = await fetchPlayers(game.id)
-  const byId = new Map(players.map((p) => [p.id, p]))
-  if (!byId.get(mission.hunter_id)?.is_bot || !byId.get(mission.target_id)?.is_bot) {
-    throw new Error('Odohrať sa dá len úloha medzi testovacími hráčmi.')
-  }
-  const { error } = await supabase
-    .from('missions')
-    .update({ status: 'done', completed_at: new Date().toISOString() })
-    .eq('id', missionId)
-  if (error) throw new Error('Simulácia sa nepodarila.')
-  const hunter = byId.get(mission.hunter_id)
-  if (hunter) await dealNextMission(game.id, hunter, game.round)
 }
 
 // ---------------------------------------------------------------------------

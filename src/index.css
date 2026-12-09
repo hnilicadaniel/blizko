@@ -609,10 +609,6 @@ input.code-input {
   vertical-align: middle;
 }
 
-.badge.test {
-  background: var(--pink);
-}
-
 .badge.you {
   background: var(--green);
 }
@@ -728,18 +724,6 @@ input.code-input {
 
 .giveup-box {
   background: #fee2e2;
-  border-radius: 12px;
-  padding: 12px;
-  margin: 10px 0;
-}
-
-/* Testovací panel */
-.test-panel {
-  border: 2px dashed var(--pink);
-}
-
-.test-item {
-  background: var(--surface-soft);
   border-radius: 12px;
   padding: 12px;
   margin: 10px 0;

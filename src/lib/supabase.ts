@@ -75,7 +75,7 @@ export interface CustomWord {
 }
 
 /** Stav hádania jedného slova v režime Hádaj slovo (tabuľka guess_state). */
-export type GuessStatus = 'hinting' | 'guessing' | 'judging' | 'done'
+export type GuessStatus = 'guessing' | 'judging' | 'done'
 
 export interface GuessState {
   id: string
@@ -87,16 +87,6 @@ export interface GuessState {
   status: GuessStatus
   buzzed_by: string | null
   eliminated: string[]
-  created_at: string
-}
-
-/** Nápoveda opisujúceho pre dané slovo a kolo (tabuľka guess_hints). */
-export interface GuessHint {
-  id: string
-  game_id: string
-  word_no: number
-  round: number
-  text: string
   created_at: string
 }
 

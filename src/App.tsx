@@ -371,30 +371,14 @@ function CustomWordsPanel({
 function GuessModePanel({
   guess,
   acting,
-  onHint,
   onBuzz,
   onJudge,
 }: {
   guess: GuessView
   acting: boolean
-  onHint: (text: string) => Promise<void>
   onBuzz: () => void
   onJudge: (correct: boolean) => void
 }) {
-  const [hintInput, setHintInput] = useState('')
-  const [hintBusy, setHintBusy] = useState(false)
-  const submitHint = async () => {
-    if (!hintInput.trim() || hintBusy) return
-    setHintBusy(true)
-    try {
-      await onHint(hintInput)
-      setHintInput('')
-    } catch {
-      /* chyba sa ukáže ako toast v App */
-    } finally {
-      setHintBusy(false)
-    }
-  }
   return (
     <section className="card">
       <h2>
@@ -404,6 +388,7 @@ function GuessModePanel({
         <>
           <p className="muted">Ty opisuješ slovo — ostatní ho hádajú.</p>
           <p className="big-code guess-word">{guess.word}</p>
+          <p className="muted">Na otázky odpovedaj len áno alebo nie.</p>
           {guess.status === 'judging' && (
             <div className="judge-box">
               <p>
@@ -433,40 +418,13 @@ function GuessModePanel({
           {guess.status === 'guessing' && (
             <p className="muted">Čaká sa, kým sa niekto prihlási, že vie slovo…</p>
           )}
-          {guess.status === 'hinting' && (
-            <>
-              <p className="muted">
-                {guess.round === 1
-                  ? 'Napíš prvú nápovedu — hádajúci ju uvidia a začnú sa pýtať.'
-                  : 'Predchádzajúce hádanie nevyšlo. Napíš ďalšiu nápovedu pre toto kolo.'}
-              </p>
-              <div className="row">
-                <input
-                  value={hintInput}
-                  onChange={(e) => setHintInput(e.target.value)}
-                  placeholder="Napr. Je to v kuchyni…"
-                  maxLength={200}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') void submitHint()
-                  }}
-                />
-                <button
-                  type="button"
-                  className="btn small"
-                  disabled={hintBusy || acting}
-                  onClick={() => void submitHint()}
-                >
-                  Poslať nápovedu
-                </button>
-              </div>
-            </>
-          )}
         </>
       ) : (
         <>
           <p className="muted">
             Slovo opisuje <strong>{guess.describerName}</strong>. Každý má v kole jednu otázku
-            — pýtaj sa ústne. Keď si myslíš, že slovo vieš, prihlás sa tlačidlom.
+            — pýtaj sa ústne, opisujúci odpovedá len áno alebo nie. Keď si myslíš, že slovo
+            vieš, prihlás sa tlačidlom.
           </p>
           {guess.isEliminated ? (
             <p className="eliminated-box">
@@ -489,23 +447,8 @@ function GuessModePanel({
                   <strong>{guess.buzzedByName}</strong> sa prihlásil, čaká sa na posúdenie.
                 </p>
               )}
-              {guess.status === 'hinting' && (
-                <p className="muted">Opisujúci píše nápovedu…</p>
-              )}
             </>
           )}
-        </>
-      )}
-      {guess.hints.length > 0 && (
-        <>
-          <p className="label">Nápovedy</p>
-          <ol className="hints-list">
-            {guess.hints.map((h) => (
-              <li key={h.round}>
-                <strong>{h.round}. kolo:</strong> {h.text}
-              </li>
-            ))}
-          </ol>
         </>
       )}
       <p className="muted small">
@@ -966,17 +909,6 @@ export default function App() {
     void runAction(async () => {
       await game.addReaction(session.code, session.token, missionId, emoji)
     })
-  }
-
-  const submitGuessHint = async (text: string) => {
-    if (!session) return
-    try {
-      await game.submitGuessHint(session.code, session.token, text)
-      await refresh()
-    } catch (e) {
-      showToast(errMsg(e))
-      throw e
-    }
   }
 
   const buzzToGuess = () => {
@@ -1457,7 +1389,7 @@ export default function App() {
               {state.mode === 'guess' && (
                 <p className="muted">
                   Režim Hádaj slovo: jeden z vás dostane slovo a ostatní ho budú hádať
-                  za pomoci nápovedí.
+                  za pomoci ústnych nápovedí.
                 </p>
               )}
             </section>
@@ -1497,7 +1429,6 @@ export default function App() {
                 <GuessModePanel
                   guess={state.guess}
                   acting={acting}
-                  onHint={submitGuessHint}
                   onBuzz={buzzToGuess}
                   onJudge={judgeGuess}
                 />

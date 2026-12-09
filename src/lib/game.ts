@@ -5,7 +5,6 @@ import {
   REACTION_EMOJIS,
   type Game,
   type GameMode,
-  type GuessHint,
   type GuessState,
   type Mission,
   type Player,
@@ -170,22 +169,16 @@ export interface CustomWordView {
 }
 
 /** Pohľad na režim Hádaj slovo — slovo vidí len opisujúci. */
-export interface GuessHintView {
-  round: number
-  text: string
-}
-
 export interface GuessView {
   wordNo: number
   round: number
-  status: 'hinting' | 'guessing' | 'judging' | 'done'
+  status: 'guessing' | 'judging' | 'done'
   describerName: string
   isDescriber: boolean
   isEliminated: boolean
   /** Hádané slovo — len pre opisujúceho, ostatní dostanú null. */
   word: string | null
   buzzedByName: string | null
-  hints: GuessHintView[]
   /** Koľko hráčov (okrem opisujúceho) ešte môže hádať toto slovo. */
   guessersLeft: number
 }
@@ -712,19 +705,13 @@ export async function getState(code: string, token: string): Promise<GameState> 
   let game = await fetchGame(code)
   game = await expireIfNeeded(game)
   const me = await fetchMe(game.id, token)
-  const [players, missions, customWordsRaw, guessStateRaw, guessHintsRaw] = await Promise.all([
+  const [players, missions, customWordsRaw, guessStateRaw] = await Promise.all([
     fetchPlayers(game.id),
     fetchMissions(game.id),
     supabase.from('custom_words').select('*').eq('game_id', game.id).order('created_at'),
     supabase.from('guess_state').select('*').eq('game_id', game.id).maybeSingle(),
-    supabase
-      .from('guess_hints')
-      .select('*')
-      .eq('game_id', game.id)
-      .order('round', { ascending: true }),
   ])
   const guessStateRow = (guessStateRaw.data as GuessState | null) ?? null
-  const guessHints = ((guessHintsRaw.data ?? []) as GuessHint[])
   const customWords = ((customWordsRaw.data ?? []) as {
     id: string
     word: string
@@ -847,14 +834,13 @@ export async function getState(code: string, token: string): Promise<GameState> 
   let guess: GuessView | null = null
   if (game.mode === 'guess' && game.status === 'playing' && guessStateRow) {
     const isDescriber = guessStateRow.describer_id === me.id
-    const hints = guessHints
-      .filter((h) => h.word_no === guessStateRow.word_no)
-      .sort((a, b) => a.round - b.round)
-      .map((h) => ({ round: h.round, text: h.text }))
     guess = {
       wordNo: guessStateRow.word_no,
       round: guessStateRow.round,
-      status: guessStateRow.status,
+      // Starý stav 'hinting' z prvej verzie návrhu sa berie ako hádanie,
+      // aby sa rozohraná hra po obnovení stránky nezasekla bez tlačidla.
+      status:
+        (guessStateRow.status as string) === 'hinting' ? 'guessing' : guessStateRow.status,
       describerName: playerById.get(guessStateRow.describer_id)?.name ?? '???',
       isDescriber,
       isEliminated: guessStateRow.eliminated.includes(me.id),
@@ -862,7 +848,6 @@ export async function getState(code: string, token: string): Promise<GameState> 
       buzzedByName: guessStateRow.buzzed_by
         ? (playerById.get(guessStateRow.buzzed_by)?.name ?? '???')
         : null,
-      hints,
       guessersLeft: players.filter(
         (p) => p.id !== guessStateRow.describer_id && !guessStateRow.eliminated.includes(p.id),
       ).length,
@@ -938,9 +923,9 @@ export async function rematch(code: string, token: string): Promise<void> {
   if (players.length < 2) throw new Error('Na hru treba aspoň 2 hráčov.')
   const nextRound = game.round + 1
   if (game.mode === 'guess') {
-    // Nový večer: staré slová a nápovedy preč, začína sa od slova č. 1.
+    // Nový večer: starý stav aj rozdané hádacie slová preč, začína sa od slova č. 1.
     await supabase.from('guess_state').delete().eq('game_id', game.id)
-    await supabase.from('guess_hints').delete().eq('game_id', game.id)
+    await supabase.from('dealt_words').delete().eq('game_id', game.id).like('word', 'g:%')
     await startGuessWord(game.id, players)
   } else {
     await dealRing(game.id, players, nextRound)
@@ -996,15 +981,16 @@ async function startGuessWord(gameId: string, players: Player[]): Promise<void> 
   const describer = pickRandom(others.length > 0 ? others : players)
   const word = await pickGuessWord(gameId)
   const nextWordNo = (current?.word_no ?? 0) + 1
-  // Ak starý stav zmizol (napr. odchod opisujúceho), číslo slova pokračuje podľa nápovedí.
-  const { data: hints } = await supabase
-    .from('guess_hints')
-    .select('word_no')
+  // Číslo slova = počet doteraz rozdaných hádacích slov (vrátane tohto).
+  // Keď opisujúci odíde a stav zmizne (kaskáda), číslo takto pokračuje
+  // namiesto návratu na 1. Po rematchi sa g: záznamy mažú, takže nový
+  // večer začína od slova č. 1.
+  const { count: dealtGuessCount } = await supabase
+    .from('dealt_words')
+    .select('word', { count: 'exact', head: true })
     .eq('game_id', gameId)
-    .order('word_no', { ascending: false })
-    .limit(1)
-  const maxHintWordNo = (hints?.[0] as { word_no?: number } | undefined)?.word_no ?? 0
-  const wordNo = Math.max(nextWordNo, maxHintWordNo + 1)
+    .like('word', 'g:%')
+  const wordNo = dealtGuessCount && dealtGuessCount > 0 ? dealtGuessCount : nextWordNo
   const { error } = await supabase.from('guess_state').upsert(
     {
       game_id: gameId,
@@ -1012,7 +998,7 @@ async function startGuessWord(gameId: string, players: Player[]): Promise<void> 
       word,
       word_no: wordNo,
       round: 1,
-      status: 'hinting',
+      status: 'guessing',
       buzzed_by: null,
       eliminated: [],
     },
@@ -1031,32 +1017,6 @@ async function addGuessPoints(playerId: string, points: number): Promise<void> {
     .eq('id', playerId)
 }
 
-/** Opisujúci napíše nápovedu pre aktuálne kolo — hádanie sa tým otvorí. */
-export async function submitGuessHint(code: string, token: string, text: string): Promise<void> {
-  const { game, me } = await loadGame(code, token)
-  if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
-  if (game.mode !== 'guess') throw new Error('Toto nie je režim Hádaj slovo.')
-  const state = await fetchGuessState(game.id)
-  if (!state) throw new Error('Slovo sa práve rozdáva — skús to o chvíľu.')
-  if (state.describer_id !== me.id) throw new Error('Nápovedu píše len opisujúci.')
-  if (state.status !== 'hinting') throw new Error('Nápoveda pre toto kolo už je napísaná.')
-  const clean = text.trim().replace(/\s+/g, ' ')
-  if (clean.length < 2) throw new Error('Nápoveda musí mať aspoň 2 znaky.')
-  if (clean.length > 200) throw new Error('Nápoveda môže mať najviac 200 znakov.')
-  const { error } = await supabase.from('guess_hints').insert({
-    game_id: game.id,
-    word_no: state.word_no,
-    round: state.round,
-    text: clean,
-  })
-  if (error) throw new Error('Nápovedu sa nepodarilo poslať.')
-  const { error: updError } = await supabase
-    .from('guess_state')
-    .update({ status: 'guessing' })
-    .eq('id', state.id)
-  if (updError) throw new Error('Nápovedu sa nepodarilo poslať.')
-}
-
 /** Hádajúci sa prihlási, že vie slovo — prvý stlačený hráč háda. */
 export async function buzzToGuess(code: string, token: string): Promise<void> {
   const { game, me } = await loadGame(code, token)
@@ -1066,7 +1026,7 @@ export async function buzzToGuess(code: string, token: string): Promise<void> {
   if (!state) throw new Error('Slovo sa práve rozdáva — skús to o chvíľu.')
   if (state.describer_id === me.id) throw new Error('Opisujúci neháda svoje vlastné slovo.')
   if (state.eliminated.includes(me.id)) throw new Error('Z tohto slova si už vypadol.')
-  if (state.status !== 'guessing') throw new Error('Práve sa nedá hádať — čaká sa na nápovedu.')
+  if (state.status !== 'guessing') throw new Error('Práve sa nedá hádať — skús to o chvíľu.')
   // Podmienený update: ak medzitým niekto stlačil skôr, update nič nezmení.
   const { data, error } = await supabase
     .from('guess_state')
@@ -1110,10 +1070,11 @@ export async function judgeGuess(code: string, token: string, correct: boolean):
     await startGuessWord(game.id, players)
     return
   }
-  // Ďalšie kolo: opisujúci napíše novú nápovedu.
+  // Ďalšie kolo: hádanie pokračuje pre zvyšných hráčov, opisujúci dáva
+  // ústne nápovedy a na otázky odpovedá len áno alebo nie.
   const { error } = await supabase
     .from('guess_state')
-    .update({ status: 'hinting', buzzed_by: null, eliminated, round: state.round + 1 })
+    .update({ status: 'guessing', buzzed_by: null, eliminated, round: state.round + 1 })
     .eq('id', state.id)
   if (error) throw new Error('Posúdenie sa nepodarilo.')
 }
@@ -1431,11 +1392,6 @@ export function subscribeToGame(gameId: string, onChange: () => void): () => voi
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'guess_state', filter: `game_id=eq.${gameId}` },
-      onChange,
-    )
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'guess_hints', filter: `game_id=eq.${gameId}` },
       onChange,
     )
     .subscribe()

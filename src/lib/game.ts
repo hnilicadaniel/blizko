@@ -484,6 +484,44 @@ function randomOtherPlayer(players: Player[], excludeId: string): Player | null 
 // Vytvorenie a pripojenie
 // ---------------------------------------------------------------------------
 
+/** Začiatok dnešného dňa v Europe/Bratislava ako ISO reťazec. */
+function bratislavaDayStartISO(now = new Date()): string {
+  const dtf = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Europe/Bratislava',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    timeZoneName: 'longOffset',
+  })
+  const parts = Object.fromEntries(dtf.formatToParts(now).map((p) => [p.type, p.value]))
+  const offset = (parts.timeZoneName ?? 'GMT+01:00').replace('GMT', '')
+  return `${parts.year}-${parts.month}-${parts.day}T00:00:00${offset}`
+}
+
+export interface TodayStats {
+  games: number
+  players: number
+}
+
+/** Koľko partií a (skutočných, nie testovacích) hráčov dnes už hralo — len súčty, bez mien a kódov. */
+export async function getTodayStats(): Promise<TodayStats | null> {
+  try {
+    const since = bratislavaDayStartISO()
+    const [g, p] = await Promise.all([
+      supabase.from('games').select('id', { count: 'exact', head: true }).gte('created_at', since),
+      supabase
+        .from('players')
+        .select('id', { count: 'exact', head: true })
+        .gte('created_at', since)
+        .eq('is_bot', false),
+    ])
+    if (g.error || p.error) return null
+    return { games: g.count ?? 0, players: p.count ?? 0 }
+  } catch {
+    return null
+  }
+}
+
 export async function createGame(
   name: string,
   durationSeconds: number | null,

@@ -435,6 +435,7 @@ export default function App() {
   const [name, setName] = useState('')
   const [joinCode, setJoinCode] = useState('')
   const [joinName, setJoinName] = useState('')
+  const [todayStats, setTodayStats] = useState<{ games: number; players: number } | null>(null)
   const [scanOpen, setScanOpen] = useState(false)
   const [scanError, setScanError] = useState('')
   const scanVideoRef = useRef<HTMLVideoElement | null>(null)
@@ -578,6 +579,18 @@ export default function App() {
       window.removeEventListener('keydown', onInteract)
     }
   }, [refresh])
+
+  // Dnešné štatistiky na domovskej obrazovke (len keď nie si v hre).
+  useEffect(() => {
+    if (session) return
+    let alive = true
+    void game.getTodayStats().then((s) => {
+      if (alive) setTodayStats(s)
+    })
+    return () => {
+      alive = false
+    }
+  }, [session])
 
   // Polling každé 3 s + Realtime.
   useEffect(() => {
@@ -983,6 +996,22 @@ export default function App() {
                 </ul>
               </div>
           </section>
+
+          {todayStats && todayStats.games > 0 && (
+            <section className="stats-strip" aria-label="Dnešné štatistiky">
+              <div>
+                <strong>{todayStats.players}</strong>
+                <span>{todayStats.players === 1 ? 'hráč' : todayStats.players >= 2 && todayStats.players <= 4 ? 'hráči' : 'hráčov'} dnes</span>
+              </div>
+              <div>
+                <strong>{todayStats.games}</strong>
+                <span>{todayStats.games === 1 ? 'partia' : todayStats.games >= 2 && todayStats.games <= 4 ? 'partie' : 'partií'} dnes</span>
+              </div>
+            </section>
+          )}
+          {todayStats && todayStats.games === 0 && (
+            <p className="center muted">Dnes zatiaľ nikto nehral — buďte prví! 🎉</p>
+          )}
 
           {archive.length > 0 && (
             <section className="card">

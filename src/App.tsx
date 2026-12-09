@@ -1142,7 +1142,7 @@ export default function App() {
         {toast && <div className="toast">{toast}</div>}
         {bugModal}
         <button type="button" className="bug-fab" title="Nahlásiť chybu alebo problém" onClick={openBugForm}>
-          🐞
+          🐞 Nahlásiť chybu
         </button>
       </div>
     )
@@ -1617,7 +1617,7 @@ export default function App() {
       {toast && <div className="toast">{toast}</div>}
       {bugModal}
       <button type="button" className="bug-fab" title="Nahlásiť chybu alebo problém" onClick={openBugForm}>
-        🐞
+        🐞 Nahlásiť chybu
       </button>
     </div>
   )

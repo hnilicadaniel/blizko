@@ -90,6 +90,14 @@ body {
   padding: 18px 8px 4px;
 }
 
+.hero h1 .q-mark {
+  color: var(--accent);
+}
+
+.hero h1 .q-excl {
+  color: var(--pink);
+}
+
 .hero h1 {
   margin: 0;
   font-size: 58px;

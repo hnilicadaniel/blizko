@@ -339,7 +339,7 @@ function CustomWordsPanel({
             <ul className="word-list">
               {words.map((w) => (
                 <li key={w.id}>
-                  <strong>{w.word}</strong>
+                  <strong>{w.mine ? w.word : '•••••'}</strong>
                   <span className="muted">
                     {' '}
                     — {w.mine ? 'ty' : w.addedByName}

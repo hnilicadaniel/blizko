@@ -860,20 +860,6 @@ export default function App() {
             </button>
             {createOpen && (
               <div className="panel-body">
-                <button type="button" className="btn ghost big" onClick={() => { setScanError(''); setScanOpen(true) }}>
-                  📷 Naskenovať QR kód
-                </button>
-                {scanOpen && (
-                  <div className="scanner">
-                    <video ref={scanVideoRef} playsInline muted />
-                    <canvas ref={scanCanvasRef} hidden />
-                    <p className="muted small">Namier QR kód hry z hostiteľovho telefónu.</p>
-                    <button type="button" className="btn ghost" onClick={stopScan}>
-                      Zrušiť skenovanie
-                    </button>
-                  </div>
-                )}
-                {scanError && <p className="error">{scanError}</p>}
                 <label>
                   Tvoje meno
                   <input
@@ -929,6 +915,20 @@ export default function App() {
                     className="code-input"
                   />
                 </label>
+                <button type="button" className="btn ghost big" onClick={() => { setScanError(''); setScanOpen(true) }}>
+                  📷 Naskenovať QR kód
+                </button>
+                {scanOpen && (
+                  <div className="scanner">
+                    <video ref={scanVideoRef} playsInline muted />
+                    <canvas ref={scanCanvasRef} hidden />
+                    <p className="muted small">Namier QR kód hry z hostiteľovho telefónu.</p>
+                    <button type="button" className="btn ghost" onClick={stopScan}>
+                      Zrušiť skenovanie
+                    </button>
+                  </div>
+                )}
+                {scanError && <p className="error">{scanError}</p>}
                 <label>
                   Tvoje meno
                   <input

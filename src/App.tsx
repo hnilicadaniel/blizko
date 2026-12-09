@@ -436,6 +436,11 @@ export default function App() {
   const [joinCode, setJoinCode] = useState('')
   const [joinName, setJoinName] = useState('')
   const [todayStats, setTodayStats] = useState<{ games: number; players: number } | null>(null)
+  const [bugOpen, setBugOpen] = useState(false)
+  const [bugText, setBugText] = useState('')
+  const [bugSent, setBugSent] = useState(false)
+  const [bugSending, setBugSending] = useState(false)
+  const [bugError, setBugError] = useState('')
   const [scanOpen, setScanOpen] = useState(false)
   const [scanError, setScanError] = useState('')
   const scanVideoRef = useRef<HTMLVideoElement | null>(null)
@@ -820,6 +825,33 @@ export default function App() {
     })
   }
 
+  const submitBug = () => {
+    const msg = bugText.trim()
+    if (msg.length < 3) {
+      setBugError('Napíš prosím, čo sa stalo.')
+      return
+    }
+    setBugSending(true)
+    setBugError('')
+    void game
+      .reportBug(session?.code ?? null, (state?.me.name ?? joinName.trim()) || null, msg)
+      .then((ok) => {
+        setBugSending(false)
+        if (ok) {
+          setBugSent(true)
+          setBugText('')
+        } else {
+          setBugError('Hlásenie sa nepodarilo odoslať. Skús to znova.')
+        }
+      })
+  }
+
+  const openBugForm = () => {
+    setBugOpen(true)
+    setBugSent(false)
+    setBugError('')
+  }
+
   const addCustomWord = async (word: string) => {
     if (!session) return
     try {
@@ -849,6 +881,42 @@ export default function App() {
   // -------------------------------------------------------------------------
   // Domovská obrazovka
   // -------------------------------------------------------------------------
+  const bugModal = bugOpen && (
+    <div className="bug-overlay" role="dialog" aria-label="Nahlásiť chybu">
+      <div className="card bug-modal">
+        <h2>🐞 Nahlásiť chybu alebo problém</h2>
+        {bugSent ? (
+          <>
+            <p>Ďakujeme! Hlásenie je odoslané, pozriem sa na to.</p>
+            <button type="button" className="btn primary big" onClick={() => setBugOpen(false)}>
+              Zavrieť
+            </button>
+          </>
+        ) : (
+          <>
+            <p className="muted small">Čo sa stalo? Napíš, čo nefungovalo, a kedy — čím presnejšie, tým lepšie.</p>
+            <textarea
+              value={bugText}
+              onChange={(e) => setBugText(e.target.value)}
+              placeholder="Napr. Po potvrdení sa mi nezobrazila nová úloha…"
+              rows={5}
+              maxLength={2000}
+            />
+            {bugError && <p className="error">{bugError}</p>}
+            <div className="row">
+              <button type="button" className="btn primary big" disabled={bugSending} onClick={submitBug}>
+                {bugSending ? 'Odosielam…' : 'Odoslať hlásenie'}
+              </button>
+              <button type="button" className="btn ghost" onClick={() => setBugOpen(false)}>
+                Zrušiť
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  )
+
   if (!session) {
     return (
       <div className="app">
@@ -1018,6 +1086,12 @@ export default function App() {
             <p className="center muted">Dnes zatiaľ nikto nehral — buďte prví! 🎉</p>
           )}
 
+          <p className="center">
+            <button type="button" className="link-btn" onClick={openBugForm}>
+              🐞 Nahlásiť chybu alebo problém
+            </button>
+          </p>
+
           {archive.length > 0 && (
             <section className="card">
               <h2>🗄️ Archív hier</h2>
@@ -1066,6 +1140,7 @@ export default function App() {
           )}
         </main>
         {toast && <div className="toast">{toast}</div>}
+        {bugModal}
       </div>
     )
   }
@@ -1092,6 +1167,9 @@ export default function App() {
               onClick={toggleSound}
             >
               {soundOn ? '🔊' : '🔇'}
+            </button>
+            <button type="button" className="icon-btn" title="Nahlásiť chybu alebo problém" onClick={openBugForm}>
+              🐞
             </button>
             {leaveConfirm ? (
               <>
@@ -1534,6 +1612,7 @@ export default function App() {
         )}
       </main>
       {toast && <div className="toast">{toast}</div>}
+      {bugModal}
     </div>
   )
 }

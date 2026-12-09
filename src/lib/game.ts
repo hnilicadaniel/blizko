@@ -522,6 +522,24 @@ export async function getTodayStats(): Promise<TodayStats | null> {
   }
 }
 
+/** Nahlásenie chyby/problému — uloží sa do tabuľky bug_reports, vidí ho len Daniel. */
+export async function reportBug(
+  gameCode: string | null,
+  playerName: string | null,
+  message: string,
+): Promise<boolean> {
+  try {
+    const { error } = await supabase.from('bug_reports').insert({
+      game_code: gameCode,
+      player_name: playerName,
+      message: message.trim().slice(0, 2000),
+    })
+    return !error
+  } catch {
+    return false
+  }
+}
+
 export async function createGame(
   name: string,
   durationSeconds: number | null,

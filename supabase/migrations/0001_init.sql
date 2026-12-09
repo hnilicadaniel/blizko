@@ -68,9 +68,10 @@ create table public.custom_words (
   game_id uuid not null references public.games (id) on delete cascade,
   word text not null,
   added_by uuid references public.players (id) on delete set null,
-  created_at timestamptz not null default now(),
-  unique (game_id, lower(word))
+  created_at timestamptz not null default now()
 );
+
+create unique index custom_words_game_word_unique on public.custom_words (game_id, lower(word));
 
 -- Rozdané slová za večer — žiadne slovo sa za večer nezopakuje ----------------
 create table public.dealt_words (

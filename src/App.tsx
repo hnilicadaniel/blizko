@@ -1087,8 +1087,8 @@ export default function App() {
           )}
 
           <p className="center">
-            <button type="button" className="link-btn" onClick={openBugForm}>
-              🐞 Nahlásiť chybu alebo problém
+            <button type="button" className="link-btn bug-link" onClick={openBugForm}>
+              <span className="bug-emoji">🐞</span> Nahlásiť chybu alebo problém
             </button>
           </p>
 
@@ -1141,9 +1141,6 @@ export default function App() {
         </main>
         {toast && <div className="toast">{toast}</div>}
         {bugModal}
-        <button type="button" className="bug-fab" title="Nahlásiť chybu alebo problém" onClick={openBugForm}>
-          🐞 Nahlásiť chybu
-        </button>
       </div>
     )
   }
@@ -1613,12 +1610,15 @@ export default function App() {
             )}
           </>
         )}
+
+        <p className="center">
+          <button type="button" className="link-btn bug-link" onClick={openBugForm}>
+            <span className="bug-emoji">🐞</span> Nahlásiť chybu alebo problém
+          </button>
+        </p>
       </main>
       {toast && <div className="toast">{toast}</div>}
       {bugModal}
-      <button type="button" className="bug-fab" title="Nahlásiť chybu alebo problém" onClick={openBugForm}>
-        🐞 Nahlásiť chybu
-      </button>
     </div>
   )
 }

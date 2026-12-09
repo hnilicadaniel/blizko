@@ -284,23 +284,16 @@ input:focus {
   font-weight: 700;
 }
 
-.bug-fab {
-  position: fixed;
-  right: 16px;
-  bottom: 16px;
-  z-index: 40;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 16px;
-  border-radius: 999px;
-  border: 2px solid var(--accent);
-  background: rgba(23, 18, 51, 0.92);
-  color: #fff;
-  font-size: 15px;
+.bug-link {
+  font-size: 17px;
   font-weight: 800;
-  cursor: pointer;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.bug-link .bug-emoji {
+  font-size: 24px;
 }
 
 .bug-overlay {

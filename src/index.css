@@ -284,7 +284,7 @@ input:focus {
   font-weight: 700;
 }
 
-.bug-link {
+.link-btn.bug-link {
   font-size: 17px;
   font-weight: 800;
   color: #ffffff;
@@ -293,7 +293,7 @@ input:focus {
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
 }
 
-.bug-link .bug-emoji {
+.link-btn.bug-link .bug-emoji {
   font-size: 24px;
 }
 

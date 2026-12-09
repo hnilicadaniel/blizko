@@ -111,6 +111,15 @@ create policy "anon all" on public.dealt_words
   for all to anon, authenticated using (true) with check (true);
 
 -- Realtime: živé skóre, feed a žiadosti o potvrdenie ---------------------------
+-- Dôležité: RLS politiky samy nestačia — rola anon (a authenticated) potrebuje
+-- aj GRANTy na úrovni tabuliek, inak Supabase vráti "permission denied".
+grant select, insert, update, delete on public.games to anon, authenticated;
+grant select, insert, update, delete on public.players to anon, authenticated;
+grant select, insert, update, delete on public.missions to anon, authenticated;
+grant select, insert, update, delete on public.reactions to anon, authenticated;
+grant select, insert, update, delete on public.custom_words to anon, authenticated;
+grant select, insert, update, delete on public.dealt_words to anon, authenticated;
+
 alter publication supabase_realtime add table public.games;
 alter publication supabase_realtime add table public.players;
 alter publication supabase_realtime add table public.missions;

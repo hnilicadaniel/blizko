@@ -146,7 +146,7 @@ a nová úloha. Kto má na konci najviac bodov, vyhráva večer.
 | `code` | text, UNIQUE | 4 znaky, pozri kap. 11.1 |
 | `status` | enum `lobby` / `playing` / `finished` | default `lobby` |
 | `durationMinutes` | integer, nullable | minútová dĺžka (legacy; `null` = bez limitu) |
-| `durationSeconds` | integer, nullable | presná dĺžka v sekundách; **autoritativna** (nesie aj 10 s test) |
+| `durationSeconds` | integer, nullable | presná dĺžka v sekundách; **autoritativna** |
 | `round` | integer, default 1 | kolo večera: 1 = prvá hra, +1 pri každom rematchi |
 | `startedAt` | timestamp (ms), nullable | čas štartu kola; resetuje sa pri rematchi |
 | `createdAt` | timestamp (ms) | |
@@ -523,12 +523,11 @@ Z misií so stavom `done` / `given_up`:
 | Voľba v UI | `durationSeconds` | `durationMinutes` |
 |---|---|---|
 | Bez limitu | `null` | `null` |
-| 10 s (test) | `10` | `null` |
 | 15 min | `900` | `15` |
 | 30 min | `1800` | `30` |
 | 60 min | `3600` | `60` |
 
-- API limity: `durationSeconds` 10–28800 s; `durationMinutes` 5–480 min.
+- API limity: `durationSeconds` 900–28800 s; `durationMinutes` 5–480 min.
 - Ak je zadané `durationSeconds`, je **autoritativne**; `durationMinutes`
   sa dopočíta (`round(s/60)`, len ak `s >= 60`, inak `null`).
   Ak je zadané len `durationMinutes`, sekundy sa dopočítajú (`min * 60`).
@@ -570,7 +569,7 @@ zapnuté). Každá zvuková funkcia pred hraním kontroluje prepínač.
 | **Napätie (suspense loop)** | Keď na telefón príde **nová** žiadosť o potvrdenie (niekto tvrdí, že ma nachytal) | 4-sekundová fráza v slučke, kým hráč neodpovie / žiadosť nezmizne / zvuk sa nevypne. D-molový drone (D3/A3/D4/F4 + disonantné Eb4, píla cez low-pass filter), stúpajúce tóny D4–F4–A4, D5 shimmer, „srdcový tep“ (knocky, ktoré sa zrýchľujú). Slučka sa re-triggeruje každých 3,9 s. |
 | **Smiech** | Cieľ **potvrdí**, že bol nachytaný (na jeho telefóne) | Syntetizovaný smiech: séria „ha“ pulzov (píla s rýchlym poklesom výšky cez dva formanty ~730 Hz a ~1090 Hz + šumový nádych), s náhodným jitterom. |
 | **Víťazná fanfára (win jingle)** | Cieľ **odmietne** nahlásenie (na jeho telefóne) | „Ta-daa“: C5–E5–G5, potom akord C6+E6+G6 + iskra C7. |
-| **Gong** | Pri vstupe do **poslednej minúty** časomiery (raz; aj pri pripojení sa do už bežiacej poslednej minúty; pri 10 s teste hneď od štartu) | Zvon/gong: základ E3 + neharmonické parciály (2×, 2,74×, 3,76×, 5,43×) s vlastným dozvukom + úder paličky. |
+| **Gong** | Pri vstupe do **poslednej minúty** časomiery (raz; aj pri pripojení sa do už bežiacej poslednej minúty) | Zvon/gong: základ E3 + neharmonické parciály (2×, 2,74×, 3,76×, 5,43×) s vlastným dozvukom + úder paličky. |
 | **Tikanie hodín** | Od gongu (posledná minúta) až do konca hry | Raz za sekundu krátky blip, striedavo 1900 Hz / 1400 Hz („tik-tak“). Zastaví sa pri konci hry / odchode z obrazovky. |
 | **Záverečná fanfára (finale)** | Keď časomiera vyprší a hra sa prepne `playing → finished` — **na telefóne každého hráča** | „Ta-ta-ta tadááá“: 3 krátke údery G4, stúpanie na C5, držaný C-dur akord (C5+E5+G5+C6) ~1,6 s + tichý gong C3 pod ním. |
 

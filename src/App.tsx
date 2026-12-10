@@ -470,10 +470,12 @@ function GuessModePanel({
           )}
           <p className="muted">Na otázky odpovedaj len áno alebo nie.</p>
           {guess.questionTurnName && (
-            <p className="muted">
-              💬 Na rade s otázkou: <strong>{guess.questionTurnName}</strong> · Otázok v tomto
-              slove: {guess.questionsAsked}
-            </p>
+            <>
+              <p className="muted">
+                💬 Na rade s otázkou: <strong>{guess.questionTurnName}</strong>
+              </p>
+              <p className="muted small">Otázok v tomto slove: {guess.questionsAsked}</p>
+            </>
           )}
           {guess.status === 'guessing' && (
             <div className="row">
@@ -527,10 +529,12 @@ function GuessModePanel({
             vieš, prihlás sa tlačidlom.
           </p>
           {guess.questionTurnName && (
-            <p className="muted">
-              💬 Na rade s otázkou: <strong>{guess.questionTurnName}</strong> · Otázok v tomto
-              slove: {guess.questionsAsked}
-            </p>
+            <>
+              <p className="muted">
+                💬 Na rade s otázkou: <strong>{guess.questionTurnName}</strong>
+              </p>
+              <p className="muted small">Otázok v tomto slove: {guess.questionsAsked}</p>
+            </>
           )}
           {guess.swapped && <p className="muted small">Opisujúci vymenil slovo.</p>}
           {guess.isEliminated ? (

@@ -1,0 +1,161 @@
+import { supabase } from './supabase'
+
+/**
+ * Web Push (upozornenia na nárok „ako hovor").
+ *
+ * VEREJNÝ kľúč VAPID páru. Súkromný kľúč z toho istého páru je uložený LEN
+ * ako secret VAPID_PRIVATE_KEY Edge Function send-claim-push v Supabase —
+ * nikdy nepatrí do repozitára, migrácie ani správ. Ak sa pár niekedy vymení,
+ * treba vymeniť aj túto konštantu, aj secret funkcie (musia byť z jedného páru).
+ */
+export const VAPID_PUBLIC_KEY =
+  'BPyA1cbKs3v6T8_i6UFsjkyeI-Q2ewGzpI5ZXnKaod4I7u_avY9v55e0IrDguBsBWb8MwhD1uIWDSBMF64kl56w'
+
+export type PushState = 'unsupported' | 'default' | 'denied' | 'subscribed' | 'error'
+
+/** Push funguje len v zabezpečenom kontexte s podporou Service Workera a PushManageru. */
+export function isPushSupported(): boolean {
+  try {
+    return (
+      typeof window !== 'undefined' &&
+      window.isSecureContext &&
+      'serviceWorker' in navigator &&
+      'PushManager' in window &&
+      'Notification' in window
+    )
+  } catch {
+    return false
+  }
+}
+
+function urlBase64ToUint8Array(base64String: string): Uint8Array {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4)
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/')
+  const rawData = window.atob(base64)
+  const outputArray = new Uint8Array(rawData.length)
+  for (let i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i)
+  return outputArray
+}
+
+function arrayBufferToBase64url(buffer: ArrayBuffer | null): string {
+  if (!buffer) return ''
+  const bytes = new Uint8Array(buffer)
+  let binary = ''
+  bytes.forEach((b) => {
+    binary += String.fromCharCode(b)
+  })
+  return window.btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+async function getRegistration(): Promise<ServiceWorkerRegistration | null> {
+  try {
+    if (!('serviceWorker' in navigator)) return null
+    const existing = await navigator.serviceWorker.getRegistration()
+    if (existing) return existing
+    // ready čaká na aktívny worker — keby registrácia zlyhala, visel by
+    // navždy, preto timeout 5 s a potom null (push sa proste nezapne).
+    const ready = navigator.serviceWorker.ready
+    const timeout = new Promise<null>((resolve) =>
+      window.setTimeout(() => resolve(null), 5000),
+    )
+    return await Promise.race([ready, timeout])
+  } catch {
+    return null
+  }
+}
+
+async function saveSubscriptionRow(
+  gameId: string,
+  playerId: string,
+  sub: PushSubscription,
+): Promise<boolean> {
+  const p256dh = arrayBufferToBase64url(sub.getKey('p256dh'))
+  const auth = arrayBufferToBase64url(sub.getKey('auth'))
+  if (!p256dh || !auth) return false
+  const { error } = await supabase.from('push_subscriptions').upsert(
+    { game_id: gameId, player_id: playerId, endpoint: sub.endpoint, p256dh, auth },
+    { onConflict: 'game_id,player_id' },
+  )
+  return !error
+}
+
+/** Aktuálny stav odberu pre tento prehliadač (bez zápisu do DB). */
+export async function getPushState(): Promise<PushState> {
+  if (!isPushSupported()) return 'unsupported'
+  if (Notification.permission === 'denied') return 'denied'
+  try {
+    const reg = await getRegistration()
+    const sub = await reg?.pushManager.getSubscription()
+    return sub ? 'subscribed' : 'default'
+  } catch {
+    return 'error'
+  }
+}
+
+/**
+ * Prihlási na odber push upozornení pre danú hru a hráča.
+ * Systémový prompt sa ukáže len po ťuknutí na tlačidlo (nikdy automaticky).
+ */
+export async function subscribePush(gameId: string, playerId: string): Promise<PushState> {
+  if (!isPushSupported()) return 'unsupported'
+  if (Notification.permission === 'denied') return 'denied'
+  if (Notification.permission === 'default') {
+    const perm = await Notification.requestPermission()
+    if (perm !== 'granted') return 'denied'
+  }
+  try {
+    const reg = await getRegistration()
+    if (!reg) return 'error'
+    let sub = await reg.pushManager.getSubscription()
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        // TS 5.5: Uint8Array<ArrayBufferLike> nie je priamo BufferSource.
+        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY) as BufferSource,
+      })
+    }
+    const ok = await saveSubscriptionRow(gameId, playerId, sub)
+    return ok ? 'subscribed' : 'error'
+  } catch {
+    return 'error'
+  }
+}
+
+/**
+ * Ak má prehliadač platný odber, (znova) uloží jeho záznam pre danú hru
+ * a hráča — napr. po obnovení stránky, keď záznam v DB chýba.
+ * Best-effort, nikdy nehádže.
+ */
+export async function ensurePushRow(gameId: string, playerId: string): Promise<void> {
+  try {
+    const reg = await getRegistration()
+    const sub = await reg?.pushManager.getSubscription()
+    if (!sub) return
+    await saveSubscriptionRow(gameId, playerId, sub)
+  } catch {
+    /* ignore */
+  }
+}
+
+/**
+ * Odhlási z odberu a vymaže záznam (best-effort — nikdy nehádže).
+ * Záznam v DB sa aj tak sám vymaže s hrou/hráčom (on delete cascade).
+ */
+export async function unsubscribePush(gameId: string, playerId: string): Promise<void> {
+  try {
+    const reg = await getRegistration()
+    const sub = await reg?.pushManager.getSubscription()
+    if (sub) await sub.unsubscribe()
+  } catch {
+    /* ignore */
+  }
+  try {
+    await supabase
+      .from('push_subscriptions')
+      .delete()
+      .eq('game_id', gameId)
+      .eq('player_id', playerId)
+  } catch {
+    /* ignore */
+  }
+}

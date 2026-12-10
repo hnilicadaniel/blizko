@@ -43,3 +43,13 @@ createRoot(document.getElementById('root') as HTMLElement).render(
     </ErrorBoundary>
   </StrictMode>,
 )
+
+// Service worker pre push upozornenia na nároky („ako hovor").
+// Chyba registrácie nesmie rozbiť appku — hra funguje ďalej bez push.
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {
+      /* push upozornenia nebudú — hra funguje ďalej bez nich */
+    })
+  })
+}

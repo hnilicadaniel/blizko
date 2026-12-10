@@ -233,13 +233,32 @@ a nová úloha. Kto má na konci najviac bodov, vyhráva večer.
   databázový unique kľúč, vynucuje to logika akcie `addReaction`:
   najprv sa vymažú všetky doterajšie reakcie hráča na daný záznam).
 
-### 5.7 Klientske lokálne dáta (`localStorage`)
+### 5.8 `push_subscriptions` — odber push upozornení na nárok (kap. 18)
+
+| Stĺpec | Typ / poznámka |
+|---|---|
+| `id` | `uuid` PK, `gen_random_uuid()` |
+| `game_id` | `uuid` FK → `games(id)` `on delete cascade` |
+| `player_id` | `uuid` FK → `players(id)` `on delete cascade` |
+| `endpoint` | `text` — push endpoint prehliadača (citlivé, nikdy nelogovať) |
+| `p256dh` | `text` (base64url) — kľúč odberu (citlivé, nikdy nelogovať) |
+| `auth` | `text` (base64url) — kľúč odberu (citlivé, nikdy nelogovať) |
+| `created_at` | `timestamptz`, default `now()` |
+
+Jeden odber na hráča v jednej hre: `unique (game_id, player_id)`. RLS „anon all"
++ GRANTy ako pri ostatných tabuľkách. Odber sa ukladá pri zapnutí upozornení
+v appke (`src/lib/push.ts`), maže sa pri odchode z hry a sám s hrou/hráčom
+(cascade). Do Realtime publikácie sa nepridáva.
+
+### 5.9 Klientske lokálne dáta (`localStorage`)
 
 | Kľúč | Obsah |
 |---|---|
 | `blizko.session.v1` | `{ code: string, token: string }` — aktuálna session; po odchode z hry sa maže |
 | `blizko.archive.v1` | pole `ArchiveEntry` (max. 20, najnovšie prvé) — lokálny archív večerov (kap. 12) |
 | `blizko.sound.v1` | `"on"` / `"off"` — prepínač zvukov; default zapnuté (absencia kľúča = zapnuté) |
+| `blizko-last-name` | meno z poslednej hry — predvyplní sa vo formulároch „Nová hra" aj „Pripojiť sa" |
+| `blizko-install-card-dismissed` | `"1"` — karta „Pridať na plochu" bola zavretá, už sa nezobrazuje |
 
 `ArchiveEntry`: `{ id, code, at (ISO), round, winners: string[], players: [{ name, score, totalPoints }] }`.
 `id` = `${code}:${round}:${hráčId}.${score}.${totalPoints},…` (deduplikácia
@@ -784,6 +803,13 @@ nepodarilo načítať.` + detail + `Skúsiť znova`.
   (3 kroky + 11 rozbaľovacích pravidiel: Ako sa hrá, Pripojenie kódom,
   Od 2 hráčov, Tajné úlohy, Potvrdzovanie, Body, Vzdanie sa, Časomiera,
   Rebríček večera, Reakcie na nachytanie, Vlastné slová partie).
+- Karta **📱 Pridaj si ?BLIZKO! na plochu** (pod Pravidlami, nad štatistikami):
+  prečo (celá obrazovka, rýchlejšie otváranie, upozornenia na nároky fungujú
+  až po pridaní) + návod iPhone (Zdieľať → „Pridať na plochu") a Android
+  (menu ⋮ → „Pridať na plochu" / „Inštalovať aplikáciu"); na Androide/Chromu
+  aj natívne tlačidlo „Inštalovať" (beforeinstallprompt). Zatvárateľná (×),
+  zatvorenie sa pamätá (`blizko-install-card-dismissed`); v nainštalovanej
+  appke (standalone) sa nezobrazuje vôbec (kap. 19).
 - Dekoratívne pozadie: 180 plávajúcich doodles (otázniky, noty, hviezdy,
   ikony piva, kociek, gitary…) — čisto vizuálne, nízka opacita, bez
   interakcie, na všetkých obrazovkách.
@@ -800,7 +826,14 @@ nepodarilo načítať.` + detail + `Skúsiť znova`.
 
 ### 15.3 Lobby (kap. 11.2)
 
+- Karta **🔔 Upozornenia na nároky** (kap. 18): zobrazí sa po vstupe do hry,
+  kým si ich hráč nezapne; po zapnutí sa skryje. Keď prehliadač push
+  nepodporuje, nezobrazí sa vôbec.
+
 ### 15.4 Hra (playing)
+
+- Karta **🔔 Upozornenia na nároky** (kap. 18) — rovnaká ako v lobby, pod
+  kartou „Tvoja tajná úloha".
 
 - **Sticky hlavička s misiou:** len cieľ, obtiažnosť, odznak vlastného
   slova + odpočítavanie časomiery vpravo. Text úlohy v nej NIE JE — je
@@ -869,8 +902,6 @@ nepodarilo načítať.` + detail + `Skúsiť znova`.
 - Žiadne osobné údaje okrem mien hráčov; žiadne účty, žiadne heslá.
 - Archív je lokálny na zariadení; cudzia partia ho nevidí.
 
----
-
 ## 17. Poznámky k prestavbe na samostatný projekt
 
 1. **API:** 19 akcií z kap. 6 je zmluva. Odporúča sa REST (alebo RPC
@@ -901,3 +932,65 @@ nepodarilo načítať.` + detail + `Skúsiť znova`.
    hlavný spôsob, ako hru otestovať bez partie.
 9. **Vzhľad:** živý, farebný, s plávajúcimi doodles (kap. 15.1);
    poslovenčené bežné slová (hotdog, refresh…) sú v poriadku.
+
+---
+
+## 18. Push upozornenia na nárok („ako hovor")
+
+Cieľ: keď lovec nahlási splnenie a cieľ má zamknutú obrazovku alebo je
+v inej aplikácii, telefón rozsvieti obrazovku, zazvoní, zavibruje a ukáže
+upozornenie s dvoma tlačidlami. Presný vzhľad prichádzajúceho hovoru webová
+appka nevie — najbližšie dosiahnuteľné je push upozornenie.
+
+- **Klient** (`src/lib/push.ts`, `public/sw.js`, registrácia v `src/main.tsx`):
+  service worker `sw.js` (statický v `public/`, Vite ho skopíruje do `dist/`).
+  `push` event zobrazí notifikáciu: title „?BLIZKO! — Nachytal ťa?", body
+  „Niekto tvrdí, že sa mu podarilo nachytať ťa.", ikona/badge `/icon-192.png`,
+  vibrácia `[200, 100, 200, 100, 400]`, `tag: 'blizko-claim'`,
+  `requireInteraction: true`, akcie `✅ Nachytal ma` / `❌ Nie`.
+  `notificationclick` zatvorí upozornenie a otvorí/preberie appku (`/`).
+  Service worker NEMÁ token hráča, preto zo seba nikdy nič nezapisuje do DB —
+  odpoveď na nárok hráč potvrdí až v appke na karte „Nachytal ťa?".
+- **Prihlásenie na odber:** karta „🔔 Upozornenia na nároky" po vstupe do hry
+  (lobby aj počas hry). Systémový prompt sa ukáže len po ťuknutí na „Zapnúť
+  upozornenia", nikdy automaticky. Po `granted`: `pushManager.subscribe`
+  (`userVisibleOnly: true`, `applicationServerKey: VAPID_PUBLIC_KEY`) →
+  upsert do `push_subscriptions` na `(game_id, player_id)`. Stav „zapnuté"
+  sa sleduje z `pushManager.getSubscription()`; pri vstupe do hry sa záznam
+  v DB prípadne opraví (`ensurePushRow`). Pri odchode z hry sa odber zruší
+  (`unsubscribePush`) — záznam v DB sa aj tak vymaže s hráčom (cascade).
+  Na iPhone funguje push len v appke pridanej na plochu (kap. 19) — karta
+  to v texte pripomína. Keď prehliadač push nepodporuje, karta sa nezobrazí.
+- **VAPID:** verejný kľúč je konštanta `VAPID_PUBLIC_KEY` v `src/lib/push.ts`.
+  Súkromný kľúč je LEN secret Edge Function `VAPID_PRIVATE_KEY` — nikdy
+  v repozitári, migrácii ani logoch. Verejný a súkromný kľúč musia byť
+  z jedného páru (`npx web-push generate-vapid-keys`); pri výmene páru
+  sa menia obe miesta naraz.
+- **Odosielateľ:** Edge Function `send-claim-push`
+  (`supabase/functions/send-claim-push/index.ts`, Deno, knižnica `web-push`
+  cez `npm:` import) + Database Webhook na `missions` (UPDATE). Funkcia
+  ignoruje updaty, ktoré nie sú do `'pending'`; pre cieľového hráča načíta
+  najnovší odber z `push_subscriptions` a pošle Web Push
+  (`{title, body, url:'/'}`). Endpointy, ktoré vrátia 404/410, vymaže
+  z tabuľky. Vráti JSON `{sent: true/false, reason}` (`not-pending` /
+  `no-subscription` / `expired` / `send-error` / `misconfigured` / `bad-record`).
+  Secrety funkcie: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`
+  (napr. `mailto:blizko@blizko.win`); `SUPABASE_URL` a
+  `SUPABASE_SERVICE_ROLE_KEY` dodáva Supabase automaticky.
+- **Obmedzenia:** push notifikácia nie je natívny hovor — na zamknutej
+  obrazovke je to banner s tlačidlami, nie celoobrazovková obrazovka hovoru.
+  Doručenie závisí od prehliadača a systému; na iOS len v nainštalovanej PWA.
+
+## 19. Pridanie appky na plochu
+
+- Karta **📱 Pridaj si ?BLIZKO! na plochu** na domovskej obrazovke (kap. 15.1).
+- Dôvody: celá obrazovka bez lišty prehliadača, rýchlejšie otváranie,
+  upozornenia na nároky (kap. 18) fungujú na iPhone až po pridaní na plochu.
+- Návod: iPhone — Zdieľať (štvorec so šípkou hore) → „Pridať na plochu";
+  Android — menu ⋮ → „Pridať na plochu" (alebo „Inštalovať aplikáciu").
+- Natívne tlačidlo „Inštalovať" sa zobrazí, len keď prehliadač vyvolá
+  `beforeinstallprompt` (Chrome/Android); v Safari sa neukazuje nikdy.
+- Zatvorenie karty sa pamätá v `localStorage`
+  (`blizko-install-card-dismissed`); v nainštalovanej appke
+  (`display-mode: standalone` alebo iOS `navigator.standalone`) sa karta
+  nezobrazuje vôbec.

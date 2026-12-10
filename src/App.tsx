@@ -4,6 +4,13 @@ import jsQR from 'jsqr'
 import * as game from './lib/game'
 import type { ArchiveEntry, FeedItem, GameState, PlayerView, Session } from './lib/game'
 import {
+  ensurePushRow,
+  getPushState,
+  subscribePush,
+  unsubscribePush,
+  type PushState,
+} from './lib/push'
+import {
   playBuzzer,
   playDing,
   playFinale,
@@ -82,6 +89,24 @@ function rememberName(n: string): void {
     localStorage.setItem(LAST_NAME_KEY, n)
   } catch {
     /* ignore */
+  }
+}
+
+/** Inštalačný prompt prehliadača (Chrome/Android) — v Safari neexistuje. */
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>
+}
+
+const INSTALL_DISMISSED_KEY = 'blizko-install-card-dismissed'
+
+/** Beží appka už nainštalovaná (na ploche / standalone), alebo v prehliadači? */
+function isStandaloneMode(): boolean {
+  try {
+    if (window.matchMedia('(display-mode: standalone)').matches) return true
+    return (navigator as unknown as { standalone?: boolean }).standalone === true
+  } catch {
+    return false
   }
 }
 
@@ -429,6 +454,97 @@ function CustomWordsPanel({
   )
 }
 
+/**
+ * Karta „Upozornenia na nároky" — zobrazí sa po vstupe do hry (lobby aj počas
+ * hry), kým si ich hráč nezapne. Systémový prompt vyskočí len po ťuknutí
+ * na tlačidlo, nikdy automaticky. Keď prehliadač push nepodporuje, karta
+ * sa vôbec nezobrazí; keď sú zapnuté, tiež sa skryje.
+ */
+function PushCard({
+  pushState,
+  busy,
+  onEnable,
+}: {
+  pushState: PushState
+  busy: boolean
+  onEnable: () => void
+}) {
+  if (pushState === 'unsupported' || pushState === 'subscribed') return null
+  return (
+    <section className="card">
+      <h2>🔔 Upozornenia na nároky</h2>
+      <div className="card-body">
+        <p className="muted">
+          Keď ťa niekto nachytá, telefón ťa upozorní — aj keď máš zamknutú obrazovku
+          alebo si práve v inej aplikácii.
+        </p>
+        <p className="muted small">
+          Na iPhone fungujú upozornenia, až keď máš hru pridanú na plochu — návod
+          nájdeš na domovskej obrazovke.
+        </p>
+        {pushState === 'denied' ? (
+          <p className="error">
+            Upozornenia sú v tomto prehliadači vypnuté. Zapni ich v nastaveniach
+            prehliadača pre blizko.win a obnov stránku.
+          </p>
+        ) : (
+          <button type="button" className="btn primary" disabled={busy} onClick={onEnable}>
+            {busy ? 'Zapínam…' : 'Zapnúť upozornenia'}
+          </button>
+        )}
+        {pushState === 'error' && (
+          <p className="error">Upozornenia sa nepodarilo zapnúť. Skús to znova.</p>
+        )}
+      </div>
+    </section>
+  )
+}
+
+/**
+ * Karta „Pridaj si ?BLIZKO! na plochu" na domovskej obrazovke.
+ * Zatvorenie sa pamätá (localStorage), v nainštalovanej appke sa nezobrazuje.
+ * Na Androide/Chromu ponúkne aj natívne tlačidlo „Inštalovať" (beforeinstallprompt).
+ */
+function InstallCard({
+  installPrompt,
+  onInstall,
+  onDismiss,
+}: {
+  installPrompt: BeforeInstallPromptEvent | null
+  onInstall: () => void
+  onDismiss: () => void
+}) {
+  return (
+    <section className="card">
+      <div className="dossier-head">
+        <h2>📱 Pridaj si ?BLIZKO! na plochu</h2>
+        <button type="button" className="icon-btn" title="Zavrieť" onClick={onDismiss}>
+          ✕
+        </button>
+      </div>
+      <div className="card-body">
+        <p className="muted">
+          Hra sa bude otvárať na celú obrazovku bez lišty prehliadača a načíta sa
+          rýchlejšie — a upozornenia na nároky fungujú až po pridaní na plochu.
+        </p>
+        <p>
+          <strong>iPhone:</strong> ťukni na Zdieľať (štvorec so šípkou hore) → „Pridať na
+          plochu".
+        </p>
+        <p>
+          <strong>Android:</strong> menu ⋮ → „Pridať na plochu" (alebo „Inštalovať
+          aplikáciu").
+        </p>
+        {installPrompt && (
+          <button type="button" className="btn primary" onClick={onInstall}>
+            Inštalovať
+          </button>
+        )}
+      </div>
+    </section>
+  )
+}
+
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
   const [state, setState] = useState<GameState | null>(null)
@@ -525,6 +641,19 @@ export default function App() {
   const [faqOpen, setFaqOpen] = useState<number | null>(null)
   const [archive, setArchive] = useState<ArchiveEntry[]>(() => game.loadArchive())
 
+  // Push upozornenia na nároky + karta „Pridať na plochu"
+  const [pushState, setPushState] = useState<PushState>('unsupported')
+  const [pushBusy, setPushBusy] = useState(false)
+  const [installDismissed, setInstallDismissed] = useState(() => {
+    try {
+      return localStorage.getItem(INSTALL_DISMISSED_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
+  const [isStandalone] = useState(() => isStandaloneMode())
+
   // Herná obrazovka
   const [censored, setCensored] = useState(false)
   const [giveUpConfirm, setGiveUpConfirm] = useState(false)
@@ -546,6 +675,7 @@ export default function App() {
   const gongPlayedRef = useRef(false)
   const stateKeyRef = useRef('')
   const archiveSavedRef = useRef('')
+  const lastGameRef = useRef<{ gameId: string; playerId: string } | null>(null)
 
   const showToast = useCallback((msg: string) => {
     setToast(msg)
@@ -619,6 +749,37 @@ export default function App() {
     const t = window.setInterval(() => void refresh(), 3000)
     return () => window.clearInterval(t)
   }, [session, refresh])
+
+  // Natívny inštalačný prompt (Chrome/Android) — zachytiť, aby ho karta
+  // „Pridať na plochu" mohla ukázať ako tlačidlo „Inštalovať".
+  useEffect(() => {
+    const onPrompt = (e: Event) => {
+      e.preventDefault()
+      setInstallPrompt(e as BeforeInstallPromptEvent)
+    }
+    window.addEventListener('beforeinstallprompt', onPrompt)
+    return () => window.removeEventListener('beforeinstallprompt', onPrompt)
+  }, [])
+
+  // Push: pri vstupe do hry zisti stav odberu; ak má prehliadač odber,
+  // ale záznam v DB chýba (napr. po obnovení stránky), ulož ho znova.
+  useEffect(() => {
+    if (!session || !state) return
+    lastGameRef.current = { gameId: state.gameId, playerId: state.me.id }
+    let alive = true
+    void (async () => {
+      const s = await getPushState()
+      if (!alive) return
+      setPushState(s)
+      if (s === 'subscribed') {
+        await ensurePushRow(state.gameId, state.me.id)
+      }
+    })()
+    return () => {
+      alive = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session, state?.gameId])
 
   useEffect(() => {
     if (!session || !state?.gameId) return
@@ -759,6 +920,14 @@ export default function App() {
   )
 
   const goHome = useCallback(() => {
+    const last = lastGameRef.current
+    if (last) {
+      // Odchod z hry = koniec odberu push upozornení (záznam v DB sa aj tak
+      // sám vymaže s hráčom, toto je len upratanie v prehliadači).
+      void unsubscribePush(last.gameId, last.playerId)
+      lastGameRef.current = null
+    }
+    setPushState('unsupported')
     game.clearSession()
     sessionRef.current = null
     setSession(null)
@@ -835,6 +1004,50 @@ export default function App() {
       stopHeartbeatLoop()
       stopTicking()
     }
+  }
+
+  const enablePush = () => {
+    if (!session || !state || pushBusy) return
+    setPushBusy(true)
+    void (async () => {
+      try {
+        const s = await subscribePush(state.gameId, state.me.id)
+        setPushState(s)
+        if (s === 'subscribed') {
+          showToast('Upozornenia zapnuté ✓ — nárok ťa zastihne aj pri zamknutej obrazovke.')
+        } else if (s === 'denied') {
+          showToast('Upozornenia sú vypnuté v prehliadači.')
+        } else {
+          showToast('Upozornenia sa nepodarilo zapnúť.')
+        }
+      } finally {
+        setPushBusy(false)
+      }
+    })()
+  }
+
+  const dismissInstallCard = () => {
+    try {
+      localStorage.setItem(INSTALL_DISMISSED_KEY, '1')
+    } catch {
+      /* ignore */
+    }
+    setInstallDismissed(true)
+  }
+
+  const installApp = () => {
+    if (!installPrompt) return
+    const evt = installPrompt
+    setInstallPrompt(null)
+    void evt
+      .prompt()
+      .then(() => evt.userChoice)
+      .then((choice) => {
+        if (choice?.outcome === 'accepted') dismissInstallCard()
+      })
+      .catch(() => {
+        /* ignore */
+      })
   }
 
   const copyCode = async () => {
@@ -1169,6 +1382,14 @@ export default function App() {
               </div>
           </section>
 
+          {!installDismissed && !isStandalone && (
+            <InstallCard
+              installPrompt={installPrompt}
+              onInstall={installApp}
+              onDismiss={dismissInstallCard}
+            />
+          )}
+
           {todayStats && todayStats.games > 0 && (
             <section className="stats-strip" aria-label="Dnešné štatistiky">
               <div>
@@ -1392,6 +1613,8 @@ export default function App() {
               )}
             </section>
 
+            <PushCard pushState={pushState} busy={pushBusy} onEnable={enablePush} />
+
             <CustomWordsPanel words={state.customWords} canAdd onAdd={addCustomWord} />
 
             {state.me.isHost ? (
@@ -1595,6 +1818,8 @@ export default function App() {
                 <p className="muted">Tvoja úloha sa práve rozdáva…</p>
               )}
             </section>
+
+            <PushCard pushState={pushState} busy={pushBusy} onEnable={enablePush} />
 
             <CustomWordsPanel words={state.customWords} canAdd onAdd={addCustomWord} />
             <Scoreboard players={state.players} title="🏆 Rebríček večera" />

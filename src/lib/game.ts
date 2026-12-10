@@ -199,15 +199,6 @@ export function validateName(name: string): string {
   return clean
 }
 
-function shuffle<T>(arr: T[]): T[] {
-  const a = [...arr]
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[a[i], a[j]] = [a[j], a[i]]
-  }
-  return a
-}
-
 function pickRandom<T>(arr: T[]): T {
   return arr[Math.floor(Math.random() * arr.length)]
 }
@@ -863,17 +854,20 @@ export async function getState(code: string, token: string): Promise<GameState> 
 // Štart a rematch
 // ---------------------------------------------------------------------------
 
-async function dealRing(
+/** Rozdanie úloh na začiatku hry (aj pri odvete) — výber cieľa je úplne
+ *  náhodný: každý lovec dostane náhodného iného hráča, takže jedného
+ *  hráča môže loviť aj viacero lovcov naraz (a naopak, niekoho nemusí
+ *  loviť nikto — kým nedostane novú úlohu po splnení/vzdaní). */
+async function dealInitialMissions(
   gameId: string,
   players: Player[],
   round: number,
 ): Promise<void> {
-  const ring = shuffle(players)
   const dealt = await fetchDealtSet(gameId)
   const customWords = await fetchCustomWordStrings(gameId)
-  for (let i = 0; i < ring.length; i++) {
-    const hunter = ring[i]
-    const target = ring[(i + 1) % ring.length]
+  for (const hunter of players) {
+    const target = randomOtherPlayer(players, hunter.id)
+    if (!target) continue
     await dealMission(gameId, hunter.id, target, round, dealt, customWords)
   }
 }
@@ -884,7 +878,7 @@ export async function startGame(code: string, token: string): Promise<void> {
   if (game.status !== 'lobby') throw new Error('Hra už beží.')
   const players = await fetchPlayers(game.id)
   if (players.length < 2) throw new Error('Na hru treba aspoň 2 hráčov.')
-  await dealRing(game.id, players, game.round)
+  await dealInitialMissions(game.id, players, game.round)
   const endsAt =
     game.duration_seconds != null
       ? new Date(Date.now() + game.duration_seconds * 1000).toISOString()
@@ -903,7 +897,7 @@ export async function rematch(code: string, token: string): Promise<void> {
   const players = await fetchPlayers(game.id)
   if (players.length < 2) throw new Error('Na hru treba aspoň 2 hráčov.')
   const nextRound = game.round + 1
-  await dealRing(game.id, players, nextRound)
+  await dealInitialMissions(game.id, players, nextRound)
   const endsAt =
     game.duration_seconds != null
       ? new Date(Date.now() + game.duration_seconds * 1000).toISOString()

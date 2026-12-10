@@ -102,6 +102,10 @@ export interface GuessState {
   /** Počítadlo opisovaní na hráča v rámci hry (spravodlivá rotácia, prvok E).
    *  Chýba, kým nie je aplikovaná migrácia 0008. */
   describer_counts?: Record<string, number> | null
+  /** Séria 🔥: id hráča -> počet slov uhádnutých po sebe bez prerušenia
+   *  (nesprávne hádanie sériu vynuluje). Chýba, kým nie je aplikovaná
+   *  migrácia 0011 — vtedy sa séria nezobrazuje. */
+  streaks?: Record<string, number> | null
   created_at: string
 }
 

@@ -386,6 +386,11 @@ function Scoreboard({
             <span className="sb-name">
               {p.name}
               {max > 0 && points(p) === max && <span className="crown" title="Vedie"> 👑</span>}
+              {p.streak >= 2 && (
+                <span className="streak" title={`Séria: ${p.streak} uhádnuté slová po sebe`}>
+                  {' '}🔥{p.streak}
+                </span>
+              )}
               {p.isHost && <span className="badge">Hostiteľ</span>}
               {p.isMe && <span className="badge you">Ty</span>}
             </span>
@@ -2324,6 +2329,10 @@ export default function App() {
                   <li>
                     <strong>7.</strong> Keď partia stojí a nikto nevie, opisujúci môže raz
                     za slovo dať extra ústnu nápovedu.
+                  </li>
+                  <li>
+                    <strong>8.</strong> Séria 🔥: kto uhádne viac slov po sebe bez
+                    nesprávneho hádania, dostane pri mene plamienok s počtom.
                   </li>
                 </ol>
                 <p className="muted small">

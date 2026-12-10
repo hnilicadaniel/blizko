@@ -133,6 +133,8 @@ export interface PlayerView {
   totalCatches: number
   totalCaught: number
   totalGiveUps: number
+  /** Séria 🔥 v režime Hádaj slovo (0 v klasike a bez migrácie 0011). */
+  streak: number
 }
 
 export interface MyMissionView {
@@ -787,6 +789,8 @@ export async function getState(code: string, token: string): Promise<GameState> 
   }[])
   const playerById = new Map(players.map((p) => [p.id, p]))
   const statsById = new Map(players.map((p) => [p.id, computeStats(p.id, missions, game.round)]))
+  // Séria 🔥 (návrh č. 6) — len v režime Hádaj slovo, z guess_state.streaks.
+  const streaks = (guessStateRow?.streaks ?? {}) as Record<string, number>
 
   const playerViews: PlayerView[] = players
     .map((p) => {
@@ -808,6 +812,7 @@ export async function getState(code: string, token: string): Promise<GameState> 
         totalCatches: s.totalCatches,
         totalCaught: s.totalCaught,
         totalGiveUps: s.totalGiveUps,
+        streak: game.mode === 'guess' ? (streaks[p.id] ?? 0) : 0,
       }
     })
     .sort((a, b) => {
@@ -1104,6 +1109,8 @@ async function startGuessWord(gameId: string, players: Player[]): Promise<void> 
   const wordNo = dealtGuessCount && dealtGuessCount > 0 ? dealtGuessCount : nextWordNo
   // Poradie otázok: hádajúci v náhodnom poradí, opisujúci sa nepýta.
   const questionOrder = shuffle(players.filter((p) => p.id !== describer.id).map((p) => p.id))
+  // Séria 🔥 sa prenáša z predchádzajúceho slova (návrh č. 6).
+  const streaks = (current?.streaks ?? {}) as Record<string, number>
   const row = {
     game_id: gameId,
     describer_id: describer.id,
@@ -1119,14 +1126,15 @@ async function startGuessWord(gameId: string, players: Player[]): Promise<void> 
   }
   const first = await supabase
     .from('guess_state')
-    .upsert({ ...row, describer_counts: nextCounts }, { onConflict: 'game_id' })
+    .upsert({ ...row, describer_counts: nextCounts, streaks }, { onConflict: 'game_id' })
   if (first.error) {
-    // Stĺpec describer_counts ešte nemusí existovať (migrácia 0008) —
-    // hra musí fungovať aj bez neho, len bez spravodlivej rotácie.
+    // Stĺpce describer_counts (migrácia 0008) alebo streaks (migrácia 0011)
+    // ešte nemusia existovať — hra musí fungovať aj bez nich, len bez
+    // spravodlivej rotácie a bez série.
     const retry = await supabase.from('guess_state').upsert(row, { onConflict: 'game_id' })
     if (retry.error) throw new Error('Slovo sa nepodarilo rozdať.')
     console.warn(
-      'Hádaj slovo: stĺpec guess_state.describer_counts chýba (migrácia 0008) — rotácia opisujúcich je vypnutá.',
+      'Hádaj slovo: stĺpec guess_state.describer_counts alebo streaks chýba (migrácie 0008/0011) — rotácia opisujúcich a séria sú vypnuté.',
     )
   }
 }
@@ -1163,9 +1171,27 @@ export async function buzzToGuess(code: string, token: string): Promise<void> {
   }
 }
 
+/** Zapíše stav hádania aj so sériami; keď stĺpec streaks ešte neexistuje
+ *  (migrácia 0011), zopakuje zápis bez neho — posúdenie sa nesmie pokaziť. */
+async function updateGuessStateWithStreaks(
+  id: string,
+  patch: Record<string, unknown>,
+  streaks: Record<string, number>,
+): Promise<void> {
+  const { error } = await supabase
+    .from('guess_state')
+    .update({ ...patch, streaks })
+    .eq('id', id)
+  if (!error) return
+  const retry = await supabase.from('guess_state').update(patch).eq('id', id)
+  if (retry.error) throw new Error('Posúdenie sa nepodarilo.')
+}
+
 /** Jadro posúdenia hádania — volá ho opisujúci. Predpokladá, že stav je 'judging'
  *  a niekto sa prihlásil.
- *  Boduje sa len hádanie: bod získa len ten, kto slovo uhádne; opisujúci neboduje. */
+ *  Boduje sa len hádanie: bod získa len ten, kto slovo uhádne; opisujúci neboduje.
+ *  Séria 🔥 (návrh č. 6): správne uhádnutie sériu predĺži o 1, nesprávne
+ *  ju vynuluje; opisovanie sériu nemení. */
 async function applyGuessJudgement(
   game: Game,
   guesserId: string,
@@ -1174,37 +1200,36 @@ async function applyGuessJudgement(
   const state = await fetchGuessState(game.id)
   if (!state) throw new Error('Slovo sa práve rozdáva — skús to o chvíľu.')
   const players = await fetchPlayers(game.id)
+  const streaks = { ...((state.streaks ?? {}) as Record<string, number>) }
   if (correct) {
     // Bod len hádajúcemu; slovo sa odhalí (stav 'done').
+    streaks[guesserId] = (streaks[guesserId] ?? 0) + 1
     await addGuessPoints(guesserId, 1)
-    const { error } = await supabase
-      .from('guess_state')
-      .update({ status: 'done' })
-      .eq('id', state.id)
-    if (error) throw new Error('Posúdenie sa nepodarilo.')
+    await updateGuessStateWithStreaks(state.id, { status: 'done' }, streaks)
     return
   }
-  // Nesprávne: hádajúci vypadáva z tohto slova.
+  // Nesprávne: hádajúci vypadáva z tohto slova a jeho séria sa vynuluje.
+  streaks[guesserId] = 0
   const eliminated = [...state.eliminated, guesserId]
   const guessersLeft = players.filter(
     (p) => p.id !== state.describer_id && !eliminated.includes(p.id),
   )
   if (guessersLeft.length === 0) {
     // Vypadli všetci — nikto neboduje, slovo sa odhalí.
-    const { error } = await supabase
-      .from('guess_state')
-      .update({ status: 'done', buzzed_by: null, eliminated })
-      .eq('id', state.id)
-    if (error) throw new Error('Posúdenie sa nepodarilo.')
+    await updateGuessStateWithStreaks(
+      state.id,
+      { status: 'done', buzzed_by: null, eliminated },
+      streaks,
+    )
     return
   }
   // Hádanie pokračuje pre zvyšných; kolo sa nemení — kolo je cyklus otázok
   // a posúva sa len tlačidlom „Ďalšia otázka" (nextQuestion).
-  const { error } = await supabase
-    .from('guess_state')
-    .update({ status: 'guessing', buzzed_by: null, eliminated })
-    .eq('id', state.id)
-  if (error) throw new Error('Posúdenie sa nepodarilo.')
+  await updateGuessStateWithStreaks(
+    state.id,
+    { status: 'guessing', buzzed_by: null, eliminated },
+    streaks,
+  )
 }
 
 /** Opisujúci posúdi hádanie: správne = bod len hádajúcemu, nesprávne = vypadnutie.

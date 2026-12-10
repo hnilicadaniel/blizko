@@ -82,7 +82,7 @@ a nová úloha. Kto má na konci najviac bodov, vyhráva večer.
    ┌────────┐  claimMission   ┌─────────┐
    │ active │ ──────────────► │ pending │
    └────────┘                 └────┬────┘
-        ▲                         │ respondClaim / simulateBotResponse
+        ▲                         │ respondClaim
         │                         ├─ odmietnutie ──► active (lovec hrá ďalej s tou istou úlohou)
         │                         └─ potvrdenie ───► done (+1 bod lovec, nová úloha)
         │
@@ -108,8 +108,8 @@ a nová úloha. Kto má na konci najviac bodov, vyhráva večer.
 
 ## 4. Pravidlá hry (stručne)
 
-1. **Rozdanie:** pri štarte sa hráči zamiešajú do kruhu (ring); každý loví
-   ďalšieho v kruhu. Vo dvojici lovia jeden druhého.
+1. **Rozdanie:** pri štarte sa ciele vyberajú úplne náhodne; jedného
+   hráča môže loviť aj viacero lovcov naraz.
 2. **Tajnosť:** svoju misiu vidí len lovec na svojom telefóne. Cieľ ju uvidí
    až vo chvíli, keď má potvrdiť nahlásenie. Nikto iný ju nevidí nikdy.
 3. **Nahlásenie:** lovec ťukne „Podarilo sa mi to!“ → misia je `pending`,
@@ -161,7 +161,7 @@ a nová úloha. Kto má na konci najviac bodov, vyhráva večer.
 | `name` | text | min. 2, max. 20 znakov; v rámci hry jedinečné (case-insensitive) |
 | `token` | text, UNIQUE | tajný token zariadenia; **autentifikácia hráča**, uložený v `localStorage` |
 | `isHost` | boolean, default false | práve jeden hostiteľ v hre |
-| `isBot` | boolean, default false | testovací hráč bez telefónu (kap. 13) |
+| `isBot` | boolean, default false | nepoužívané — pozostatok odstráneného testovacieho režimu (9. dec 2026); v hre žiadni boti nie sú |
 | `score` | integer, default 0 | body **aktuálneho kola**; pri rematchi sa resetuje na 0 |
 | `createdAt` | timestamp (ms) | |
 
@@ -279,26 +279,22 @@ v slovenčine, vo forme textovej správy (presné znenia v kap. 14).
 |---|---|---|---|---|
 | 1 | `createGame` | `name` (2–20), `durationMinutes?` (int 5–480, nullable), `durationSeconds?` (int 10–28800, nullable) | `{ code, token, playerId }` | ktokoľvek; vytvorí hru v `lobby`, volajúci je hostiteľ |
 | 2 | `joinGame` | `code`, `name` (2–20) | `{ code, token, playerId }` | len v `lobby`; meno jedinečné; max. 10 hráčov |
-| 3 | `addTestPlayers` | `code`, `token` | `{ ok: true }` | len hostiteľ, len `lobby`; doplní stôl na 2 hráčov botmi |
-| 4 | `getState` | `code`, `token` | `StateResponse` (kap. 6.1) | prihlásený hráč; volá sa pollingom každé 3 s |
-| 5 | `startGame` | `code`, `token` | `{ ok: true }` | len hostiteľ, len `lobby`, min. 2 hráči; rozdá ring, `startedAt = now`, status `playing` |
-| 6 | `claimMission` | `code`, `token` | `{ ok: true }` | len `playing`; vlastná `active` misia → `pending` |
-| 7 | `withdrawClaim` | `code`, `token` | `{ ok: true }` | len `playing`; vlastná `pending` misia → `active` |
-| 8 | `giveUpMission` | `code`, `token` | `{ ok: true }` | len `playing`; vlastná `active`/`pending` misia → `given_up`, cieľ +1 bod, nová misia |
-| 9 | `respondClaim` | `code`, `token`, `missionId`, `confirm: boolean` | `{ ok: true }` | len `playing`; len cieľ `pending` misie |
-| 10 | `simulateBotResponse` | `code`, `token`, `missionId`, `confirm` | `{ ok: true }` | len hostiteľ, len `playing`; odpoveď za bota-cieľa `pending` misie |
-| 11 | `simulateBotClaim` | `code`, `token` | `{ ok: true }` | len hostiteľ, len `playing`; bot loviaci hostiteľa „nachytá“ hostiteľa (jeho `active` misia → `pending`) |
-| 12 | `simulateBotVsBot` | `code`, `token`, `missionId` | `{ ok: true }` | len hostiteľ, len `playing`; `active` misia bot→bot sa odohrá ako potvrdená |
-| 13 | `addReaction` | `code`, `token`, `missionId`, `emoji` (enum 10 emoji) | `{ ok: true }` | prihlásený hráč; len na `done`/`given_up` misiu; 1 reakcia na hráča a záznam (kap. 8.3) |
-| 14 | `endGame` | `code`, `token` | `{ ok: true }` | len hostiteľ, len `playing` → `finished`; pri remíze spustí rozstrel (kap. 8.6) |
-| 15 | `chooseTiebreak` | `code`, `token`, `kind` (`tictactoe` \| `quiz`) | `{ ok: true }` | len hostiteľ, len `finished` + fáza `choose` |
-| 16 | `playTicTacToe` | `code`, `token`, `cell` (0–8) | `{ ok: true }` | len duelant, len keď je na rade, len voľné políčko |
-| 17 | `nextTicTacToeRound` | `code`, `token` | `{ ok: true }` | len duelant alebo hostiteľ, len po dohranom kole |
-| 18 | `answerQuiz` | `code`, `token`, `choice` (0–3) | `{ ok: true }` | len remizujúci hráč, jeden pokus na otázku, len do vypršania 20 s |
-| 15 | `rematch` | `code`, `token` | `{ ok: true }` | len hostiteľ, len `finished`, min. 2 hráči; skóre na 0, `round + 1`, `startedAt = now`, nový ring |
+| 3 | `getState` | `code`, `token` | `StateResponse` (kap. 6.1) | prihlásený hráč; volá sa pollingom každé 3 s |
+| 4 | `startGame` | `code`, `token` | `{ ok: true }` | len hostiteľ, len `lobby`, min. 2 hráči; náhodné rozdelenie cieľov, `startedAt = now`, status `playing` |
+| 5 | `claimMission` | `code`, `token` | `{ ok: true }` | len `playing`; vlastná `active` misia → `pending` |
+| 6 | `withdrawClaim` | `code`, `token` | `{ ok: true }` | len `playing`; vlastná `pending` misia → `active` |
+| 7 | `giveUpMission` | `code`, `token` | `{ ok: true }` | len `playing`; vlastná `active`/`pending` misia → `given_up`, cieľ +1 bod, nová misia |
+| 8 | `respondClaim` | `code`, `token`, `missionId`, `confirm: boolean` | `{ ok: true }` | len `playing`; len cieľ `pending` misie |
+| 9 | `addReaction` | `code`, `token`, `missionId`, `emoji` (enum 10 emoji) | `{ ok: true }` | prihlásený hráč; len na `done`/`given_up` misiu; 1 reakcia na hráča a záznam (kap. 8.3) |
+| 10 | `endGame` | `code`, `token` | `{ ok: true }` | len hostiteľ, len `playing` → `finished`; pri remíze spustí rozstrel (kap. 8.6) |
+| 11 | `chooseTiebreak` | `code`, `token`, `kind` (`tictactoe` \| `quiz`) | `{ ok: true }` | len hostiteľ, len `finished` + fáza `choose` |
+| 12 | `playTicTacToe` | `code`, `token`, `cell` (0–8) | `{ ok: true }` | len duelant, len keď je na rade, len voľné políčko |
+| 13 | `nextTicTacToeRound` | `code`, `token` | `{ ok: true }` | len duelant alebo hostiteľ, len po dohranom kole |
+| 14 | `answerQuiz` | `code`, `token`, `choice` (0–3) | `{ ok: true }` | len remizujúci hráč, jeden pokus na otázku, len do vypršania 20 s |
+| 15 | `rematch` | `code`, `token` | `{ ok: true }` | len hostiteľ, len `finished`, min. 2 hráči; skóre na 0, `round + 1`, `startedAt = now`, náhodné rozdelenie cieľov |
 | 16 | `leaveGame` | `code`, `token` | `{ ok: true }` | prihlásený hráč, kedykoľvek; trvalé odstránenie z hry |
 | 17 | `kickPlayer` | `code`, `token`, `playerId` | `{ ok: true }` | len hostiteľ; nie seba samého; trvalé odstránenie iného hráča |
-| 18 | `rejoinGame` | `code`, `name` (1–20) | `{ code, token, playerId }` | ktokoľvek; návrat podľa mena, v akejkoľvek fáze; botov nie |
+| 18 | `rejoinGame` | `code`, `name` (1–20) | `{ code, token, playerId }` | ktokoľvek; návrat podľa mena, v akejkoľvek fáze |
 | 19 | `addCustomWord` | `code`, `token`, `word` (2–24, regex `^[\p{L}][\p{L}\s'-]*$`) | `{ ok: true }` | prihlásený hráč; v `lobby` aj `playing`, nie vo `finished` |
 
 Po každej mutačnej akcii klient invaliduje `getState` (okamžitý refresh
@@ -318,24 +314,19 @@ nie len skrytie v UI):
   round: number,                    // aktuálne kolo večera
   me: { id, name, isHost, score },  // score = body aktuálneho kola
   players: [{                       // zoradení: score ↓, catches ↓, id ↑
-    id, name, score, isHost, isBot, isMe,
+    id, name, score, isHost, isMe,
     catches, caught, giveUps,       // štatistiky AKTUÁLNEHO kola
     totalPoints, totalCatches, totalCaught, totalGiveUps, // kumulatívne za večer
   }],
   customWords: [{ id, word, addedByName, mine }],
   myMission: null | {               // len v stave playing; len VLASTNÁ misia
-    id, targetName, targetIsBot, text,
+    id, targetName, text,
     status: "active" | "pending",
     difficulty: "lahka" | "stredna" | "tazka" | null,
     isCustom: boolean,              // je pasca slovo z vlastných slov partie?
   },
   canSwap: boolean,                 // výmena úlohy 1× za večer (len active misia, bez predošlej swapped)
   incoming: [{ missionId, text }],  // pending žiadosti, kde som cieľ (anonymné — bez mena lovca)
-  test: null | {                    // len pre hostiteľa, ak sú v hre boti, len počas playing
-    botPending: [{ missionId, hunterName, targetName, text }],
-    botHuntingMeName: string | null,
-    botVsBotMissionId: number | null,
-  },
   feed: [{                          // potvrdené/vzdané misie
     id, hunterName, targetName, text, at (ISO),
     kind: "catch" | "giveup",
@@ -383,11 +374,12 @@ nie len skrytie v UI):
   pole `MISSIONS` v `server/src/actions.ts`).
 - `{target}` sa pri rozdaní nahradí **menom cieľa**.
 
-### 7.2 Rozdanie na štarte (ring)
+### 7.2 Rozdanie na štarte (náhodné)
 
-- Hráči sa zamiešajú (Fisher–Yates shuffle).
-- Hráč `i` loví hráča `(i+1) mod n`. Každý je lovcom práve jedného
-  a cieľom práve jedného hráča. Vo dvojici lovia jeden druhého.
+- Ciele sa vyberajú **úplne náhodne** — každý hráč dostane misiu na
+  náhodného iného hráča.
+- Jedného hráča môže loviť aj viacero lovcov naraz; opačne niekoho
+  nemusí loviť nikto, kým nedostane novú úlohu po splnení/vzdaní.
 - Každý dostane jednu misiu vybranú podľa kap. 7.4.
 
 ### 7.3 Obtiažnosť
@@ -423,7 +415,6 @@ Poradie pri výbere novej misie:
   cieľ sa môže opakovať).
 - Po odchode/kicku hráča dostanú lovci, ktorí ho lovili (s `active` alebo
   `pending` misiou), novú misiu proti náhodnému zostávajúcemu hráčovi.
-- Nová misia sa rozdáva aj vtedy, keď je cieľom bot.
 
 ### 7.6 Vlastné slová partie
 
@@ -716,8 +707,6 @@ Spoločná logika `removePlayerFromGame` (používa `leaveGame` aj `kickPlayer`)
   (nový hráč v lobby).
 - `rejoinGame` vráti **existujúci token** hráča — hráč pokračuje presne
   tam, kde skončil (vrátane tajnej misie a bodov).
-- **Botov nie je možné rejoinuť** — chyba
-  `Toto meno patrí testovaciemu hráčovi bez telefónu.`
 
 ---
 
@@ -745,47 +734,6 @@ Spoločná logika `removePlayerFromGame` (používa `leaveGame` aj `kickPlayer`)
 
 ---
 
-## 13. Testovací režim s botmi
-
-Určený pre hostiteľa, ktorý si chce hru preklikať sám (bez kamarátov).
-
-### 13.1 Pridanie botov
-
-- `addTestPlayers`: len hostiteľ, len v `lobby`. Doplní stôl na **2 hráčov**
-  (ak je pri stole 1 hráč, pridá 1 bota; ak 0 — teoreticky — 2 botov).
-- Ak sú už ≥ 2 hráči → chyba
-  `Pri stole už máte dosť hráčov na spustenie hry.`
-- Mená botov: `Testovací kamarát 1`, `Testovací kamarát 2`, … (prvé voľné
-  číslo, aby meno nekolidovalo s existujúcimi hráčmi).
-- Bot má `isBot: true` a token s prefixom `bot-`. Bot nemá telefón,
-  nemá session, nedá sa rejoinuť.
-- V UI majú boti odznak „Test“.
-
-### 13.2 Testovací panel (počas hry)
-
-- Zobrazí sa **len hostiteľovi** a len ak sú v hre boti (`test` v `getState`).
-- Obsahuje:
-  1. **Čakajúce potvrdenia za botov** (`botPending`): každá `pending`
-     misia, ktorej cieľom je bot — hostiteľ za bota **potvrdí** alebo
-     **odmietne** (`simulateBotResponse`). Potvrdenie boduje lovca a
-     rozdá mu novú misiu úplne rovnako ako skutočná odpoveď cieľa.
-  2. **Bot ma loví** (`botHuntingMeName`): ak má bot `active` misiu na
-     hostiteľa, hostiteľ môže spustiť **simuláciu nachytania**
-     (`simulateBotClaim`) — botova misia sa prepne na `pending` a
-     hostiteľovi príde normálna žiadosť o potvrdenie, na ktorú odpovie
-     ako skutočný cieľ (aj so zvukmi).
-  3. **Bot vs. bot** (`botVsBotMissionId`): jedna `active` misia medzi
-     dvoma botmi sa dá **odohrať ako splnená** (`simulateBotVsBot`) —
-     bot-lovec získa bod a novú misiu.
-- Ak nie je čo simulovať, panel zobrazí návod („Splň svoju úlohu a klikni
-  „Podarilo sa mi to!“ — ak je tvoj cieľ testovací hráč, jeho potvrdenie
-  sa objaví tu.“).
-- Všetky tri simulačné akcie sú **len pre hostiteľa** a len počas
-  `playing`; `simulateBotResponse` odmietne misiu, ktorej cieľ nie je bot;
-  `simulateBotVsBot` odmietne misiu, kde nie sú botmi lovec aj cieľ.
-
----
-
 ## 14. Chybové hlášky (slovenčina)
 
 Presné znenia zo servera (klient ich zobrazuje doslovne):
@@ -805,12 +753,6 @@ Presné znenia zo servera (klient ich zobrazuje doslovne):
 | Withdraw bez čakajúcej | `Nemáš čakajúcu žiadosť o potvrdenie.` |
 | Give-up bez úlohy | `Nemáš úlohu, ktorej by si sa mohol vzdať.` |
 | Odpoveď na neaktuálnu žiadosť | `Táto žiadosť už nie je aktuálna.` |
-| Boti: nie hostiteľ | `Testovacích hráčov môže pridať len hostiteľ.` / `Testovaciu hru ovláda len hostiteľ.` |
-| Boti: mimo lobby | `Testovací hráči sa dajú pridať len pred štartom hry.` |
-| Boti: dosť hráčov | `Pri stole už máte dosť hráčov na spustenie hry.` |
-| Sim: cieľ nie je bot | `Odpovedať sa dá len za testovacieho hráča.` |
-| Sim: žiadny bot ma neloví | `Žiadny testovací hráč ťa práve neloví.` |
-| Sim: misia nie je bot-vs-bot | `Odohrať sa dá len úloha medzi testovacími hráčmi.` |
 | Reakcia na neukončenú misiu | `Na toto nachytanie sa už nedá reagovať.` |
 | End: nie hostiteľ | `Hru môže ukončiť len hostiteľ.` |
 | Rematch: nie hostiteľ | `Novú hru môže spustiť len hostiteľ.` |
@@ -818,7 +760,6 @@ Presné znenia zo servera (klient ich zobrazuje doslovne):
 | Kick: seba | `Seba vyhodiť nemôžeš — použi tlačidlo Odísť.` |
 | Kick: hráč neexistuje | `Tento hráč už v hre nie je.` |
 | Rejoin: meno neexistuje | `Žiadny hráč s týmto menom v tejto hre nie je.` |
-| Rejoin: meno patrí botovi | `Toto meno patrí testovaciemu hráčovi bez telefónu.` |
 | Vlastné slovo po konci | `Hra už skončila — slová sa pridávajú pred hrou alebo počas nej.` |
 | Vlastné slovo = slovo z knižnice | `Toto slovo už v knižnici úloh je — vyber iné.` |
 | Vlastné slovo = duplicita | `Toto slovo už vaša partia pridala.` |
@@ -922,13 +863,12 @@ nepodarilo načítať.` + detail + `Skúsiť znova`.
   a pod ním (len keď `canSwap`) ghost tlačidlo `🔄 Vymeniť úlohu (ostáva 1×)`
   — výmena úlohy 1× za večer zadarmo (kap. 4, bod 7); po výmene zmizne.
 - **Ak je misia `pending`:** text o čakaní na potvrdenie cieľa
-  (alebo poznámka, že potvrdenie za bota sa simuluje v testovacom
-  paneli) + odkaz `Zrušiť žiadosť o potvrdenie`.
+  + odkaz `Zrušiť žiadosť o potvrdenie`.
 - **Vzdanie sa:** odkaz `Vzdať sa úlohy — cieľ dostane 1 bod` →
   potvrdzovacia karta s textom, že cieľ dostane 1 bod a lovec novú
   úlohu; tlačidlá `Áno, vzdať sa` / `Ešte to skúsim`. Potvrdenie sa
   resetuje pri zmene misie (`mission.id`).
-- **Testovací panel** (kap. 13.2), **panel vlastných slov**,
+- **Panel vlastných slov**,
   **rebríček večera**, **feed** s reakciami, pre hostiteľa dole
   `Ukončiť hru a odhaliť výsledky` (dvojkrokové).
 
@@ -957,8 +897,7 @@ nepodarilo načítať.` + detail + `Skúsiť znova`.
   (`Math.random` + čas, base36) a ukladá sa do `localStorage` zariadenia.
   Kto pozná token, je daný hráč. Token sa nikdy nezobrazuje v UI.
 - **Misia sa vracia len lovcovi** (a to len jeho vlastná, aktuálna).
-  Cieľ vidí text misie len v `incoming` (keď má potvrdiť) a v testovacom
-  paneli hostiteľa (za botov).
+  Cieľ vidí text misie len v `incoming` (keď má potvrdiť).
 - Feed po skončení odhaľuje všetky texty — to je zámer (odhalenie);
   texty sú predvolene zbalené, na jedno ťuknutie na „Zobraziť úlohu".
 - Počas hry feed **neodhaľuje** aktívne misie — len dokončené/vzdané.
@@ -993,8 +932,9 @@ nepodarilo načítať.` + detail + `Skúsiť znova`.
 7. **Rozsah:** žiadne prémiové funkcie, žiadne platené súkromné
    miestnosti (každá hra má vlastný kód = súkromná sama osebe),
    žiadne viazanie na lokalitu/wifi, archív len lokálny.
-8. **Testovanie:** zachovať testovací režim s botmi (kap. 13) — je to
-   hlavný spôsob, ako hru otestovať bez partie.
+8. **Testovanie:** hra sa testuje živými simuláciami s vymyslenými
+   menami (skripty + Playwright); testovací režim s botmi bol
+   9. dec 2026 odstránený a do živej hry nepatrí.
 9. **Vzhľad:** živý, farebný, s plávajúcimi doodles (kap. 15.1);
    poslovenčené bežné slová (hotdog, refresh…) sú v poriadku.
 

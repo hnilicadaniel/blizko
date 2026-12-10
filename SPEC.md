@@ -248,8 +248,10 @@ a nová úloha. Kto má na konci najviac bodov, vyhráva večer.
 
 Jeden odber na hráča v jednej hre: `unique (game_id, player_id)`. RLS „anon all"
 + GRANTy ako pri ostatných tabuľkách. Odber sa ukladá pri zapnutí upozornení
-v appke (`src/lib/push.ts`), maže sa pri odchode z hry a sám s hrou/hráčom
-(cascade). Do Realtime publikácie sa nepridáva.
+v appke (`src/lib/push.ts`); záznam v DB sa sám vymaže s hrou/hráčom
+(cascade), ale odber v telefóne prežije odchod z hry a prenesie sa do
+ďalšej hry (`ensurePushRow`, prípadne tiché obnovenie pri `granted`).
+Do Realtime publikácie sa nepridáva.
 
 ### 5.9 Klientske lokálne dáta (`localStorage`)
 
@@ -838,6 +840,16 @@ nepodarilo načítať.` + detail + `Skúsiť znova`.
 ### 15.1 Domovská obrazovka
 
 - Nadpis BLÍZKO + slogan „Prísne tajné“; krátky popis hry.
+- Rozbaľovací blok **🎮 Režim hry** (úplne prvý): zoznam režimov
+  ?BLIZKO! (malé logo vo farbách veľkého, aktívny režim), 💬 Hádaj slovo
+  (odznak „Už čoskoro", poznámka „(nemusí fungovať správne, prebieha
+  testovanie)") a 🦎 Chameleón (odznak „Už čoskoro"). Klik prepne tému
+  domovskej obrazovky (klasická fialová / svetlomodrá Hádaj slovo /
+  zelená Chameleón); výber sa pamätá v `localStorage`
+  (`blizko-home-mode`). V téme Hádaj slovo panely Nová hra a Pripojiť sa
+  ukazujú len „Už čoskoro" a Pravidlá sa vymenia za pravidlá Hádaj slovo;
+  v téme Chameleón ostane len panel Režim hry a veľké červené „UŽ ČOSKORO".
+  Témy sa týkajú len domovskej obrazovky, hrateľnosť sa nemení.
 - Dva rozbaľovacie bloky: **Nová hra** (meno + dĺžka hry + `Vytvoriť hru`)
   a **Pripojiť sa** (kód + meno + `Pripojiť sa ku hre`).
 - Meno sa pamätá: po úspešnom vytvorení hry aj po úspešnom pripojení sa
@@ -856,7 +868,11 @@ nepodarilo načítať.` + detail + `Skúsiť znova`.
   appke (standalone) sa nezobrazuje vôbec (kap. 19).
 - Dekoratívne pozadie: 180 plávajúcich doodles (otázniky, noty, hviezdy,
   ikony piva, kociek, gitary…) — čisto vizuálne, nízka opacita, bez
-  interakcie, na všetkých obrazovkách.
+  interakcie, na všetkých obrazovkách. V téme Hádaj slovo sú doodles
+  modré (💬 ❓ 🤔 🗣️…), v téme Chameleón chameleónie (🦎 🌿 🍃…).
+- Obsah má horný padding podľa `env(safe-area-inset-top)` (a dolný podľa
+  `env(safe-area-inset-bottom)`), aby v nainštalovanej appke na iPhone
+  hlavička neležala pod priesvitným stavovým riadkom.
 
 ### 15.2 Herná obrazovka (spoločná hlavička)
 
@@ -1006,8 +1022,12 @@ appka nevie — najbližšie dosiahnuteľné je push upozornenie.
   (`userVisibleOnly: true`, `applicationServerKey: VAPID_PUBLIC_KEY`) →
   upsert do `push_subscriptions` na `(game_id, player_id)`. Stav „zapnuté"
   sa sleduje z `pushManager.getSubscription()`; pri vstupe do hry sa záznam
-  v DB prípadne opraví (`ensurePushRow`). Pri odchode z hry sa odber zruší
-  (`unsubscribePush`) — záznam v DB sa aj tak vymaže s hráčom (cascade).
+  v DB prípadne opraví (`ensurePushRow`). Odber v telefóne prežije aj
+  odchod z hry: záznam v DB sa vymaže s hráčom (cascade), ale pri vstupe
+  do ďalšej hry sa záznam obnoví (`ensurePushRow`); ak je povolenie
+  udelené a odber v prehliadači chýba, vytvorí sa potichu bez promptu.
+  Pri zlyhaní karta ukáže, v ktorom kroku to padlo (service worker /
+  vytvorenie odberu / uloženie záznamu).
   Na iPhone funguje push len v appke pridanej na plochu (kap. 19) — karta
   to v texte pripomína. Keď prehliadač push nepodporuje, karta sa nezobrazí.
 - **VAPID:** verejný kľúč je konštanta `VAPID_PUBLIC_KEY` v `src/lib/push.ts`.

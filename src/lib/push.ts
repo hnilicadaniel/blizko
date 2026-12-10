@@ -13,6 +13,11 @@ export const VAPID_PUBLIC_KEY =
 
 export type PushState = 'unsupported' | 'default' | 'denied' | 'subscribed' | 'error'
 
+/** V ktorom kroku prihlásenie na odber padlo — pre presnú hlášku v karte. */
+export type PushFailStep = 'no-service-worker' | 'subscribe-failed' | 'save-failed'
+
+export type PushSubscribeResult = { state: PushState; failStep: PushFailStep | null }
+
 /** Push funguje len v zabezpečenom kontexte s podporou Service Workera a PushManageru. */
 export function isPushSupported(): boolean {
   try {
@@ -94,19 +99,30 @@ export async function getPushState(): Promise<PushState> {
 
 /**
  * Prihlási na odber push upozornení pre danú hru a hráča.
- * Systémový prompt sa ukáže len po ťuknutí na tlačidlo (nikdy automaticky).
+ * Systémový prompt sa ukáže len po ťuknutí na tlačidlo (nikdy automaticky)
+ * — výnimka je tiché obnovenie, keď je povolenie už udelené (vtedy sa
+ * prompt vôbec neukazuje). Vráti aj krok, v ktorom to prípadne padlo.
  */
-export async function subscribePush(gameId: string, playerId: string): Promise<PushState> {
-  if (!isPushSupported()) return 'unsupported'
-  if (Notification.permission === 'denied') return 'denied'
+export async function subscribePush(
+  gameId: string,
+  playerId: string,
+): Promise<PushSubscribeResult> {
+  if (!isPushSupported()) return { state: 'unsupported', failStep: null }
+  if (Notification.permission === 'denied') return { state: 'denied', failStep: null }
   if (Notification.permission === 'default') {
     const perm = await Notification.requestPermission()
-    if (perm !== 'granted') return 'denied'
+    if (perm !== 'granted') return { state: 'denied', failStep: null }
   }
+  let reg: ServiceWorkerRegistration | null
   try {
-    const reg = await getRegistration()
-    if (!reg) return 'error'
-    let sub = await reg.pushManager.getSubscription()
+    reg = await getRegistration()
+  } catch {
+    return { state: 'error', failStep: 'subscribe-failed' }
+  }
+  if (!reg) return { state: 'error', failStep: 'no-service-worker' }
+  let sub: PushSubscription | null
+  try {
+    sub = await reg.pushManager.getSubscription()
     if (!sub) {
       sub = await reg.pushManager.subscribe({
         userVisibleOnly: true,
@@ -114,11 +130,13 @@ export async function subscribePush(gameId: string, playerId: string): Promise<P
         applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY) as BufferSource,
       })
     }
-    const ok = await saveSubscriptionRow(gameId, playerId, sub)
-    return ok ? 'subscribed' : 'error'
   } catch {
-    return 'error'
+    return { state: 'error', failStep: 'subscribe-failed' }
   }
+  const ok = await saveSubscriptionRow(gameId, playerId, sub)
+  return ok
+    ? { state: 'subscribed', failStep: null }
+    : { state: 'error', failStep: 'save-failed' }
 }
 
 /**
@@ -140,6 +158,8 @@ export async function ensurePushRow(gameId: string, playerId: string): Promise<v
 /**
  * Odhlási z odberu a vymaže záznam (best-effort — nikdy nehádže).
  * Záznam v DB sa aj tak sám vymaže s hrou/hráčom (on delete cascade).
+ * POZOR: nevolá sa pri odchode z hry — odber v telefóne má prežiť
+ * odchod a preniesť sa do ďalšej hry. Len na výslovné vypnutie upozornení.
  */
 export async function unsubscribePush(gameId: string, playerId: string): Promise<void> {
   try {

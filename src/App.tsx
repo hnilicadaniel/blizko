@@ -8,7 +8,7 @@ import {
   ensurePushRow,
   getPushState,
   subscribePush,
-  unsubscribePush,
+  type PushFailStep,
   type PushState,
 } from './lib/push'
 import {
@@ -32,12 +32,42 @@ const DOODLE_CHARS = [
   '🍔', '🌮', '🍿', '🥂', '🎊', '✨', '💬', '🕵️', '🔍', '🎪', '🍩', '🧀', '🥜',
 ]
 
-function Doodles() {
+const HADAJ_DOODLE_CHARS = [
+  '💬', '❓', '🤔', '🗣️', '🔤', '💡', '🎤', '👀', '🎯', '⭐', '✨', '🧠', '💭',
+  '🎲', '📝', '❔',
+]
+
+const CHAMELEON_DOODLE_CHARS = [
+  '🦎', '🌿', '🍃', '🦗', '🐛', '🌺', '🌴', '☀️', '🍀', '🌵', '🦟', '🌸',
+]
+
+/** Režim domovskej obrazovky — téma celej stránky. Ukladá sa do localStorage. */
+export type HomeMode = 'blizko' | 'hadaj' | 'chameleon'
+
+const HOME_MODE_KEY = 'blizko-home-mode'
+
+function readHomeMode(): HomeMode {
+  try {
+    const v = localStorage.getItem(HOME_MODE_KEY)
+    if (v === 'hadaj' || v === 'chameleon') return v
+  } catch {
+    /* ignore */
+  }
+  return 'blizko'
+}
+
+function Doodles({ variant = 'blizko' }: { variant?: HomeMode }) {
+  const chars =
+    variant === 'hadaj'
+      ? HADAJ_DOODLE_CHARS
+      : variant === 'chameleon'
+        ? CHAMELEON_DOODLE_CHARS
+        : DOODLE_CHARS
   const items = useMemo(
     () =>
       Array.from({ length: 90 }, (_, i) => ({
         id: i,
-        char: DOODLE_CHARS[i % DOODLE_CHARS.length],
+        char: chars[i % chars.length],
         left: (i * 37.7 + 11) % 100,
         top: (i * 53.3 + 7) % 100,
         size: 18 + ((i * 13) % 26),
@@ -45,7 +75,7 @@ function Doodles() {
         delay: -((i * 3.1) % 14),
         rotate: ((i * 47) % 60) - 30,
       })),
-    [],
+    [chars],
   )
   return (
     <div className="doodles" aria-hidden="true">
@@ -467,14 +497,24 @@ function CustomWordsPanel({
  */
 function PushCard({
   pushState,
+  failStep,
   busy,
   onEnable,
 }: {
   pushState: PushState
+  failStep: PushFailStep | null
   busy: boolean
   onEnable: () => void
 }) {
   if (pushState === 'unsupported' || pushState === 'subscribed') return null
+  const failText =
+    failStep === 'no-service-worker'
+      ? 'Nepodarilo sa nájsť service worker. Obnov stránku a skús to znova.'
+      : failStep === 'subscribe-failed'
+        ? 'Nepodarilo sa vytvoriť odber v prehliadači. Skús to znova.'
+        : failStep === 'save-failed'
+          ? 'Odber sa vytvoril, ale nepodarilo sa ho uložiť. Skús to znova.'
+          : 'Upozornenia sa nepodarilo zapnúť. Skús to znova.'
   return (
     <section className="card">
       <h2>🔔 Upozornenia</h2>
@@ -497,9 +537,7 @@ function PushCard({
             {busy ? 'Zapínam…' : 'Zapnúť upozornenia'}
           </button>
         )}
-        {pushState === 'error' && (
-          <p className="error">Upozornenia sa nepodarilo zapnúť. Skús to znova.</p>
-        )}
+        {pushState === 'error' && <p className="error">{failText}</p>}
       </div>
     </section>
   )
@@ -883,10 +921,12 @@ export default function App() {
   const [joinOpen, setJoinOpen] = useState(false)
   const [modeOpen, setModeOpen] = useState(false)
   const [faqOpen, setFaqOpen] = useState<number | null>(null)
+  const [homeMode, setHomeModeState] = useState<HomeMode>(readHomeMode)
   const [archive, setArchive] = useState<ArchiveEntry[]>(() => game.loadArchive())
 
   // Push upozornenia + karta „Pridať na plochu"
   const [pushState, setPushState] = useState<PushState>('unsupported')
+  const [pushFailStep, setPushFailStep] = useState<PushFailStep | null>(null)
   const [pushBusy, setPushBusy] = useState(false)
   const [installDismissed, setInstallDismissed] = useState(() => {
     try {
@@ -936,6 +976,16 @@ export default function App() {
     const t = window.setTimeout(() => setToast(null), 5000)
     return () => window.clearTimeout(t)
   }, [toast])
+
+  // Prepnutie režimu domova (téma stránky) — zapamätá sa aj po obnovení.
+  const setHomeMode = (m: HomeMode) => {
+    try {
+      localStorage.setItem(HOME_MODE_KEY, m)
+    } catch {
+      /* ignore */
+    }
+    setHomeModeState(m)
+  }
 
   const refresh = useCallback(async () => {
     const s = sessionRef.current
@@ -1013,6 +1063,8 @@ export default function App() {
 
   // Push: pri vstupe do hry zisti stav odberu; ak má prehliadač odber,
   // ale záznam v DB chýba (napr. po obnovení stránky), ulož ho znova.
+  // Ak je povolenie udelené, ale odber v prehliadači chýba (napr. po
+  // odchode z predošlej hry), vytvor ho potichu — bez systémového promptu.
   useEffect(() => {
     if (!session || !state) return
     lastGameRef.current = { gameId: state.gameId, playerId: state.me.id }
@@ -1020,6 +1072,13 @@ export default function App() {
     void (async () => {
       const s = await getPushState()
       if (!alive) return
+      if (s === 'default' && Notification.permission === 'granted') {
+        const r = await subscribePush(state.gameId, state.me.id)
+        if (!alive) return
+        setPushState(r.state)
+        setPushFailStep(r.failStep)
+        return
+      }
       setPushState(s)
       if (s === 'subscribed') {
         await ensurePushRow(state.gameId, state.me.id)
@@ -1232,14 +1291,11 @@ export default function App() {
   )
 
   const goHome = useCallback(() => {
-    const last = lastGameRef.current
-    if (last) {
-      // Odchod z hry = koniec odberu push upozornení (záznam v DB sa aj tak
-      // sám vymaže s hráčom, toto je len upratanie v prehliadači).
-      void unsubscribePush(last.gameId, last.playerId)
-      lastGameRef.current = null
-    }
+    // Odchod z hry odber push upozornení v telefóne NERUŠÍ — záznam v DB
+    // sa aj tak vymaže kaskádou s hráčom a odber sa prenesie do ďalšej hry.
+    lastGameRef.current = null
     setPushState('unsupported')
+    setPushFailStep(null)
     game.clearSession()
     sessionRef.current = null
     setSession(null)
@@ -1323,13 +1379,14 @@ export default function App() {
     setPushBusy(true)
     void (async () => {
       try {
-        const s = await subscribePush(state.gameId, state.me.id)
-        setPushState(s)
-        if (s === 'subscribed') {
+        const r = await subscribePush(state.gameId, state.me.id)
+        setPushState(r.state)
+        setPushFailStep(r.failStep)
+        if (r.state === 'subscribed') {
           showToast('Upozornenia zapnuté ✓ — nárok ťa zastihne aj pri zamknutej obrazovke.')
-        } else if (s === 'denied') {
+        } else if (r.state === 'denied') {
           showToast('Upozornenia sú vypnuté v prehliadači.')
-        } else {
+        } else if (r.state === 'error') {
           showToast('Upozornenia sa nepodarilo zapnúť.')
         }
       } finally {
@@ -1558,39 +1615,113 @@ export default function App() {
     </div>
   )
 
-  if (!session) {
-    return (
-      <div className="app">
-        <Doodles />
-        <main className="content">
-          <header className="hero">
-            <h1><span className="q-mark">?</span>BLIZKO<span className="q-excl">!</span></h1>
-            <div className="stamp">PRÍSNE TAJNÉ</div>
-            <p className="rhyme">
-              V Blízku ste si všetci blízko, tajnú úlohu si však drž nízko — každý loví
-              niekoho iného a nikto nevie, kto loví jeho.
-            </p>
-            <p className="muted">
-              Tajná párty hra pre partiu pri stole. Každý dostane tajnú úlohu na iného
-              hráča — a nikto nevie, kto loví jeho.
-            </p>
-          </header>
-
-          <section className="panel">
+  // Zoznam režimov v paneli „Režim hry" (domovská obrazovka).
+  // ?BLIZKO! je aktívne logo, Hádaj slovo a Chameleón sú zatiaľ len
+  // v zozname — klik prepne tému domova, nie hrateľnosť.
+  const modePanel = (
+    <section className="panel">
+      <button
+        type="button"
+        className="panel-header"
+        onClick={() => setModeOpen((o) => !o)}
+      >
+        <span>🎮 Režim hry</span>
+        <span>{modeOpen ? '▲' : '▼'}</span>
+      </button>
+      {modeOpen && (
+        <div className="panel-body">
+          <div className="mode-list">
             <button
               type="button"
-              className="panel-header"
-              onClick={() => setModeOpen((o) => !o)}
+              className={`mode-row mode-row-blizko ${homeMode === 'blizko' ? 'active' : ''}`}
+              onClick={() => setHomeMode('blizko')}
             >
-              <span>🎮 Režim hry</span>
-              <span>{modeOpen ? '▲' : '▼'}</span>
+              <span className="mode-head">
+                <span className="mini-logo"><span className="q-mark">?</span>BLIZKO<span className="q-excl">!</span></span>
+                {homeMode === 'blizko' && <span className="mode-active">✓ Aktívny</span>}
+              </span>
+              <span className="mode-desc mode-desc-dark">
+                Tajná párty hra — každý loví niekoho iného.
+              </span>
             </button>
-            {modeOpen && (
-              <div className="panel-body">
-                <p className="muted">Už čoskoro!</p>
-              </div>
-            )}
-          </section>
+            <button
+              type="button"
+              className={`mode-row ${homeMode === 'hadaj' ? 'active' : ''}`}
+              onClick={() => setHomeMode('hadaj')}
+            >
+              <span className="mode-head">
+                <span className="mode-name">💬 Hádaj slovo</span>
+                <span className="mode-note">(nemusí fungovať správne, prebieha testovanie)</span>
+                <span className="mode-badge">Už čoskoro</span>
+                {homeMode === 'hadaj' && <span className="mode-active">✓ Aktívny</span>}
+              </span>
+              <span className="mode-desc">
+                Jeden myslí slovo, ostatní sa pýtajú. Odpoveď je len áno alebo nie.
+              </span>
+            </button>
+            <button
+              type="button"
+              className={`mode-row ${homeMode === 'chameleon' ? 'active' : ''}`}
+              onClick={() => setHomeMode('chameleon')}
+            >
+              <span className="mode-head">
+                <span className="mode-name">🦎 Chameleón</span>
+                <span className="mode-badge">Už čoskoro</span>
+                {homeMode === 'chameleon' && <span className="mode-active">✓ Aktívny</span>}
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
+  )
+
+  if (!session) {
+    // Chameleón: zelená stránka, len panel Režim hry a veľké „UŽ ČOSKORO".
+    if (homeMode === 'chameleon') {
+      return (
+        <div className="app theme-chameleon">
+          <Doodles variant="chameleon" />
+          <main className="content">
+            {modePanel}
+            <div className="chameleon-soon">UŽ ČOSKORO</div>
+          </main>
+          {toast && <div className="toast">{toast}</div>}
+          {bugModal}
+        </div>
+      )
+    }
+    const homeClass = homeMode === 'hadaj' ? 'app theme-hadaj' : 'app'
+    return (
+      <div className={homeClass}>
+        <Doodles variant={homeMode} />
+        <main className="content">
+          {homeMode === 'hadaj' ? (
+            <header className="hero">
+              <h1 className="guess-title">Hádaj slovo</h1>
+              <p className="rhyme">
+                Jeden myslí slovo, ostatní sa pýtajú. Odpoveď je len áno alebo nie.
+              </p>
+              <p className="muted">
+                Slovná párty hra pre partiu pri stole — do appky sa nič nepíše.
+              </p>
+            </header>
+          ) : (
+            <header className="hero">
+              <h1><span className="q-mark">?</span>BLIZKO<span className="q-excl">!</span></h1>
+              <div className="stamp">PRÍSNE TAJNÉ</div>
+              <p className="rhyme">
+                V Blízku ste si všetci blízko, tajnú úlohu si však drž nízko — každý loví
+                niekoho iného a nikto nevie, kto loví jeho.
+              </p>
+              <p className="muted">
+                Tajná párty hra pre partiu pri stole. Každý dostane tajnú úlohu na iného
+                hráča — a nikto nevie, kto loví jeho.
+              </p>
+            </header>
+          )}
+
+          {modePanel}
 
           <section className="panel">
             <button
@@ -1603,6 +1734,12 @@ export default function App() {
             </button>
             {createOpen && (
               <div className="panel-body">
+                {homeMode === 'hadaj' ? (
+                  <p className="muted">
+                    Už čoskoro — hrateľný režim Hádaj slovo je zatiaľ len v skúšobnej verzii.
+                  </p>
+                ) : (
+                  <>
                 <label>
                   Tvoje meno
                   <input
@@ -1633,6 +1770,8 @@ export default function App() {
                 <button type="button" className="btn primary big" disabled={acting} onClick={handleCreate}>
                   Vytvoriť hru
                 </button>
+                  </>
+                )}
               </div>
             )}
           </section>
@@ -1648,6 +1787,12 @@ export default function App() {
             </button>
             {joinOpen && (
               <div className="panel-body">
+                {homeMode === 'hadaj' ? (
+                  <p className="muted">
+                    Už čoskoro — hrateľný režim Hádaj slovo je zatiaľ len v skúšobnej verzii.
+                  </p>
+                ) : (
+                  <>
                 <label>
                   Kód hry
                   <input
@@ -1688,6 +1833,8 @@ export default function App() {
                 <button type="button" className="btn primary big" disabled={acting} onClick={handleJoin}>
                   Pripojiť sa ku hre
                 </button>
+                  </>
+                )}
               </div>
             )}
           </section>
@@ -1695,6 +1842,41 @@ export default function App() {
           <section className="card rules-card">
             <h2>📖 Pravidlá</h2>
             <div className="card-body">
+              {homeMode === 'hadaj' ? (
+                <>
+                <ol className="steps">
+                  <li>
+                    <strong>1.</strong> Náhodný hráč dostane tajné slovo, ostatní ho hádajú.
+                  </li>
+                  <li>
+                    <strong>2.</strong> Čisto slovná hra — do appky sa nič nepíše. Každý má
+                    v kole jednu ústnu otázku.
+                  </li>
+                  <li>
+                    <strong>3.</strong> Opisujúci na otázky odpovedá len áno alebo nie
+                    (výnimočne „neviem").
+                  </li>
+                  <li>
+                    <strong>4.</strong> Keď si myslíš, že slovo vieš, prihlás sa tlačidlom —
+                    opisujúci potvrdí SPRÁVNE alebo NESPRÁVNE.
+                  </li>
+                  <li>
+                    <strong>5.</strong> Uhádnuté slovo = bod len pre hádajúceho. Zlá odpoveď =
+                    vypadávaš z hádania toho slova.
+                  </li>
+                  <li>
+                    <strong>6.</strong> Po uhádnutí alebo odhalení sa nové slovo rozbehne
+                    samo za 10 sekúnd. Hrá sa, kým hostiteľ hru neukončí.
+                  </li>
+                </ol>
+                <p className="muted small">
+                  Na začiatku slova opisujúci nahlas povie kategóriu (zviera, vec, jedlo,
+                  miesto alebo osoba). Slovo na jeho displeji je skryté — ukáže sa len
+                  na podržanie.
+                </p>
+                </>
+              ) : (
+                <>
                 <ol className="steps">
                   <li>
                     <strong>1.</strong> Dostaneš tajnú úlohu na iného hráča — nenápadne ho
@@ -1724,6 +1906,8 @@ export default function App() {
                     </li>
                   ))}
                 </ul>
+                </>
+              )}
               </div>
           </section>
 
@@ -1965,7 +2149,7 @@ export default function App() {
               )}
             </section>
 
-            <PushCard pushState={pushState} busy={pushBusy} onEnable={enablePush} />
+            <PushCard pushState={pushState} failStep={pushFailStep} busy={pushBusy} onEnable={enablePush} />
 
             <CustomWordsPanel words={state.customWords} canAdd onAdd={addCustomWord} />
 
@@ -2179,7 +2363,7 @@ export default function App() {
               )}
             </section>
 
-            <PushCard pushState={pushState} busy={pushBusy} onEnable={enablePush} />
+            <PushCard pushState={pushState} failStep={pushFailStep} busy={pushBusy} onEnable={enablePush} />
 
             <CustomWordsPanel words={state.customWords} canAdd onAdd={addCustomWord} />
             <Scoreboard players={state.players} title="🏆 Rebríček večera" />

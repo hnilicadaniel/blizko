@@ -37,9 +37,7 @@ const HADAJ_DOODLE_CHARS = [
   '🎲', '📝', '❔',
 ]
 
-const CHAMELEON_DOODLE_CHARS = [
-  '🦎', '🌿', '🍃', '🦗', '🐛', '🌺', '🌴', '☀️', '🍀', '🌵', '🦟', '🌸',
-]
+const CHAMELEON_SVG_COUNT = 4 // 3 nakreslené SVG chameleóny + 1 🦎 emoji
 
 /** Režim domovskej obrazovky — téma celej stránky. Ukladá sa do localStorage. */
 export type HomeMode = 'blizko' | 'hadaj' | 'chameleon'
@@ -56,18 +54,77 @@ function readHomeMode(): HomeMode {
   return 'blizko'
 }
 
+/** Originálne ploché SVG chameleóny, nakreslené pre ?BLIZKO! (nie kopírované
+    z obrázkov). V téme Chameleón lietajú len tieto — žiadne iné doodles. */
+function ChameleonSvg({ variant = 0, size = 40 }: { variant?: number; size?: number }) {
+  if (variant === 1) {
+    // Milý chameleón spredu — veľké oči na stopkách, zatočený chvost.
+    return (
+      <svg width={size} height={size} viewBox="0 0 120 100" aria-hidden="true">
+        <path d="M84 74 C 98 72, 102 84, 94 90 C 88 94, 80 90, 83 84" stroke="#15803d" strokeWidth="7" fill="none" strokeLinecap="round" />
+        <ellipse cx="58" cy="68" rx="30" ry="24" fill="#22c55e" />
+        <ellipse cx="58" cy="74" rx="18" ry="12" fill="#86efac" opacity="0.7" />
+        <circle cx="58" cy="38" r="26" fill="#4ade80" />
+        <circle cx="42" cy="20" r="10" fill="#22c55e" />
+        <circle cx="74" cy="20" r="10" fill="#22c55e" />
+        <circle cx="42" cy="20" r="5" fill="#fff" />
+        <circle cx="43" cy="20" r="2.5" fill="#14532d" />
+        <circle cx="74" cy="20" r="5" fill="#fff" />
+        <circle cx="73" cy="20" r="2.5" fill="#14532d" />
+        <circle cx="38" cy="44" r="4" fill="#86efac" />
+        <circle cx="78" cy="44" r="4" fill="#86efac" />
+        <path d="M48 46 q10 8 20 0" stroke="#15803d" strokeWidth="3" fill="none" strokeLinecap="round" />
+        <ellipse cx="40" cy="88" rx="9" ry="5" fill="#15803d" />
+        <ellipse cx="76" cy="88" rx="9" ry="5" fill="#15803d" />
+      </svg>
+    )
+  }
+  if (variant === 2) {
+    // Jednoduchý plochý profil doprava — telo s pruhmi, hrebeň, špirálový chvost.
+    return (
+      <svg width={size} height={size} viewBox="0 0 120 100" aria-hidden="true">
+        <path d="M22 56 C 10 52, 6 62, 12 68 C 17 73, 24 70, 22 64" stroke="#15803d" strokeWidth="7" fill="none" strokeLinecap="round" />
+        <path d="M22 60 C 18 44, 34 30, 56 30 C 78 30, 92 42, 90 56 C 88 68, 70 74, 50 72 C 34 70, 24 68, 22 60 Z" fill="#16a34a" />
+        <path d="M44 34 l5 26 M58 32 l5 30 M72 34 l5 28" stroke="#15803d" strokeWidth="4" opacity="0.6" />
+        <path d="M78 40 C 86 26, 82 14, 70 16 C 62 18, 62 30, 70 38 C 74 42, 80 44, 78 40 Z" fill="#15803d" />
+        <circle cx="74" cy="42" r="7" fill="#fff" />
+        <circle cx="72" cy="42" r="3.5" fill="#14532d" />
+        <path d="M44 70 L42 84 M66 70 L68 84" stroke="#15803d" strokeWidth="5" strokeLinecap="round" />
+      </svg>
+    )
+  }
+  // Profil doľava na konáriku — hrebeň na hlave, veľké oko, zatočený chvost.
+  return (
+    <svg width={size} height={size} viewBox="0 0 120 100" aria-hidden="true">
+      <path d="M4 86 C 40 80, 78 84, 116 78" stroke="#7c4a21" strokeWidth="6" fill="none" strokeLinecap="round" />
+      <path d="M104 80 q10 -10 18 -4 q-8 10 -18 4z" fill="#16a34a" />
+      <path d="M92 52 C 104 48, 110 58, 104 66 C 99 72, 90 69, 92 62 C 93 57, 99 56, 101 60" stroke="#15803d" strokeWidth="7" fill="none" strokeLinecap="round" />
+      <path d="M30 64 C 24 46, 42 32, 64 34 C 84 36, 96 46, 92 58 C 88 70, 68 74, 50 72 C 38 70, 32 70, 30 64 Z" fill="#22c55e" />
+      <path d="M32 42 C 26 28, 32 16, 44 18 C 52 20, 52 32, 44 40 C 40 44, 34 46, 32 42 Z" fill="#16a34a" />
+      <path d="M52 35 l5 -9 4 9 M66 34 l5 -9 4 9 M80 37 l5 -9 4 9" fill="#15803d" />
+      <circle cx="40" cy="40" r="8.5" fill="none" stroke="#16a34a" strokeWidth="2" />
+      <circle cx="40" cy="40" r="7" fill="#fff" />
+      <circle cx="42" cy="40" r="3.5" fill="#14532d" />
+      <path d="M28 52 q6 4 12 2" stroke="#15803d" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+      <path d="M36 64 C 52 68, 72 67, 88 58" stroke="#86efac" strokeWidth="3" fill="none" strokeLinecap="round" opacity="0.8" />
+      <path d="M46 70 L44 84 M72 70 L74 84" stroke="#15803d" strokeWidth="5" strokeLinecap="round" />
+    </svg>
+  )
+}
+
 function Doodles({ variant = 'blizko' }: { variant?: HomeMode }) {
   const chars =
     variant === 'hadaj'
       ? HADAJ_DOODLE_CHARS
       : variant === 'chameleon'
-        ? CHAMELEON_DOODLE_CHARS
+        ? null
         : DOODLE_CHARS
   const items = useMemo(
     () =>
       Array.from({ length: 90 }, (_, i) => ({
         id: i,
-        char: chars[i % chars.length],
+        char: chars ? chars[i % chars.length] : '🦎',
+        svg: variant === 'chameleon' ? i % CHAMELEON_SVG_COUNT : -1,
         left: (i * 37.7 + 11) % 100,
         top: (i * 53.3 + 7) % 100,
         size: 18 + ((i * 13) % 26),
@@ -75,7 +132,7 @@ function Doodles({ variant = 'blizko' }: { variant?: HomeMode }) {
         delay: -((i * 3.1) % 14),
         rotate: ((i * 47) % 60) - 30,
       })),
-    [chars],
+    [chars, variant],
   )
   return (
     <div className="doodles" aria-hidden="true">
@@ -92,7 +149,15 @@ function Doodles({ variant = 'blizko' }: { variant?: HomeMode }) {
             transform: `rotate(${d.rotate}deg)`,
           }}
         >
-          {d.char}
+          {d.svg >= 0 ? (
+            d.svg === CHAMELEON_SVG_COUNT - 1 ? (
+              '🦎'
+            ) : (
+              <ChameleonSvg variant={d.svg} size={d.size} />
+            )
+          ) : (
+            d.char
+          )}
         </span>
       ))}
     </div>
@@ -920,6 +985,23 @@ export default function App() {
   const [createOpen, setCreateOpen] = useState(false)
   const [joinOpen, setJoinOpen] = useState(false)
   const [modeOpen, setModeOpen] = useState(false)
+  // Bublina „NOVÉ" na paneli Režim hry — zmizne po prvom otvorení panela.
+  const [modeSeen, setModeSeen] = useState(() => {
+    try {
+      return localStorage.getItem('blizko-mode-seen') === '1'
+    } catch {
+      return false
+    }
+  })
+  const markModeSeen = () => {
+    if (modeSeen) return
+    setModeSeen(true)
+    try {
+      localStorage.setItem('blizko-mode-seen', '1')
+    } catch {
+      /* ignore */
+    }
+  }
   const [faqOpen, setFaqOpen] = useState<number | null>(null)
   const [homeMode, setHomeModeState] = useState<HomeMode>(readHomeMode)
   const [archive, setArchive] = useState<ArchiveEntry[]>(() => game.loadArchive())
@@ -940,9 +1022,6 @@ export default function App() {
 
   // Herná obrazovka
   const [censored, setCensored] = useState(false)
-  // Meno cieľa v sticky hlavičke je predvolene zamaskované (blur); odhalí ho
-  // len oko vedľa mena. Nezávislé od `censored` (oko v karte úlohy).
-  const [targetHidden, setTargetHidden] = useState(true)
   const [giveUpConfirm, setGiveUpConfirm] = useState(false)
   const [leaveConfirm, setLeaveConfirm] = useState(false)
   const [endConfirm, setEndConfirm] = useState(false)
@@ -1623,9 +1702,12 @@ export default function App() {
       <button
         type="button"
         className="panel-header"
-        onClick={() => setModeOpen((o) => !o)}
+        onClick={() => {
+          setModeOpen((o) => !o)
+          markModeSeen()
+        }}
       >
-        <span>🎮 Režim hry</span>
+        <span>🎮 Režim hry {!modeSeen && <span className="new-badge">NOVÉ</span>}</span>
         <span>{modeOpen ? '▲' : '▼'}</span>
       </button>
       {modeOpen && (
@@ -1652,7 +1734,6 @@ export default function App() {
               <span className="mode-head">
                 <span className="mode-name">💬 Hádaj slovo</span>
                 <span className="mode-note">(nemusí fungovať správne, prebieha testovanie)</span>
-                <span className="mode-badge">Už čoskoro</span>
                 {homeMode === 'hadaj' && <span className="mode-active">✓ Aktívny</span>}
               </span>
               <span className="mode-desc">
@@ -1698,12 +1779,17 @@ export default function App() {
         <main className="content">
           {homeMode === 'hadaj' ? (
             <header className="hero">
-              <h1 className="guess-title">Hádaj slovo</h1>
+              <h1 className="guess-logo">
+                <span className="guess-mark">💬</span>
+                <span className="w-hadaj">Hádaj</span>{' '}
+                <span className="w-slovo">slovo</span>
+                <span className="guess-mark">❓</span>
+              </h1>
               <p className="rhyme">
-                Jeden myslí slovo, ostatní sa pýtajú. Odpoveď je len áno alebo nie.
+                Jeden má slovo v hlave, ostatní lovia v tme. Pýtať sa smieš — ale odpoveď je len áno alebo nie. Trafíš, alebo vypadneš.
               </p>
               <p className="muted">
-                Slovná párty hra pre partiu pri stole — do appky sa nič nepíše.
+                Slovná párty hra, pri ktorej sa najviac nasmeješ na tom, ako zle sa pýtaš.
               </p>
             </header>
           ) : (
@@ -2179,41 +2265,19 @@ export default function App() {
 
         {state && state.status === 'playing' && (
           <>
-            <div className={`sticky-mission ${lastMinute ? 'pulse' : ''}`}>
-              {state.myMission ? (
-                <>
-                  <div className="sticky-text">
-                    <span className="sticky-label">🎯 Tvoj cieľ: </span>
-                    <strong className={targetHidden ? 'blurred' : ''}>{state.myMission.targetName}</strong>
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      title={targetHidden ? 'Zobraziť meno cieľa' : 'Skryť meno cieľa'}
-                      onClick={() => setTargetHidden((h) => !h)}
-                    >
-                      {targetHidden ? '🙈' : '👁️'}
-                    </button>
-                    {difficultyLabel(state.myMission.difficulty) && (
-                      <span className="badge">{difficultyLabel(state.myMission.difficulty)}</span>
-                    )}
-                    {state.myMission.isCustom && <span className="badge custom">Vlastné slovo partie</span>}
-                  </div>
-                  <div className="timer">
-                    {state.endsAt ? (
-                      expired ? (
-                        <span>Čas vypršal — hra sa vyhodnocuje…</span>
-                      ) : (
-                        <span>⏱️ {fmtCountdown(remainingMs ?? 0)}</span>
-                      )
-                    ) : (
-                      <span>♾️ Bez limitu</span>
-                    )}
-                  </div>
-                </>
-              ) : (
-                <p className="muted">Tvoja úloha sa práve rozdáva…</p>
-              )}
-            </div>
+            {/* Pripnutý pásik ukazuje LEN časomieru. Bez časového limitu
+                sa pásik vôbec nezobrazí. Meno cieľa je len v karte úlohy. */}
+            {state.endsAt && (
+              <div className={`sticky-mission timer-only ${lastMinute ? 'pulse' : ''}`}>
+                <div className="timer">
+                  {expired ? (
+                    <span>Čas vypršal — hra sa vyhodnocuje…</span>
+                  ) : (
+                    <span>⏱️ {fmtCountdown(remainingMs ?? 0)}</span>
+                  )}
+                </div>
+              </div>
+            )}
 
             {state.incoming.map((inc) => (
               <section key={inc.missionId} className="card incoming-card">

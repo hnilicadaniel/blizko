@@ -506,12 +506,6 @@ async function fetchCustomWordStrings(gameId: string): Promise<string[]> {
   return ((data ?? []) as { word: string }[]).map((r) => r.word)
 }
 
-function randomOtherPlayer(players: Player[], excludeId: string): Player | null {
-  const others = players.filter((p) => p.id !== excludeId)
-  if (others.length === 0) return null
-  return pickRandom(others)
-}
-
 /** Náhodný iný hráč okrem predchádzajúceho cieľa lovca (návrh č. 7):
  *  tá istá dvojica sa nesmie opakovať dvakrát po sebe. Keď iný hráč
  *  nezostane (napr. pri 2 hráčoch), berie sa jediný iný hráč. */

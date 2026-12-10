@@ -1079,10 +1079,10 @@ export async function buzzToGuess(code: string, token: string): Promise<void> {
 }
 
 /** Jadro posúdenia hádania — spoločné pre opisujúceho aj pre testovacieho
- *  bota (simulateBotJudge). Predpokladá, že stav je 'judging' a niekto sa prihlásil. */
+ *  bota (simulateBotJudge). Predpokladá, že stav je 'judging' a niekto sa prihlásil.
+ *  Boduje sa len hádanie: bod získa len ten, kto slovo uhádne; opisujúci neboduje. */
 async function applyGuessJudgement(
   game: Game,
-  judgeId: string,
   guesserId: string,
   correct: boolean,
 ): Promise<void> {
@@ -1090,9 +1090,8 @@ async function applyGuessJudgement(
   if (!state) throw new Error('Slovo sa práve rozdáva — skús to o chvíľu.')
   const players = await fetchPlayers(game.id)
   if (correct) {
-    // Bod hádajúcemu aj opisujúcemu; slovo sa odhalí (stav 'done').
+    // Bod len hádajúcemu; slovo sa odhalí (stav 'done').
     await addGuessPoints(guesserId, 1)
-    await addGuessPoints(judgeId, 1)
     const { error } = await supabase
       .from('guess_state')
       .update({ status: 'done' })
@@ -1106,8 +1105,7 @@ async function applyGuessJudgement(
     (p) => p.id !== state.describer_id && !eliminated.includes(p.id),
   )
   if (guessersLeft.length === 0) {
-    // Vypadli všetci — opisujúci dostane 2 body, slovo sa odhalí.
-    await addGuessPoints(judgeId, 2)
+    // Vypadli všetci — nikto neboduje, slovo sa odhalí.
     const { error } = await supabase
       .from('guess_state')
       .update({ status: 'done', buzzed_by: null, eliminated })
@@ -1124,9 +1122,9 @@ async function applyGuessJudgement(
   if (error) throw new Error('Posúdenie sa nepodarilo.')
 }
 
-/** Opisujúci posúdi hádanie: správne = bod obom, nesprávne = vypadnutie.
+/** Opisujúci posúdi hádanie: správne = bod len hádajúcemu, nesprávne = vypadnutie.
  *  Slovo sa po posúdení neodhalí hneď novým slovom, ale stavom 'done' —
- *  stôl si ho pozrie a opisujúci spustí ďalšie slovo tlačidlom. */
+ *  stôl si ho pozrie a ďalšie slovo sa spustí samo po 10 sekundách. */
 export async function judgeGuess(code: string, token: string, correct: boolean): Promise<void> {
   const { game, me } = await loadGame(code, token)
   if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
@@ -1137,18 +1135,21 @@ export async function judgeGuess(code: string, token: string, correct: boolean):
   if (state.status !== 'judging' || !state.buzzed_by) {
     throw new Error('Nikto sa práve neprihlásil na hádanie.')
   }
-  await applyGuessJudgement(game, me.id, state.buzzed_by, correct)
+  await applyGuessJudgement(game, state.buzzed_by, correct)
 }
 
-/** Opisujúci po odhalení slova spustí ďalšie slovo — alebo hru ukončí,
- *  ak niekto dosiahol cieľové skóre. */
+/** Po odhalení slova sa ďalšie slovo spustí samo po 10 sekundách —
+ *  volá ho opisujúci alebo hostiteľ (hostiteľ aj vtedy, keď opisuje bot).
+ *  Ak niekto dosiahol cieľové skóre, hra sa namiesto nového slova ukončí. */
 export async function nextGuessWord(code: string, token: string): Promise<void> {
   const { game, me } = await loadGame(code, token)
   if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
   if (game.mode !== 'guess') throw new Error('Toto nie je režim Hádaj slovo.')
   const state = await fetchGuessState(game.id)
   if (!state) throw new Error('Slovo sa práve rozdáva — skús to o chvíľu.')
-  if (state.describer_id !== me.id) throw new Error('Ďalšie slovo spúšťa opisujúci.')
+  if (state.describer_id !== me.id && !me.is_host) {
+    throw new Error('Ďalšie slovo spúšťa opisujúci alebo hostiteľ.')
+  }
   if (state.status !== 'done') throw new Error('Slovo ešte neskončilo.')
   const players = await fetchPlayers(game.id)
   const target = game.target_score ?? null
@@ -1326,7 +1327,7 @@ export async function simulateBotJudge(code: string, token: string, correct: boo
   const players = await fetchPlayers(game.id)
   const describer = players.find((p) => p.id === state.describer_id)
   if (!describer?.is_bot) throw new Error('Opisujúci nie je bot — posúď to sám.')
-  await applyGuessJudgement(game, describer.id, state.buzzed_by, correct)
+  await applyGuessJudgement(game, state.buzzed_by, correct)
 }
 
 /** Test: host posunie poradie otázok za bota-opisujúceho. Len host. */

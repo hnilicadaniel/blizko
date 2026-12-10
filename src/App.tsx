@@ -372,6 +372,7 @@ function CustomWordsPanel({
 function GuessModePanel({
   guess,
   acting,
+  isHost,
   onBuzz,
   onJudge,
   onNextWord,
@@ -380,6 +381,7 @@ function GuessModePanel({
 }: {
   guess: GuessView
   acting: boolean
+  isHost: boolean
   onBuzz: () => void
   onJudge: (correct: boolean) => void
   onNextWord: () => void
@@ -387,6 +389,29 @@ function GuessModePanel({
   onNextQuestion: () => void
 }) {
   const guessed = guess.status === 'done' && guess.buzzedByName != null
+  // Po odhalení slova sa nové slovo spustí samo po 10 sekundách.
+  // Odpočítavanie vidia všetci; zavolať ho smie len opisujúci,
+  // alebo hostiteľ, keď opisuje bot (server to aj tak kontroluje).
+  const canAdvance = guess.isDescriber || (isHost && guess.describerIsBot)
+  const [countdown, setCountdown] = useState(10)
+  const autoFiredRef = useRef(false)
+  useEffect(() => {
+    if (guess.status !== 'done') {
+      autoFiredRef.current = false
+      setCountdown(10)
+      return
+    }
+    setCountdown(10)
+    autoFiredRef.current = false
+    const id = window.setInterval(() => setCountdown((c) => Math.max(0, c - 1)), 1000)
+    return () => window.clearInterval(id)
+  }, [guess.status, guess.wordNo])
+  useEffect(() => {
+    if (guess.status === 'done' && countdown === 0 && canAdvance && !autoFiredRef.current) {
+      autoFiredRef.current = true
+      onNextWord()
+    }
+  }, [countdown, guess.status, canAdvance, onNextWord])
   return (
     <section className="card">
       <h2>
@@ -397,22 +422,21 @@ function GuessModePanel({
           {guessed ? (
             <p>
               🎉 Slovo bolo: <strong className="guess-word">{guess.word?.toUpperCase()}</strong> —
-              uhádol ho {guess.buzzedByName}! +1 {guess.buzzedByName}, +1 {guess.describerName}
+              uhádol ho {guess.buzzedByName}! +1 {guess.buzzedByName}
             </p>
           ) : (
             <p>
               😅 Slovo bolo: <strong className="guess-word">{guess.word?.toUpperCase()}</strong> —
-              nikto ho neuhádol. +2 {guess.describerName}
+              nikto ho neuhádol.
             </p>
           )}
-          {guess.isDescriber ? (
+          <p className="muted">⏳ Nové slovo o {countdown} s…</p>
+          {canAdvance ? (
             <button type="button" className="btn primary big" disabled={acting} onClick={onNextWord}>
               ➡️ Ďalšie slovo
             </button>
           ) : (
-            <p className="muted">
-              Čaká sa, kým {guess.describerName} spustí ďalšie slovo…
-            </p>
+            <p className="muted">Nové slovo sa spustí samo.</p>
           )}
         </div>
       ) : guess.isDescriber ? (
@@ -512,7 +536,7 @@ function GuessModePanel({
       <p className="muted small">
         Ešte hádajú {guess.guessersLeft}{' '}
         {guess.guessersLeft === 1 ? 'hráč' : guess.guessersLeft >= 2 && guess.guessersLeft <= 4 ? 'hráči' : 'hráčov'}.
-        Uhádnuté slovo = bod pre hádajúceho aj opisujúceho.
+        Uhádnuté slovo = bod pre hádajúceho.
       </p>
     </section>
   )
@@ -567,7 +591,7 @@ function TestPanel({
         </p>
       )}
       {guess.status === 'done' && (
-        <p className="muted small">Slovo skončilo — ďalšie slovo spustí opisujúci.</p>
+        <p className="muted small">Slovo skončilo — nové slovo sa spustí samo o 10 s.</p>
       )}
     </section>
   )
@@ -1671,6 +1695,7 @@ export default function App() {
                 <GuessModePanel
                   guess={state.guess}
                   acting={acting}
+                  isHost={state.me.isHost}
                   onBuzz={buzzToGuess}
                   onJudge={judgeGuess}
                   onNextWord={nextGuessWord}

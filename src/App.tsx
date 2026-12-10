@@ -928,6 +928,11 @@ function GuessModePanel({
   const guessed = guess.status === 'done' && guess.buzzedByName != null
   // Slovo opisujúceho je predvolene rozmazané — ukáže sa len na podržanie (prvok K).
   const [wordHeld, setWordHeld] = useState(false)
+  // Potvrdenie pred posunom otázky (návrh č. 3) — proti náhodným kliknutiam.
+  const [confirmNextQ, setConfirmNextQ] = useState(false)
+  useEffect(() => {
+    setConfirmNextQ(false)
+  }, [guess.wordNo, guess.questionsAsked, guess.status])
   useEffect(() => {
     setWordHeld(false)
   }, [guess.wordNo])
@@ -954,6 +959,46 @@ function GuessModePanel({
       onNextWord()
     }
   }, [countdown, guess.status, canAdvance, onNextWord])
+  // Tlačidlo „Ďalšia otázka" (návrh č. 3) — pre všetkých hráčov, s potvrdením
+  // proti náhodným kliknutiam. Bez poradia otázok (2 hráči) sa nezobrazuje.
+  const nextQuestionBtn = guess.questionTurnName ? (
+    confirmNextQ ? (
+      <div className="judge-box">
+        <p>
+          <strong>Naozaj chcete ďalšiu otázku?</strong>
+        </p>
+        <div className="row">
+          <button
+            type="button"
+            className="btn primary small"
+            disabled={acting}
+            onClick={() => {
+              setConfirmNextQ(false)
+              onNextQuestion()
+            }}
+          >
+            Áno, ďalšia otázka
+          </button>
+          <button
+            type="button"
+            className="btn ghost small"
+            onClick={() => setConfirmNextQ(false)}
+          >
+            Zrušiť
+          </button>
+        </div>
+      </div>
+    ) : (
+      <button
+        type="button"
+        className="btn small"
+        disabled={acting}
+        onClick={() => setConfirmNextQ(true)}
+      >
+        Ďalšia otázka ➡️
+      </button>
+    )
+  ) : null
   return (
     <section className="card">
       <h2>
@@ -1016,11 +1061,7 @@ function GuessModePanel({
           )}
           {guess.status === 'guessing' && (
             <div className="row">
-              {guess.questionTurnName && (
-                <button type="button" className="btn small" disabled={acting} onClick={onNextQuestion}>
-                  Ďalšia otázka ➡️
-                </button>
-              )}
+              {nextQuestionBtn}
               {!guess.swapped && (
                 <button type="button" className="btn ghost small" disabled={acting} onClick={onSwap}>
                   🔄 Neviem toto slovo — vymeniť
@@ -1094,8 +1135,9 @@ function GuessModePanel({
                     disabled={acting}
                     onClick={onBuzz}
                   >
-                    🙋 Chcem hádať
+                    🙋 Viem slovo!
                   </button>
+                  {nextQuestionBtn}
                 </>
               )}
               {guess.status === 'judging' && (
@@ -1106,6 +1148,11 @@ function GuessModePanel({
             </>
           )}
         </>
+      )}
+      {guess.status === 'guessing' && (
+        <p className="muted small">
+          💡 Keď partia stojí, opisujúci môže raz za slovo dať extra ústnu nápovedu.
+        </p>
       )}
       <p className="muted small">
         Ešte hádajú {guess.guessersLeft}{' '}
@@ -2273,6 +2320,10 @@ export default function App() {
                   <li>
                     <strong>6.</strong> Po uhádnutí alebo odhalení sa nové slovo rozbehne
                     samo za 10 sekúnd. Hrá sa, kým hostiteľ hru neukončí.
+                  </li>
+                  <li>
+                    <strong>7.</strong> Keď partia stojí a nikto nevie, opisujúci môže raz
+                    za slovo dať extra ústnu nápovedu.
                   </li>
                 </ol>
                 <p className="muted small">

@@ -1319,16 +1319,18 @@ async function advanceQuestionForState(state: GuessState, players: Player[]): Pr
   if (error) throw new Error('Poradie sa nepodarilo posunúť.')
 }
 
-/** Opisujúci posunie poradie otázok na ďalšieho hráča. Keď sa poradie
- *  otočí celé dokola, pripočíta sa kolo. Vypadnutí hráči sa preskakujú.
- *  Poradie je pomôcka, nie brána — pýtať a hádať sa dá vždy. */
+/** Poradie otázok posunie ktorýkoľvek hráč pri stole (návrh č. 3):
+ *  appka ústne otázky nepočuje a opisujúci na ťuknutie občas zabudne.
+ *  Keď sa poradie otočí celé dokola, pripočíta sa kolo. Vypadnutí
+ *  hráči sa preskakujú. Poradie je pomôcka, nie brána — pýtať a hádať
+ *  sa dá vždy. Proti náhodným kliknutiam sa klient pred posunom
+ *  opýta na potvrdenie. */
 export async function nextQuestion(code: string, token: string): Promise<void> {
-  const { game, me } = await loadGame(code, token)
+  const { game } = await loadGame(code, token)
   if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
   if (game.mode !== 'guess') throw new Error('Toto nie je režim Hádaj slovo.')
   const state = await fetchGuessState(game.id)
   if (!state) throw new Error('Slovo sa práve rozdáva — skús to o chvíľu.')
-  if (state.describer_id !== me.id) throw new Error('Otázky posúva len opisujúci.')
   if (state.status !== 'guessing') throw new Error('Otázky sa posúvajú len počas hádania.')
   const players = await fetchPlayers(game.id)
   await advanceQuestionForState(state, players)

@@ -175,6 +175,7 @@ export interface GameState {
   players: PlayerView[]
   customWords: CustomWordView[]
   myMission: MyMissionView | null
+  canSwap: boolean
   incoming: IncomingView[]
   feed: FeedItem[]
 }
@@ -832,6 +833,13 @@ export async function getState(code: string, token: string): Promise<GameState> 
   })
 
   const meStats = statsById.get(me.id) ?? computeStats(me.id, missions, game.round)
+  // Výmena úlohy 1× za večer: povolená len s aktívnou misiou a bez predošlej
+  // 'swapped' misie v tejto hre.
+  const canSwap =
+    game.status === 'playing' &&
+    myMissionRow !== null &&
+    myMissionRow.status === 'active' &&
+    !missions.some((m) => m.hunter_id === me.id && m.status === 'swapped')
   return {
     gameId: game.id,
     code: game.code,
@@ -843,6 +851,7 @@ export async function getState(code: string, token: string): Promise<GameState> 
     players: playerViews,
     customWords: customWordViews,
     myMission,
+    canSwap,
     incoming,
     feed,
   }
@@ -974,6 +983,36 @@ export async function giveUpMission(code: string, token: string): Promise<void> 
     .eq('id', mission.id)
   if (error) throw new Error('Vzdanie sa nepodarilo.')
   // Cieľ dostane +1 bod (počíta sa z misií) a lovec novú misiu.
+  await dealNextMission(game.id, me, game.round)
+}
+
+/**
+ * Výmena úlohy 1× za večer (zadarmo — na rozdiel od vzdania sa cieľ
+ * nedostane bod). Aktuálna misia sa označí statusom 'swapped' a lovec
+ * dostane novú misiu rovnakou logikou ako po splnení/vzdaní.
+ * Vyžaduje migráciu 0006 (status 'swapped' v CHECK obmedzení).
+ */
+export async function swapMission(code: string, token: string): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
+  const mission = await myCurrentMission(game.id, me.id)
+  if (!mission || mission.status !== 'active') {
+    throw new Error('Nemáš aktívnu úlohu na výmenu.')
+  }
+  const { data: swapped } = await supabase
+    .from('missions')
+    .select('id')
+    .eq('game_id', game.id)
+    .eq('hunter_id', me.id)
+    .eq('status', 'swapped')
+    .limit(1)
+    .maybeSingle()
+  if (swapped) throw new Error('Úlohu si už raz vymenil.')
+  const { error } = await supabase
+    .from('missions')
+    .update({ status: 'swapped' })
+    .eq('id', mission.id)
+  if (error) throw new Error('Výmenu úlohy sa nepodarilo.')
   await dealNextMission(game.id, me, game.round)
 }
 

@@ -658,16 +658,6 @@ input.code-input {
   font-weight: 700;
 }
 
-.sticky-mission-text {
-  margin: 4px 0 0;
-  font-size: 14px;
-  line-height: 1.4;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
 .timer {
   font-weight: 900;
   font-size: 18px;
@@ -825,6 +815,12 @@ input.code-input {
   color: var(--ink-soft);
   line-height: 1.5;
   font-size: 14px;
+}
+
+.feed-toggle {
+  font-size: 13px;
+  margin: 0 0 8px;
+  padding: 0;
 }
 
 .reactions {

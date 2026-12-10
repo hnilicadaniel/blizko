@@ -107,6 +107,15 @@ export function playBuzzer(): void {
   tone(55, t, 1.4, 'square', 0.25)
 }
 
+/** Cinknutie „ding-dong" — keď na teba príde nová žiadosť o potvrdenie. */
+export function playDing(): void {
+  const c = ensureCtx()
+  if (!c || !soundEnabled()) return
+  const t = c.currentTime + 0.05
+  tone(880, t, 0.25, 'sine', 0.35)
+  tone(659.25, t + 0.28, 0.5, 'sine', 0.35)
+}
+
 /** Výherná zvučka, keď cieľ klikne „Nie, nestalo sa" — stúpajúce arpeggio C–E–G. */
 export function playWinJingle(): void {
   const c = ensureCtx()

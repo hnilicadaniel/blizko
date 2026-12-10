@@ -122,13 +122,17 @@ a nová úloha. Kto má na konci najviac bodov, vyhráva večer.
 6. **Vzdanie sa:** lovec sa môže vzdať aktívnej AJ čakajúcej misie.
    **Cieľ dostane 1 bod** a lovec dostane novú misiu. Vzdanie sa je
    dvojkrokové (potvrdenie „Naozaj sa vzdávaš?“).
-7. **Nová misia po splnení/vzdaní** je vždy proti **náhodnému inému hráčovi**
+7. **Výmena úlohy 1× za večer:** lovec si môže vymeniť aktívnu úlohu
+   zadarmo — stará misia sa označí `swapped`, cieľ nedostane bod a lovec
+   dostane novú misiu. Po výmene tlačidlo zmizne; druhá výmena v tej
+   istej hre nie je možná (chyba „Úlohu si už raz vymenil.").
+8. **Nová misia po splnení/vzdaní/výmene** je vždy proti **náhodnému inému hráčovi**
    (nie sebe samému; cieľ sa môže opakovať).
-8. **Koniec:** hostiteľ ukončí hru, alebo vyprší časomiera. Vyhráva hráč
+9. **Koniec:** hostiteľ ukončí hru, alebo vyprší časomiera. Vyhráva hráč
    s najviac bodmi v danom kole; pri remíze vyhrávajú viacerí.
-9. **Rematch:** nová hra s tou istou partiou a kódom; skóre kola sa
+10. **Rematch:** nová hra s tou istou partiou a kódom; skóre kola sa
    resetuje na 0, história večera zostáva.
-10. **Žiadne slovo sa za celý večer nezopakuje** — ani v odvetách (kap. 7.4).
+11. **Žiadne slovo sa za celý večer nezopakuje** — ani v odvetách (kap. 7.4).
 
 ---
 
@@ -299,7 +303,8 @@ nie len skrytie v UI):
     difficulty: "lahka" | "stredna" | "tazka" | null,
     isCustom: boolean,              // je pasca slovo z vlastných slov partie?
   },
-  incoming: [{ missionId, hunterName, text }],  // pending žiadosti, kde som cieľ
+  canSwap: boolean,                 // výmena úlohy 1× za večer (len active misia, bez predošlej swapped)
+  incoming: [{ missionId, text }],  // pending žiadosti, kde som cieľ (anonymné — bez mena lovca)
   test: null | {                    // len pre hostiteľa, ak sú v hre boti, len počas playing
     botPending: [{ missionId, hunterName, targetName, text }],
     botHuntingMeName: string | null,
@@ -466,11 +471,14 @@ Z misií so stavom `done` / `given_up`:
 
 - Každá `done` misia = záznam „**X nachytal hráča Y**“; každá
   `given_up` misia = záznam „**X sa vzdal úlohy na hráča Y — Y získava
-  1 bod**“.
-- Zobrazuje sa text úlohy, čas dokončenia (`HH:MM`, `sk-SK`) a pri
-  viac-kolových večeroch aj číslo kola („Kolo N“).
+  1 bod**“. `swapped` misie sa vo feede neobjavujú vôbec.
+- Zobrazuje sa čas dokončenia (`HH:MM`, `sk-SK`) a pri
+  viac-kolových večeroch aj číslo kola („Kolo N“). Text úlohy je
+  predvolene zbalený — pod každým záznamom je tlačidlo
+  `Zobraziť úlohu` / `Skryť úlohu` (stav rozbalenia je lokálny,
+  pre každú položku zvlášť).
 - Po skončení hry feed odhaľuje **všetky** úlohy večera — „kto koho celý
-  večer lovil“.
+  večer lovil“ (texty tiež zbalené, na jedno ťuknutie).
 
 ### 8.5 Reakcie na nachytanie
 
@@ -769,6 +777,9 @@ nepodarilo načítať.` + detail + `Skúsiť znova`.
 - Nadpis BLÍZKO + slogan „Prísne tajné“; krátky popis hry.
 - Dva rozbaľovacie bloky: **Nová hra** (meno + dĺžka hry + `Vytvoriť hru`)
   a **Pripojiť sa** (kód + meno + `Pripojiť sa ku hre`).
+- Meno sa pamätá: po úspešnom vytvorení hry aj po úspešnom pripojení sa
+  orezané meno uloží do `localStorage` (`blizko-last-name`) a pri ďalšom
+  otvorení domovskej obrazovky sa predvyplní v oboch formulároch.
 - Sekcia **Archív hier** (len ak sú záznamy) a sekcia **Pravidlá**
   (3 kroky + 11 rozbaľovacích pravidiel: Ako sa hrá, Pripojenie kódom,
   Od 2 hráčov, Tajné úlohy, Potvrdzovanie, Body, Vzdanie sa, Časomiera,
@@ -791,20 +802,27 @@ nepodarilo načítať.` + detail + `Skúsiť znova`.
 
 ### 15.4 Hra (playing)
 
-- **Sticky hlavička s misiou:** cieľ, obtiažnosť, odznak vlastného slova,
-  skrátený text misie (max. 2 riadky) + odpočítavanie časomiery vpravo.
-  V poslednej minúte pulzuje; po vypršaní text o vyhodnocovaní.
+- **Sticky hlavička s misiou:** len cieľ, obtiažnosť, odznak vlastného
+  slova + odpočítavanie časomiery vpravo. Text úlohy v nej NIE JE — je
+  len v karte „Tvoja tajná úloha" (dossier). V poslednej minúte pulzuje;
+  po vypršaní text o vyhodnocovaní.
 - **Žiadosti o potvrdenie** (každá ako výrazná karta): „Nachytal ťa?“
   + anonymne „Niekto tvrdí, že sa mu podarilo nachytať ťa." (meno lovca sa
   cieľu vôbec neposiela ani nezobrazuje, aby lovec nebol prezradený ani pri
   odmietnutí) + plný text úlohy + tlačidlá `Áno, je to pravda`
   / `Nie, nestalo sa`. Odpoveď okamžite zastaví suspense slučku;
   potvrdenie prehrá smiech, odmietnutie víťaznú fanfáru.
+  Nová žiadosť navyše cinkne („ding-dong") a telefón zavibruje
+  (`[200, 100, 200]`, aj pri vypnutom zvuku); žiadosť z prvého načítania
+  je tichá. Ak cieľ do 60 s neodpovie, telefón znova zavibruje a cinkne
+  (najviac 1× za žiadosť); po odpovedi sa pripomenutie zruší.
 - **Karta tajnej úlohy** („dossier“): cieľ veľkým písmom, odznak
   obtiažnosti, odznak vlastného slova, plný text; tlačidlo
   **Skryť úlohu / Zobraziť úlohu** (cenzúra — `blur` textu aj cieľa,
   vrátane sticky hlavičky; tlačidlá zostávajú viditeľné).
 - **Ak je misia `active`:** veľké tlačidlo `Podarilo sa mi to!`
+  a pod ním (len keď `canSwap`) ghost tlačidlo `🔄 Vymeniť úlohu (ostáva 1×)`
+  — výmena úlohy 1× za večer zadarmo (kap. 4, bod 7); po výmene zmizne.
 - **Ak je misia `pending`:** text o čakaní na potvrdenie cieľa
   (alebo poznámka, že potvrdenie za bota sa simuluje v testovacom
   paneli) + odkaz `Zrušiť žiadosť o potvrdenie`.
@@ -822,6 +840,12 @@ nepodarilo načítať.` + detail + `Skúsiť znova`.
 - Pri `round > 1`: poznámka „To bola N. hra tohto večera…“.
 - Rebríček kola (detailný, s titulmi) + pri `round > 1` celkové
   poradie večera.
+- Tlačidlo `📤 Zdieľať výsledky večera` (pre všetkých hráčov, nielen
+  hostiteľa): text „?BLIZKO! — výsledky večera 🏆" + poradie
+  „1. Meno — X bodov" (správne skloňovanie bod/bodov) + tituly večera
+  (Najlepší lovec atď.) + „Hrali sme na blizko.win". Ak je dostupné
+  `navigator.share`, použije sa; inak sa text skopíruje do schránky
+  a tlačidlo na 2 s ukáže „Skopírované ✓".
 - Feed **všetkých** misií večera („Ako to celé bolo“) s reakciami
   (reakcie fungujú aj po konci).
 - Hostiteľ: tlačidlo `Hrať znova s tou istou partiou` (rematch).
@@ -837,7 +861,8 @@ nepodarilo načítať.` + detail + `Skúsiť znova`.
 - **Misia sa vracia len lovcovi** (a to len jeho vlastná, aktuálna).
   Cieľ vidí text misie len v `incoming` (keď má potvrdiť) a v testovacom
   paneli hostiteľa (za botov).
-- Feed po skončení odhaľuje všetky texty — to je zámer (odhalenie).
+- Feed po skončení odhaľuje všetky texty — to je zámer (odhalenie);
+  texty sú predvolene zbalené, na jedno ťuknutie na „Zobraziť úlohu".
 - Počas hry feed **neodhaľuje** aktívne misie — len dokončené/vzdané.
 - Vlastné slová sú verejné pre stôl, ale mapovanie slovo → lovec/cieľ
   nie je nikde viditeľné.

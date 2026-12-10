@@ -37,7 +37,7 @@ export interface Player {
 }
 
 export type MissionKind = 'word' | 'action'
-export type MissionStatus = 'active' | 'pending' | 'done' | 'given_up'
+export type MissionStatus = 'active' | 'pending' | 'done' | 'given_up' | 'swapped'
 
 export interface Mission {
   id: string

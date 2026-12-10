@@ -45,7 +45,7 @@ create table public.missions (
   word text,
   difficulty text check (difficulty in ('lahka', 'stredna', 'tazka')),
   status text not null default 'active'
-    check (status in ('active', 'pending', 'done', 'given_up')),
+    check (status in ('active', 'pending', 'done', 'given_up', 'swapped')),
   round integer not null default 1,
   completed_at timestamptz,
   created_at timestamptz not null default now()

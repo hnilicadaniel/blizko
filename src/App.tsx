@@ -5,6 +5,7 @@ import * as game from './lib/game'
 import type { ArchiveEntry, FeedItem, GameState, PlayerView, Session } from './lib/game'
 import {
   playBuzzer,
+  playDing,
   playFinale,
   playGong,
   playWinJingle,
@@ -63,6 +64,67 @@ function Doodles() {
 function errMsg(e: unknown): string {
   if (e instanceof Error) return e.message
   return 'Niečo sa nepodarilo. Skús to ešte raz.'
+}
+
+// Meno z poslednej hry — predvyplní sa vo formulároch „Nová hra" aj „Pripojiť sa".
+const LAST_NAME_KEY = 'blizko-last-name'
+
+function readLastName(): string {
+  try {
+    return localStorage.getItem(LAST_NAME_KEY) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+function rememberName(n: string): void {
+  try {
+    localStorage.setItem(LAST_NAME_KEY, n)
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Krátka vibrácia pri nároku (vždy, aj pri vypnutom zvuku). */
+function buzzClaim(): void {
+  try {
+    if (typeof navigator.vibrate === 'function') navigator.vibrate([200, 100, 200])
+  } catch {
+    /* ignore */
+  }
+}
+
+function pointsLabel(n: number): string {
+  if (n === 1) return 'bod'
+  if (n >= 2 && n <= 4) return 'body'
+  return 'bodov'
+}
+
+/** Text na zdieľanie výsledkov večera (poradie + tituly + blizko.win). */
+function buildResultsText(s: GameState): string {
+  const useTotal = s.round > 1
+  const sorted = [...s.players].sort(
+    (a, b) =>
+      (useTotal ? b.totalPoints - a.totalPoints : b.score - a.score) ||
+      b.totalCatches - a.totalCatches,
+  )
+  const pts = (p: PlayerView) => (useTotal ? p.totalPoints : p.score)
+  const lines = sorted.map((p, i) => `${i + 1}. ${p.name} — ${pts(p)} ${pointsLabel(pts(p))}`)
+  const titles: string[] = []
+  const bestCatcher = [...s.players].sort((a, b) => b.catches - a.catches)[0]
+  if (bestCatcher && bestCatcher.catches > 0) titles.push(`Najlepší lovec: ${bestCatcher.name}`)
+  const mostCaught = [...s.players].sort((a, b) => b.caught - a.caught)[0]
+  if (mostCaught && mostCaught.caught > 0) titles.push(`Najčastejšie nachytaný: ${mostCaught.name}`)
+  const mostGiveUps = [...s.players].sort((a, b) => b.giveUps - a.giveUps)[0]
+  if (mostGiveUps && mostGiveUps.giveUps > 0) titles.push(`Najviac vzdaní: ${mostGiveUps.name}`)
+  return [
+    '?BLIZKO! — výsledky večera 🏆',
+    '',
+    ...lines,
+    ...(titles.length > 0 ? ['', ...titles] : []),
+    '',
+    'Hrali sme na blizko.win',
+  ].join('\n')
 }
 
 function fmtClock(iso: string): string {
@@ -224,6 +286,16 @@ function Feed({
   showRound: boolean
   onReact: (missionId: string, emoji: string) => void
 }) {
+  // Text úlohy je predvolene zbalený — rozbalí sa až na ťuknutie, pre každú položku zvlášť.
+  const [expanded, setExpanded] = useState<Set<string>>(new Set())
+  const toggle = (id: string) => {
+    setExpanded((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
   if (feed.length === 0) {
     return (
       <section className="card">
@@ -252,7 +324,10 @@ function Feed({
               {showRound && <span className="badge">Kolo {item.round}</span>}
               <span className="feed-time">{fmtClock(item.at)}</span>
             </p>
-            <p className="feed-text">{item.text}</p>
+            {expanded.has(item.id) && <p className="feed-text">{item.text}</p>}
+            <button type="button" className="link-btn feed-toggle" onClick={() => toggle(item.id)}>
+              {expanded.has(item.id) ? 'Skryť úlohu' : 'Zobraziť úlohu'}
+            </button>
             <div className="reactions">
               {item.reactions.map((r) => (
                 <button
@@ -363,10 +438,10 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null)
   const [soundOn, setSoundOn] = useState(soundEnabled())
 
-  // Domovská obrazovka
-  const [name, setName] = useState('')
+  // Domovská obrazovka (meno sa predvyplní z poslednej hry)
+  const [name, setName] = useState(() => readLastName())
   const [joinCode, setJoinCode] = useState('')
-  const [joinName, setJoinName] = useState('')
+  const [joinName, setJoinName] = useState(() => readLastName())
   const [todayStats, setTodayStats] = useState<{ games: number; players: number } | null>(null)
   const [bugOpen, setBugOpen] = useState(false)
   const [bugText, setBugText] = useState('')
@@ -457,6 +532,7 @@ export default function App() {
   const [endConfirm, setEndConfirm] = useState(false)
   const [kickId, setKickId] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  const [shareCopied, setShareCopied] = useState(false)
   const [now, setNow] = useState(Date.now())
 
   const sessionRef = useRef<Session | null>(null)
@@ -464,6 +540,8 @@ export default function App() {
   const firstLoadDone = useRef(false)
   const seenIncomingRef = useRef<Set<string>>(new Set())
   const incomingInitRef = useRef(false)
+  const incomingSeenAtRef = useRef<Map<string, number>>(new Map())
+  const incomingRemindedRef = useRef<Set<string>>(new Set())
   const prevStatusRef = useRef<string | null>(null)
   const gongPlayedRef = useRef(false)
   const stateKeyRef = useRef('')
@@ -563,6 +641,8 @@ export default function App() {
       stateKeyRef.current = key
       seenIncomingRef.current = new Set()
       incomingInitRef.current = false
+      incomingSeenAtRef.current = new Map()
+      incomingRemindedRef.current = new Set()
       prevStatusRef.current = state.status
       gongPlayedRef.current = false
     }
@@ -578,14 +658,33 @@ export default function App() {
     prevStatusRef.current = state.status
 
     // Napínavá slučka: len pri NOVEJ žiadosti; tá z prvého načítania je tichá.
+    // Nová žiadosť navyše cinkne a zavibruje (vibrácia aj pri vypnutom zvuku).
     const ids = new Set(state.incoming.map((i) => i.missionId))
+    const seenNow = Date.now()
     if (!incomingInitRef.current) {
-      ids.forEach((id) => seenIncomingRef.current.add(id))
+      ids.forEach((id) => {
+        seenIncomingRef.current.add(id)
+        if (!incomingSeenAtRef.current.has(id)) incomingSeenAtRef.current.set(id, seenNow)
+      })
       incomingInitRef.current = true
     } else {
       const fresh = [...ids].filter((id) => !seenIncomingRef.current.has(id))
-      if (fresh.length > 0) startHeartbeatLoop()
+      if (fresh.length > 0) {
+        startHeartbeatLoop()
+        playDing()
+        buzzClaim()
+        fresh.forEach((id) => incomingSeenAtRef.current.set(id, seenNow))
+      }
       ids.forEach((id) => seenIncomingRef.current.add(id))
+    }
+    // Zmiznuté nároky (odpoveď) vypadnú zo sledovania — aby opakovaný nárok
+    // tej istej misie znova cinkol a aby sa pripomenutie neopakovalo.
+    for (const id of [...incomingSeenAtRef.current.keys()]) {
+      if (!ids.has(id)) {
+        incomingSeenAtRef.current.delete(id)
+        incomingRemindedRef.current.delete(id)
+        seenIncomingRef.current.delete(id)
+      }
     }
     if (ids.size === 0) stopHeartbeatLoop()
 
@@ -602,6 +701,23 @@ export default function App() {
       stopTicking()
     }
   }, [state])
+
+  // Pripomenutie nároku po 60 s: vibrácia + cinknutie, najviac 1× za nárok.
+  // Prvé cinknutie pri príchode nároku (bod 4) je inde — toto je len opakovanie.
+  useEffect(() => {
+    if (!session) return
+    const t = window.setInterval(() => {
+      const now = Date.now()
+      for (const [id, firstSeen] of incomingSeenAtRef.current) {
+        if (now - firstSeen > 60000 && !incomingRemindedRef.current.has(id)) {
+          incomingRemindedRef.current.add(id)
+          buzzClaim()
+          playDing()
+        }
+      }
+    }, 10000)
+    return () => window.clearInterval(t)
+  }, [session])
 
   // Lokálny archív: uložiť pri prvom zobrazení finished v danom kole.
   useEffect(() => {
@@ -677,6 +793,7 @@ export default function App() {
     const seconds = duration === 'none' ? null : Number(duration)
     void runAction(async () => {
       const res = await game.createGame(cleanName, seconds)
+      rememberName(cleanName)
       enterGame({ code: res.code, token: res.token })
     })
   }
@@ -696,10 +813,12 @@ export default function App() {
       try {
         // Najprv návrat podľa mena (existujúci hráč), inak nové pripojenie.
         const res = await game.rejoinGame(code, cleanName)
+        rememberName(cleanName)
         enterGame({ code: res.code, token: res.token })
       } catch (e) {
         if (e instanceof Error && e.message.includes('Žiadny hráč s týmto menom')) {
           const res = await game.joinGame(code, cleanName)
+          rememberName(cleanName)
           enterGame({ code: res.code, token: res.token })
         } else {
           throw e
@@ -746,6 +865,37 @@ export default function App() {
     } else {
       await copyCode()
     }
+  }
+
+  const shareResults = async () => {
+    if (!state) return
+    const text = buildResultsText(state)
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: '?BLIZKO! — výsledky večera', text })
+        return
+      } catch (e) {
+        if (e instanceof DOMException && e.name === 'AbortError') return
+        // Iná chyba zdieľania → skús schránku.
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(text)
+    } catch {
+      try {
+        const ta = document.createElement('textarea')
+        ta.value = text
+        document.body.appendChild(ta)
+        ta.select()
+        document.execCommand('copy')
+        document.body.removeChild(ta)
+      } catch {
+        showToast('Zdieľanie sa nepodarilo. Skús to znova.')
+        return
+      }
+    }
+    setShareCopied(true)
+    window.setTimeout(() => setShareCopied(false), 2000)
   }
 
   const respond = (missionId: string, confirm: boolean) => {
@@ -1280,9 +1430,6 @@ export default function App() {
                       <span className="badge">{difficultyLabel(state.myMission.difficulty)}</span>
                     )}
                     {state.myMission.isCustom && <span className="badge custom">Vlastné slovo partie</span>}
-                    <p className={`sticky-mission-text ${censored ? 'blurred' : ''}`}>
-                      {state.myMission.text}
-                    </p>
                   </div>
                   <div className="timer">
                     {state.endsAt ? (
@@ -1359,20 +1506,38 @@ export default function App() {
                       : 'Nikomu ju neukazuj — ani cieľu!'}
                   </p>
                   {state.myMission.status === 'active' ? (
-                    <button
-                      type="button"
-                      className="btn primary big"
-                      disabled={acting}
-                      onClick={() => {
-                        if (!session) return
-                        const s = session
-                        void runAction(async () => {
-                          await game.claimMission(s.code, s.token)
-                        })
-                      }}
-                    >
-                      🎉 Podarilo sa mi to!
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        className="btn primary big"
+                        disabled={acting}
+                        onClick={() => {
+                          if (!session) return
+                          const s = session
+                          void runAction(async () => {
+                            await game.claimMission(s.code, s.token)
+                          })
+                        }}
+                      >
+                        🎉 Podarilo sa mi to!
+                      </button>
+                      {state.canSwap && (
+                        <button
+                          type="button"
+                          className="btn ghost big"
+                          disabled={acting}
+                          onClick={() => {
+                            if (!session) return
+                            const s = session
+                            void runAction(async () => {
+                              await game.swapMission(s.code, s.token)
+                            })
+                          }}
+                        >
+                          🔄 Vymeniť úlohu (ostáva 1×)
+                        </button>
+                      )}
+                    </>
                   ) : (
                     <div className="pending-box">
                       <p>
@@ -1481,6 +1646,10 @@ export default function App() {
               <h2>🎉 {winnersText(state)}</h2>
               {state.round > 1 && <p className="muted">To bola {state.round}. hra tohto večera…</p>}
             </section>
+
+            <button type="button" className="btn primary big" onClick={() => void shareResults()}>
+              {shareCopied ? 'Skopírované ✓' : '📤 Zdieľať výsledky večera'}
+            </button>
 
             <Scoreboard players={state.players} title="🏆 Poradie kola" detailed />
             {state.round > 1 && (

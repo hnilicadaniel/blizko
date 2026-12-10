@@ -804,7 +804,7 @@ nepodarilo načítať.` + detail + `Skúsiť znova`.
   Od 2 hráčov, Tajné úlohy, Potvrdzovanie, Body, Vzdanie sa, Časomiera,
   Rebríček večera, Reakcie na nachytanie, Vlastné slová partie).
 - Karta **📱 Pridaj si ?BLIZKO! na plochu** (pod Pravidlami, nad štatistikami):
-  prečo (celá obrazovka, rýchlejšie otváranie, upozornenia na nároky fungujú
+  prečo (celá obrazovka, rýchlejšie otváranie, upozornenia fungujú
   až po pridaní) + návod iPhone (Zdieľať → „Pridať na plochu") a Android
   (menu ⋮ → „Pridať na plochu" / „Inštalovať aplikáciu"); na Androide/Chromu
   aj natívne tlačidlo „Inštalovať" (beforeinstallprompt). Zatvárateľná (×),
@@ -826,13 +826,13 @@ nepodarilo načítať.` + detail + `Skúsiť znova`.
 
 ### 15.3 Lobby (kap. 11.2)
 
-- Karta **🔔 Upozornenia na nároky** (kap. 18): zobrazí sa po vstupe do hry,
+- Karta **🔔 Upozornenia** (kap. 18): zobrazí sa po vstupe do hry,
   kým si ich hráč nezapne; po zapnutí sa skryje. Keď prehliadač push
   nepodporuje, nezobrazí sa vôbec.
 
 ### 15.4 Hra (playing)
 
-- Karta **🔔 Upozornenia na nároky** (kap. 18) — rovnaká ako v lobby, pod
+- Karta **🔔 Upozornenia** (kap. 18) — rovnaká ako v lobby, pod
   kartou „Tvoja tajná úloha".
 
 - **Sticky hlavička s misiou:** len cieľ, obtiažnosť, odznak vlastného
@@ -956,7 +956,7 @@ appka nevie — najbližšie dosiahnuteľné je push upozornenie.
   `notificationclick` zatvorí upozornenie a otvorí/preberie appku (`/`).
   Service worker NEMÁ token hráča, preto zo seba nikdy nič nezapisuje do DB —
   odpoveď na nárok hráč potvrdí až v appke na karte „Nachytal ťa?".
-- **Prihlásenie na odber:** karta „🔔 Upozornenia na nároky" po vstupe do hry
+- **Prihlásenie na odber:** karta „🔔 Upozornenia" po vstupe do hry
   (lobby aj počas hry). Systémový prompt sa ukáže len po ťuknutí na „Zapnúť
   upozornenia", nikdy automaticky. Po `granted`: `pushManager.subscribe`
   (`userVisibleOnly: true`, `applicationServerKey: VAPID_PUBLIC_KEY`) →
@@ -990,7 +990,7 @@ appka nevie — najbližšie dosiahnuteľné je push upozornenie.
 
 - Karta **📱 Pridaj si ?BLIZKO! na plochu** na domovskej obrazovke (kap. 15.1).
 - Dôvody: celá obrazovka bez lišty prehliadača, rýchlejšie otváranie,
-  upozornenia na nároky (kap. 18) fungujú na iPhone až po pridaní na plochu.
+  upozornenia (kap. 18) fungujú na iPhone až po pridaní na plochu.
 - Návod: iPhone — Zdieľať (štvorec so šípkou hore) → „Pridať na plochu";
   Android — menu ⋮ → „Pridať na plochu" (alebo „Inštalovať aplikáciu").
 - Natívne tlačidlo „Inštalovať" sa zobrazí, len keď prehliadač vyvolá

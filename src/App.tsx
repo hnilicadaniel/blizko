@@ -455,7 +455,7 @@ function CustomWordsPanel({
 }
 
 /**
- * Karta „Upozornenia na nároky" — zobrazí sa po vstupe do hry (lobby aj počas
+ * Karta „Upozornenia" — zobrazí sa po vstupe do hry (lobby aj počas
  * hry), kým si ich hráč nezapne. Systémový prompt vyskočí len po ťuknutí
  * na tlačidlo, nikdy automaticky. Keď prehliadač push nepodporuje, karta
  * sa vôbec nezobrazí; keď sú zapnuté, tiež sa skryje.
@@ -472,7 +472,7 @@ function PushCard({
   if (pushState === 'unsupported' || pushState === 'subscribed') return null
   return (
     <section className="card">
-      <h2>🔔 Upozornenia na nároky</h2>
+      <h2>🔔 Upozornenia</h2>
       <div className="card-body">
         <p className="muted">
           Keď ťa niekto nachytá, telefón ťa upozorní — aj keď máš zamknutú obrazovku
@@ -525,7 +525,7 @@ function InstallCard({
       <div className="card-body">
         <p className="muted">
           Hra sa bude otvárať na celú obrazovku bez lišty prehliadača a načíta sa
-          rýchlejšie — a upozornenia na nároky fungujú až po pridaní na plochu.
+          rýchlejšie — a upozornenia fungujú až po pridaní na plochu.
         </p>
         <p>
           <strong>iPhone:</strong> ťukni na Zdieľať (štvorec so šípkou hore) → „Pridať na
@@ -641,7 +641,7 @@ export default function App() {
   const [faqOpen, setFaqOpen] = useState<number | null>(null)
   const [archive, setArchive] = useState<ArchiveEntry[]>(() => game.loadArchive())
 
-  // Push upozornenia na nároky + karta „Pridať na plochu"
+  // Push upozornenia + karta „Pridať na plochu"
   const [pushState, setPushState] = useState<PushState>('unsupported')
   const [pushBusy, setPushBusy] = useState(false)
   const [installDismissed, setInstallDismissed] = useState(() => {

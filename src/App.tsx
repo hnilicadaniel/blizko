@@ -389,6 +389,11 @@ function GuessModePanel({
   onNextQuestion: () => void
 }) {
   const guessed = guess.status === 'done' && guess.buzzedByName != null
+  // Slovo opisujúceho je predvolene rozmazané — ukáže sa len na podržanie (prvok K).
+  const [wordHeld, setWordHeld] = useState(false)
+  useEffect(() => {
+    setWordHeld(false)
+  }, [guess.wordNo])
   // Po odhalení slova sa nové slovo spustí samo po 10 sekundách.
   // Odpočítavanie vidia všetci; zavolať ho smie len opisujúci,
   // alebo hostiteľ, keď opisuje bot (server to aj tak kontroluje).
@@ -442,7 +447,27 @@ function GuessModePanel({
       ) : guess.isDescriber ? (
         <>
           <p className="muted">Ty opisuješ slovo — ostatní ho hádajú.</p>
-          <p className="big-code guess-word">{guess.word}</p>
+          <p
+            className={`big-code guess-word guess-word-hold${wordHeld ? '' : ' blurred'}`}
+            onPointerDown={() => setWordHeld(true)}
+            onPointerUp={() => setWordHeld(false)}
+            onPointerLeave={() => setWordHeld(false)}
+            onPointerCancel={() => setWordHeld(false)}
+            onContextMenu={(e) => e.preventDefault()}
+          >
+            {guess.word}
+          </p>
+          {!wordHeld && (
+            <p className="muted small">
+              👆 Podrž slovo, aby si ho videl — inak je skryté pred zvedavými očami.
+            </p>
+          )}
+          {guess.status === 'guessing' && guess.guessersLeft === 1 && (
+            <p className="last-guesser-box">
+              ⚠️ Zostal už len jeden hádajúci! Všetko alebo nič — ak to neuhádne,
+              slovo končí bez bodu.
+            </p>
+          )}
           <p className="muted">Na otázky odpovedaj len áno alebo nie.</p>
           {guess.questionTurnName && (
             <p className="muted">
@@ -515,14 +540,22 @@ function GuessModePanel({
           ) : (
             <>
               {guess.status === 'guessing' && (
-                <button
-                  type="button"
-                  className="btn primary big"
-                  disabled={acting}
-                  onClick={onBuzz}
-                >
-                  🙋 Chcem hádať
-                </button>
+                <>
+                  {guess.guessersLeft === 1 && (
+                    <p className="last-guesser-box">
+                      ⚠️ Zostal si sám! Všetko alebo nič — ak to neuhádneš, slovo
+                      končí bez bodu.
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    className="btn primary big"
+                    disabled={acting}
+                    onClick={onBuzz}
+                  >
+                    🙋 Chcem hádať
+                  </button>
+                </>
               )}
               {guess.status === 'judging' && (
                 <p className="muted">
@@ -1256,7 +1289,7 @@ export default function App() {
                 <p className="muted small">
                   {selectedMode === 'classic'
                     ? 'Tajné úlohy na iného hráča — lovíš, cieľ potvrdzuje, zbieraš body.'
-                    : 'Jeden hráč opisuje slovo, ostatní ho hádajú. Uhádnuté slovo dá bod hádajúcemu aj opisujúcemu.'}
+                    : 'Jeden hráč opisuje slovo, ostatní ho hádajú. Uhádnuté slovo dá bod len hádajúcemu.'}
                 </p>
               </div>
             )}
@@ -1645,12 +1678,20 @@ export default function App() {
                 </p>
               )}
               {state.mode === 'guess' && (
-                <p className="muted">
-                  Režim Hádaj slovo: jeden z vás dostane slovo a ostatní ho budú hádať
-                  za pomoci ústnych nápovedí.
-                  {state.targetScore != null &&
-                    ` Cieľ: ${state.targetScore} bodov — kto prvý dosiahne cieľ, vyhráva večer.`}
-                </p>
+                <>
+                  <p className="muted">
+                    Režim Hádaj slovo: jeden z vás dostane slovo a ostatní ho budú hádať
+                    za pomoci ústnych nápovedí.
+                    {state.targetScore != null &&
+                      ` Cieľ: ${state.targetScore} bodov — kto prvý dosiahne cieľ, vyhráva večer.`}
+                  </p>
+                  <p className="muted small">
+                    <strong>Domáce pravidlá:</strong> opisujúci začne každé slovo tým,
+                    že nahlas povie kategóriu — zviera, vec, jedlo, miesto alebo osoba.
+                    Opisujúci smie výnimočne odpovedať „neviem", keď na otázku naozaj
+                    nevie odpoveď.
+                  </p>
+                </>
               )}
             </section>
 

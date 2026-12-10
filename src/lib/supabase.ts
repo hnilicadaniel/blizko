@@ -95,6 +95,9 @@ export interface GuessState {
   question_order: string[]
   /** Index do question_order — kto je na rade s otázkou. */
   question_idx: number
+  /** Počítadlo opisovaní na hráča v rámci hry (spravodlivá rotácia, prvok E).
+   *  Chýba, kým nie je aplikovaná migrácia 0008. */
+  describer_counts?: Record<string, number> | null
   created_at: string
 }
 

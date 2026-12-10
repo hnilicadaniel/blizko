@@ -1007,12 +1007,28 @@ async function pickGuessWord(gameId: string): Promise<string> {
   return clean
 }
 
-/** Začne nové slovo: náhodný opisujúci (iný než predtým, ak sa dá) + nové slovo. */
+/** Spravodlivá rotácia opisujúcich (prvok E): najprv tí, čo opisovali
+ *  najmenej; v rámci remíz náhodne; predchádzajúci opisujúci až ako
+ *  posledná možnosť (aby sa neopakovala tá istá osoba hneď dvakrát). */
+export function pickDescriber(
+  players: Player[],
+  counts: Record<string, number>,
+  prevDescriberId?: string | null,
+): Player {
+  const min = Math.min(...players.map((p) => counts[p.id] ?? 0))
+  let candidates = players.filter((p) => (counts[p.id] ?? 0) === min)
+  const notPrev = candidates.filter((p) => p.id !== prevDescriberId)
+  if (notPrev.length > 0) candidates = notPrev
+  return pickRandom(candidates)
+}
+
+/** Začne nové slovo: opisujúci podľa spravodlivej rotácie (prvok E) + nové slovo. */
 async function startGuessWord(gameId: string, players: Player[]): Promise<void> {
   if (players.length < 2) return
   const current = await fetchGuessState(gameId)
-  const others = players.filter((p) => p.id !== current?.describer_id)
-  const describer = pickRandom(others.length > 0 ? others : players)
+  const counts = (current?.describer_counts ?? {}) as Record<string, number>
+  const describer = pickDescriber(players, counts, current?.describer_id)
+  const nextCounts = { ...counts, [describer.id]: (counts[describer.id] ?? 0) + 1 }
   const word = await pickGuessWord(gameId)
   const nextWordNo = (current?.word_no ?? 0) + 1
   // Číslo slova = počet doteraz rozdaných hádacích slov (vrátane tohto).
@@ -1027,23 +1043,31 @@ async function startGuessWord(gameId: string, players: Player[]): Promise<void> 
   const wordNo = dealtGuessCount && dealtGuessCount > 0 ? dealtGuessCount : nextWordNo
   // Poradie otázok: hádajúci v náhodnom poradí, opisujúci sa nepýta.
   const questionOrder = shuffle(players.filter((p) => p.id !== describer.id).map((p) => p.id))
-  const { error } = await supabase.from('guess_state').upsert(
-    {
-      game_id: gameId,
-      describer_id: describer.id,
-      word,
-      word_no: wordNo,
-      round: 1,
-      status: 'guessing',
-      buzzed_by: null,
-      eliminated: [],
-      swapped: false,
-      question_order: questionOrder,
-      question_idx: 0,
-    },
-    { onConflict: 'game_id' },
-  )
-  if (error) throw new Error('Slovo sa nepodarilo rozdať.')
+  const row = {
+    game_id: gameId,
+    describer_id: describer.id,
+    word,
+    word_no: wordNo,
+    round: 1,
+    status: 'guessing',
+    buzzed_by: null,
+    eliminated: [],
+    swapped: false,
+    question_order: questionOrder,
+    question_idx: 0,
+  }
+  const first = await supabase
+    .from('guess_state')
+    .upsert({ ...row, describer_counts: nextCounts }, { onConflict: 'game_id' })
+  if (first.error) {
+    // Stĺpec describer_counts ešte nemusí existovať (migrácia 0008) —
+    // hra musí fungovať aj bez neho, len bez spravodlivej rotácie.
+    const retry = await supabase.from('guess_state').upsert(row, { onConflict: 'game_id' })
+    if (retry.error) throw new Error('Slovo sa nepodarilo rozdať.')
+    console.warn(
+      'Hádaj slovo: stĺpec guess_state.describer_counts chýba (migrácia 0008) — rotácia opisujúcich je vypnutá.',
+    )
+  }
 }
 
 /** Pripočíta hráčovi body (režim Hádaj slovo zapisuje do players.total_points). */

@@ -13,14 +13,20 @@ export const supabase = createClient(url ?? '', anonKey ?? '')
 
 export type GameStatus = 'lobby' | 'playing' | 'finished'
 
+/** Herný režim: 'classic' = tajné úlohy, 'guess' = Hádaj slovo. */
+export type GameMode = 'classic' | 'guess'
+
 export interface Game {
   id: string
   code: string
   status: GameStatus
+  mode: GameMode
   host_player_id: string | null
   duration_seconds: number | null
   ends_at: string | null
   round: number
+  /** Cieľové skóre režimu Hádaj slovo (null = bez cieľa); klasika ignoruje. */
+  target_score: number | null
   created_at: string
   /** Stav rozstrelu pri remíze (JSONB, migrácia 0009). null = žiadny rozstrel.
    *  Tvar: TiebreakState z game.ts. Pred migráciou stĺpec v DB neexistuje
@@ -71,6 +77,31 @@ export interface CustomWord {
   game_id: string
   word: string
   added_by: string | null
+  created_at: string
+}
+
+/** Stav hádania jedného slova v režime Hádaj slovo (tabuľka guess_state). */
+export type GuessStatus = 'guessing' | 'judging' | 'done'
+
+export interface GuessState {
+  id: string
+  game_id: string
+  describer_id: string
+  word: string
+  word_no: number
+  round: number
+  status: GuessStatus
+  buzzed_by: string | null
+  eliminated: string[]
+  /** Opisujúci už raz vymenil toto slovo (max. 1× za slovo). */
+  swapped: boolean
+  /** Poradie otázok: id hádajúcich v náhodnom poradí (bez opisujúceho). */
+  question_order: string[]
+  /** Index do question_order — kto je na rade s otázkou. */
+  question_idx: number
+  /** Počítadlo opisovaní na hráča v rámci hry (spravodlivá rotácia, prvok E).
+   *  Chýba, kým nie je aplikovaná migrácia 0008. */
+  describer_counts?: Record<string, number> | null
   created_at: string
 }
 

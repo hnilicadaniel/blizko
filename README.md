@@ -11,7 +11,7 @@ celá po slovensky.
 
 ## Funkcie
 
-- Hra od 2 hráčov (max. 12), pripojenie 4-písmenovým kódom, QR kód, kopírovanie a zdieľanie kódu
+- Hra od 2 hráčov (max. 10), pripojenie 4-písmenovým kódom, QR kód, kopírovanie a zdieľanie kódu
 - Tajné úlohy vidí len ich lovec (cieľ až pri potvrdzovaní)
 - Knižnica 1500 slovných úloh + 150 akčných úloh, obtiažnosť, žiadne slovo sa za večer nezopakuje
 - Vlastné slová partie (max. 50), rozdávajú sa prednostne

@@ -22,6 +22,10 @@ export interface Game {
   ends_at: string | null
   round: number
   created_at: string
+  /** Stav rozstrelu pri remíze (JSONB, migrácia 0009). null = žiadny rozstrel.
+   *  Tvar: TiebreakState z game.ts. Pred migráciou stĺpec v DB neexistuje
+   *  a select('*') ho nevráti — kód s tým počíta (undefined → null). */
+  tiebreak_state: unknown
 }
 
 export interface Player {

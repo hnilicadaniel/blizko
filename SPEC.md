@@ -129,7 +129,7 @@ a nová úloha. Kto má na konci najviac bodov, vyhráva večer.
 8. **Nová misia po splnení/vzdaní/výmene** je vždy proti **náhodnému inému hráčovi**
    (nie sebe samému; cieľ sa môže opakovať).
 9. **Koniec:** hostiteľ ukončí hru, alebo vyprší časomiera. Vyhráva hráč
-   s najviac bodmi v danom kole; pri remíze vyhrávajú viacerí.
+   s najviac bodmi v danom kole; pri remíze nasleduje rozstrel (kap. 8.5).
 10. **Rematch:** nová hra s tou istou partiou a kódom; skóre kola sa
    resetuje na 0, história večera zostáva.
 11. **Žiadne slovo sa za celý večer nezopakuje** — ani v odvetách (kap. 7.4).
@@ -150,6 +150,7 @@ a nová úloha. Kto má na konci najviac bodov, vyhráva večer.
 | `round` | integer, default 1 | kolo večera: 1 = prvá hra, +1 pri každom rematchi |
 | `startedAt` | timestamp (ms), nullable | čas štartu kola; resetuje sa pri rematchi |
 | `createdAt` | timestamp (ms) | |
+| `tiebreak_state` | jsonb, nullable | stav rozstrelu pri remíze (kap. 8.6); migrácia 0009; null = žiadny rozstrel |
 
 ### 5.2 `players` — jeden hráč v hre
 
@@ -275,7 +276,7 @@ v slovenčine, vo forme textovej správy (presné znenia v kap. 14).
 | # | Akcia | Vstup | Výstup | Kto / kedy |
 |---|---|---|---|---|
 | 1 | `createGame` | `name` (2–20), `durationMinutes?` (int 5–480, nullable), `durationSeconds?` (int 10–28800, nullable) | `{ code, token, playerId }` | ktokoľvek; vytvorí hru v `lobby`, volajúci je hostiteľ |
-| 2 | `joinGame` | `code`, `name` (2–20) | `{ code, token, playerId }` | len v `lobby`; meno jedinečné; max. 12 hráčov |
+| 2 | `joinGame` | `code`, `name` (2–20) | `{ code, token, playerId }` | len v `lobby`; meno jedinečné; max. 10 hráčov |
 | 3 | `addTestPlayers` | `code`, `token` | `{ ok: true }` | len hostiteľ, len `lobby`; doplní stôl na 2 hráčov botmi |
 | 4 | `getState` | `code`, `token` | `StateResponse` (kap. 6.1) | prihlásený hráč; volá sa pollingom každé 3 s |
 | 5 | `startGame` | `code`, `token` | `{ ok: true }` | len hostiteľ, len `lobby`, min. 2 hráči; rozdá ring, `startedAt = now`, status `playing` |
@@ -287,7 +288,11 @@ v slovenčine, vo forme textovej správy (presné znenia v kap. 14).
 | 11 | `simulateBotClaim` | `code`, `token` | `{ ok: true }` | len hostiteľ, len `playing`; bot loviaci hostiteľa „nachytá“ hostiteľa (jeho `active` misia → `pending`) |
 | 12 | `simulateBotVsBot` | `code`, `token`, `missionId` | `{ ok: true }` | len hostiteľ, len `playing`; `active` misia bot→bot sa odohrá ako potvrdená |
 | 13 | `addReaction` | `code`, `token`, `missionId`, `emoji` (enum 10 emoji) | `{ ok: true }` | prihlásený hráč; len na `done`/`given_up` misiu; 1 reakcia na hráča a záznam (kap. 8.3) |
-| 14 | `endGame` | `code`, `token` | `{ ok: true }` | len hostiteľ, len `playing` → `finished` |
+| 14 | `endGame` | `code`, `token` | `{ ok: true }` | len hostiteľ, len `playing` → `finished`; pri remíze spustí rozstrel (kap. 8.6) |
+| 15 | `chooseTiebreak` | `code`, `token`, `kind` (`tictactoe` \| `quiz`) | `{ ok: true }` | len hostiteľ, len `finished` + fáza `choose` |
+| 16 | `playTicTacToe` | `code`, `token`, `cell` (0–8) | `{ ok: true }` | len duelant, len keď je na rade, len voľné políčko |
+| 17 | `nextTicTacToeRound` | `code`, `token` | `{ ok: true }` | len duelant alebo hostiteľ, len po dohranom kole |
+| 18 | `answerQuiz` | `code`, `token`, `choice` (0–3) | `{ ok: true }` | len remizujúci hráč, jeden pokus na otázku, len do vypršania 20 s |
 | 15 | `rematch` | `code`, `token` | `{ ok: true }` | len hostiteľ, len `finished`, min. 2 hráči; skóre na 0, `round + 1`, `startedAt = now`, nový ring |
 | 16 | `leaveGame` | `code`, `token` | `{ ok: true }` | prihlásený hráč, kedykoľvek; trvalé odstránenie z hry |
 | 17 | `kickPlayer` | `code`, `token`, `playerId` | `{ ok: true }` | len hostiteľ; nie seba samého; trvalé odstránenie iného hráča |
@@ -452,7 +457,8 @@ Poradie pri výbere novej misie:
 
 - Body sa pripisujú do `players.score` (skóre aktuálneho kola) aj do
   kumulatívnych štatistík počítaných z misií.
-- Remíza na prvom mieste je možná — víťazov môže byť viac.
+- Remíza na prvom mieste (2+ hráčov s rovnakým najvyšším skóre > 0) spúšťa
+  rozstrel (kap. 8.5) — víťaza večera určí minihra, nie spoločné víťazstvo.
 
 ### 8.2 Štatistiky hráča (v `getState`)
 
@@ -484,7 +490,8 @@ Z misií so stavom `done` / `given_up`:
   (najviac `giveUps`). Pri rovnosti vyhráva prvý v poradí triedenia.
 - **Víťaz kola:** hráč(i) s najvyšším `score` v kole, ak `score > 0`.
   UI texty: 0 víťazov → „Nikto nikoho nenachytal“; 1 → „Večer vyhráva X!“;
-  viac → „Remíza na vrchole: X a Y“.
+  viac → rozstrel (kap. 8.5); po jeho rozhodnutí → „Večer vyhráva X!“
+  + detail rozstrelu.
 
 ### 8.4 Feed „Už sa stalo pri stole“ / „Ako to celé bolo“
 
@@ -513,6 +520,44 @@ Z misií so stavom `done` / `given_up`:
 - UI zobrazuje pri každom emoji počet reakcií, zvýraznenie vlastnej
   reakcie a mená reagujúcich (tooltip + textový súhrn pod lištou).
 - Reakcie sa mažú spolu s misiou/hráčom pri odchode (kap. 11.4).
+
+### 8.6 Rozstrel pri remíze (od 10. 12. 2026)
+
+- **Kedy:** hra skončí (hostiteľ ju ukončí alebo vyprší časomiera) a 2+
+  hráčov má rovnaký najvyšší počet bodov v kole, pričom to skóre je > 0.
+  Pri skóre 0 pre všetkých platí „Nikto nikoho nenachytal" a rozstrel sa
+  nespúšťa.
+- **Stav:** `games.status` zostáva `finished`; stav rozstrelu žije v
+  `games.tiebreak_state` (JSONB, migrácia 0009, null = žiadny rozstrel).
+  Fázy: `choose` → `tictactoe` | `quiz` → `done` (alebo `cancelled`).
+  Bez migrácie sa rozstrel nespustí a hra skončí so spoločným víťazstvom
+  ako doteraz.
+- **Výber minihry:** hostiteľ na obrazovke remízy (tlačidlá `🎯 Piškvorky`
+  / `❓ Vedomostná otázka`). Ostatní vidia „Čaká sa, kým hostiteľ vyberie
+  rozstrel…".
+- **Piškvorky:** doska 3×3, best-of-3 (prvý s 2 víťaznými kolami), remízové
+  kolo sa opakuje. Symboly ✕/◯ sa pred každým kolom losujú, začína ✕.
+  Po 3 remízových kolách za sebou sa celý rozstrel prepne na vedomostnú
+  otázku pre všetkých remizujúcich. Pri 3+ remizujúcich pavúk
+  (vyraďovačka) s náhodným žrebom; pri nepárnom počte jeden hráč dostane
+  voľný žreb do ďalšieho kola. Doska je naživo aj pre divákov.
+- **Vedomostná otázka:** otázka naraz všetkým remizujúcim, 4 možnosti,
+  jeden pokus na otázku, limit 20 s. Prvá správna odpoveď vyhráva;
+  „kto prvý" určuje poradie úspešných zápisov v DB (optimistická
+  konkurencia cez `tiebreak_state.version`), nie hodiny na telefónoch.
+  Nikto správne = ďalšia otázka (deterministický výber z banky, otázky
+  sa v jednej hre neopakujú). Správna odpoveď sa klientom neposiela,
+  kým je otázka otvorená. Banka: 110 otázok ako dátový súbor v kóde
+  (`src/lib/tiebreakQuestions.ts`), rovnaký princíp ako knižnica slov.
+- **Kontumácia:** odchod remizujúceho hráča počas rozstrelu — súper
+  v dueli postupuje (walkover); ak ostane jediný remizujúci, vyhráva;
+  ak odídu všetci, rozstrel sa zruší (`cancelled`) a platí spoločné
+  víťazstvo. Odchod diváka rozstrel neovplyvní.
+- **Koniec rozstrelu:** víťaz večera + detail (`Piškvorky 2:1 na kolá` /
+  `Vedomostná otázka č. N` / `Kontumácia — …`) + „remíza bola N bodov".
+  Odveta (`rematch`) je počas aktívneho rozstrelu zablokovaná a po
+  rozhodnutí rozstrel vymaže. Archív (lokálny) sa po rozhodnutí
+  prepíše na jedného víťaza.
 
 ---
 
@@ -622,7 +667,7 @@ zapnuté). Každá zvuková funkcia pred hraním kontroluje prepínač.
   `trim().min(2).max(20)` (zod).
 - V rámci jednej hry musia byť mená **jedinečné (case-insensitive)** —
   pri pokuse o duplicitu chyba `Toto meno už v hre je. Vyber si iné.`
-- Max. **12 hráčov** v hre → chyba `Hra je plná (najviac 12 hráčov).`
+- Max. **10 hráčov** v hre → chyba `Hra je plná (najviac 10 hráčov).`
 - Pripojenie do rozbehnutej / skončenej hry → chyba
   `Táto hra už beží — pripojiť sa dá len pred štartom.`
 - `rejoinGame` akceptuje meno od 1 znaku (ide o vyhľadanie existujúceho
@@ -749,7 +794,7 @@ Presné znenia zo servera (klient ich zobrazuje doslovne):
 | Neplatný token | `Tento telefón v hre nie je prihlásený.` |
 | Pripojenie mimo lobby | `Táto hra už beží — pripojiť sa dá len pred štartom.` |
 | Duplicitné meno | `Toto meno už v hre je. Vyber si iné.` |
-| Plná hra (12) | `Hra je plná (najviac 12 hráčov).` |
+| Plná hra (10) | `Hra je plná (najviac 10 hráčov).` |
 | Štart: nie hostiteľ | `Hru môže spustiť len hostiteľ.` |
 | Štart: už beží | `Hra už beží.` |
 | Štart / rematch: málo hráčov | `Na hru treba aspoň 2 hráčov.` |
@@ -873,7 +918,7 @@ nepodarilo načítať.` + detail + `Skúsiť znova`.
 
 ### 15.5 Koniec hry (finished)
 
-- „Odhalené“ + víťaz kola (alebo „Nikto nikoho nenachytal“ / remíza).
+- „Odhalené“ + víťaz kola (alebo „Nikto nikoho nenachytal“ / rozstrel pri remíze).
 - Pri `round > 1`: poznámka „To bola N. hra tohto večera…“.
 - Rebríček kola (detailný, s titulmi) + pri `round > 1` celkové
   poradie večera.

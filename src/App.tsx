@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import jsQR from 'jsqr'
 import * as game from './lib/game'
-import type { ArchiveEntry, FeedItem, GameState, PlayerView, Session } from './lib/game'
+import type { ArchiveEntry, FeedItem, GameState, PlayerView, Session, TiebreakView } from './lib/game'
+import { TIEBREAK_QUESTIONS } from './lib/tiebreakQuestions'
 import {
   ensurePushRow,
   getPushState,
@@ -195,7 +196,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'Od 2 hráčov',
-    a: 'Hrať sa dá už vo dvojici — vtedy lovíte jeden druhého. Pri stole môže byť najviac 12 hráčov.',
+    a: 'Hrať sa dá už vo dvojici — vtedy lovíte jeden druhého. Pri stole môže byť najviac 10 hráčov.',
   },
   {
     q: 'Tajné úlohy',
@@ -207,7 +208,11 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'Body',
-    a: 'Potvrdené nachytanie = 1 bod pre lovca. Keď sa lovec vzdá úlohy, 1 bod dostane cieľ. Vyhráva ten, kto má na konci najviac bodov. Pri remíze vyhráva viac hráčov naraz.',
+    a: 'Potvrdené nachytanie = 1 bod pre lovca. Keď sa lovec vzdá úlohy, 1 bod dostane cieľ. Vyhráva ten, kto má na konci najviac bodov. Pri remíze nasleduje rozstrel — piškvorky alebo vedomostná otázka — a ten rozhodne o víťazovi večera.',
+  },
+  {
+    q: 'Rozstrel pri remíze',
+    a: 'Keď majú dvaja alebo viacerí hráči na konci rovnaký najvyšší počet bodov, hostiteľ vyberie rozstrel: piškvorky 3×3 na 2 víťazné kolá (pri troch a viac remizujúcich pavúk) alebo vedomostnú otázku — kto prvý odpovie správne, vyhráva. Ak odídu všetci remizujúci okrem jedného, vyhráva ten, čo ostal.',
   },
   {
     q: 'Vzdanie sa',
@@ -545,6 +550,245 @@ function InstallCard({
   )
 }
 
+/**
+ * Rozstrel pri remíze — výber minihry hostiteľom, piškvorky (aj pavúk)
+ * a vedomostná otázka. Diváci vidia všetko naživo, odpovedať/ťahať môžu
+ * len remizujúci (pri piškvorkách len duelanti).
+ */
+function BracketView({
+  bracket,
+  nameOf,
+}: {
+  bracket: NonNullable<TiebreakView['bracket']>
+  nameOf: (id: string) => string
+}) {
+  const round = bracket.rounds[bracket.currentRound]
+  const playersInRound = round.reduce((n, d) => n + (d.b ? 2 : 1), 0)
+  const label = playersInRound <= 2 ? 'Finále' : playersInRound <= 4 ? 'Semifinále' : 'Štvrťfinále'
+  return (
+    <div className="bracket">
+      <p className="center muted">
+        🎯 Pavúk — {label}
+      </p>
+      <ul className="bracket-list">
+        {round.map((d, i) => (
+          <li key={i}>
+            {nameOf(d.a)}
+            {d.b ? ` vs. ${nameOf(d.b)}` : ' — voľný žreb do ďalšieho kola'}
+            {d.winnerId
+              ? ` → postupuje ${nameOf(d.winnerId)}`
+              : i === bracket.currentDuel
+                ? ' (prebieha)'
+                : ''}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function TiebreakPanel({
+  state,
+  now,
+  acting,
+  onChoose,
+  onMove,
+  onNextRound,
+  onAnswer,
+}: {
+  state: GameState
+  now: number
+  acting: boolean
+  onChoose: (kind: 'tictactoe' | 'quiz') => void
+  onMove: (cell: number) => void
+  onNextRound: () => void
+  onAnswer: (choice: number) => void
+}) {
+  const tb = state.tiebreak
+  if (!tb) return null
+  const nameOf = (id: string) => state.players.find((p) => p.id === id)?.name ?? '???'
+  const tiedNames = tb.tiedIds.map(nameOf)
+  const tiedLabel =
+    tiedNames.length === 2 ? tiedNames.join(' a ') : tiedNames.join(', ')
+
+  if (tb.phase === 'choose') {
+    return (
+      <section className="card center tiebreak-card">
+        <h2>🏆 Remíza na vrchole!</h2>
+        <p>
+          {tiedLabel} majú zhodne {tb.tiedScore}{' '}
+          {tb.tiedScore === 1 ? 'bod' : tb.tiedScore >= 2 && tb.tiedScore <= 4 ? 'body' : 'bodov'}.
+        </p>
+        <p>Rozstrel rozhodne o víťazovi večera. Vyber, ako sa bude hrať:</p>
+        {state.me.isHost ? (
+          <div className="row center-row">
+            <button
+              type="button"
+              className="btn primary big"
+              disabled={acting}
+              onClick={() => onChoose('tictactoe')}
+            >
+              🎯 Piškvorky
+            </button>
+            <button
+              type="button"
+              className="btn primary big"
+              disabled={acting}
+              onClick={() => onChoose('quiz')}
+            >
+              ❓ Vedomostná otázka
+            </button>
+          </div>
+        ) : (
+          <p className="muted">Čaká sa, kým hostiteľ vyberie rozstrel…</p>
+        )}
+      </section>
+    )
+  }
+
+  if (tb.phase === 'tictactoe' && tb.duel) {
+    const duel = tb.duel
+    const aName = nameOf(duel.a)
+    const bName = nameOf(duel.b)
+    const aSymbol = duel.xId === duel.a ? '✕' : '◯'
+    const bSymbol = duel.xId === duel.b ? '✕' : '◯'
+    const turnName = nameOf(duel.turnId)
+    const isDuelist = state.me.id === duel.a || state.me.id === duel.b
+    const myTurn = duel.turnId === state.me.id && !duel.roundOver
+    const wA = duel.roundsWon[duel.a] ?? 0
+    const wB = duel.roundsWon[duel.b] ?? 0
+    const canAdvance = isDuelist || state.me.isHost
+    return (
+      <section className="card tiebreak-card">
+        <h2 className="center">🎯 Rozstrel: Piškvorky</h2>
+        <p className="center">
+          {aName} ({aSymbol}) vs. {bName} ({bSymbol})
+        </p>
+        <p className="center">
+          Kolo {duel.roundNo} — {aName} {wA}:{wB} {bName}
+        </p>
+        {duel.roundOver ? (
+          <p className="center">
+            {duel.roundDraw
+              ? 'Remíza v kole — hrá sa znova.'
+              : `🎉 Kolo pre ${nameOf(duel.roundWinnerId ?? '')}!`}
+          </p>
+        ) : (
+          <p className="center">
+            <strong>Na rade: {turnName}</strong>
+            {myTurn ? ' — ťukni na políčko' : ''}
+          </p>
+        )}
+        <div className="ttt-board">
+          {duel.board.map((cell, i) => (
+            <button
+              key={i}
+              type="button"
+              className="ttt-cell"
+              disabled={!myTurn || cell !== '' || acting}
+              onClick={() => onMove(i)}
+            >
+              {cell}
+            </button>
+          ))}
+        </div>
+        {duel.roundOver && canAdvance && (
+          <div className="row center-row">
+            <button type="button" className="btn primary" disabled={acting} onClick={onNextRound}>
+              Ďalšie kolo
+            </button>
+          </div>
+        )}
+        {duel.roundOver && !canAdvance && (
+          <p className="center muted">Čaká sa na ďalšie kolo…</p>
+        )}
+        {!isDuelist && (
+          <p className="center muted">
+            Sleduješ rozstrel — {aName} vs. {bName}.
+          </p>
+        )}
+        {tb.bracket && tb.tiedIds.length > 2 && (
+          <BracketView bracket={tb.bracket} nameOf={nameOf} />
+        )}
+      </section>
+    )
+  }
+
+  if (tb.phase === 'quiz' && tb.quiz) {
+    const q = tb.quiz
+    const question = TIEBREAK_QUESTIONS.find((qq) => qq.id === q.questionId)
+    const isTied = tb.tiedIds.includes(state.me.id)
+    const remainingMs = Date.parse(q.deadline) - now
+    const remainingS = Math.max(0, Math.ceil(remainingMs / 1000))
+    const correct = question?.correct ?? null
+    const myWrong = q.myChoice !== null && correct !== null && q.myChoice !== correct
+    const myRight = q.myChoice !== null && correct !== null && q.myChoice === correct
+    return (
+      <section className="card tiebreak-card">
+        <h2 className="center">❓ Rozstrel: Vedomostná otázka</h2>
+        <p className="center muted">Otázka {q.questionNo}</p>
+        {!q.closed && <p className="center countdown">⏳ {remainingS} s</p>}
+        {question ? (
+          <p className="quiz-question">{question.question}</p>
+        ) : (
+          <p className="center muted">Otázka sa nenačítala.</p>
+        )}
+        {question && (
+          <div className="quiz-options">
+            {question.options.map((opt, i) => {
+              const isMine = q.myChoice === i
+              let cls = 'quiz-option'
+              if (q.closed && correct === i) cls += ' correct'
+              if (q.closed && isMine && correct !== i) cls += ' wrong'
+              if (isMine) cls += ' mine'
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  className={cls}
+                  disabled={
+                    !isTied || q.closed || q.myChoice !== null || acting || remainingMs <= 0
+                  }
+                  onClick={() => onAnswer(i)}
+                >
+                  <strong>{'ABCD'[i]}</strong> {opt}
+                </button>
+              )
+            })}
+          </div>
+        )}
+        {q.myChoice !== null && !q.closed && myWrong && (
+          <p className="center">😔 Zle — v tejto otázke si von. Počkaj na ďalšiu.</p>
+        )}
+        {q.myChoice !== null && !q.closed && myRight && (
+          <p className="center">🎉 Správne! Čaká sa na vyhodnotenie…</p>
+        )}
+        {q.myChoice !== null && !q.closed && !myWrong && !myRight && (
+          <p className="center">Odpovedal si — čaká sa na ostatných…</p>
+        )}
+        {!isTied && (
+          <p className="center muted">
+            Sleduješ rozstrel — odpovedať môžu len remizujúci hráči.
+          </p>
+        )}
+        {q.answeredIds.length > 0 && !q.closed && (
+          <p className="center muted small">
+            Už odpovedali: {q.answeredIds.map(nameOf).join(', ')}
+          </p>
+        )}
+        {q.closed && q.winnerId && (
+          <p className="center">🎉 Správne! {nameOf(q.winnerId)} odpovedal prvý.</p>
+        )}
+        {q.closed && !q.winnerId && (
+          <p className="center">Nikto neodpovedal správne — ďalšia otázka.</p>
+        )}
+      </section>
+    )
+  }
+
+  return null
+}
+
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
   const [state, setState] = useState<GameState | null>(null)
@@ -676,8 +920,11 @@ export default function App() {
   const incomingRemindedRef = useRef<Set<string>>(new Set())
   const prevStatusRef = useRef<string | null>(null)
   const gongPlayedRef = useRef(false)
+  const tiebreakPhaseRef = useRef<string | null>(null)
+  const quizNoRef = useRef<string | null>(null)
   const stateKeyRef = useRef('')
   const archiveSavedRef = useRef('')
+  const tbArchiveRef = useRef('')
   const lastGameRef = useRef<{ gameId: string; playerId: string } | null>(null)
 
   const showToast = useCallback((msg: string) => {
@@ -797,6 +1044,20 @@ export default function App() {
     return () => window.clearInterval(t)
   }, [state?.status, state?.endsAt])
 
+  // Odpočítavanie vedomostnej otázky v rozstrele (každú sekundu).
+  useEffect(() => {
+    if (
+      !state?.tiebreak ||
+      state.tiebreak.phase !== 'quiz' ||
+      !state.tiebreak.quiz ||
+      state.tiebreak.quiz.closed
+    ) {
+      return
+    }
+    const t = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(t)
+  }, [state?.tiebreak?.phase, state?.tiebreak?.quiz?.questionNo, state?.tiebreak?.quiz?.closed])
+
   // Zvuky podľa prechodov stavu (SPEC kap. 10).
   useEffect(() => {
     if (!state) return
@@ -809,17 +1070,41 @@ export default function App() {
       incomingRemindedRef.current = new Set()
       prevStatusRef.current = state.status
       gongPlayedRef.current = false
+      quizNoRef.current = null
     }
     // Záverečná fanfára: len pri prechode playing → finished po vypršaní časomiery.
+    // Keď sa spustí rozstrel, fanfára sa nehrá — hra ešte nie je rozhodnutá.
     if (
       prevStatusRef.current === 'playing' &&
       state.status === 'finished' &&
       state.endsAt &&
-      Date.parse(state.endsAt) <= Date.now()
+      Date.parse(state.endsAt) <= Date.now() &&
+      !state.tiebreak
     ) {
       playFinale()
     }
     prevStatusRef.current = state.status
+
+    // Fanfára pri víťazovi rozstrelu (raz pri prechode z aktívnej fázy do 'done').
+    const tbPhase = state.tiebreak?.phase ?? null
+    if (
+      tbPhase === 'done' &&
+      (tiebreakPhaseRef.current === 'choose' ||
+        tiebreakPhaseRef.current === 'tictactoe' ||
+        tiebreakPhaseRef.current === 'quiz')
+    ) {
+      playFinale()
+    }
+    // Cinknutie pri novej otázke rozstrelu.
+    const tbQuiz = tbPhase === 'quiz' ? state.tiebreak?.quiz : null
+    if (tbQuiz && !tbQuiz.closed) {
+      const qKey = `${tbQuiz.questionNo}`
+      if (quizNoRef.current !== qKey) {
+        quizNoRef.current = qKey
+        playDing()
+      }
+    }
+    tiebreakPhaseRef.current = tbPhase
 
     // Napínavá slučka: len pri NOVEJ žiadosti; tá z prvého načítania je tichá.
     // Nová žiadosť navyše cinkne a zavibruje (vibrácia aj pri vypnutom zvuku).
@@ -899,6 +1184,30 @@ export default function App() {
       at: new Date().toISOString(),
       round: state.round,
       winners,
+      players: state.players.map((p) => ({ name: p.name, score: p.score, totalPoints: p.totalPoints })),
+    }
+    setArchive(game.saveArchiveEntry(entry))
+  }, [state])
+
+  // Lokálny archív: po rozhodnutí rozstrelu prepísať víťazov na jedného
+  // víťaza (rovnaké id záznamu → saveArchiveEntry starý záznam nahradí).
+  useEffect(() => {
+    if (!state || state.status !== 'finished' || !state.tiebreak) return
+    const tb = state.tiebreak
+    if (tb.phase !== 'done' || !tb.winnerId) return
+    const key = `${state.code}:${state.round}:tb`
+    if (tbArchiveRef.current === key) return
+    tbArchiveRef.current = key
+    const winner = state.players.find((p) => p.id === tb.winnerId)
+    if (!winner) return
+    const entry: ArchiveEntry = {
+      id: `${state.code}:${state.round}:${state.players
+        .map((p) => `${p.id}.${p.score}.${p.totalPoints}`)
+        .join(',')}`,
+      code: state.code,
+      at: new Date().toISOString(),
+      round: state.round,
+      winners: [winner.name],
       players: state.players.map((p) => ({ name: p.name, score: p.score, totalPoints: p.totalPoints })),
     }
     setArchive(game.saveArchiveEntry(entry))
@@ -1124,6 +1433,34 @@ export default function App() {
     })
   }
 
+  const chooseTiebreak = (kind: 'tictactoe' | 'quiz') => {
+    if (!session) return
+    void runAction(async () => {
+      await game.chooseTiebreak(session.code, session.token, kind)
+    })
+  }
+
+  const playTicTacToe = (cell: number) => {
+    if (!session) return
+    void runAction(async () => {
+      await game.playTicTacToe(session.code, session.token, cell)
+    })
+  }
+
+  const nextTicTacToeRound = () => {
+    if (!session) return
+    void runAction(async () => {
+      await game.nextTicTacToeRound(session.code, session.token)
+    })
+  }
+
+  const answerQuiz = (choice: number) => {
+    if (!session) return
+    void runAction(async () => {
+      await game.answerQuiz(session.code, session.token, choice)
+    })
+  }
+
   const submitBug = () => {
     const msg = bugText.trim()
     if (msg.length < 3) {
@@ -1170,6 +1507,11 @@ export default function App() {
   }
 
   const winnersText = (s: GameState): string => {
+    const tb = s.tiebreak
+    if (tb?.phase === 'done' && tb.winnerId) {
+      const w = s.players.find((p) => p.id === tb.winnerId)
+      if (w) return `Večer vyhráva ${w.name}!`
+    }
     const max = s.players.length > 0 ? Math.max(...s.players.map((p) => p.score)) : 0
     if (max <= 0) return 'Nikto nikoho nenachytal'
     const winners = s.players.filter((p) => p.score === max)
@@ -1475,6 +1817,13 @@ export default function App() {
     state?.status === 'playing' && state.endsAt ? Date.parse(state.endsAt) - now : null
   const lastMinute = remainingMs != null && remainingMs <= 60000 && remainingMs > 0
   const expired = remainingMs != null && remainingMs <= 0
+  // Aktívny rozstrel (výber / piškvorky / otázka) — vtedy sa namiesto
+  // odhalenia a odvety ukazuje panel rozstrelu.
+  const tbActive =
+    !!state?.tiebreak &&
+    (state.tiebreak.phase === 'choose' ||
+      state.tiebreak.phase === 'tictactoe' ||
+      state.tiebreak.phase === 'quiz')
 
   return (
     <div className="app">
@@ -1566,7 +1915,7 @@ export default function App() {
             </section>
 
             <section className="card">
-              <h2>Pri stole ({state.players.length}/12)</h2>
+              <h2>Pri stole ({state.players.length}/10)</h2>
               <ul className="players">
                 {state.players.map((p) => (
                   <li key={p.id}>
@@ -1877,15 +2226,44 @@ export default function App() {
 
         {state && state.status === 'finished' && (
           <>
-            <section className="card center reveal-card">
-              <div className="stamp">ODHALENÉ</div>
-              <h2>🎉 {winnersText(state)}</h2>
-              {state.round > 1 && <p className="muted">To bola {state.round}. hra tohto večera…</p>}
-            </section>
+            {tbActive ? (
+              <TiebreakPanel
+                state={state}
+                now={now}
+                acting={acting}
+                onChoose={chooseTiebreak}
+                onMove={playTicTacToe}
+                onNextRound={nextTicTacToeRound}
+                onAnswer={answerQuiz}
+              />
+            ) : (
+              <section className="card center reveal-card">
+                <div className="stamp">ODHALENÉ</div>
+                <h2>🎉 {winnersText(state)}</h2>
+                {state.tiebreak?.phase === 'done' && state.tiebreak.winDetail && (
+                  <p className="muted">
+                    Rozstrel: {state.tiebreak.winDetail} — remíza bola{' '}
+                    {state.tiebreak.tiedScore}{' '}
+                    {state.tiebreak.tiedScore === 1
+                      ? 'bod'
+                      : state.tiebreak.tiedScore >= 2 && state.tiebreak.tiedScore <= 4
+                        ? 'body'
+                        : 'bodov'}
+                    .
+                  </p>
+                )}
+                {state.tiebreak?.phase === 'cancelled' && (
+                  <p className="muted">Rozstrel sa zrušil — všetci remizujúci odišli.</p>
+                )}
+                {state.round > 1 && <p className="muted">To bola {state.round}. hra tohto večera…</p>}
+              </section>
+            )}
 
-            <button type="button" className="btn primary big" onClick={() => void shareResults()}>
-              {shareCopied ? 'Skopírované ✓' : '📤 Zdieľať výsledky večera'}
-            </button>
+            {!tbActive && (
+              <button type="button" className="btn primary big" onClick={() => void shareResults()}>
+                {shareCopied ? 'Skopírované ✓' : '📤 Zdieľať výsledky večera'}
+              </button>
+            )}
 
             <Scoreboard players={state.players} title="🏆 Poradie kola" detailed />
             {state.round > 1 && (
@@ -1897,26 +2275,27 @@ export default function App() {
               <Feed feed={state.feed} showRound={state.round > 1} onReact={onReact} />
             </section>
 
-            {state.me.isHost ? (
-              <button
-                type="button"
-                className="btn primary big"
-                disabled={acting}
-                onClick={() => {
-                  if (!session) return
-                  const s = session
-                  void runAction(async () => {
-                    await game.rematch(s.code, s.token)
-                  })
-                }}
-              >
-                🔄 Hrať znova s tou istou partiou
-              </button>
-            ) : (
-              <p className="center muted">
-                Ak chcete hrať znova, hostiteľ môže rozdávať nové úlohy.
-              </p>
-            )}
+            {!tbActive &&
+              (state.me.isHost ? (
+                <button
+                  type="button"
+                  className="btn primary big"
+                  disabled={acting}
+                  onClick={() => {
+                    if (!session) return
+                    const s = session
+                    void runAction(async () => {
+                      await game.rematch(s.code, s.token)
+                    })
+                  }}
+                >
+                  🔄 Hrať znova s tou istou partiou
+                </button>
+              ) : (
+                <p className="center muted">
+                  Ak chcete hrať znova, hostiteľ môže rozdávať nové úlohy.
+                </p>
+              ))}
           </>
         )}
 

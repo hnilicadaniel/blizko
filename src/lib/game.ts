@@ -8,8 +8,15 @@ import {
   type Player,
 } from './supabase'
 import { WORD_TRAPS, ACTION_TRAPS } from '../data/missions'
+import { TIEBREAK_QUESTIONS } from './tiebreakQuestions'
 
 export { REACTION_EMOJIS }
+
+/** Maximálny počet hráčov v jednej hre (od 10. 12. 2026: 10, predtým 12). */
+export const MAX_PLAYERS = 10
+
+/** Časový limit na jednu vedomostnú otázku v rozstrele (sekundy). */
+export const TIEBREAK_QUIZ_SECONDS = 20
 
 // ---------------------------------------------------------------------------
 // Session a archív (localStorage)
@@ -178,6 +185,8 @@ export interface GameState {
   canSwap: boolean
   incoming: IncomingView[]
   feed: FeedItem[]
+  /** Rozstrel pri remíze — null, keď hra neskončila remízou. */
+  tiebreak: TiebreakView | null
 }
 
 // ---------------------------------------------------------------------------
@@ -251,9 +260,20 @@ async function fetchDealtSet(gameId: string): Promise<Set<string>> {
   return new Set(((data ?? []) as { word: string }[]).map((r) => r.word))
 }
 
-/** Lazy exspirácia časomiery: playing + koniec v minulosti → finished. */
+/** Lazy exspirácia časomiery: playing + koniec v minulosti → finished.
+ *  Pri remíze na prvom mieste sa namiesto obyčajného konca spustí rozstrel. */
 async function expireIfNeeded(g: Game): Promise<Game> {
   if (g.status === 'playing' && g.ends_at && Date.now() >= Date.parse(g.ends_at)) {
+    try {
+      const [players, missions] = await Promise.all([fetchPlayers(g.id), fetchMissions(g.id)])
+      if (await tryStartTiebreak(g, players, missions)) {
+        const { data } = await supabase.from('games').select('*').eq('id', g.id).single()
+        if (data) return data as Game
+        return { ...g, status: 'finished' }
+      }
+    } catch {
+      // Rozstrel sa nepodaril — hra sa aj tak ukončí ako doteraz.
+    }
     const { data } = await supabase
       .from('games')
       .update({ status: 'finished' })
@@ -614,7 +634,7 @@ export async function joinGame(
     throw new Error('Táto hra už beží — pripojiť sa dá len pred štartom.')
   }
   const players = await fetchPlayers(game.id)
-  if (players.length >= 12) throw new Error('Hra je plná (najviac 12 hráčov).')
+  if (players.length >= MAX_PLAYERS) throw new Error('Hra je plná (najviac 10 hráčov).')
   if (players.some((p) => p.name.toLowerCase() === clean.toLowerCase())) {
     throw new Error('Toto meno už v hre je. Vyber si iné.')
   }
@@ -840,6 +860,8 @@ export async function getState(code: string, token: string): Promise<GameState> 
     myMissionRow !== null &&
     myMissionRow.status === 'active' &&
     !missions.some((m) => m.hunter_id === me.id && m.status === 'swapped')
+  // Rozstrel: lenivé uzavretie otázky po vypršaní limitu (polling všetkých hráčov).
+  const tb = await maybeCloseQuiz(game)
   return {
     gameId: game.id,
     code: game.code,
@@ -854,6 +876,7 @@ export async function getState(code: string, token: string): Promise<GameState> 
     canSwap,
     incoming,
     feed,
+    tiebreak: tiebreakView(tb, me.id),
   }
 }
 
@@ -901,6 +924,10 @@ export async function rematch(code: string, token: string): Promise<void> {
   const { game, me } = await loadGame(code, token)
   if (!me.is_host) throw new Error('Novú hru môže spustiť len hostiteľ.')
   if (game.status !== 'finished') throw new Error('Nová hra sa dá spustiť až po skončení tejto.')
+  const tb = parseTiebreak(game.tiebreak_state)
+  if (tb && tb.phase !== 'done' && tb.phase !== 'cancelled') {
+    throw new Error('Najprv dokončite rozstrel.')
+  }
   const players = await fetchPlayers(game.id)
   if (players.length < 2) throw new Error('Na hru treba aspoň 2 hráčov.')
   const nextRound = game.round + 1
@@ -909,10 +936,10 @@ export async function rematch(code: string, token: string): Promise<void> {
     game.duration_seconds != null
       ? new Date(Date.now() + game.duration_seconds * 1000).toISOString()
       : null
-  const { error } = await supabase
-    .from('games')
-    .update({ status: 'playing', round: nextRound, ends_at: endsAt })
-    .eq('id', game.id)
+  // Stav rozstrelu sa pri odvete vymaže — len keď stĺpec existuje (tb !== null).
+  const patch: Record<string, unknown> = { status: 'playing', round: nextRound, ends_at: endsAt }
+  if (tb) patch.tiebreak_state = null
+  const { error } = await supabase.from('games').update(patch).eq('id', game.id)
   if (error) throw new Error('Novú hru sa nepodarilo spustiť.')
 }
 
@@ -1106,6 +1133,9 @@ export async function endGame(code: string, token: string): Promise<void> {
   const { game, me } = await loadGame(code, token)
   if (!me.is_host) throw new Error('Hru môže ukončiť len hostiteľ.')
   if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
+  // Remíza na prvom mieste → rozstrel; inak obyčajný koniec ako doteraz.
+  const [players, missions] = await Promise.all([fetchPlayers(game.id), fetchMissions(game.id)])
+  if (await tryStartTiebreak(game, players, missions)) return
   const { error } = await supabase
     .from('games')
     .update({ status: 'finished' })
@@ -1113,8 +1143,572 @@ export async function endGame(code: string, token: string): Promise<void> {
   if (error) throw new Error('Hru sa nepodarilo ukončiť.')
 }
 
+// ---------------------------------------------------------------------------
+// Rozstrel pri remíze (od 10. 12. 2026)
+// ---------------------------------------------------------------------------
+// Keď hra skončí remízou na prvom mieste (2+ hráčov s rovnakým najvyšším
+// skóre > 0), status je 'finished' a navyše sa nastaví games.tiebreak_state
+// (JSONB, migrácia 0009). Rozstrel má fázy: choose → tictactoe | quiz → done
+// (alebo cancelled, keď odídu všetci remizujúci). Bez migrácie stĺpec
+// neexistuje — vtedy tryStartTiebreak zlyhá ticho a hra skončí ako doteraz
+// (spoločné víťazstvo). Zápisy stavu používajú optimistickú konkurenciu
+// cez `version` (filter tiebreak_state->>version), aby sa pri súbežných
+// odpovediach/ťahoch nestratil ani jeden zápis.
+
+export type TiebreakPhase = 'choose' | 'tictactoe' | 'quiz' | 'done' | 'cancelled'
+export type TiebreakKind = 'tictactoe' | 'quiz'
+
+export interface BracketDuel {
+  a: string
+  /** null = voľný žreb (bye): hráč a postupuje bez duelu. */
+  b: string | null
+  winnerId: string | null
+}
+
+export interface TicTacToeDuel {
+  a: string
+  b: string
+  /** 9 políčok: '' | 'X' | 'O'. */
+  board: string[]
+  xId: string
+  turnId: string
+  roundsWon: Record<string, number>
+  roundNo: number
+  drawsInRow: number
+  roundOver: boolean
+  roundWinnerId: string | null
+  roundDraw: boolean
+}
+
+export interface QuizAnswer {
+  playerId: string
+  choice: number
+}
+
+export interface QuizState {
+  questionNo: number
+  questionId: number
+  deadline: string
+  answers: QuizAnswer[]
+  usedIds: number[]
+  closed: boolean
+  winnerId: string | null
+}
+
+export interface TiebreakState {
+  version: number
+  tiedIds: string[]
+  tiedScore: number
+  phase: TiebreakPhase
+  kind: TiebreakKind | null
+  winnerId: string | null
+  winDetail: string | null
+  bracket: { rounds: BracketDuel[][]; currentRound: number; currentDuel: number } | null
+  duel: TicTacToeDuel | null
+  quiz: QuizState | null
+}
+
+/** Klientsky pohľad na otázku — bez správnej odpovede, kým je otvorená. */
+export interface TiebreakQuizView {
+  questionNo: number
+  questionId: number
+  deadline: string
+  answeredIds: string[]
+  myChoice: number | null
+  closed: boolean
+  correctIndex: number | null
+  winnerId: string | null
+}
+
+export interface TiebreakView {
+  tiedIds: string[]
+  tiedScore: number
+  phase: TiebreakPhase
+  kind: TiebreakKind | null
+  winnerId: string | null
+  winDetail: string | null
+  bracket: TiebreakState['bracket']
+  duel: TicTacToeDuel | null
+  quiz: TiebreakQuizView | null
+}
+
+function parseTiebreak(raw: unknown): TiebreakState | null {
+  if (!raw || typeof raw !== 'object') return null
+  const s = raw as Partial<TiebreakState>
+  if (typeof s.version !== 'number' || !Array.isArray(s.tiedIds) || typeof s.phase !== 'string') {
+    return null
+  }
+  return s as TiebreakState
+}
+
+/** Chyba „stĺpec neexistuje" (PostgREST PGRST204) — rozstrel ešte nie je
+ *  namigrovaný; volajúci má degradovať na staré správanie, nie padať. */
+function isMissingTiebreakColumn(e: unknown): boolean {
+  const msg = e instanceof Error ? e.message : String(e ?? '')
+  const code = (e as { code?: string })?.code ?? ''
+  return code === 'PGRST204' || msg.includes('tiebreak_state')
+}
+
+function cloneTiebreak(tb: TiebreakState): TiebreakState {
+  return JSON.parse(JSON.stringify(tb)) as TiebreakState
+}
+
+/** Verziou strážený zápis stavu rozstrelu. Vráti nový stav, alebo null keď
+ *  rozstrel medzitým zmizol / stĺpec neexistuje. Pri konflikte verzie
+ *  (0 riadkov) skúsi znova s čerstvým stavom. */
+async function updateTiebreak(
+  gameId: string,
+  mutate: (tb: TiebreakState) => TiebreakState | null,
+  tries = 5,
+): Promise<TiebreakState | null> {
+  for (let attempt = 0; attempt < tries; attempt++) {
+    const { data, error } = await supabase
+      .from('games')
+      .select('tiebreak_state')
+      .eq('id', gameId)
+      .maybeSingle()
+    if (error) {
+      if (isMissingTiebreakColumn(error)) return null
+      throw error
+    }
+    const current = parseTiebreak((data as { tiebreak_state: unknown } | null)?.tiebreak_state)
+    if (!current) return null
+    const next = mutate(cloneTiebreak(current))
+    if (!next) return current
+    next.version = current.version + 1
+    const { data: updated, error: upErr } = await supabase
+      .from('games')
+      .update({ tiebreak_state: next })
+      .eq('id', gameId)
+      .eq('tiebreak_state->>version', String(current.version))
+      .select('tiebreak_state')
+      .maybeSingle()
+    if (upErr) {
+      if (isMissingTiebreakColumn(upErr)) return null
+      throw upErr
+    }
+    if (updated) {
+      return parseTiebreak((updated as { tiebreak_state: unknown }).tiebreak_state)
+    }
+    // 0 riadkov = verzia sa medzitým zmenila → znova s čerstvým stavom.
+  }
+  throw new Error('Rozstrel sa nepodarilo aktualizovať — skús to znova.')
+}
+
+function hashSeed(s: string): number {
+  let h = 2166136261
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  return h >>> 0
+}
+
+/** Deterministický výber otázky (rovnaký vstup → rovnaká otázka), aby
+ *  súbežné uzavretie otázky z viacerých telefónov dalo rovnaký výsledok. */
+function pickQuestionId(usedIds: number[], seedStr: string): number {
+  const used = new Set(usedIds)
+  const available = TIEBREAK_QUESTIONS.map((q) => q.id).filter((id) => !used.has(id))
+  const pool = available.length > 0 ? available : TIEBREAK_QUESTIONS.map((q) => q.id)
+  return pool[hashSeed(seedStr) % pool.length]
+}
+
+function newQuiz(gameId: string, questionNo: number, usedIds: number[]): QuizState {
+  const questionId = pickQuestionId(usedIds, `${gameId}:${questionNo}`)
+  return {
+    questionNo,
+    questionId,
+    deadline: new Date(Date.now() + TIEBREAK_QUIZ_SECONDS * 1000).toISOString(),
+    answers: [],
+    usedIds: [...usedIds, questionId],
+    closed: false,
+    winnerId: null,
+  }
+}
+
+const TTT_LINES = [
+  [0, 1, 2],
+  [3, 4, 5],
+  [6, 7, 8],
+  [0, 3, 6],
+  [1, 4, 7],
+  [2, 5, 8],
+  [0, 4, 8],
+  [2, 4, 6],
+]
+
+function tttWinner(board: string[]): 'X' | 'O' | null {
+  for (const [a, b, c] of TTT_LINES) {
+    if (board[a] !== '' && board[a] === board[b] && board[a] === board[c]) {
+      return board[a] as 'X' | 'O'
+    }
+  }
+  return null
+}
+
+function shuffle<T>(arr: T[]): T[] {
+  const a = [...arr]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
+}
+
+/** Jedno kolo pavúka: náhodné dvojice; pri nepárnom počte posledný hráč
+ *  dostane voľný žreb (bye) — jeho duel má winnerId hneď nastavené. */
+function buildBracketRound(ids: string[]): BracketDuel[] {
+  const s = shuffle(ids)
+  const duels: BracketDuel[] = []
+  for (let i = 0; i < s.length; i += 2) {
+    if (i + 1 < s.length) duels.push({ a: s[i], b: s[i + 1], winnerId: null })
+    else duels.push({ a: s[i], b: null, winnerId: s[i] })
+  }
+  return duels
+}
+
+function initDuel(a: string, b: string): TicTacToeDuel {
+  const xId = Math.random() < 0.5 ? a : b
+  return {
+    a,
+    b,
+    board: Array(9).fill(''),
+    xId,
+    turnId: xId,
+    roundsWon: {},
+    roundNo: 1,
+    drawsInRow: 0,
+    roundOver: false,
+    roundWinnerId: null,
+    roundDraw: false,
+  }
+}
+
+/** Po víťazovi duelu: posun pavúka (ďalší duel / ďalšie kolo / šampión).
+ *  Vráti, ako sa rozstrel posunul. */
+function advanceBracket(
+  tb: TiebreakState,
+  duelWinnerId: string,
+): 'continue' | 'champion' | 'cancelled' {
+  const bracket = tb.bracket
+  if (!bracket) return 'cancelled'
+  const round = bracket.rounds[bracket.currentRound]
+  round[bracket.currentDuel].winnerId = duelWinnerId
+  const nextIdx = round.findIndex((d) => d.winnerId === null)
+  if (nextIdx !== -1) {
+    bracket.currentDuel = nextIdx
+    const next = round[nextIdx]
+    tb.duel = next.b ? initDuel(next.a, next.b) : null
+    return 'continue'
+  }
+  // Kolo dohrané — víťazi postupujú (len tí, čo sú ešte v hre).
+  const winners = round
+    .map((d) => d.winnerId)
+    .filter((id): id is string => id !== null && tb.tiedIds.includes(id))
+  if (winners.length === 0) {
+    tb.phase = 'cancelled'
+    tb.duel = null
+    return 'cancelled'
+  }
+  if (winners.length === 1) {
+    tb.phase = 'done'
+    tb.winnerId = winners[0]
+    tb.duel = null
+    return 'champion'
+  }
+  const nextRound = buildBracketRound(winners)
+  bracket.rounds.push(nextRound)
+  bracket.currentRound = bracket.rounds.length - 1
+  const firstIdx = nextRound.findIndex((d) => d.winnerId === null)
+  bracket.currentDuel = firstIdx
+  const first = nextRound[firstIdx]
+  tb.duel = first.b ? initDuel(first.a, first.b) : null
+  return 'continue'
+}
+
+/** Odchod remizujúceho hráča počas rozstrelu: kontumácia. */
+function applyTiebreakLeave(tb: TiebreakState, playerId: string): void {
+  tb.tiedIds = tb.tiedIds.filter((id) => id !== playerId)
+  if (tb.quiz) tb.quiz.answers = tb.quiz.answers.filter((a) => a.playerId !== playerId)
+  if (tb.tiedIds.length === 0) {
+    tb.phase = 'cancelled'
+    tb.duel = null
+    return
+  }
+  if (tb.tiedIds.length === 1) {
+    tb.phase = 'done'
+    tb.winnerId = tb.tiedIds[0]
+    tb.winDetail = 'Kontumácia — ostatní remizujúci odišli'
+    tb.duel = null
+    return
+  }
+  if (tb.phase === 'tictactoe' && tb.bracket && tb.duel) {
+    const duel = tb.duel
+    if (duel.a === playerId || duel.b === playerId) {
+      const opponent = duel.a === playerId ? duel.b : duel.a
+      const res = advanceBracket(tb, opponent)
+      if (res === 'champion') tb.winDetail = 'Kontumácia — súper odišiel'
+      return
+    }
+  }
+  if (tb.phase === 'tictactoe' && tb.bracket) {
+    // Odchod z čakajúceho duelu v aktuálnom kole → súper postupuje.
+    const round = tb.bracket.rounds[tb.bracket.currentRound]
+    for (const d of round) {
+      if (d.winnerId === null && (d.a === playerId || d.b === playerId)) {
+        d.winnerId = d.a === playerId ? (d.b ?? d.a) : d.a
+      }
+    }
+  }
+}
+
+/** Spustenie rozstrelu pri remíze (2+ hráčov s rovnakým najvyšším skóre > 0).
+ *  Vráti true, keď sa rozstrel spustil. Nikdy nevyhodí chybu — pri akomkoľvek
+ *  probléme (aj chýbajúcom stĺpci pred migráciou) vráti false a hra skončí
+ *  ako doteraz so spoločným víťazstvom. */
+async function tryStartTiebreak(
+  game: Game,
+  players: Player[],
+  missions: Mission[],
+): Promise<boolean> {
+  try {
+    const scores = new Map(players.map((p) => [p.id, computeStats(p.id, missions, game.round).score]))
+    const max = players.length > 0 ? Math.max(...players.map((p) => scores.get(p.id) ?? 0)) : 0
+    if (max <= 0) return false
+    const tied = players.filter((p) => (scores.get(p.id) ?? 0) === max)
+    if (tied.length < 2) return false
+    const state: TiebreakState = {
+      version: 1,
+      tiedIds: tied.map((p) => p.id),
+      tiedScore: max,
+      phase: 'choose',
+      kind: null,
+      winnerId: null,
+      winDetail: null,
+      bracket: null,
+      duel: null,
+      quiz: null,
+    }
+    const { error } = await supabase
+      .from('games')
+      .update({ status: 'finished', tiebreak_state: state })
+      .eq('id', game.id)
+    if (error) {
+      if (isMissingTiebreakColumn(error)) return false
+      throw error
+    }
+    return true
+  } catch (e) {
+    console.warn('Rozstrel sa nepodarilo spustiť:', e)
+    return false
+  }
+}
+
+/** Hostiteľ vyberie minihru rozstrelu na obrazovke remízy. */
+export async function chooseTiebreak(
+  code: string,
+  token: string,
+  kind: TiebreakKind,
+): Promise<void> {
+  const { game, me } = await loadGame(code, token, false)
+  if (!me.is_host) throw new Error('Rozstrel vyberá hostiteľ.')
+  if (game.status !== 'finished') throw new Error('Rozstrel sa dá vybrať až po skončení hry.')
+  if (kind !== 'tictactoe' && kind !== 'quiz') throw new Error('Neznáma minihra rozstrelu.')
+  const updated = await updateTiebreak(game.id, (tb) => {
+    if (tb.phase !== 'choose') throw new Error('Rozstrel už bol vybraný.')
+    tb.kind = kind
+    if (kind === 'tictactoe') {
+      const round = buildBracketRound(tb.tiedIds)
+      tb.bracket = { rounds: [round], currentRound: 0, currentDuel: 0 }
+      const first = round[0]
+      tb.duel = first.b ? initDuel(first.a, first.b) : null
+      tb.phase = 'tictactoe'
+    } else {
+      tb.quiz = newQuiz(game.id, 1, [])
+      tb.phase = 'quiz'
+    }
+    return tb
+  })
+  if (!updated) throw new Error('Rozstrel práve nie je dostupný.')
+}
+
+/** Ťah v piškvorkách: len duelant, len keď je na rade, len na voľné políčko. */
+export async function playTicTacToe(code: string, token: string, cell: number): Promise<void> {
+  const { game, me } = await loadGame(code, token, false)
+  if (game.status !== 'finished') throw new Error('Rozstrel práve nebeží.')
+  if (!Number.isInteger(cell) || cell < 0 || cell > 8) throw new Error('Zlé políčko.')
+  const updated = await updateTiebreak(game.id, (tb) => {
+    if (tb.phase !== 'tictactoe' || !tb.duel) throw new Error('Piškvorky práve nebežia.')
+    const duel = tb.duel
+    if (duel.roundOver) throw new Error('Kolo sa skončilo — čaká sa na ďalšie.')
+    if (me.id !== duel.a && me.id !== duel.b) throw new Error('V tomto dueli nehráš.')
+    if (duel.turnId !== me.id) throw new Error('Teraz nie si na rade.')
+    if (duel.board[cell] !== '') throw new Error('Toto políčko je už obsadené.')
+    const symbol = me.id === duel.xId ? 'X' : 'O'
+    duel.board[cell] = symbol
+    const win = tttWinner(duel.board)
+    if (win) {
+      const winnerId = win === 'X' ? duel.xId : duel.xId === duel.a ? duel.b : duel.a
+      const loserId = winnerId === duel.a ? duel.b : duel.a
+      duel.roundOver = true
+      duel.roundWinnerId = winnerId
+      duel.roundDraw = false
+      duel.roundsWon[winnerId] = (duel.roundsWon[winnerId] ?? 0) + 1
+      if (duel.roundsWon[winnerId] >= 2) {
+        const res = advanceBracket(tb, winnerId)
+        if (res === 'champion') {
+          tb.winDetail = `Piškvorky ${duel.roundsWon[winnerId]}:${duel.roundsWon[loserId] ?? 0} na kolá`
+        }
+      }
+    } else if (duel.board.every((c) => c !== '')) {
+      duel.roundOver = true
+      duel.roundWinnerId = null
+      duel.roundDraw = true
+      duel.drawsInRow += 1
+      if (duel.drawsInRow >= 3) {
+        // Tri remízy za sebou — rozhodne vedomostná otázka pre všetkých remizujúcich.
+        tb.kind = 'quiz'
+        tb.phase = 'quiz'
+        tb.duel = null
+        tb.bracket = null
+        tb.quiz = newQuiz(game.id, 1, [])
+      }
+    } else {
+      duel.turnId = duel.turnId === duel.a ? duel.b : duel.a
+    }
+    return tb
+  })
+  if (!updated) throw new Error('Rozstrel práve nie je dostupný.')
+}
+
+/** Spustenie ďalšieho kola piškvoriek po dohranom kole (duelant alebo hostiteľ). */
+export async function nextTicTacToeRound(code: string, token: string): Promise<void> {
+  const { game, me } = await loadGame(code, token, false)
+  if (game.status !== 'finished') throw new Error('Rozstrel práve nebeží.')
+  const updated = await updateTiebreak(game.id, (tb) => {
+    if (tb.phase !== 'tictactoe' || !tb.duel) throw new Error('Piškvorky práve nebežia.')
+    const duel = tb.duel
+    if (!duel.roundOver) throw new Error('Kolo ešte neskončilo.')
+    if ((duel.roundsWon[duel.a] ?? 0) >= 2 || (duel.roundsWon[duel.b] ?? 0) >= 2) {
+      throw new Error('Duel je už rozhodnutý.')
+    }
+    const isDuelist = me.id === duel.a || me.id === duel.b
+    if (!isDuelist && !me.is_host) {
+      throw new Error('Ďalšie kolo môže spustiť len duelant alebo hostiteľ.')
+    }
+    const next = initDuel(duel.a, duel.b)
+    next.roundsWon = { ...duel.roundsWon }
+    next.roundNo = duel.roundNo + 1
+    next.drawsInRow = duel.drawsInRow
+    tb.duel = next
+    return tb
+  })
+  if (!updated) throw new Error('Rozstrel práve nie je dostupný.')
+}
+
+/** Odpoveď na vedomostnú otázku: jeden pokus, prvá správna vyhráva.
+ *  Poradie odpovedí určuje poradie úspešných zápisov (version guard). */
+export async function answerQuiz(code: string, token: string, choice: number): Promise<void> {
+  const { game, me } = await loadGame(code, token, false)
+  if (game.status !== 'finished') throw new Error('Rozstrel práve nebeží.')
+  if (!Number.isInteger(choice) || choice < 0 || choice > 3) throw new Error('Zlá odpoveď.')
+  const updated = await updateTiebreak(game.id, (tb) => {
+    if (tb.phase !== 'quiz' || !tb.quiz) throw new Error('Vedomostná otázka práve nebeží.')
+    const quiz = tb.quiz
+    if (quiz.closed) throw new Error('Otázka je už uzavretá.')
+    if (!tb.tiedIds.includes(me.id)) throw new Error('V rozstrele nehráš.')
+    if (quiz.answers.some((a) => a.playerId === me.id)) {
+      throw new Error('Na túto otázku si už odpovedal.')
+    }
+    if (Date.now() > Date.parse(quiz.deadline)) throw new Error('Čas na otázku vypršal.')
+    quiz.answers.push({ playerId: me.id, choice })
+    const correct = TIEBREAK_QUESTIONS.find((q) => q.id === quiz.questionId)?.correct
+    if (choice === correct) {
+      quiz.closed = true
+      quiz.winnerId = me.id
+      tb.phase = 'done'
+      tb.winnerId = me.id
+      tb.winDetail = `Vedomostná otázka č. ${quiz.questionNo}`
+    }
+    return tb
+  })
+  if (!updated) throw new Error('Rozstrel práve nie je dostupný.')
+}
+
+/** Lenivé uzavretie otázky po vypršaní 20 s (volá sa z getState pri pollingu).
+ *  Rozhoduje prvá správna odpoveď v poradí zápisov; inak ďalšia otázka. */
+async function maybeCloseQuiz(game: Game): Promise<TiebreakState | null> {
+  const tb = parseTiebreak(game.tiebreak_state)
+  if (!tb || tb.phase !== 'quiz' || !tb.quiz || tb.quiz.closed) return tb
+  if (Date.now() <= Date.parse(tb.quiz.deadline)) return tb
+  const updated = await updateTiebreak(game.id, (t) => {
+    const q = t.quiz
+    if (!q || q.closed) return null
+    if (Date.now() <= Date.parse(q.deadline)) return null
+    const correct = TIEBREAK_QUESTIONS.find((qq) => qq.id === q.questionId)?.correct
+    const firstRight = q.answers.find(
+      (a) => a.choice === correct && t.tiedIds.includes(a.playerId),
+    )
+    if (firstRight) {
+      q.closed = true
+      q.winnerId = firstRight.playerId
+      t.phase = 'done'
+      t.winnerId = firstRight.playerId
+      t.winDetail = `Vedomostná otázka č. ${q.questionNo}`
+      return t
+    }
+    t.quiz = newQuiz(game.id, q.questionNo + 1, q.usedIds)
+    return t
+  })
+  return updated ?? tb
+}
+
+/** Klientsky pohľad na rozstrel — bez správnej odpovede, kým je otázka otvorená. */
+function tiebreakView(tb: TiebreakState | null, meId: string): TiebreakView | null {
+  if (!tb) return null
+  let quiz: TiebreakQuizView | null = null
+  if (tb.quiz) {
+    const q = tb.quiz
+    const myAnswer = q.answers.find((a) => a.playerId === meId)
+    quiz = {
+      questionNo: q.questionNo,
+      questionId: q.questionId,
+      deadline: q.deadline,
+      answeredIds: q.answers.map((a) => a.playerId),
+      myChoice: myAnswer ? myAnswer.choice : null,
+      closed: q.closed,
+      correctIndex: q.closed
+        ? (TIEBREAK_QUESTIONS.find((qq) => qq.id === q.questionId)?.correct ?? null)
+        : null,
+      winnerId: q.winnerId,
+    }
+  }
+  return {
+    tiedIds: tb.tiedIds,
+    tiedScore: tb.tiedScore,
+    phase: tb.phase,
+    kind: tb.kind,
+    winnerId: tb.winnerId,
+    winDetail: tb.winDetail,
+    bracket: tb.bracket,
+    duel: tb.duel,
+    quiz,
+  }
+}
+
 /** Spoločná logika odchodu/kicku (SPEC 11.4). */
 async function removePlayerFromGame(game: Game, player: Player): Promise<void> {
+  // Rozstrel: odchod remizujúceho hráča = kontumácia (ešte pred mazaním
+  // misií, aby sa stav rozstrelu stihol aktualizovať). Chyba rozstrelu
+  // nesmie pokaziť odchod.
+  if (game.status === 'finished') {
+    await updateTiebreak(game.id, (t) => {
+      if (t.phase !== 'choose' && t.phase !== 'tictactoe' && t.phase !== 'quiz') return null
+      if (!t.tiedIds.includes(player.id)) return null
+      applyTiebreakLeave(t, player.id)
+      return t
+    }).catch(() => undefined)
+  }
   const players = await fetchPlayers(game.id)
   const missions = await fetchMissions(game.id)
   // Lovci, ktorí mali na odchádzajúceho active/pending misiu, dostanú novú.

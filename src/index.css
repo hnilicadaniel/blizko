@@ -902,3 +902,110 @@ input.code-input {
     display: none;
   }
 }
+
+/* Rozstrel pri remíze */
+.tiebreak-card h2.center {
+  text-align: center;
+}
+
+.ttt-board {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  max-width: 320px;
+  margin: 16px auto;
+}
+
+.ttt-cell {
+  aspect-ratio: 1;
+  font-size: 42px;
+  font-weight: 800;
+  line-height: 1;
+  background: var(--surface-soft);
+  border: 2px solid var(--border);
+  border-radius: 14px;
+  color: var(--ink);
+  cursor: pointer;
+  padding: 0;
+}
+
+.ttt-cell:not(:disabled):hover {
+  border-color: var(--accent);
+  background: #fffbe6;
+}
+
+.ttt-cell:disabled {
+  cursor: default;
+  opacity: 0.85;
+}
+
+.bracket {
+  margin-top: 16px;
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+
+.bracket-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  text-align: center;
+}
+
+.bracket-list li {
+  padding: 4px 0;
+}
+
+.quiz-question {
+  font-size: 19px;
+  font-weight: 700;
+  text-align: center;
+  margin: 12px 0 16px;
+}
+
+.quiz-options {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.quiz-option {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: var(--surface-soft);
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 16px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.quiz-option:not(:disabled):hover {
+  border-color: var(--accent);
+  background: #fffbe6;
+}
+
+.quiz-option:disabled {
+  cursor: default;
+}
+
+.quiz-option.mine {
+  border-color: var(--accent);
+}
+
+.quiz-option.correct {
+  border-color: var(--green);
+  background: #dcfce7;
+}
+
+.quiz-option.wrong {
+  border-color: var(--red);
+  background: #fee2e2;
+}
+
+.countdown {
+  font-size: 26px;
+  font-weight: 800;
+}

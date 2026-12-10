@@ -1328,3 +1328,431 @@ input.code-input {
   text-align: center;
 }
 
+/* ---------------------------------------------------------------------------
+   Nový dizajn domova (december 2026, schválený návrh): tri krátke obrazovky
+   Domov / Pravidlá / Viac so spodnou lištou, kompaktný prepínač režimov.
+   Farby a gradienty podľa prototypu návrhu.
+   --------------------------------------------------------------------------- */
+
+/* Gradienty režimov (prototyp): blizko #3b1178 → #1d0740,
+   Hádaj slovo #7dd3fc → #0369a1, Chameleón #4ade80 → #14532d. */
+.app {
+  background: linear-gradient(165deg, #3b1178 0%, #1d0740 100%);
+  --m-accent: #ffd60a;
+}
+
+.app.theme-hadaj {
+  background: linear-gradient(165deg, #7dd3fc 0%, #0369a1 100%);
+  --m-accent: #fde047;
+}
+
+.app.theme-chameleon {
+  background: linear-gradient(165deg, #4ade80 0%, #14532d 100%);
+  --m-accent: #fef08a;
+}
+
+/* Domovská obrazovka — miesto pre spodnú lištu */
+.content.home-content {
+  min-height: calc(100dvh - 118px);
+  padding-bottom: calc(108px + env(safe-area-inset-bottom));
+}
+
+/* Kompaktná hlavička domova (logo + podnadpis) */
+.home-hero {
+  padding: 10px 8px 0;
+}
+
+.home-hero h1 {
+  font-size: 40px;
+}
+
+.theme-hadaj .home-hero h1.guess-logo {
+  font-size: 38px;
+}
+
+.home-hero .guess-mark {
+  font-size: 22px;
+}
+
+.chameleon-logo {
+  color: #fff;
+  text-shadow:
+    0 3px 0 #14532d,
+    0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.tagline {
+  text-align: center;
+  font-size: 15px;
+  margin: 8px 0 0;
+  color: #c7c3f5;
+}
+
+.theme-hadaj .tagline {
+  color: #1d4ed8;
+}
+
+.theme-chameleon .tagline {
+  color: #14532d;
+}
+
+/* Prepínač režimov — jeden riadok troch dlaždíc (~64 px) */
+.mode-tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+}
+
+.mode-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 58px;
+  padding: 9px 4px 8px;
+  border-radius: 16px;
+  border: 2px solid transparent;
+  background: rgba(0, 0, 0, 0.22);
+  color: #fff;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.mode-tile.active {
+  background: #fff;
+  color: #22104d;
+  border-color: var(--m-accent);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+.mode-tile-icon {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.mode-tile-name {
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.mode-tile-status {
+  font-size: 10px;
+  font-weight: 800;
+  min-height: 12px;
+  line-height: 1.2;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.85;
+}
+
+.mini-logo-sm {
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #fff;
+  line-height: 1;
+  text-shadow:
+    0 2px 0 var(--pink),
+    0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.mini-logo-sm .q-mark {
+  color: var(--accent);
+}
+
+.mini-logo-sm .q-excl {
+  color: var(--pink);
+}
+
+.mode-tile.active .mini-logo-sm {
+  color: #22104d;
+  text-shadow: none;
+}
+
+.mode-tile.active .mini-logo-sm .q-mark {
+  color: #eab308;
+}
+
+/* Jedna veta o režime pod dlaždicami */
+.mode-note {
+  text-align: center;
+  font-size: 14px;
+  margin: 0;
+  color: #ddd8f7;
+}
+
+.theme-hadaj .mode-note {
+  color: #1e40af;
+}
+
+.theme-chameleon .mode-note {
+  color: #14532d;
+}
+
+/* Veľké tlačidlá domova — farba podľa režimu (prototyp) */
+.home-cta {
+  margin-top: 2px;
+}
+
+.home-cta.primary {
+  background: var(--pink);
+  color: #fff;
+}
+
+.theme-hadaj .home-cta.primary {
+  background: #075985;
+}
+
+.theme-chameleon .home-cta.primary {
+  background: #166534;
+}
+
+/* Rozbalený formulár pod veľkým tlačidlom domova */
+.form-card {
+  background: var(--surface);
+  border-radius: 18px;
+  box-shadow: 0 10px 28px rgba(10, 5, 40, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.theme-hadaj .form-card {
+  background: #e8f2ff;
+}
+
+/* Pilulka štatistík na domove */
+.stats-pill {
+  align-self: center;
+  margin: 2px 0 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.22);
+  color: #fff;
+  font-size: 13px;
+}
+
+/* Pätička domova */
+.home-foot {
+  text-align: center;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.75);
+  margin: auto 0 0;
+}
+
+/* Obrazovka Pravidlá */
+.rules-list {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rules-list li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px;
+  border-radius: 16px;
+}
+
+.rule-top {
+  background: var(--surface-soft);
+}
+
+.theme-hadaj .rule-top {
+  background: #dbeafe;
+}
+
+.theme-chameleon .rule-top {
+  background: #dcfce7;
+}
+
+.rule-rest {
+  border: 2px dashed rgba(23, 18, 51, 0.25);
+  background: transparent;
+}
+
+.rule-num {
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2.5px solid #7c3aed;
+  color: #7c3aed;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+}
+
+.theme-hadaj .rule-num {
+  border-color: #0369a1;
+  color: #0369a1;
+}
+
+.theme-chameleon .rule-num {
+  border-color: #166534;
+  color: #166534;
+}
+
+.rule-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rule-text strong {
+  font-size: 15px;
+}
+
+.rule-text span {
+  font-size: 14px;
+  color: var(--ink-soft);
+  line-height: 1.45;
+}
+
+/* Obrazovka Viac */
+.more-screen h2 {
+  color: #fff;
+  margin: 0 0 6px;
+  font-size: 22px;
+}
+
+.more-screen > .muted {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.theme-hadaj .more-screen h2 {
+  color: #1e40af;
+}
+
+.theme-hadaj .more-screen > .muted {
+  color: #475569;
+}
+
+.theme-chameleon .more-screen h2 {
+  color: #14532d;
+}
+
+.theme-chameleon .more-screen > .muted {
+  color: #166534;
+}
+
+.more-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.more-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 16px;
+  padding: 15px 14px;
+  font-family: inherit;
+  cursor: pointer;
+  color: var(--ink);
+  box-shadow: 0 6px 18px rgba(10, 5, 40, 0.25);
+}
+
+.theme-hadaj .more-row {
+  background: #e8f2ff;
+}
+
+.more-icon {
+  font-size: 19px;
+}
+
+.more-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.more-text strong {
+  font-size: 15px;
+}
+
+.more-text span {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.more-chevron {
+  font-size: 20px;
+  color: var(--muted);
+}
+
+.more-body {
+  padding: 4px 2px 6px;
+}
+
+.more-body .card {
+  margin: 0;
+}
+
+/* Spodná lišta domova (Domov / Pravidlá / Viac) */
+.bottom-nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  background: rgba(13, 5, 24, 0.82);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-top: 1px solid rgba(255, 255, 255, 0.22);
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+}
+
+.bottom-nav button {
+  background: none;
+  border: 0;
+  color: rgba(255, 255, 255, 0.72);
+  font-family: inherit;
+  min-height: 56px;
+  padding: 10px 4px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.bottom-nav button.active {
+  color: var(--m-accent);
+  opacity: 1;
+}
+
+.bottom-nav .nav-icon {
+  font-size: 18px;
+  line-height: 1;
+}
+
+/* Toast nad spodnou lištou na domove */
+.toast-above-nav {
+  bottom: calc(92px + max(0px, env(safe-area-inset-bottom)));
+}
+
+/* Tlačidlá v hre — farba podľa režimu (Hádaj slovo: tmavomodrá) */
+.mode-guess .btn.primary {
+  background: #075985;
+  border-color: #075985;
+  color: #fff;
+}
+

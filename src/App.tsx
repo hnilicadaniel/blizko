@@ -340,6 +340,80 @@ const FAQ: { q: string; a: string }[] = [
   },
 ]
 
+/**
+ * Pravidlá na obrazovke „Pravidlá" — 5 na režim, prvé 3 sú zakrúžkované
+ * navrchu (plná výplň), zvyšné 2 sú pod nimi s prerušovaným okrajom.
+ * Texty podľa schváleného návrhu dizajnu (december 2026).
+ */
+const RULES: Record<HomeMode, { title: string; text: string }[]> = {
+  blizko: [
+    {
+      title: 'Každý loví niekoho iného',
+      text: 'Dostaneš tajnú úlohu na iného hráča — a nikto nevie, kto loví jeho.',
+    },
+    {
+      title: 'Cieľ musí splnenie potvrdiť',
+      text: 'Keď sa ti podarí, ťukni „Podarilo sa mi to!" — bod dostaneš až po potvrdení cieľa.',
+    },
+    {
+      title: 'Vzdanie sa dáva bod cieľu',
+      text: 'Keď sa úlohy vzdáš, cieľ dostane 1 bod a ty hneď dostaneš novú úlohu.',
+    },
+    {
+      title: 'Pri remíze rozhodne rozstrel',
+      text: 'Vedomostná otázka alebo piškvorky — vyberá hostiteľ.',
+    },
+    {
+      title: 'Hrá najviac 10 hráčov',
+      text: 'Hra beží od 2 hráčov, najviac 10 pri stole.',
+    },
+  ],
+  hadaj: [
+    {
+      title: 'Nič sa nepíše, všetko je ústne',
+      text: 'Opisujúci odpovedá len „áno" alebo „nie" (výnimočne „neviem").',
+    },
+    {
+      title: 'Každý má v kole jednu otázku',
+      text: 'Poradie ukazuje appka — posunúť ho môže ktokoľvek, s potvrdením.',
+    },
+    {
+      title: 'Bod má len ten, kto uhádne',
+      text: 'Prihlás sa tlačidlom „Viem slovo!" — opisujúci potvrdí SPRÁVNE alebo NESPRÁVNE.',
+    },
+    {
+      title: 'Po uhádnutí ide nové slovo',
+      text: 'Nové kolo sa rozbehne samo za 10 sekúnd.',
+    },
+    {
+      title: 'Hrá sa do cieľového skóre',
+      text: 'Predvolene 10 bodov — kto prvý dosiahne cieľ, vyhráva večer.',
+    },
+  ],
+  chameleon: [
+    {
+      title: 'Slovo poznajú všetci okrem chameleóna',
+      text: 'Chameleón vidí len kategóriu slova.',
+    },
+    {
+      title: 'Každý povie jedno slovo-nápovedu',
+      text: 'Nápoveda sa hovorí nahlas, po rade.',
+    },
+    {
+      title: 'Partia hlasuje v appke',
+      text: 'Chytený chameleón má jeden pokus uhádnuť slovo.',
+    },
+    {
+      title: 'Chameleón sa losuje náhodne',
+      text: 'Každé kolo znova — aj dvakrát po sebe.',
+    },
+    {
+      title: 'Režim je zatiaľ v príprave',
+      text: 'Chameleón zatiaľ nie je hrateľný — „Už čoskoro".',
+    },
+  ],
+}
+
 function Scoreboard({
   players,
   title,
@@ -1261,24 +1335,8 @@ export default function App() {
   const [targetScore, setTargetScore] = useState<number | null>(10)
   const [createOpen, setCreateOpen] = useState(false)
   const [joinOpen, setJoinOpen] = useState(false)
-  const [modeOpen, setModeOpen] = useState(false)
-  // Bublina „NOVÉ" na paneli Režim hry — zmizne po prvom otvorení panela.
-  const [modeSeen, setModeSeen] = useState(() => {
-    try {
-      return localStorage.getItem('blizko-mode-seen') === '1'
-    } catch {
-      return false
-    }
-  })
-  const markModeSeen = () => {
-    if (modeSeen) return
-    setModeSeen(true)
-    try {
-      localStorage.setItem('blizko-mode-seen', '1')
-    } catch {
-      /* ignore */
-    }
-  }
+  const [homeTab, setHomeTab] = useState<'domov' | 'pravidla' | 'viac'>('domov')
+  const [moreOpen, setMoreOpen] = useState<string | null>(null)
   const [faqOpen, setFaqOpen] = useState<number | null>(null)
   const [homeMode, setHomeModeState] = useState<HomeMode>(readHomeMode)
   const [archive, setArchive] = useState<ArchiveEntry[]>(() => game.loadArchive())
@@ -1287,13 +1345,6 @@ export default function App() {
   const [pushState, setPushState] = useState<PushState>('unsupported')
   const [pushFailStep, setPushFailStep] = useState<PushFailStep | null>(null)
   const [pushBusy, setPushBusy] = useState(false)
-  const [installDismissed, setInstallDismissed] = useState(() => {
-    try {
-      return localStorage.getItem(INSTALL_DISMISSED_KEY) === '1'
-    } catch {
-      return false
-    }
-  })
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
   const [isStandalone] = useState(() => isStandaloneMode())
 
@@ -1792,7 +1843,6 @@ export default function App() {
     } catch {
       /* ignore */
     }
-    setInstallDismissed(true)
   }
 
   const installApp = () => {
@@ -2055,308 +2105,271 @@ export default function App() {
     </div>
   )
 
-  // Zoznam režimov v paneli „Režim hry" (domovská obrazovka).
-  // ?BLIZKO! je aktívne logo, Hádaj slovo a Chameleón sú zatiaľ len
-  // v zozname — klik prepne tému domova, nie hrateľnosť.
-  const modePanel = (
-    <section className="panel">
+  // Kompaktný prepínač režimov — jeden riadok troch dlaždíc (namiesto
+  // rozbaľovacieho panela „Režim hry"). Klik prepne tému domova.
+  const modeTiles = (
+    <div className="mode-tiles" role="group" aria-label="Režim hry">
       <button
         type="button"
-        className="panel-header"
-        onClick={() => {
-          setModeOpen((o) => !o)
-          markModeSeen()
-        }}
+        className={`mode-tile mode-tile-blizko ${homeMode === 'blizko' ? 'active' : ''}`}
+        aria-pressed={homeMode === 'blizko'}
+        onClick={() => setHomeMode('blizko')}
       >
-        <span>🎮 Režim hry {!modeSeen && <span className="new-badge">NOVÉ</span>}</span>
-        <span>{modeOpen ? '▲' : '▼'}</span>
+        <span className="mode-tile-icon">🎯</span>
+        <span className="mode-tile-name">
+          <span className="mini-logo-sm">
+            <span className="q-mark">?</span>BLIZKO<span className="q-excl">!</span>
+          </span>
+        </span>
+        <span className="mode-tile-status">{homeMode === 'blizko' ? '✓ Aktívny' : ''}</span>
       </button>
-      {modeOpen && (
-        <div className="panel-body">
-          <div className="mode-list">
-            <button
-              type="button"
-              className={`mode-row mode-row-blizko ${homeMode === 'blizko' ? 'active' : ''}`}
-              onClick={() => setHomeMode('blizko')}
-            >
-              <span className="mode-head">
-                <span className="mini-logo"><span className="q-mark">?</span>BLIZKO<span className="q-excl">!</span></span>
-                {homeMode === 'blizko' && <span className="mode-active">✓ Aktívny</span>}
-              </span>
-              <span className="mode-desc mode-desc-dark">
-                Tajná párty hra — každý loví niekoho iného.
-              </span>
-            </button>
-
-            <button
-              type="button"
-              className={`mode-row ${homeMode === 'hadaj' ? 'active' : ''}`}
-              onClick={() => setHomeMode('hadaj')}
-            >
-              <span className="mode-head">
-                <span className="mode-name">💬 Hádaj slovo</span>
-                <span className="mode-note">(nemusí fungovať správne, prebieha testovanie)</span>
-                {homeMode === 'hadaj' && <span className="mode-active">✓ Aktívny</span>}
-              </span>
-              <span className="mode-desc">
-                Jeden myslí slovo, ostatní sa pýtajú. Odpoveď je len áno alebo nie.
-              </span>
-            </button>
-            <button
-              type="button"
-              className={`mode-row ${homeMode === 'chameleon' ? 'active' : ''}`}
-              onClick={() => setHomeMode('chameleon')}
-            >
-              <span className="mode-head">
-                <span className="mode-name">🦎 Chameleón</span>
-                <span className="mode-badge">Už čoskoro</span>
-                {homeMode === 'chameleon' && <span className="mode-active">✓ Aktívny</span>}
-              </span>
-            </button>
-          </div>
-        </div>
-      )}
-    </section>
+      <button
+        type="button"
+        className={`mode-tile ${homeMode === 'hadaj' ? 'active' : ''}`}
+        aria-pressed={homeMode === 'hadaj'}
+        onClick={() => setHomeMode('hadaj')}
+      >
+        <span className="mode-tile-icon">💬</span>
+        <span className="mode-tile-name">Hádaj slovo</span>
+        <span className="mode-tile-status">{homeMode === 'hadaj' ? '✓ Aktívny' : ''}</span>
+      </button>
+      <button
+        type="button"
+        className={`mode-tile ${homeMode === 'chameleon' ? 'active' : ''}`}
+        aria-pressed={homeMode === 'chameleon'}
+        onClick={() => setHomeMode('chameleon')}
+      >
+        <span className="mode-tile-icon">🦎</span>
+        <span className="mode-tile-name">Chameleón</span>
+        <span className="mode-tile-status">UŽ ČOSKORO</span>
+      </button>
+    </div>
   )
 
+  // Jedna veta o aktuálnom režime pod dlaždicami.
+  const modeNote =
+    homeMode === 'blizko'
+      ? 'Tajná párty hra — každý loví niekoho iného.'
+      : homeMode === 'hadaj'
+        ? 'Jeden myslí slovo, ostatní sa pýtajú. Odpoveď je len áno alebo nie.'
+        : 'Jeden z vás je chameleón — nájdite ho skôr, ako uhádne slovo.'
+
+  const modeTitle =
+    homeMode === 'blizko' ? '?BLIZKO!' : homeMode === 'hadaj' ? 'Hádaj slovo' : 'Chameleón'
+
   if (!session) {
-    // Chameleón: zelená stránka, len panel Režim hry a veľké „UŽ ČOSKORO".
-    if (homeMode === 'chameleon') {
-      return (
-        <div className="app theme-chameleon">
-          <Doodles variant="chameleon" />
-          <main className="content">
-            {modePanel}
-            <div className="chameleon-soon">UŽ ČOSKORO</div>
-          </main>
-          {toast && <div className="toast">{toast}</div>}
-          {bugModal}
-        </div>
-      )
-    }
-    const homeClass = homeMode === 'hadaj' ? 'app theme-hadaj' : 'app'
+    const homeClass =
+      homeMode === 'hadaj'
+        ? 'app theme-hadaj'
+        : homeMode === 'chameleon'
+          ? 'app theme-chameleon'
+          : 'app'
     return (
       <div className={homeClass}>
         <Doodles variant={homeMode} />
-        <main className="content">
-          {homeMode === 'hadaj' ? (
-            <header className="hero">
-              <h1 className="guess-logo">
-                <span className="guess-mark">💬</span>
-                <span className="w-hadaj">Hádaj</span>{' '}
-                <span className="w-slovo">slovo</span>
-                <span className="guess-mark">❓</span>
-              </h1>
-              <p className="rhyme">
-                Jeden drží slovo v hlave, ostatní ho z neho musia vytiahnuť otázkami. Odpoveď je len áno alebo nie.
-              </p>
-              <p className="muted">
-                Slovná party hra pre partiu
-              </p>
-            </header>
-          ) : (
-            <header className="hero">
-              <h1><span className="q-mark">?</span>BLIZKO<span className="q-excl">!</span></h1>
-              <div className="stamp">PRÍSNE TAJNÉ</div>
-              <p className="rhyme">
-                V Blízku ste si všetci blízko, tajnú úlohu si však drž nízko — každý loví
-                niekoho iného a nikto nevie, kto loví jeho.
-              </p>
-              <p className="muted">
-                Tajná párty hra pre partiu pri stole. Každý dostane tajnú úlohu na iného
-                hráča — a nikto nevie, kto loví jeho.
-              </p>
-            </header>
-          )}
-
-          {modePanel}
-
-          <section className="panel">
-            <button
-              type="button"
-              className="panel-header"
-              onClick={() => setCreateOpen((o) => !o)}
-            >
-              <span>🎲 Nová hra</span>
-              <span>{createOpen ? '▲' : '▼'}</span>
-            </button>
-            {createOpen && (
-              <div className="panel-body">
-                <>
-                <label>
-                  Tvoje meno
-                  <input
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Napr. Daniel"
-                    maxLength={20}
-                  />
-                </label>
-                <p className="label">Dĺžka hry</p>
-                <div className="pills">
-                  {[
-                    { v: 'none', label: 'Bez limitu' },
-                    { v: '900', label: '15 min' },
-                    { v: '1800', label: '30 min' },
-                    { v: '3600', label: '60 min' },
-                  ].map((opt) => (
-                    <button
-                      key={opt.v}
-                      type="button"
-                      className={`pill ${duration === opt.v ? 'active' : ''}`}
-                      onClick={() => setDuration(opt.v)}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-                {homeMode === 'hadaj' && (
-                  <>
-                    <p className="label">Cieľové skóre — kto prvý dosiahne cieľ, vyhráva večer</p>
-                    <div className="pills">
-                      {[
-                        { v: 5 as number | null, label: '5 bodov' },
-                        { v: 10 as number | null, label: '10 bodov' },
-                        { v: 15 as number | null, label: '15 bodov' },
-                        { v: null as number | null, label: 'Bez cieľa' },
-                      ].map((opt) => (
-                        <button
-                          key={opt.label}
-                          type="button"
-                          className={`pill ${targetScore === opt.v ? 'active' : ''}`}
-                          onClick={() => setTargetScore(opt.v)}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-                  </>
+        <main className="content home-content">
+          {homeTab === 'domov' && (
+            <>
+              <header className="hero home-hero">
+                {homeMode === 'hadaj' ? (
+                  <h1 className="guess-logo">
+                    <span className="guess-mark">💬</span>
+                    <span className="w-hadaj">Hádaj</span>{' '}
+                    <span className="w-slovo">slovo</span>
+                    <span className="guess-mark">❓</span>
+                  </h1>
+                ) : homeMode === 'chameleon' ? (
+                  <h1 className="chameleon-logo">Chameleón</h1>
+                ) : (
+                  <h1>
+                    <span className="q-mark">?</span>BLIZKO<span className="q-excl">!</span>
+                  </h1>
                 )}
-                <button type="button" className="btn primary big" disabled={acting} onClick={handleCreate}>
-                  Vytvoriť hru
-                </button>
-                </>
-              </div>
-            )}
-          </section>
-
-          <section className="panel">
-            <button
-              type="button"
-              className="panel-header"
-              onClick={() => setJoinOpen((o) => !o)}
-            >
-              <span>🚪 Pripojiť sa</span>
-              <span>{joinOpen ? '▲' : '▼'}</span>
-            </button>
-            {joinOpen && (
-              <div className="panel-body">
-                <>
-                <label>
-                  Kód hry
-                  <input
-                    value={joinCode}
-                    onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
-                    placeholder="XXXX"
-                    maxLength={4}
-                    className="code-input"
-                  />
-                </label>
-                <button type="button" className="btn ghost big" onClick={() => { setScanError(''); setScanOpen(true) }}>
-                  📷 Naskenovať QR kód
-                </button>
-                {scanOpen && (
-                  <div className="scanner">
-                    <video ref={scanVideoRef} playsInline muted />
-                    <canvas ref={scanCanvasRef} hidden />
-                    <p className="muted small">Namier QR kód hry z hostiteľovho telefónu.</p>
-                    <button type="button" className="btn ghost" onClick={stopScan}>
-                      Zrušiť skenovanie
-                    </button>
-                  </div>
-                )}
-                {scanError && <p className="error">{scanError}</p>}
-                <label>
-                  Tvoje meno
-                  <input
-                    value={joinName}
-                    onChange={(e) => setJoinName(e.target.value)}
-                    placeholder="Napr. Daniel"
-                    maxLength={20}
-                  />
-                </label>
-                <p className="muted small">
-                  Ak si v tejto hre už hral a vypadol si, zadaj rovnaké meno a kód — vrátiš
-                  sa presne tam, kde si skončil.
+                <p className="tagline">
+                  {homeMode === 'hadaj'
+                    ? 'Slovná party hra pre partiu.'
+                    : homeMode === 'chameleon'
+                      ? 'Impostor hra pre partiu pri stole.'
+                      : 'Tajná párty hra pre partiu pri stole v krčme.'}
                 </p>
-                <button type="button" className="btn primary big" disabled={acting} onClick={handleJoin}>
-                  Pripojiť sa ku hre
-                </button>
-                </>
-              </div>
-            )}
-          </section>
+              </header>
 
-          <section className="card rules-card">
-            <h2>📖 Pravidlá</h2>
-            <div className="card-body">
-              {homeMode === 'hadaj' ? (
-                <>
-                <ol className="steps">
-                  <li>
-                    <strong>1.</strong> Náhodný hráč dostane tajné slovo, ostatní ho hádajú.
-                  </li>
-                  <li>
-                    <strong>2.</strong> Čisto slovná hra — do appky sa nič nepíše. Každý má
-                    v kole jednu ústnu otázku.
-                  </li>
-                  <li>
-                    <strong>3.</strong> Opisujúci na otázky odpovedá len áno alebo nie
-                    (výnimočne „neviem").
-                  </li>
-                  <li>
-                    <strong>4.</strong> Keď si myslíš, že slovo vieš, prihlás sa tlačidlom —
-                    opisujúci potvrdí SPRÁVNE alebo NESPRÁVNE.
-                  </li>
-                  <li>
-                    <strong>5.</strong> Uhádnuté slovo = bod len pre hádajúceho. Zlá odpoveď =
-                    vypadávaš z hádania toho slova.
-                  </li>
-                  <li>
-                    <strong>6.</strong> Po uhádnutí alebo odhalení sa nové slovo rozbehne
-                    samo za 10 sekúnd. Hrá sa, kým hostiteľ hru neukončí.
-                  </li>
-                  <li>
-                    <strong>7.</strong> Keď partia stojí a nikto nevie, opisujúci môže raz
-                    za slovo dať extra ústnu nápovedu.
-                  </li>
-                  <li>
-                    <strong>8.</strong> Séria 🔥: kto uhádne viac slov po sebe bez
-                    nesprávneho hádania, dostane pri mene plamienok s počtom.
-                  </li>
-                </ol>
-                <p className="muted small">
-                  Na začiatku slova opisujúci nahlas povie kategóriu (zviera, vec, jedlo,
-                  miesto alebo osoba). Slovo na jeho displeji je skryté — ukáže sa len
-                  na podržanie.
-                </p>
-                </>
+              {modeTiles}
+              <p className="mode-note">{modeNote}</p>
+
+              {homeMode === 'chameleon' ? (
+                <div className="chameleon-soon">UŽ ČOSKORO</div>
               ) : (
                 <>
-                <ol className="steps">
-                  <li>
-                    <strong>1.</strong> Dostaneš tajnú úlohu na iného hráča — nenápadne ho
-                    k nej doveď počas večera.
+                  <button
+                    type="button"
+                    className="btn primary big home-cta"
+                    onClick={() => setCreateOpen((o) => !o)}
+                  >
+                    {createOpen ? '－ Nová hra' : '＋ Nová hra'}
+                  </button>
+                  {createOpen && (
+                    <section className="form-card">
+                      <div className="panel-body">
+                        <>
+                        <label>
+                          Tvoje meno
+                          <input
+                            value={name}
+                            onChange={(e) => setName(e.target.value)}
+                            placeholder="Napr. Daniel"
+                            maxLength={20}
+                          />
+                        </label>
+                        <p className="label">Dĺžka hry</p>
+                        <div className="pills">
+                          {[
+                            { v: 'none', label: 'Bez limitu' },
+                            { v: '900', label: '15 min' },
+                            { v: '1800', label: '30 min' },
+                            { v: '3600', label: '60 min' },
+                          ].map((opt) => (
+                            <button
+                              key={opt.v}
+                              type="button"
+                              className={`pill ${duration === opt.v ? 'active' : ''}`}
+                              onClick={() => setDuration(opt.v)}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                        {homeMode === 'hadaj' && (
+                          <>
+                            <p className="label">Cieľové skóre — kto prvý dosiahne cieľ, vyhráva večer</p>
+                            <div className="pills">
+                              {[
+                                { v: 5 as number | null, label: '5 bodov' },
+                                { v: 10 as number | null, label: '10 bodov' },
+                                { v: 15 as number | null, label: '15 bodov' },
+                                { v: null as number | null, label: 'Bez cieľa' },
+                              ].map((opt) => (
+                                <button
+                                  key={opt.label}
+                                  type="button"
+                                  className={`pill ${targetScore === opt.v ? 'active' : ''}`}
+                                  onClick={() => setTargetScore(opt.v)}
+                                >
+                                  {opt.label}
+                                </button>
+                              ))}
+                            </div>
+                          </>
+                        )}
+                        <button type="button" className="btn primary big" disabled={acting} onClick={handleCreate}>
+                          Vytvoriť hru
+                        </button>
+                        </>
+                      </div>
+                    </section>
+                  )}
+                  <button
+                    type="button"
+                    className="btn ghost big home-cta"
+                    onClick={() => setJoinOpen((o) => !o)}
+                  >
+                    {joinOpen ? 'Zavrieť pripojenie' : 'Pripojiť sa kódom'}
+                  </button>
+                  {joinOpen && (
+                    <section className="form-card">
+                      <div className="panel-body">
+                        <>
+                        <label>
+                          Kód hry
+                          <input
+                            value={joinCode}
+                            onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                            placeholder="XXXX"
+                            maxLength={4}
+                            className="code-input"
+                          />
+                        </label>
+                        <button type="button" className="btn ghost big" onClick={() => { setScanError(''); setScanOpen(true) }}>
+                          📷 Naskenovať QR kód
+                        </button>
+                        {scanOpen && (
+                          <div className="scanner">
+                            <video ref={scanVideoRef} playsInline muted />
+                            <canvas ref={scanCanvasRef} hidden />
+                            <p className="muted small">Namier QR kód hry z hostiteľovho telefónu.</p>
+                            <button type="button" className="btn ghost" onClick={stopScan}>
+                              Zrušiť skenovanie
+                            </button>
+                          </div>
+                        )}
+                        {scanError && <p className="error">{scanError}</p>}
+                        <label>
+                          Tvoje meno
+                          <input
+                            value={joinName}
+                            onChange={(e) => setJoinName(e.target.value)}
+                            placeholder="Napr. Daniel"
+                            maxLength={20}
+                          />
+                        </label>
+                        <p className="muted small">
+                          Ak si v tejto hre už hral a vypadol si, zadaj rovnaké meno a kód — vrátiš
+                          sa presne tam, kde si skončil.
+                        </p>
+                        <button type="button" className="btn primary big" disabled={acting} onClick={handleJoin}>
+                          Pripojiť sa ku hre
+                        </button>
+                        </>
+                      </div>
+                    </section>
+                  )}
+                </>
+              )}
+
+              {todayStats && todayStats.games > 0 && (
+                <p className="stats-pill">
+                  Dnes: <strong>{todayStats.games}</strong>{' '}
+                  {todayStats.games === 1
+                    ? 'partia'
+                    : todayStats.games >= 2 && todayStats.games <= 4
+                      ? 'partie'
+                      : 'partií'}
+                  {' · '}
+                  <strong>{todayStats.players}</strong>{' '}
+                  {todayStats.players === 1
+                    ? 'hráč'
+                    : todayStats.players >= 2 && todayStats.players <= 4
+                      ? 'hráči'
+                      : 'hráčov'}
+                </p>
+              )}
+              {todayStats && todayStats.games === 0 && (
+                <p className="stats-pill">Dnes zatiaľ nikto nehral — buďte prví! 🎉</p>
+              )}
+
+              <p className="home-foot">Pravidlá a ostatné nájdeš dole — domov ostáva len na hranie.</p>
+            </>
+          )}
+
+          {homeTab === 'pravidla' && (
+            <section className="card rules-screen">
+              <h2>📖 Pravidlá — {modeTitle}</h2>
+              <p className="muted">
+                Tri najdôležitejšie sú zakrúžkované navrchu, zvyšok je pod nimi. Nič netreba
+                rozbaľovať na domove.
+              </p>
+              <ol className="rules-list">
+                {RULES[homeMode].map((r, i) => (
+                  <li key={r.title} className={i < 3 ? 'rule-top' : 'rule-rest'}>
+                    <span className="rule-num">{i + 1}</span>
+                    <span className="rule-text">
+                      <strong>{r.title}</strong>
+                      <span>{r.text}</span>
+                    </span>
                   </li>
-                  <li>
-                    <strong>2.</strong> Keď sa ti podarí, ťukni na „Podarilo sa mi to!“ a cieľ
-                    to na svojom telefóne potvrdí.
-                  </li>
-                  <li>
-                    <strong>3.</strong> Potvrdenie = 1 bod pre teba a nová úloha. Kto má na
-                    konci najviac bodov, vyhráva večer.
-                  </li>
-                </ol>
+                ))}
+              </ol>
+              {homeMode === 'blizko' && (
                 <ul className="faq">
                   {FAQ.map((item, i) => (
                     <li key={item.q}>
@@ -2372,89 +2385,238 @@ export default function App() {
                     </li>
                   ))}
                 </ul>
-                </>
               )}
-              </div>
-          </section>
-
-          {!installDismissed && !isStandalone && (
-            <InstallCard
-              installPrompt={installPrompt}
-              onInstall={installApp}
-              onDismiss={dismissInstallCard}
-            />
-          )}
-
-          {todayStats && todayStats.games > 0 && (
-            <section className="stats-strip" aria-label="Dnešné štatistiky">
-              <div>
-                <strong>{todayStats.players}</strong>
-                <span>{todayStats.players === 1 ? 'hráč' : todayStats.players >= 2 && todayStats.players <= 4 ? 'hráči' : 'hráčov'} dnes</span>
-              </div>
-              <div>
-                <strong>{todayStats.games}</strong>
-                <span>{todayStats.games === 1 ? 'partia' : todayStats.games >= 2 && todayStats.games <= 4 ? 'partie' : 'partií'} dnes</span>
-              </div>
+              {homeMode === 'hadaj' && (
+                <p className="muted small">
+                  Na začiatku slova opisujúci nahlas povie kategóriu (zviera, vec, jedlo,
+                  miesto alebo osoba). Slovo na jeho displeji je skryté — ukáže sa len
+                  na podržanie.
+                </p>
+              )}
             </section>
           )}
-          {todayStats && todayStats.games === 0 && (
-            <p className="center muted">Dnes zatiaľ nikto nehral — buďte prví! 🎉</p>
-          )}
 
-          <p className="center">
-            <button type="button" className="link-btn bug-link" onClick={openBugForm}>
-              <span className="bug-emoji">🐞</span> Nahlásiť chybu alebo problém
-            </button>
-          </p>
+          {homeTab === 'viac' && (
+            <section className="more-screen">
+              <h2>Viac</h2>
+              <p className="muted">
+                Všetko, čo nepatrí na domov, žije tu — ako jednoduchý zoznam, nie ako
+                panely na hlavnej stránke.
+              </p>
+              <div className="more-list">
+                <button
+                  type="button"
+                  className="more-row"
+                  onClick={() => setMoreOpen(moreOpen === 'upozornenia' ? null : 'upozornenia')}
+                >
+                  <span className="more-icon">🔔</span>
+                  <span className="more-text">
+                    <strong>Upozornenia</strong>
+                    <span>Nárok pri zamknutej obrazovke</span>
+                  </span>
+                  <span className="more-chevron">›</span>
+                </button>
+                {moreOpen === 'upozornenia' && (
+                  <div className="more-body">
+                    {pushState === 'subscribed' ? (
+                      <p className="muted">Upozornenia sú zapnuté ✓</p>
+                    ) : pushState === 'unsupported' ? (
+                      <p className="muted">Upozornenia v tomto prehliadači nie sú dostupné.</p>
+                    ) : (
+                      <PushCard pushState={pushState} failStep={pushFailStep} busy={pushBusy} onEnable={enablePush} />
+                    )}
+                  </div>
+                )}
 
-          {archive.length > 0 && (
-            <section className="card">
-              <h2>🗄️ Archív hier</h2>
-              <p className="muted small">Len na tomto zariadení — iná partia ho nevidí.</p>
-              <ul className="archive">
-                {archive.map((entry) => (
-                  <li key={entry.id} className="archive-item">
-                    <div>
-                      <p>
-                        <strong>{entry.code}</strong> · {fmtArchiveDate(entry.at)}
-                        {entry.round > 1 && ` · ${entry.round} hier za večer`}
-                      </p>
-                      <p className="muted small">
-                        {entry.winners.length > 0
-                          ? `🏆 ${entry.winners.join(', ')}`
-                          : 'Nikto nikoho nenachytal'}
-                      </p>
-                      <p className="muted small">
-                        {entry.players
-                          .map(
-                            (p) =>
-                              `${p.name}: ${entry.round > 1 ? p.totalPoints : p.score} bodov`,
-                          )
-                          .join(' · ')}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      title="Vymazať záznam"
-                      onClick={() => setArchive(game.removeArchiveEntry(entry.id))}
-                    >
-                      🗑️
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              <button
-                type="button"
-                className="btn ghost small"
-                onClick={() => setArchive(game.clearArchive())}
-              >
-                Vymazať celý archív
-              </button>
+                <button
+                  type="button"
+                  className="more-row"
+                  onClick={() => setMoreOpen(moreOpen === 'plochu' ? null : 'plochu')}
+                >
+                  <span className="more-icon">📲</span>
+                  <span className="more-text">
+                    <strong>Pridať na plochu</strong>
+                    <span>Lepší zážitok, hra ako appka</span>
+                  </span>
+                  <span className="more-chevron">›</span>
+                </button>
+                {moreOpen === 'plochu' && (
+                  <div className="more-body">
+                    {isStandalone ? (
+                      <p className="muted">Hra je už pridaná na plochu ✓</p>
+                    ) : (
+                      <InstallCard installPrompt={installPrompt} onInstall={installApp} onDismiss={() => setMoreOpen(null)} />
+                    )}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  className="more-row"
+                  onClick={() => setMoreOpen(moreOpen === 'statistiky' ? null : 'statistiky')}
+                >
+                  <span className="more-icon">📊</span>
+                  <span className="more-text">
+                    <strong>Štatistiky</strong>
+                    <span>Koľko partií a hráčov dnes</span>
+                  </span>
+                  <span className="more-chevron">›</span>
+                </button>
+                {moreOpen === 'statistiky' && (
+                  <div className="more-body">
+                    {todayStats ? (
+                      todayStats.games > 0 ? (
+                        <p className="muted">
+                          Dnes hrá <strong>{todayStats.players}</strong>{' '}
+                          {todayStats.players === 1
+                            ? 'hráč'
+                            : todayStats.players >= 2 && todayStats.players <= 4
+                              ? 'hráči'
+                              : 'hráčov'}{' '}
+                          v <strong>{todayStats.games}</strong>{' '}
+                          {todayStats.games === 1
+                            ? 'partii'
+                            : todayStats.games >= 2 && todayStats.games <= 4
+                              ? 'partiách'
+                              : 'partiách'}
+                          .
+                        </p>
+                      ) : (
+                        <p className="muted">Dnes zatiaľ nikto nehral — buďte prví! 🎉</p>
+                      )
+                    ) : (
+                      <p className="muted">Načítavam štatistiky…</p>
+                    )}
+                  </div>
+                )}
+
+                <button type="button" className="more-row" onClick={openBugForm}>
+                  <span className="more-icon">🐞</span>
+                  <span className="more-text">
+                    <strong>Nahlásiť chybu</strong>
+                    <span>Niečo nefunguje? Daj vedieť</span>
+                  </span>
+                  <span className="more-chevron">›</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="more-row"
+                  onClick={() => setMoreOpen(moreOpen === 'archiv' ? null : 'archiv')}
+                >
+                  <span className="more-icon">🗄️</span>
+                  <span className="more-text">
+                    <strong>Archív hier</strong>
+                    <span>Len na tomto zariadení</span>
+                  </span>
+                  <span className="more-chevron">›</span>
+                </button>
+                {moreOpen === 'archiv' && (
+                  <div className="more-body">
+                    {archive.length > 0 ? (
+                      <>
+                        <ul className="archive">
+                          {archive.map((entry) => (
+                            <li key={entry.id} className="archive-item">
+                              <div>
+                                <p>
+                                  <strong>{entry.code}</strong> · {fmtArchiveDate(entry.at)}
+                                  {entry.round > 1 && ` · ${entry.round} hier za večer`}
+                                </p>
+                                <p className="muted small">
+                                  {entry.winners.length > 0
+                                    ? `🏆 ${entry.winners.join(', ')}`
+                                    : 'Nikto nikoho nenachytal'}
+                                </p>
+                                <p className="muted small">
+                                  {entry.players
+                                    .map(
+                                      (p) =>
+                                        `${p.name}: ${entry.round > 1 ? p.totalPoints : p.score} bodov`,
+                                    )
+                                    .join(' · ')}
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                className="icon-btn"
+                                title="Vymazať záznam"
+                                onClick={() => setArchive(game.removeArchiveEntry(entry.id))}
+                              >
+                                🗑️
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                        <button
+                          type="button"
+                          className="btn ghost small"
+                          onClick={() => setArchive(game.clearArchive())}
+                        >
+                          Vymazať celý archív
+                        </button>
+                      </>
+                    ) : (
+                      <p className="muted">Zatiaľ tu nie je žiadna dohraná hra.</p>
+                    )}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  className="more-row"
+                  onClick={() => setMoreOpen(moreOpen === 'ohre' ? null : 'ohre')}
+                >
+                  <span className="more-icon">ℹ️</span>
+                  <span className="more-text">
+                    <strong>O hre</strong>
+                    <span>Verzia a ako hra vznikla</span>
+                  </span>
+                  <span className="more-chevron">›</span>
+                </button>
+                {moreOpen === 'ohre' && (
+                  <div className="more-body">
+                    <p className="muted">
+                      ?BLIZKO! je tajná párty hra pre partiu pri stole — každý loví niekoho
+                      iného a nikto nevie, kto loví jeho. Vznikla v decembri 2026.
+                    </p>
+                    <p className="muted small">Verzia 1.0.0 · blizko.win</p>
+                  </div>
+                )}
+              </div>
             </section>
           )}
         </main>
-        {toast && <div className="toast">{toast}</div>}
+        <nav className="bottom-nav" aria-label="Navigácia">
+          <button
+            type="button"
+            className={homeTab === 'domov' ? 'active' : ''}
+            aria-pressed={homeTab === 'domov'}
+            onClick={() => setHomeTab('domov')}
+          >
+            <span className="nav-icon">🏠</span>
+            <span>Domov</span>
+          </button>
+          <button
+            type="button"
+            className={homeTab === 'pravidla' ? 'active' : ''}
+            aria-pressed={homeTab === 'pravidla'}
+            onClick={() => setHomeTab('pravidla')}
+          >
+            <span className="nav-icon">📖</span>
+            <span>Pravidlá</span>
+          </button>
+          <button
+            type="button"
+            className={homeTab === 'viac' ? 'active' : ''}
+            aria-pressed={homeTab === 'viac'}
+            onClick={() => setHomeTab('viac')}
+          >
+            <span className="nav-icon">⋯</span>
+            <span>Viac</span>
+          </button>
+        </nav>
+        {toast && <div className="toast toast-above-nav">{toast}</div>}
         {bugModal}
       </div>
     )
@@ -2476,7 +2638,7 @@ export default function App() {
       state.tiebreak.phase === 'quiz')
 
   return (
-    <div className="app">
+    <div className={state?.mode === 'guess' ? 'app mode-guess' : 'app'}>
       <Doodles />
       <main className="content">
         <header className="game-header">

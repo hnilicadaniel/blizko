@@ -734,7 +734,7 @@ Spoločná logika `removePlayerFromGame` (používa `leaveGame` aj `kickPlayer`)
   vznikne pri ďalšom skončení (napr. po rematchi — s kumulatívnymi
   bodmi večera).
 - **Max. 20 záznamov** (najnovšie prvé); staršie sa zahadzujú.
-- Na domovskej obrazovke sa archív zobrazuje ako zoznam (kód, dátum/čas,
+- V záložke Viac → Archív hier sa archív zobrazuje ako zoznam (kód, dátum/čas,
   príp. „N hier za večer“, víťaz, body hráčov). Pri `round > 1` sa body
   zobrazujú ako `totalPoints`, inak ako `score`.
 - Každý záznam sa dá **vymazať jednotlivo**; celý archív sa dá
@@ -790,33 +790,40 @@ nepodarilo načítať.` + detail + `Skúsiť znova`.
 
 ### 15.1 Domovská obrazovka
 
-- Nadpis BLÍZKO + slogan „Prísne tajné“; krátky popis hry.
-- Rozbaľovací blok **🎮 Režim hry** (úplne prvý): zoznam režimov
-  ?BLIZKO! (malé logo vo farbách veľkého, aktívny režim), 💬 Hádaj slovo
-  (odznak „Už čoskoro", poznámka „(nemusí fungovať správne, prebieha
-  testovanie)") a 🦎 Chameleón (odznak „Už čoskoro"). Klik prepne tému
-  domovskej obrazovky (klasická fialová / svetlomodrá Hádaj slovo /
-  zelená Chameleón); výber sa pamätá v `localStorage`
-  (`blizko-home-mode`). V téme Hádaj slovo panely Nová hra a Pripojiť sa
-  ukazujú len „Už čoskoro" a Pravidlá sa vymenia za pravidlá Hádaj slovo;
-  v téme Chameleón ostane len panel Režim hry a veľké červené „UŽ ČOSKORO".
-  Témy sa týkajú len domovskej obrazovky, hrateľnosť sa nemení.
-- Dva rozbaľovacie bloky: **Nová hra** (meno + dĺžka hry + `Vytvoriť hru`)
-  a **Pripojiť sa** (kód + meno + `Pripojiť sa ku hre`).
+Tri krátke obrazovky so spodnou lištou (`nav.bottom-nav`): **Domov** (🏠),
+**Pravidlá** (📖), **Viac** (⋯). Lišta je vždy dole, nad ňou sa prepína obsah.
+
+- **Domov:** logo podľa režimu (?BLIZKO! / 💬 Hádaj slovo ❓ / Chameleón)
+  + slogan; kompaktný prepínač režimov — jeden riadok troch dlaždíc
+  (?BLIZKO! 🎯, 💬 Hádaj slovo, 🦎 Chameleón s odznakom „UŽ ČOSKORO");
+  pod dlaždicami jedna veta o aktuálnom režime; dve veľké tlačidlá
+  **＋ Nová hra** a **Pripojiť sa kódom** (každé rozbalí svoj formulár);
+  malý pásik štatistík „Dnes: … partií · … hráčov"; poznámka „Pravidlá
+  a ostatné nájdeš dole — domov ostáva len na hranie."
+- Klik na dlaždicu prepne tému celého domova (klasická fialová /
+  svetlomodrá Hádaj slovo / zelená Chameleón) aj pravidlá aktuálneho
+  režimu; výber sa pamätá v `localStorage` (`blizko-home-mode`).
+  V téme Chameleón nie sú tlačidlá Nová hra / Pripojiť sa — namiesto
+  nich veľké červené „UŽ ČOSKORO". Témy sa týkajú len domovskej
+  obrazovky, hrateľnosť sa nemení.
+- **Nová hra** (formulár): meno + dĺžka hry (Bez limitu / 15 / 30 /
+  60 min) + v režime Hádaj slovo cieľové skóre (5 / 10 / 15 / Bez cieľa,
+  predvolené 10) + `Vytvoriť hru`.
+- **Pripojiť sa kódom** (formulár): kód hry (4 znaky) + meno +
+  `Pripojiť sa ku hre`; aj tlačidlo na skenovanie QR kódu.
 - Meno sa pamätá: po úspešnom vytvorení hry aj po úspešnom pripojení sa
   orezané meno uloží do `localStorage` (`blizko-last-name`) a pri ďalšom
   otvorení domovskej obrazovky sa predvyplní v oboch formulároch.
-- Sekcia **Archív hier** (len ak sú záznamy) a sekcia **Pravidlá**
-  (3 kroky + 11 rozbaľovacích pravidiel: Ako sa hrá, Pripojenie kódom,
-  Od 2 hráčov, Tajné úlohy, Potvrdzovanie, Body, Vzdanie sa, Časomiera,
-  Rebríček večera, Reakcie na nachytanie, Vlastné slová partie).
-- Karta **📱 Pridaj si ?BLIZKO! na plochu** (pod Pravidlami, nad štatistikami):
-  prečo (celá obrazovka, rýchlejšie otváranie, upozornenia fungujú
-  až po pridaní) + návod iPhone (Zdieľať → „Pridať na plochu") a Android
-  (menu ⋮ → „Pridať na plochu" / „Inštalovať aplikáciu"); na Androide/Chromu
-  aj natívne tlačidlo „Inštalovať" (beforeinstallprompt). Zatvárateľná (×),
-  zatvorenie sa pamätá (`blizko-install-card-dismissed`); v nainštalovanej
-  appke (standalone) sa nezobrazuje vôbec (kap. 19).
+- **Pravidlá** (obrazovka): pravidlá aktuálneho režimu — 5 pravidiel,
+  prvé 3 sú zakrúžkované navrchu (plná výplň), zvyšné 2 pod nimi
+  s prerušovaným okrajom; v režime ?BLIZKO! aj rozbaľovacie otázky
+  (FAQ); v režime Hádaj slovo poznámka o kategórii povedanej nahlas
+  a o skrytom slove (ukáže sa len na podržanie).
+- **Viac** (obrazovka): jednoduchý zoznam rozbaľovacích riadkov —
+  **🔔 Upozornenia** (kap. 18), **📲 Pridať na plochu** (kap. 19),
+  **📊 Štatistiky** (koľko partií a hráčov dnes), **🐞 Nahlásiť chybu**
+  (otvorí formulár), **🗄️ Archív hier** (len na zariadení, kap. 12),
+  **ℹ️ O hre** (verzia a ako hra vznikla).
 - Dekoratívne pozadie: 180 plávajúcich doodles (otázniky, noty, hviezdy,
   ikony piva, kociek, gitary…) — čisto vizuálne, nízka opacita, bez
   interakcie, na všetkých obrazovkách. V téme Hádaj slovo sú doodles
@@ -1002,7 +1009,7 @@ appka nevie — najbližšie dosiahnuteľné je push upozornenie.
 
 ## 19. Pridanie appky na plochu
 
-- Karta **📱 Pridaj si ?BLIZKO! na plochu** na domovskej obrazovke (kap. 15.1).
+- Položka **📲 Pridať na plochu** v záložke Viac (kap. 15.1).
 - Dôvody: celá obrazovka bez lišty prehliadača, rýchlejšie otváranie,
   upozornenia (kap. 18) fungujú na iPhone až po pridaní na plochu.
 - Návod: iPhone — Zdieľať (štvorec so šípkou hore) → „Pridať na plochu";

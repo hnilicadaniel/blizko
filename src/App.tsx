@@ -117,7 +117,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'Od 2 hráčov',
-    a: 'Hrať sa dá už vo dvojici — vtedy lovíte jeden druhého. Pri stole môže byť najviac 12 hráčov.',
+    a: 'Hrať sa dá už vo dvojici — vtedy lovíte jeden druhého. Pri stole môže byť najviac 10 hráčov.',
   },
   {
     q: 'Tajné úlohy',
@@ -1632,7 +1632,7 @@ export default function App() {
             </section>
 
             <section className="card">
-              <h2>Pri stole ({state.players.length}/12)</h2>
+              <h2>Pri stole ({state.players.length}/10)</h2>
               <ul className="players">
                 {state.players.map((p) => (
                   <li key={p.id}>

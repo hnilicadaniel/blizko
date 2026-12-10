@@ -252,7 +252,7 @@ v slovenčine, vo forme textovej správy (presné znenia v kap. 14).
 | # | Akcia | Vstup | Výstup | Kto / kedy |
 |---|---|---|---|---|
 | 1 | `createGame` | `name` (2–20), `durationMinutes?` (int 5–480, nullable), `durationSeconds?` (int 10–28800, nullable) | `{ code, token, playerId }` | ktokoľvek; vytvorí hru v `lobby`, volajúci je hostiteľ |
-| 2 | `joinGame` | `code`, `name` (2–20) | `{ code, token, playerId }` | len v `lobby`; meno jedinečné; max. 12 hráčov |
+| 2 | `joinGame` | `code`, `name` (2–20) | `{ code, token, playerId }` | len v `lobby`; meno jedinečné; max. 10 hráčov |
 | 3 | `addTestPlayers` | `code`, `token` | `{ ok: true }` | len hostiteľ, len `lobby`; doplní stôl na 2 hráčov botmi |
 | 4 | `getState` | `code`, `token` | `StateResponse` (kap. 6.1) | prihlásený hráč; volá sa pollingom každé 3 s |
 | 5 | `startGame` | `code`, `token` | `{ ok: true }` | len hostiteľ, len `lobby`, min. 2 hráči; rozdá ring, `startedAt = now`, status `playing` |
@@ -596,7 +596,7 @@ zapnuté). Každá zvuková funkcia pred hraním kontroluje prepínač.
   `trim().min(2).max(20)` (zod).
 - V rámci jednej hry musia byť mená **jedinečné (case-insensitive)** —
   pri pokuse o duplicitu chyba `Toto meno už v hre je. Vyber si iné.`
-- Max. **12 hráčov** v hre → chyba `Hra je plná (najviac 12 hráčov).`
+- Max. **10 hráčov** v hre → chyba `Hra je plná (najviac 10 hráčov).`
 - Pripojenie do rozbehnutej / skončenej hry → chyba
   `Táto hra už beží — pripojiť sa dá len pred štartom.`
 - `rejoinGame` akceptuje meno od 1 znaku (ide o vyhľadanie existujúceho
@@ -723,7 +723,7 @@ Presné znenia zo servera (klient ich zobrazuje doslovne):
 | Neplatný token | `Tento telefón v hre nie je prihlásený.` |
 | Pripojenie mimo lobby | `Táto hra už beží — pripojiť sa dá len pred štartom.` |
 | Duplicitné meno | `Toto meno už v hre je. Vyber si iné.` |
-| Plná hra (12) | `Hra je plná (najviac 12 hráčov).` |
+| Plná hra (10) | `Hra je plná (najviac 10 hráčov).` |
 | Štart: nie hostiteľ | `Hru môže spustiť len hostiteľ.` |
 | Štart: už beží | `Hra už beží.` |
 | Štart / rematch: málo hráčov | `Na hru treba aspoň 2 hráčov.` |

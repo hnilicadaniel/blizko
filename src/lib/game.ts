@@ -628,7 +628,7 @@ export async function joinGame(
     throw new Error('Táto hra už beží — pripojiť sa dá len pred štartom.')
   }
   const players = await fetchPlayers(game.id)
-  if (players.length >= 12) throw new Error('Hra je plná (najviac 12 hráčov).')
+  if (players.length >= 10) throw new Error('Hra je plná (najviac 10 hráčov).')
   if (players.some((p) => p.name.toLowerCase() === clean.toLowerCase())) {
     throw new Error('Toto meno už v hre je. Vyber si iné.')
   }
@@ -1288,7 +1288,7 @@ export async function addTestPlayers(code: string, token: string): Promise<void>
   const players = await fetchPlayers(game.id)
   const bots = players.filter((p) => p.is_bot)
   if (bots.length >= 2) throw new Error('Testovací hráči už sú v hre.')
-  if (players.length + (2 - bots.length) > 12) throw new Error('Hra je plná (najviac 12 hráčov).')
+  if (players.length + (2 - bots.length) > 10) throw new Error('Hra je plná (najviac 10 hráčov).')
   const existingNames = new Set(players.map((p) => p.name.toLowerCase()))
   let n = bots.length + 1
   for (let i = bots.length; i < 2; i++) {

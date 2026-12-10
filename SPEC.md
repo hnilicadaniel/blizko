@@ -7,6 +7,16 @@
 > pri prestavbe sa môže zmeniť technológia, ale správanie musí zostať rovnaké,
 > pokiaľ nie je výslovne uvedené inak.
 
+> **Zmeny 10. 12. 2026 — 8 schválených návrhov z brožúrky** (všetky naživo):
+> 1. Hádaj slovo: tlačidlo „Chcem hádať" → „Viem slovo!".
+> 2. Hádaj slovo: po skončení kola sa slovo ukáže všetkým hráčom (aj po správnom uhádnutí).
+> 3. Hádaj slovo: poradie otázok môže posunúť ktorýkoľvek hráč, pred posunom sa klient opýta na potvrdenie („Naozaj chcete ďalšiu otázku?").
+> 4. Hádaj slovo: keď partia stojí, opisujúci môže raz za slovo dať extra ústnu nápovedu.
+> 5. Hádaj slovo: predvolené cieľové skóre je 10.
+> 6. Hádaj slovo: séria 🔥 — počet slov uhádnutých po sebe bez prerušenia (nesprávne hádanie sériu vynuluje); ukladá sa do `guess_state.streaks` (migrácia 0011), plamienok sa ukazuje od série 2.
+> 7. Klasika: nová misia nesmie mieriť na cieľ bezprostredne predchádzajúcej misie toho istého lovca (výber inak úplne náhodný).
+> 8. Klasika: body sa pri potvrdení/vzdaní zapisujú aj do stĺpcov hráča (`players.score` = kolo, `players.total_points` = večer; migrácia 0010), aby prežili vymazanie misií pri odchode hráča; čítanie je `max(stĺpec, misie)` ako prechodná poistka pre hry rozohrané pred migráciou.
+
 ---
 
 ## 1. Prehľad hry

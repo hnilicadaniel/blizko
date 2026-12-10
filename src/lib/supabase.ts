@@ -43,6 +43,9 @@ export interface Player {
   is_bot: boolean
   active: boolean
   total_points: number
+  /** Body aktuálneho kola v klasickom režime (návrh č. 8, migrácia 0010).
+   *  Chýba, kým nie je migrácia aplikovaná — vtedy sa body kola počítajú z misií. */
+  score?: number
   created_at: string
 }
 

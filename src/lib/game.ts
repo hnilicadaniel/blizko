@@ -512,6 +512,34 @@ function randomOtherPlayer(players: Player[], excludeId: string): Player | null 
   return pickRandom(others)
 }
 
+/** Náhodný iný hráč okrem predchádzajúceho cieľa lovca (návrh č. 7):
+ *  tá istá dvojica sa nesmie opakovať dvakrát po sebe. Keď iný hráč
+ *  nezostane (napr. pri 2 hráčoch), berie sa jediný iný hráč. */
+function randomOtherPlayerNoRepeat(
+  players: Player[],
+  excludeId: string,
+  prevTargetId: string | null,
+): Player | null {
+  const others = players.filter((p) => p.id !== excludeId)
+  if (others.length === 0) return null
+  const fresh = prevTargetId ? others.filter((p) => p.id !== prevTargetId) : others
+  return pickRandom(fresh.length > 0 ? fresh : others)
+}
+
+/** Cieľ bezprostredne predchádzajúcej misie lovca (najnovšia misia
+ *  podľa vytvorenia) — null, keď lovec ešte žiadnu misiu nemal. */
+async function latestMissionTargetId(gameId: string, hunterId: string): Promise<string | null> {
+  const { data } = await supabase
+    .from('missions')
+    .select('target_id')
+    .eq('game_id', gameId)
+    .eq('hunter_id', hunterId)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  return (data as { target_id?: string } | null)?.target_id ?? null
+}
+
 // ---------------------------------------------------------------------------
 // Vytvorenie a pripojenie
 // ---------------------------------------------------------------------------
@@ -795,10 +823,15 @@ export async function getState(code: string, token: string): Promise<GameState> 
   const playerViews: PlayerView[] = players
     .map((p) => {
       const s = statsById.get(p.id) ?? computeStats(p.id, missions, game.round)
-      // Režim Hádaj slovo: body sa zapisujú do players.total_points,
-      // klasika tento stĺpec nepoužíva (skóre počíta z misií).
-      const score = game.mode === 'guess' ? p.total_points : s.score
-      const totalPoints = game.mode === 'guess' ? p.total_points : s.totalPoints
+      // Klasika (návrh č. 8): body sa zapisujú aj do stĺpcov hráča
+      // (score = kolo, total_points = večer) priamo pri potvrdení/vzdaní,
+      // aby prežili vymazanie misií pri odchode hráča. max() je prechodná
+      // poistka pre hry rozohrané pred migráciou 0010 — ich stĺpce sú 0
+      // a body sa dovtedy počítajú z misií ako doteraz.
+      const score =
+        game.mode === 'guess' ? p.total_points : Math.max(p.score ?? 0, s.score)
+      const totalPoints =
+        game.mode === 'guess' ? p.total_points : Math.max(p.total_points ?? 0, s.totalPoints)
       return {
         id: p.id,
         name: p.name,
@@ -945,7 +978,10 @@ export async function getState(code: string, token: string): Promise<GameState> 
     !missions.some((m) => m.hunter_id === me.id && m.status === 'swapped')
   // Rozstrel: lenivé uzavretie otázky po vypršaní limitu (polling všetkých hráčov).
   const tb = await maybeCloseQuiz(game)
-  const meScore = game.mode === 'guess' ? me.total_points : meStats.score
+  const meScore =
+    game.mode === 'guess'
+      ? me.total_points
+      : Math.max(me.score ?? 0, meStats.score)
   return {
     gameId: game.id,
     code: game.code,
@@ -983,7 +1019,9 @@ async function dealInitialMissions(
   const dealt = await fetchDealtSet(gameId)
   const customWords = await fetchCustomWordStrings(gameId)
   for (const hunter of players) {
-    const target = randomOtherPlayer(players, hunter.id)
+    // Návrh č. 7: pri odvete sa tá istá dvojica neopakuje hneď dvakrát po sebe.
+    const prevTargetId = await latestMissionTargetId(gameId, hunter.id)
+    const target = randomOtherPlayerNoRepeat(players, hunter.id, prevTargetId)
     if (!target) continue
     await dealMission(gameId, hunter.id, target, round, dealt, customWords)
   }
@@ -1029,6 +1067,13 @@ export async function rematch(code: string, token: string): Promise<void> {
     await startGuessWord(game.id, players)
   } else {
     await dealInitialMissions(game.id, players, nextRound)
+    // Nové kolo: body kola sa vynulujú (návrh č. 8 — stĺpec score,
+    // migrácia 0010). Bez stĺpca sa nič nedeje, body kola sa počítajú z misií.
+    try {
+      await supabase.from('players').update({ score: 0 }).eq('game_id', game.id)
+    } catch {
+      /* stĺpec score ešte neexistuje */
+    }
   }
   const endsAt =
     game.duration_seconds != null
@@ -1378,11 +1423,37 @@ async function myCurrentMission(gameId: string, meId: string): Promise<Mission |
   return (data as Mission | null) ?? null
 }
 
-/** Nová misia pre lovca po splnení/vzdaní — náhodný iný hráč. */
+/** Pripočíta hráčovi body v klasickom režime (návrh č. 8): total_points
+ *  (celkový počet bodov večera) vždy; score (body aktuálneho kola) len
+ *  keď stĺpec players.score existuje (migrácia 0010).
+ *  Nikdy nevyhodí chybu — bodovanie nesmie pokaziť potvrdenie ani vzdanie
+ *  sa (stav misie je už zapísaný). */
+async function addClassicPoints(playerId: string, points: number): Promise<void> {
+  try {
+    const { data } = await supabase.from('players').select('total_points').eq('id', playerId).single()
+    const total = ((data as { total_points?: number } | null)?.total_points ?? 0) + points
+    await supabase.from('players').update({ total_points: total }).eq('id', playerId)
+  } catch {
+    // Body sa stratia len vtedy, keď zlyhá aj zápis total_points — misia je už hotová.
+  }
+  try {
+    const { data } = await supabase.from('players').select('score').eq('id', playerId).single()
+    const row = data as { score?: number } | null
+    if (row && typeof row.score === 'number') {
+      await supabase.from('players').update({ score: row.score + points }).eq('id', playerId)
+    }
+  } catch {
+    // Stĺpec score ešte neexistuje (migrácia 0010) — body kola sa počítajú z misií.
+  }
+}
+
+/** Nová misia pre lovca po splnení/vzdaní — náhodný iný hráč,
+ *  okrem cieľa bezprostredne predchádzajúcej misie (návrh č. 7). */
 async function dealNextMission(gameId: string, hunter: Player, round: number): Promise<void> {
   const players = await fetchPlayers(gameId)
   if (players.length < 2) return
-  const target = randomOtherPlayer(players, hunter.id)
+  const prevTargetId = await latestMissionTargetId(gameId, hunter.id)
+  const target = randomOtherPlayerNoRepeat(players, hunter.id, prevTargetId)
   if (!target) return
   const dealt = await fetchDealtSet(gameId)
   const customWords = await fetchCustomWordStrings(gameId)
@@ -1427,7 +1498,9 @@ export async function giveUpMission(code: string, token: string): Promise<void> 
     .update({ status: 'given_up', completed_at: new Date().toISOString() })
     .eq('id', mission.id)
   if (error) throw new Error('Vzdanie sa nepodarilo.')
-  // Cieľ dostane +1 bod (počíta sa z misií) a lovec novú misiu.
+  // Cieľ dostane +1 bod — zapíše sa hráčovi (návrh č. 8), aby prežil
+  // aj vymazanie misií pri odchode; lovec dostane novú misiu.
+  await addClassicPoints(mission.target_id, 1)
   await dealNextMission(game.id, me, game.round)
 }
 
@@ -1483,7 +1556,11 @@ async function resolveClaim(
       .select('*')
       .eq('id', (mission as Mission).hunter_id)
       .single()).data as Player | null
-    if (hunter) await dealNextMission(game.id, hunter, game.round)
+    if (hunter) {
+      // Návrh č. 8: bod sa zapíše hráčovi, aby prežil aj vymazanie misií pri odchode.
+      await addClassicPoints(hunter.id, 1)
+      await dealNextMission(game.id, hunter, game.round)
+    }
   } else {
     const { error } = await supabase
       .from('missions')
@@ -2206,7 +2283,10 @@ async function removePlayerFromGame(game: Game, player: Player): Promise<void> {
     for (const hunterId of affectedHunterIds) {
       const hunter = remaining.find((p) => p.id === hunterId)
       if (!hunter) continue
-      const target = randomOtherPlayer(remaining, hunter.id)
+      // Návrh č. 7: nová misia nesmie mieriť na cieľ bezprostredne
+      // predchádzajúcej misie toho istého lovca.
+      const prevTargetId = await latestMissionTargetId(game.id, hunter.id)
+      const target = randomOtherPlayerNoRepeat(remaining, hunter.id, prevTargetId)
       if (!target) continue
       await dealMission(game.id, hunter.id, target, game.round, dealt, customWords)
     }

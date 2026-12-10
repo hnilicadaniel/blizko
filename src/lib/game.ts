@@ -136,7 +136,6 @@ export interface MyMissionView {
 
 export interface IncomingView {
   missionId: string
-  hunterName: string
   text: string
 }
 
@@ -784,7 +783,6 @@ export async function getState(code: string, token: string): Promise<GameState> 
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
     .map((m) => ({
       missionId: m.id,
-      hunterName: playerById.get(m.hunter_id)?.name ?? '???',
       text: m.template,
     }))
 

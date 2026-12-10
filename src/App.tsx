@@ -1305,7 +1305,7 @@ export default function App() {
               <section key={inc.missionId} className="card incoming-card">
                 <h2>😱 Nachytal ťa?</h2>
                 <p>
-                  <strong>{inc.hunterName}</strong> tvrdí, že sa mu podarilo nachytať ťa.
+                  Niekto tvrdí, že sa mu podarilo nachytať ťa.
                 </p>
                 <p className="mission-text">{inc.text}</p>
                 <div className="row">

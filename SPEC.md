@@ -795,7 +795,9 @@ nepodarilo načítať.` + detail + `Skúsiť znova`.
   skrátený text misie (max. 2 riadky) + odpočítavanie časomiery vpravo.
   V poslednej minúte pulzuje; po vypršaní text o vyhodnocovaní.
 - **Žiadosti o potvrdenie** (každá ako výrazná karta): „Nachytal ťa?“
-  + meno lovca + plný text úlohy + tlačidlá `Áno, je to pravda`
+  + anonymne „Niekto tvrdí, že sa mu podarilo nachytať ťa." (meno lovca sa
+  cieľu vôbec neposiela ani nezobrazuje, aby lovec nebol prezradený ani pri
+  odmietnutí) + plný text úlohy + tlačidlá `Áno, je to pravda`
   / `Nie, nestalo sa`. Odpoveď okamžite zastaví suspense slučku;
   potvrdenie prehrá smiech, odmietnutie víťaznú fanfáru.
 - **Karta tajnej úlohy** („dossier“): cieľ veľkým písmom, odznak

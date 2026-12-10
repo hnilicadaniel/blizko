@@ -837,8 +837,12 @@ nepodarilo načítať.` + detail + `Skúsiť znova`.
 
 - **Sticky hlavička s misiou:** len cieľ, obtiažnosť, odznak vlastného
   slova + odpočítavanie časomiery vpravo. Text úlohy v nej NIE JE — je
-  len v karte „Tvoja tajná úloha" (dossier). V poslednej minúte pulzuje;
-  po vypršaní text o vyhodnocovaní.
+  len v karte „Tvoja tajná úloha" (dossier). Meno cieľa je v hlavičke
+  predvolene zamaskované (`blur`), vedľa neho je tlačidlo oka
+  (🙈 = skryté, ťuknutím sa ukáže; 👁️ = viditeľné, ťuknutím sa znova
+  zamaskuje) — len toto oko ovláda meno v hlavičke; oko v karte úlohy
+  naň nemá vplyv. V poslednej minúte pulzuje; po vypršaní text
+  o vyhodnocovaní.
 - **Žiadosti o potvrdenie** (každá ako výrazná karta): „Nachytal ťa?“
   + anonymne „Niekto tvrdí, že sa mu podarilo nachytať ťa." (meno lovca sa
   cieľu vôbec neposiela ani nezobrazuje, aby lovec nebol prezradený ani pri
@@ -851,8 +855,9 @@ nepodarilo načítať.` + detail + `Skúsiť znova`.
   (najviac 1× za žiadosť); po odpovedi sa pripomenutie zruší.
 - **Karta tajnej úlohy** („dossier“): cieľ veľkým písmom, odznak
   obtiažnosti, odznak vlastného slova, plný text; tlačidlo
-  **Skryť úlohu / Zobraziť úlohu** (cenzúra — `blur` textu aj cieľa,
-  vrátane sticky hlavičky; tlačidlá zostávajú viditeľné).
+  **Skryť úlohu / Zobraziť úlohu** (cenzúra — `blur` textu aj cieľa
+  len v tejto karte; tlačidlá zostávajú viditeľné; na meno v sticky
+  hlavičke nemá vplyv — to má vlastné oko).
 - **Ak je misia `active`:** veľké tlačidlo `Podarilo sa mi to!`
   a pod ním (len keď `canSwap`) ghost tlačidlo `🔄 Vymeniť úlohu (ostáva 1×)`
   — výmena úlohy 1× za večer zadarmo (kap. 4, bod 7); po výmene zmizne.

@@ -656,6 +656,9 @@ export default function App() {
 
   // Herná obrazovka
   const [censored, setCensored] = useState(false)
+  // Meno cieľa v sticky hlavičke je predvolene zamaskované (blur); odhalí ho
+  // len oko vedľa mena. Nezávislé od `censored` (oko v karte úlohy).
+  const [targetHidden, setTargetHidden] = useState(true)
   const [giveUpConfirm, setGiveUpConfirm] = useState(false)
   const [leaveConfirm, setLeaveConfirm] = useState(false)
   const [endConfirm, setEndConfirm] = useState(false)
@@ -1648,7 +1651,15 @@ export default function App() {
                 <>
                   <div className="sticky-text">
                     <span className="sticky-label">🎯 Tvoj cieľ: </span>
-                    <strong className={censored ? 'blurred' : ''}>{state.myMission.targetName}</strong>
+                    <strong className={targetHidden ? 'blurred' : ''}>{state.myMission.targetName}</strong>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      title={targetHidden ? 'Zobraziť meno cieľa' : 'Skryť meno cieľa'}
+                      onClick={() => setTargetHidden((h) => !h)}
+                    >
+                      {targetHidden ? '🙈' : '👁️'}
+                    </button>
                     {difficultyLabel(state.myMission.difficulty) && (
                       <span className="badge">{difficultyLabel(state.myMission.difficulty)}</span>
                     )}

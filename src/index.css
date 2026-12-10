@@ -965,6 +965,7 @@ input.code-input {
   }
 }
 
+
 /* Rozstrel pri remíze */
 .tiebreak-card h2.center {
   text-align: center;
@@ -1273,3 +1274,57 @@ input.code-input {
     0 10px 28px rgba(0, 0, 0, 0.35);
   padding: 40px 8px;
 }
+
+
+/* Režim Hádaj slovo */
+.guess-word {
+  letter-spacing: 1px;
+}
+
+/* Slovo opisujúceho len na podržanie (prvok K) — podržanie nesmie
+   posúvať stránku ani vyvolať kontextové menu. */
+.guess-word-hold {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  cursor: pointer;
+}
+
+/* Posledný hádajúci (prvok G) */
+.last-guesser-box {
+  background: #fef9c3;
+  border: 2px solid #eab308;
+  border-radius: 12px;
+  padding: 12px;
+  margin: 10px 0;
+  font-weight: 600;
+}
+
+.judge-box {
+  background: var(--bg2);
+  border: 2px solid var(--accent);
+  border-radius: 12px;
+  padding: 14px;
+  margin: 12px 0;
+}
+
+.reveal-box {
+  background: var(--bg2);
+  border: 2px solid var(--accent);
+  border-radius: 12px;
+  padding: 14px;
+  margin: 12px 0;
+  text-align: center;
+}
+
+.winner-banner {
+  border: 2px solid var(--accent);
+}
+
+.eliminated-box {
+  background: var(--bg2);
+  border-radius: 12px;
+  padding: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+

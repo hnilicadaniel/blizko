@@ -25,6 +25,8 @@ export interface Game {
   duration_seconds: number | null
   ends_at: string | null
   round: number
+  /** Cieľové skóre režimu Hádaj slovo (null = bez cieľa); klasika ignoruje. */
+  target_score: number | null
   created_at: string
 }
 
@@ -87,6 +89,12 @@ export interface GuessState {
   status: GuessStatus
   buzzed_by: string | null
   eliminated: string[]
+  /** Opisujúci už raz vymenil toto slovo (max. 1× za slovo). */
+  swapped: boolean
+  /** Poradie otázok: id hádajúcich v náhodnom poradí (bez opisujúceho). */
+  question_order: string[]
+  /** Index do question_order — kto je na rade s otázkou. */
+  question_idx: number
   created_at: string
 }
 

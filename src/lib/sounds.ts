@@ -97,6 +97,17 @@ export function stopHeartbeatLoop(): void {
   }
 }
 
+/** „Ding-dong" — krátky výrazný zvuk, keď sa niekto prihlási na hádanie. */
+export function playDing(): void {
+  const c = ensureCtx()
+  if (!c || !soundEnabled()) return
+  const t = c.currentTime + 0.05
+  tone(880, t, 0.25, 'sine', 0.35)
+  tone(1318.5, t, 0.2, 'sine', 0.12)
+  tone(659.25, t + 0.28, 0.45, 'sine', 0.35)
+  tone(987.77, t + 0.28, 0.35, 'sine', 0.12)
+}
+
 /** Buzzer ako v Česko Slovensko má talent pri odmietnutí — hlasité, drsné „bzzz" ~1,4 s. */
 export function playBuzzer(): void {
   const c = ensureCtx()

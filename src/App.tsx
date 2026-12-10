@@ -13,6 +13,7 @@ import type {
 } from './lib/game'
 import {
   playBuzzer,
+  playDing,
   playFinale,
   playGong,
   playWinJingle,
@@ -373,22 +374,72 @@ function GuessModePanel({
   acting,
   onBuzz,
   onJudge,
+  onNextWord,
+  onSwap,
+  onNextQuestion,
 }: {
   guess: GuessView
   acting: boolean
   onBuzz: () => void
   onJudge: (correct: boolean) => void
+  onNextWord: () => void
+  onSwap: () => void
+  onNextQuestion: () => void
 }) {
+  const guessed = guess.status === 'done' && guess.buzzedByName != null
   return (
     <section className="card">
       <h2>
         🔍 Hádaj slovo · slovo {guess.wordNo} · {guess.round}. kolo
       </h2>
-      {guess.isDescriber ? (
+      {guess.status === 'done' ? (
+        <div className="reveal-box">
+          {guessed ? (
+            <p>
+              🎉 Slovo bolo: <strong className="guess-word">{guess.word?.toUpperCase()}</strong> —
+              uhádol ho {guess.buzzedByName}! +1 {guess.buzzedByName}, +1 {guess.describerName}
+            </p>
+          ) : (
+            <p>
+              😅 Slovo bolo: <strong className="guess-word">{guess.word?.toUpperCase()}</strong> —
+              nikto ho neuhádol. +2 {guess.describerName}
+            </p>
+          )}
+          {guess.isDescriber ? (
+            <button type="button" className="btn primary big" disabled={acting} onClick={onNextWord}>
+              ➡️ Ďalšie slovo
+            </button>
+          ) : (
+            <p className="muted">
+              Čaká sa, kým {guess.describerName} spustí ďalšie slovo…
+            </p>
+          )}
+        </div>
+      ) : guess.isDescriber ? (
         <>
           <p className="muted">Ty opisuješ slovo — ostatní ho hádajú.</p>
           <p className="big-code guess-word">{guess.word}</p>
           <p className="muted">Na otázky odpovedaj len áno alebo nie.</p>
+          {guess.questionTurnName && (
+            <p className="muted">
+              💬 Na rade s otázkou: <strong>{guess.questionTurnName}</strong> · Otázok v tomto
+              slove: {guess.questionsAsked}
+            </p>
+          )}
+          {guess.status === 'guessing' && (
+            <div className="row">
+              {guess.questionTurnName && (
+                <button type="button" className="btn small" disabled={acting} onClick={onNextQuestion}>
+                  Ďalšia otázka ➡️
+                </button>
+              )}
+              {!guess.swapped && (
+                <button type="button" className="btn ghost small" disabled={acting} onClick={onSwap}>
+                  🔄 Neviem toto slovo — vymeniť
+                </button>
+              )}
+            </div>
+          )}
           {guess.status === 'judging' && (
             <div className="judge-box">
               <p>
@@ -426,6 +477,13 @@ function GuessModePanel({
             — pýtaj sa ústne, opisujúci odpovedá len áno alebo nie. Keď si myslíš, že slovo
             vieš, prihlás sa tlačidlom.
           </p>
+          {guess.questionTurnName && (
+            <p className="muted">
+              💬 Na rade s otázkou: <strong>{guess.questionTurnName}</strong> · Otázok v tomto
+              slove: {guess.questionsAsked}
+            </p>
+          )}
+          {guess.swapped && <p className="muted small">Opisujúci vymenil slovo.</p>}
           {guess.isEliminated ? (
             <p className="eliminated-box">
               😔 Vypadol si z tohto slova — počkaj na ďalšie slovo.
@@ -456,6 +514,61 @@ function GuessModePanel({
         {guess.guessersLeft === 1 ? 'hráč' : guess.guessersLeft >= 2 && guess.guessersLeft <= 4 ? 'hráči' : 'hráčov'}.
         Uhádnuté slovo = bod pre hádajúceho aj opisujúceho.
       </p>
+    </section>
+  )
+}
+
+/** Testovací panel pre botov — LEN skúšobné preview režimu Hádaj slovo.
+ *  Host ovláda botov, aby si hru mohol vyskúšať aj sám. V živej hre nie je. */
+function TestPanel({
+  guess,
+  acting,
+  onBotBuzz,
+  onBotJudge,
+  onBotNextQuestion,
+}: {
+  guess: GuessView
+  acting: boolean
+  onBotBuzz: () => void
+  onBotJudge: (correct: boolean) => void
+  onBotNextQuestion: () => void
+}) {
+  return (
+    <section className="card test-panel">
+      <h2>🧪 Test — boti</h2>
+      <p className="muted small">
+        Len v skúšobnom preview. Boti sú tu len na to, aby si si hru vyskúšal aj sám.
+      </p>
+      {guess.status === 'guessing' && (
+        <div className="row">
+          <button type="button" className="btn small" disabled={acting} onClick={onBotBuzz}>
+            🤖 Bot sa prihlási
+          </button>
+          {guess.describerIsBot && (
+            <button type="button" className="btn ghost small" disabled={acting} onClick={onBotNextQuestion}>
+              ➡️ Otázka za bota
+            </button>
+          )}
+        </div>
+      )}
+      {guess.status === 'judging' && guess.describerIsBot && (
+        <div className="row">
+          <button type="button" className="btn primary small" disabled={acting} onClick={() => onBotJudge(true)}>
+            🤖 Bot: SPRÁVNE
+          </button>
+          <button type="button" className="btn danger small" disabled={acting} onClick={() => onBotJudge(false)}>
+            🤖 Bot: NESPRÁVNE
+          </button>
+        </div>
+      )}
+      {guess.status === 'judging' && !guess.describerIsBot && (
+        <p className="muted small">
+          Prihlásil sa {guess.buzzedByName} — posúď to tlačidlami SPRÁVNE / NESPRÁVNE vyššie.
+        </p>
+      )}
+      {guess.status === 'done' && (
+        <p className="muted small">Slovo skončilo — ďalšie slovo spustí opisujúci.</p>
+      )}
     </section>
   )
 }
@@ -550,6 +663,7 @@ export default function App() {
     }
   }, [scanOpen, stopScan])
   const [duration, setDuration] = useState<string>('none')
+  const [targetScore, setTargetScore] = useState<number | null>(10)
   const [createOpen, setCreateOpen] = useState(false)
   const [joinOpen, setJoinOpen] = useState(false)
   const [modeOpen, setModeOpen] = useState(false)
@@ -572,6 +686,9 @@ export default function App() {
   const seenIncomingRef = useRef<Set<string>>(new Set())
   const incomingInitRef = useRef(false)
   const prevStatusRef = useRef<string | null>(null)
+  const prevGuessRef = useRef<{ status: string; wordNo: number; buzzedBy: string | null } | null>(
+    null,
+  )
   const gongPlayedRef = useRef(false)
   const stateKeyRef = useRef('')
   const archiveSavedRef = useRef('')
@@ -673,12 +790,18 @@ export default function App() {
       prevStatusRef.current = state.status
       gongPlayedRef.current = false
     }
-    // Záverečná fanfára: len pri prechode playing → finished po vypršaní časomiery.
+    // Záverečná fanfára: len pri prechode playing → finished po vypršaní časomiery,
+    // alebo v režime Hádaj slovo po dosiahnutí cieľového skóre.
+    const timerExpired = state.endsAt != null && Date.parse(state.endsAt) <= Date.now()
+    const target = state.targetScore
+    const targetReached =
+      state.mode === 'guess' &&
+      target != null &&
+      state.players.some((p) => p.score >= target)
     if (
       prevStatusRef.current === 'playing' &&
       state.status === 'finished' &&
-      state.endsAt &&
-      Date.parse(state.endsAt) <= Date.now()
+      (timerExpired || targetReached)
     ) {
       playFinale()
     }
@@ -708,6 +831,31 @@ export default function App() {
     } else {
       stopTicking()
     }
+  }, [state])
+
+  // Zvuky režimu Hádaj slovo podľa prechodov stavu slova (len raz na prechod).
+  useEffect(() => {
+    const g = state?.guess
+    if (!state || state.mode !== 'guess' || !g) {
+      prevGuessRef.current = null
+      return
+    }
+    const prev = prevGuessRef.current
+    const cur = { status: g.status, wordNo: g.wordNo, buzzedBy: g.buzzedByName }
+    if (prev && prev.wordNo === g.wordNo) {
+      if (prev.status === 'guessing' && g.status === 'judging') {
+        // Niekto sa prihlásil — ding na všetkých telefónoch, opisujúcemu aj vibrácia.
+        playDing()
+        if (g.isDescriber && typeof navigator !== 'undefined' && navigator.vibrate) {
+          navigator.vibrate([120, 60, 120])
+        }
+      } else if (g.status === 'done' && (prev.status === 'judging' || prev.status === 'guessing')) {
+        // Slovo skončilo — uhádnuté = fanfára, neuhádnuté = buzzer.
+        if (g.buzzedByName) playWinJingle()
+        else playBuzzer()
+      }
+    }
+    prevGuessRef.current = cur
   }, [state])
 
   // Lokálny archív: uložiť pri prvom zobrazení finished v danom kole.
@@ -784,7 +932,7 @@ export default function App() {
     const seconds = duration === 'none' ? null : Number(duration)
     const mode = selectedMode
     void runAction(async () => {
-      const res = await game.createGame(cleanName, seconds, mode)
+      const res = await game.createGame(cleanName, seconds, mode, mode === 'guess' ? targetScore : null)
       enterGame({ code: res.code, token: res.token })
     })
   }
@@ -920,9 +1068,59 @@ export default function App() {
 
   const judgeGuess = (correct: boolean) => {
     if (!session) return
+    // Zvuk (fanfára/buzzer) hrá prechod stavu slova na 'done' — pozri efekt vyššie.
     void runAction(async () => {
       await game.judgeGuess(session.code, session.token, correct)
-      if (correct) playWinJingle()
+    })
+  }
+
+  const nextGuessWord = () => {
+    if (!session) return
+    void runAction(async () => {
+      await game.nextGuessWord(session.code, session.token)
+    })
+  }
+
+  const swapGuessWord = () => {
+    if (!session) return
+    void runAction(async () => {
+      await game.swapGuessWord(session.code, session.token)
+    })
+  }
+
+  const nextQuestion = () => {
+    if (!session) return
+    void runAction(async () => {
+      await game.nextQuestion(session.code, session.token)
+    })
+  }
+
+  // Testovací boti — len skúšobné preview režimu Hádaj slovo.
+  const addTestPlayers = () => {
+    if (!session) return
+    void runAction(async () => {
+      await game.addTestPlayers(session.code, session.token)
+    })
+  }
+
+  const simulateBotBuzz = () => {
+    if (!session) return
+    void runAction(async () => {
+      await game.simulateBotBuzz(session.code, session.token)
+    })
+  }
+
+  const simulateBotJudge = (correct: boolean) => {
+    if (!session) return
+    void runAction(async () => {
+      await game.simulateBotJudge(session.code, session.token, correct)
+    })
+  }
+
+  const simulateBotNextQuestion = () => {
+    if (!session) return
+    void runAction(async () => {
+      await game.simulateBotNextQuestion(session.code, session.token)
     })
   }
 
@@ -933,6 +1131,19 @@ export default function App() {
     if (winners.length === 1) return `Večer vyhráva ${winners[0].name}!`
     return `Remíza na vrchole: ${winners.map((w) => w.name).join(' a ')}`
   }
+
+  const bodWord = (n: number) => (n === 1 ? 'bod' : n >= 2 && n <= 4 ? 'body' : 'bodov')
+
+  /** Víťazi režimu Hádaj slovo (body = total_points, v PlayerView.score). */
+  const guessWinners = (s: GameState): { names: string; points: number } | null => {
+    if (s.mode !== 'guess') return null
+    const max = s.players.length > 0 ? Math.max(...s.players.map((p) => p.score)) : 0
+    if (max <= 0) return null
+    const winners = s.players.filter((p) => p.score === max)
+    return { names: winners.map((w) => w.name).join(' a '), points: max }
+  }
+
+  const finishedGuessWinners = state && state.status === 'finished' ? guessWinners(state) : null
 
   // -------------------------------------------------------------------------
   // Domovská obrazovka
@@ -1065,6 +1276,28 @@ export default function App() {
                     </button>
                   ))}
                 </div>
+                {selectedMode === 'guess' && (
+                  <>
+                    <p className="label">Cieľové skóre — kto prvý dosiahne cieľ, vyhráva večer</p>
+                    <div className="pills">
+                      {[
+                        { v: 5 as number | null, label: '5 bodov' },
+                        { v: 10 as number | null, label: '10 bodov' },
+                        { v: 15 as number | null, label: '15 bodov' },
+                        { v: null as number | null, label: 'Bez cieľa' },
+                      ].map((opt) => (
+                        <button
+                          key={opt.label}
+                          type="button"
+                          className={`pill ${targetScore === opt.v ? 'active' : ''}`}
+                          onClick={() => setTargetScore(opt.v)}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
                 <button type="button" className="btn primary big" disabled={acting} onClick={handleCreate}>
                   Vytvoriť hru
                 </button>
@@ -1346,6 +1579,7 @@ export default function App() {
                       {p.name}
                       {p.isHost && <span className="badge">Hostiteľ</span>}
                       {p.isMe && <span className="badge you">Ty</span>}
+                      {p.isBot && <span className="badge test">Test</span>}
                     </span>
                     {state.me.isHost && !p.isMe && (
                       <>
@@ -1390,12 +1624,20 @@ export default function App() {
                 <p className="muted">
                   Režim Hádaj slovo: jeden z vás dostane slovo a ostatní ho budú hádať
                   za pomoci ústnych nápovedí.
+                  {state.targetScore != null &&
+                    ` Cieľ: ${state.targetScore} bodov — kto prvý dosiahne cieľ, vyhráva večer.`}
                 </p>
               )}
             </section>
 
             {state.mode === 'classic' && (
               <CustomWordsPanel words={state.customWords} canAdd onAdd={addCustomWord} />
+            )}
+
+            {state.mode === 'guess' && state.me.isHost && state.players.filter((p) => p.isBot).length < 2 && (
+              <button type="button" className="btn ghost big" disabled={acting} onClick={addTestPlayers}>
+                🧪 Pridať testovacích hráčov (hrám sám)
+              </button>
             )}
 
             {state.me.isHost ? (
@@ -1431,10 +1673,22 @@ export default function App() {
                   acting={acting}
                   onBuzz={buzzToGuess}
                   onJudge={judgeGuess}
+                  onNextWord={nextGuessWord}
+                  onSwap={swapGuessWord}
+                  onNextQuestion={nextQuestion}
                 />
               ) : (
                 <p className="center muted">Slovo sa práve rozdáva…</p>
               ))}
+            {state.mode === 'guess' && state.me.isHost && state.guess && (
+              <TestPanel
+                guess={state.guess}
+                acting={acting}
+                onBotBuzz={simulateBotBuzz}
+                onBotJudge={simulateBotJudge}
+                onBotNextQuestion={simulateBotNextQuestion}
+              />
+            )}
             {state.mode === 'classic' && (
             <div className={`sticky-mission ${lastMinute ? 'pulse' : ''}`}>
               {state.myMission ? (
@@ -1655,6 +1909,18 @@ export default function App() {
               <h2>🎉 {winnersText(state)}</h2>
               {state.round > 1 && <p className="muted">To bola {state.round}. hra tohto večera…</p>}
             </section>
+
+            {finishedGuessWinners && (
+              <section className="card center winner-banner">
+                <h2>
+                  🏆 Víťaz večera: {finishedGuessWinners.names} — {finishedGuessWinners.points}{' '}
+                  {bodWord(finishedGuessWinners.points)}!
+                </h2>
+                {state.targetScore != null && (
+                  <p className="muted">Cieľ bol {state.targetScore} bodov.</p>
+                )}
+              </section>
+            )}
 
             <Scoreboard players={state.players} title="🏆 Poradie kola" detailed hideStats={state.mode === 'guess'} />
             {state.round > 1 && (

@@ -1786,10 +1786,10 @@ export default function App() {
                 <span className="guess-mark">❓</span>
               </h1>
               <p className="rhyme">
-                Jeden drží slovo v hlave, ostatní ho z neho musia vytiahnuť otázkami. Odpoveď je len áno alebo nie — a kto uhádne prvý, berie bod.
+                Jeden drží slovo v hlave, ostatní ho z neho musia vytiahnuť otázkami. Odpoveď je len áno alebo nie.
               </p>
               <p className="muted">
-                Slovná párty hra pre partiu pri stole. Do appky sa nič nepíše, všetko sa odohrá nahlas.
+                Slovná party hra pre partiu
               </p>
             </header>
           ) : (

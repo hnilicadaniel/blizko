@@ -1895,3 +1895,53 @@ input.code-input {
 .chameleon-settings .label {
   margin-top: 12px;
 }
+
+/* Mriežka hier na domove (3×3) */
+.game-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+}
+.game-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 104px;
+  padding: 12px 4px 10px;
+  border-radius: 18px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  color: #fff;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(10, 5, 40, 0.35);
+  transition: transform 0.08s ease;
+}
+.game-tile:active { transform: scale(0.97); }
+.game-tile-icon { font-size: 30px; line-height: 1.1; }
+.game-tile-name { font-size: 14px; font-weight: 800; line-height: 1.2; text-align: center; }
+.game-tile-players { font-size: 11px; font-weight: 700; opacity: 0.9; line-height: 1.2; }
+.game-tile-badge {
+  margin-top: 2px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.game-tile-blizko { background: linear-gradient(160deg, #7c3aed, #4c1d95); }
+.game-tile-hadaj { background: linear-gradient(160deg, #bae6fd, #60a5fa); color: #1e3a8a; }
+.game-tile-chameleon { background: linear-gradient(160deg, #4ade80, #15803d); }
+.game-tile-schody { background: linear-gradient(160deg, #fdba74, #ea580c); }
+.game-tile-dvaja { background: linear-gradient(160deg, #f9a8d4, #db2777); }
+.game-tile-soon {
+  background: rgba(255, 255, 255, 0.1);
+  border-style: dashed;
+  color: rgba(255, 255, 255, 0.75);
+  box-shadow: none;
+}
+.back-to-grid { align-self: flex-start; }

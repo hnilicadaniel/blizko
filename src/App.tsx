@@ -1788,6 +1788,8 @@ export default function App() {
   const [createOpen, setCreateOpen] = useState(false)
   const [joinOpen, setJoinOpen] = useState(false)
   const [homeTab, setHomeTab] = useState<'domov' | 'pravidla' | 'viac'>('domov')
+  // Domov: 'grid' = mriežka hier (vždy po načítaní), 'game' = farebná stránka vybranej hry.
+  const [homeView, setHomeView] = useState<'grid' | 'game'>('grid')
   const [moreOpen, setMoreOpen] = useState<string | null>(null)
   const [faqOpen, setFaqOpen] = useState<number | null>(null)
   const [homeMode, setHomeModeState] = useState<HomeMode>(readHomeMode)
@@ -2254,6 +2256,10 @@ export default function App() {
     setLoadError(null)
     setLeaveConfirm(false)
     setEndConfirm(false)
+    setHomeTab('domov')
+    setHomeView('grid')
+    setCreateOpen(false)
+    setJoinOpen(false)
     setKickId(null)
     stopHeartbeatLoop()
     stopTicking()
@@ -2675,44 +2681,62 @@ export default function App() {
     </div>
   )
 
-  // Kompaktný prepínač režimov — jeden riadok troch dlaždíc (namiesto
-  // rozbaľovacieho panela „Režim hry"). Klik prepne tému domova.
-  const modeTiles = (
-    <div className="mode-tiles" role="group" aria-label="Režim hry">
-      <button
-        type="button"
-        className={`mode-tile mode-tile-blizko ${homeMode === 'blizko' ? 'active' : ''}`}
-        aria-pressed={homeMode === 'blizko'}
-        onClick={() => setHomeMode('blizko')}
-      >
-        <span className="mode-tile-icon">🎯</span>
-        <span className="mode-tile-name">
-          <span className="mini-logo-sm">
-            <span className="q-mark">?</span>BLIZKO<span className="q-excl">!</span>
-          </span>
+  // Mriežka hier na domove (3×3) — skutočné hry otvoria farebnú stránku
+  // režimu, „Už čoskoro" dlaždice len ukážu hlášku.
+  const gameTiles: {
+    key: string
+    icon: string
+    name: React.ReactNode
+    players: string
+    cls: string
+    mode?: HomeMode
+    soon?: boolean
+  }[] = [
+    {
+      key: 'blizko',
+      icon: '🎯',
+      name: (
+        <span className="mini-logo-sm">
+          <span className="q-mark">?</span>BLIZKO<span className="q-excl">!</span>
         </span>
-        <span className="mode-tile-status">{homeMode === 'blizko' ? '✓ Aktívny' : ''}</span>
-      </button>
-      <button
-        type="button"
-        className={`mode-tile ${homeMode === 'hadaj' ? 'active' : ''}`}
-        aria-pressed={homeMode === 'hadaj'}
-        onClick={() => setHomeMode('hadaj')}
-      >
-        <span className="mode-tile-icon">💬</span>
-        <span className="mode-tile-name">Hádaj slovo</span>
-        <span className="mode-tile-status">{homeMode === 'hadaj' ? '✓ Aktívny' : ''}</span>
-      </button>
-      <button
-        type="button"
-        className={`mode-tile ${homeMode === 'chameleon' ? 'active' : ''}`}
-        aria-pressed={homeMode === 'chameleon'}
-        onClick={() => setHomeMode('chameleon')}
-      >
-        <span className="mode-tile-icon">🦎</span>
-        <span className="mode-tile-name">Chameleón</span>
-        <span className="mode-tile-status">{homeMode === 'chameleon' ? '✓ Aktívny' : ''}</span>
-      </button>
+      ),
+      players: '2–10 hráčov',
+      cls: 'game-tile-blizko',
+      mode: 'blizko',
+    },
+    { key: 'hadaj', icon: '💬', name: 'Hádaj slovo', players: '2–10 hráčov', cls: 'game-tile-hadaj', mode: 'hadaj' },
+    { key: 'chameleon', icon: '🦎', name: 'Chameleón', players: '3–10 hráčov', cls: 'game-tile-chameleon', mode: 'chameleon' },
+    { key: 'schody', icon: '🪜', name: 'Slovné schody', players: '1 hráč', cls: 'game-tile-schody', soon: true },
+    { key: 'dvaja', icon: '👥', name: 'Hra pre dvoch', players: '2 hráči', cls: 'game-tile-dvaja', soon: true },
+    { key: 'nova1', icon: '❔', name: 'Nová hra', players: 'Už čoskoro', cls: 'game-tile-soon', soon: true },
+    { key: 'nova2', icon: '❔', name: 'Nová hra', players: 'Už čoskoro', cls: 'game-tile-soon', soon: true },
+    { key: 'nova3', icon: '❔', name: 'Nová hra', players: 'Už čoskoro', cls: 'game-tile-soon', soon: true },
+    { key: 'nova4', icon: '❔', name: 'Nová hra', players: 'Už čoskoro', cls: 'game-tile-soon', soon: true },
+  ]
+  const gameGrid = (
+    <div className="game-grid" role="group" aria-label="Hry">
+      {gameTiles.map((t) => (
+        <button
+          key={t.key}
+          type="button"
+          className={`game-tile ${t.cls}`}
+          onClick={() => {
+            if (t.mode) {
+              setHomeMode(t.mode)
+              setHomeView('game')
+              setCreateOpen(false)
+              setJoinOpen(false)
+            } else {
+              showToast('Už čoskoro 🎁')
+            }
+          }}
+        >
+          <span className="game-tile-icon">{t.icon}</span>
+          <span className="game-tile-name">{t.name}</span>
+          <span className="game-tile-players">{t.players}</span>
+          {t.soon && t.players !== 'Už čoskoro' && <span className="game-tile-badge">Už čoskoro</span>}
+        </button>
+      ))}
     </div>
   )
 
@@ -2728,27 +2752,30 @@ export default function App() {
     homeMode === 'blizko' ? '?BLIZKO!' : homeMode === 'hadaj' ? 'Hádaj slovo' : 'Chameleón'
 
   if (!session) {
+    // Mriežka hier má vždy fialovú tému ?BLIZKO!; farebná téma režimu patrí
+    // stránke vybranej hry a obrazovkám Pravidlá/Viac (posledný režim).
+    const effMode: HomeMode = homeTab === 'domov' && homeView === 'grid' ? 'blizko' : homeMode
     const homeClass =
-      homeMode === 'hadaj'
+      effMode === 'hadaj'
         ? 'app theme-hadaj'
-        : homeMode === 'chameleon'
+        : effMode === 'chameleon'
           ? 'app theme-chameleon'
           : 'app'
     return (
       <div className={homeClass}>
-        <Doodles variant={homeMode} />
+        <Doodles variant={effMode} />
         <main className="content home-content">
           {homeTab === 'domov' && (
             <>
               <header className="hero home-hero">
-                {homeMode === 'hadaj' ? (
+                {effMode === 'hadaj' ? (
                   <h1 className="guess-logo">
                     <span className="guess-mark">💬</span>
                     <span className="w-hadaj">Hádaj</span>{' '}
                     <span className="w-slovo">slovo</span>
                     <span className="guess-mark">❓</span>
                   </h1>
-                ) : homeMode === 'chameleon' ? (
+                ) : effMode === 'chameleon' ? (
                   <h1 className="chameleon-logo">🦎 Chameleón</h1>
                 ) : (
                   <h1>
@@ -2756,18 +2783,28 @@ export default function App() {
                   </h1>
                 )}
                 <p className="tagline">
-                  {homeMode === 'hadaj'
+                  {effMode === 'hadaj'
                     ? 'Slovná party hra pre partiu.'
-                    : homeMode === 'chameleon'
+                    : effMode === 'chameleon'
                       ? 'Impostor hra pre partiu pri stole.'
                       : 'Tajná párty hra pre partiu pri stole v krčme.'}
                 </p>
               </header>
 
-              {modeTiles}
-              <p className="mode-note">{modeNote}</p>
+              {homeView === 'game' && (
+                <>
+                  <button
+                    type="button"
+                    className="btn ghost small back-to-grid"
+                    onClick={() => setHomeView('grid')}
+                  >
+                    ← Všetky hry
+                  </button>
+                  <p className="mode-note">{modeNote}</p>
+                </>
+              )}
 
-              {homeMode === 'chameleon' && (
+              {homeView === 'game' && homeMode === 'chameleon' && (
                 <div className="chameleon-mascots" aria-hidden="true">
                   <ChameleonSvg variant={0} size={56} />
                   <ChameleonSvg variant={1} size={56} />
@@ -2775,7 +2812,7 @@ export default function App() {
                 </div>
               )}
 
-              {(
+              {homeView === 'game' && (
                 <>
                   <button
                     type="button"
@@ -2873,9 +2910,13 @@ export default function App() {
                       </div>
                     </section>
                   )}
+                </>
+              )}
+              {homeView === 'grid' && (
+                <>
                   <button
                     type="button"
-                    className="btn ghost big home-cta"
+                    className="btn primary big home-cta"
                     onClick={() => setJoinOpen((o) => !o)}
                   >
                     {joinOpen ? 'Zavrieť pripojenie' : 'Pripojiť sa kódom'}
@@ -2931,26 +2972,7 @@ export default function App() {
                 </>
               )}
 
-              {todayStats && todayStats.games > 0 && (
-                <p className="stats-pill">
-                  Dnes: <strong>{todayStats.games}</strong>{' '}
-                  {todayStats.games === 1
-                    ? 'partia'
-                    : todayStats.games >= 2 && todayStats.games <= 4
-                      ? 'partie'
-                      : 'partií'}
-                  {' · '}
-                  <strong>{todayStats.players}</strong>{' '}
-                  {todayStats.players === 1
-                    ? 'hráč'
-                    : todayStats.players >= 2 && todayStats.players <= 4
-                      ? 'hráči'
-                      : 'hráčov'}
-                </p>
-              )}
-              {todayStats && todayStats.games === 0 && (
-                <p className="stats-pill">Dnes zatiaľ nikto nehral — buďte prví! 🎉</p>
-              )}
+              {homeView === 'grid' && gameGrid}
 
               <p className="home-foot">Pravidlá a ostatné nájdeš dole — domov ostáva len na hranie.</p>
             </>
@@ -3197,7 +3219,7 @@ export default function App() {
             type="button"
             className={homeTab === 'domov' ? 'active' : ''}
             aria-pressed={homeTab === 'domov'}
-            onClick={() => setHomeTab('domov')}
+            onClick={() => { setHomeTab('domov'); setHomeView('grid') }}
           >
             <span className="nav-icon">🏠</span>
             <span>Domov</span>

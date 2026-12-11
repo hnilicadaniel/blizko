@@ -793,16 +793,25 @@ nepodarilo načítať.` + detail + `Skúsiť znova`.
 Tri krátke obrazovky so spodnou lištou (`nav.bottom-nav`): **Domov** (🏠),
 **Pravidlá** (📖), **Viac** (⋯). Lišta je vždy dole, nad ňou sa prepína obsah.
 
-- **Domov:** logo podľa režimu (?BLIZKO! / 💬 Hádaj slovo ❓ / Chameleón)
-  + slogan; kompaktný prepínač režimov — jeden riadok troch dlaždíc
-  (?BLIZKO! 🎯, 💬 Hádaj slovo, 🦎 Chameleón);
-  pod dlaždicami jedna veta o aktuálnom režime; dve veľké tlačidlá
-  **＋ Nová hra** a **Pripojiť sa kódom** (každé rozbalí svoj formulár);
-  malý pásik štatistík „Dnes: … partií · … hráčov"; poznámka „Pravidlá
-  a ostatné nájdeš dole — domov ostáva len na hranie."
-- Klik na dlaždicu prepne tému celého domova (klasická fialová /
-  svetlomodrá Hádaj slovo / zelená Chameleón) aj pravidlá aktuálneho
-  režimu; výber sa pamätá v `localStorage` (`blizko-home-mode`).
+- **Domov:** vždy po načítaní mriežka hier — logo ?BLIZKO! (žltý ?,
+  biele BLIZKO, ružový !, ružový tieň) + slogan na fialovom pozadí
+  s doodles; jedno veľké tlačidlo **Pripojiť sa kódom** (pripojenie je
+  nezávislé od režimu, kód sám určí hru — classic, guess aj chameleon);
+  mriežka dlaždíc 3×3, každá s ikonkou, názvom a počtom hráčov pod
+  názvom: ?BLIZKO! (fialová, 2–10 hráčov), Hádaj slovo (svetlomodrá,
+  2–10 hráčov), Chameleón (zelená, 3–10 hráčov), Slovné schody
+  (oranžová, 1 hráč, „Už čoskoro"), Hra pre dvoch (ružová, 2 hráči,
+  „Už čoskoro") a 4× Nová hra (tlmená sivofialová, „Už čoskoro").
+  Pásik štatistík na domove nie je (len pod Viac).
+- Klik na skutočnú hru otvorí jej farebnú stránku (téma režimu: klasická
+  fialová / svetlomodrá Hádaj slovo / zelená Chameleón, logo a slogan
+  režimu, jedna veta o režime, tlačidlo **＋ Nová hra** s formulárom)
+  s tlačidlom **← Všetky hry** späť na mriežku; klik na „Už čoskoro"
+  dlaždicu ukáže toast „Už čoskoro 🎁" a nikam nenaviguje. Posledná
+  vybraná hra sa pamätá v `localStorage` (`blizko-home-mode`) — podľa nej
+  sa ukazujú Pravidlá (predvolene ?BLIZKO!). Odchod z hry aj klik na
+  Domov v spodnej lište vedú vždy na mriežku; obnova rozohranej hry po
+  návrate do appky sa tým nemení.
 - **Nová hra** (formulár): meno + dĺžka hry (Bez limitu / 15 / 30 /
   60 min; v Chameleónovi bez časomiery) + v režime Hádaj slovo cieľové skóre (5 / 10 / 15 / Bez cieľa,
   predvolené 10) + v Chameleónovi cieľové skóre (5 / 10 / 15 / 20,

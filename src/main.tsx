@@ -3,6 +3,48 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import './index.css'
 
+/**
+ * Režim údržby — keď je true, celá appka zobrazí len obrazovku údržby
+ * a nikto sa nedostane do žiadnej hry.
+ * Odblokovanie: nastav MAINTENANCE = false, build a nasaď.
+ * Zapnuté 11. decembra 2026 večer na Danielov pokyn.
+ */
+const MAINTENANCE = true
+
+function MaintenanceScreen() {
+  return (
+    <div
+      className="app"
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        minHeight: '100vh',
+        padding: 24,
+        textAlign: 'center',
+      }}
+    >
+      <h1
+        style={{
+          margin: 0,
+          fontSize: 56,
+          fontWeight: 900,
+          letterSpacing: 1,
+          color: '#fff',
+          textShadow: '3px 3px 0 #ec4899',
+        }}
+      >
+        <span style={{ color: '#facc15' }}>?</span>BLIZKO
+        <span style={{ color: '#ec4899' }}>!</span>
+      </h1>
+      <p style={{ marginTop: 20, fontSize: 20, lineHeight: 1.5, color: '#fff', maxWidth: 420 }}>
+        Práve makáme na vylepšeniach, o chvíľu sme späť 🍺
+      </p>
+    </div>
+  )
+}
+
 interface BoundaryState {
   failed: boolean
 }
@@ -38,9 +80,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, BoundaryState> {
 
 createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>
-    <ErrorBoundary>
-      <App />
-    </ErrorBoundary>
+    <ErrorBoundary>{MAINTENANCE ? <MaintenanceScreen /> : <App />}</ErrorBoundary>
   </StrictMode>,
 )
 

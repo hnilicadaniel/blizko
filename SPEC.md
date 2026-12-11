@@ -1526,3 +1526,117 @@ odhalení (D6 B), primárne tlačidlá **biele s ružovým textom**
   hrania sa karusel swipeom neprepne.
 - Oranžová téma podľa dlaždice (`#fdba74 → #ea580c`), logo
   🪜 Slovné schody, doodles písmená/schody.
+
+## 25. Režim 💭 Asociácie (od 11. 12. 2026)
+
+### 25.1 Pravidlá (rozhodnutia Daniela z brožúry brozurka-nove-hry-2)
+
+- **3–10 hráčov.** Appka ukáže slovo z celej knižnice 3000 slov vrátane
+  abstraktných (A4 A), kategória sa neukazuje (AF6 B). Každý tajne napíše
+  **jedno slovo** — prvú asociáciu; čas na písanie 20/30/45 s, predvolene
+  30 (AF7 A). Kto nenapíše, kolo vynechá.
+- Odhalenie zoskupí zhody. Bodovanie **A1 B**: bod za každého zhodného
+  hráča (zhoda s jedným = 1, s dvoma = 2, jedinečná = 0). Podobné tvary
+  appka spája podľa koreňa slova (A5 C, `asociacieStem` — normalizácia bez
+  diakritiky + orezanie bežných koncoviek); pri nezhode môže hostiteľ raz
+  za kolo uznať bod navyše (poznámka Daniela).
+- Dĺžka **A2 C**: cieľové skóre 10/15/20 (predvolene 15) alebo počet kôl
+  10/15/20 (predvolene 15) — voľba v lobby. Remíza na konci: rozhodujúce
+  kolo remizujúcich (A3 B), opakuje sa, kým sa nerozhodne.
+- Finále: víťaz, najoriginálnejší hráč (AF3, najviac jedinečných
+  asociácií), najväčšia zhoda večera, zdieľanie výsledku ako obrázok
+  (AF4), odveta (AF5). Bez vlastných slov partie (AF1 NIE) a bez dvojice
+  na rovnakej vlne (AF2 NIE).
+- Odchod hráča: hra beží ďalej; pod 3 hráčmi sa ukončí s aktuálnym
+  poradím. Hostiteľ sa presúva na najskôr pripojeného.
+
+### 25.2 Technika a dizajn
+
+- Režim `asociacie`, stav v `games.asociacie_state` (JSONB, migrácia
+  0015), zapísaný už pri vytvorení hry. Fázy lobby/writing/reveal/
+  finished; uzavretie kola po čase je lenivé (polling), body sa zapisujú
+  do `players.total_points` aj `score`. Odpovede ostatných sa do
+  klientského pohľadu dostanú až v reveal/finished.
+- Dizajn: modrofialová s hviezdami (AD2 C), maskot iskriaci mozog
+  (AD1 C, vlastné SVG), doodles bubliny/hviezdy, pri odhalení zhody len
+  vibrácia (AD3 B).
+
+## 26. Režim 🤐 Neprezraď! (od 11. 12. 2026)
+
+### 26.1 Pravidlá (rozhodnutia Daniela)
+
+- **4–10 hráčov, dva tímy** (N1 A — pod 4 sa nedá hrať). Hostiteľ v lobby
+  rozdeľuje tímy (ťuknutím alebo náhodne), tímy majú vlastné názvy
+  (NF2 A, predvolene Červení/Modrí), cieľ 15/20/30 (predvolene 20), čas
+  ťahu 45/60/90 s (NF3 A, predvolene 60), obtiažnosť kariet
+  Ľahké/Mix/Ťažké.
+- Opisujúci (férová rotácia v tíme) dostane kartu: **slovo + vždy 5
+  zakázaných slov** (N2 A). Tú istú kartu vidí strážca zo súperného tímu
+  (férová rotácia), ostatní kartu nevidia. Opisovanie aj hádanie je
+  ústne. Uhádnuté **+1**, povedané zakázané slovo **−1** (N5 A, hlási
+  strážca), preskočenie jedno zadarmo, ďalšie −1 (N3 C). Skóre tímu
+  neklesne pod nulu.
+- Tímy sa striedajú, dohrá sa celé kolo (rovnaký počet ťahov). Remíza na
+  cieli: rozhodujúci ťah oboch tímov po 30 s, potom dvaja víťazi (N4 A).
+- Finále: víťazný tím, najlepší opisovač, najprísnejší strážca, slovo
+  večera (NF4), zdieľanie výsledku ako obrázok (NF5), odveta s tými
+  istými tímami (NF6), emoji reakcie počas ťahu (NF7). Bez vlastných
+  slov partie (NF1 NIE).
+- Odchod opisujúceho/strážcu počas ťahu: ťah sa anuluje bez bodov a
+  opisuje ďalší v rotácii. Ak tím klesne pod 2 hráčov, hra sa ukončí s
+  aktuálnym skóre.
+
+### 26.2 Obsah, technika a dizajn
+
+- Karty v `src/data/neprezradCards.ts`: slová z knižnice 3000, každé
+  s 5 najzrejmejšími zakázanými asociáciami a obtiažnosťou
+  (lahka/stredna/tazka). Karty sa v hre neopakujú, kým sa pool
+  nevyčerpá.
+- Režim `neprezrad`, stav v `games.neprezrad_state` (migrácia 0015).
+  Fázy lobby/turn/turnEnd/finished; koniec ťahu po čase lenivý.
+  Aktuálna karta sa do klientského pohľadu dostane len opisujúcemu a
+  strážcovi.
+- Dizajn: červená s čiernymi pruhmi ako výstražná páska (ND2 B), maskot
+  zámok s očami (ND1 C, vlastné SVG), bzučiak pri zakázanom slove a
+  fanfára pri uhádnutí (ND3 A).
+
+## 27. Režim 🧠 Krčmový kvíz (od 11. 12. 2026)
+
+### 27.1 Pravidlá (rozhodnutia Daniela)
+
+- **2–10 hráčov, každý sám** (K3 A). Všetci odpovedajú naraz ťuknutím na
+  1 zo 4 možností; čas na odpoveď 15/20/30 s (predvolene 20), odpoveď sa
+  nedá zmeniť, kto neodpovie, má 0. Správna odpoveď **1 bod** (K1 B),
+  séria správnych odpovedí 🔥 (KF2).
+- Dĺžka **K2 C**: počet otázok 10/15/20 (predvolene 15) alebo cieľové
+  skóre 5/10/15 (predvolene 10). Kategórie vždy náhodný mix (K5 A),
+  obtiažnosť Ľahké/Mix/Ťažké v lobby (KF7).
+- Záchranné koleso **50:50 raz za hru** pre každého (K4 A) — skryje dve
+  nesprávne možnosti len tomu hráčovi.
+- Remíza na konci: rozhodujúce otázky len pre remizujúcich, prvá správna
+  odpoveď vyhráva; keď netrafí nikto, ďalšia otázka.
+- Finále: pódium prvých troch, najlepšia kategória, najrýchlejšia
+  odpoveď (KF3), zdieľanie výsledku ako obrázok (KF4), odveta (KF5).
+  Appka si v telefóne pamätá nedávno videné otázky (KF6, localStorage
+  hostiteľa sa v lobby pošle do stavu a pri výbere sa vynechajú).
+- Odchod hráča: hra beží ďalej; ak ostane jeden, vyhráva.
+
+### 27.2 Obsah, technika a dizajn
+
+- Banka v `src/data/kvizQuestions.ts`: 450 otázok (110 z rozstrelu +
+  340 nových) v 11 kategóriách vrátane „Krčmové zaujímavosti" (KF1),
+  každá s obtiažnosťou 1–3. Správne odpovede sú v bundli — známy
+  kompromis (kap. 16); do klientského pohľadu sa správna možnosť
+  dostane až v reveal/finished a časový limit robí hľadanie v bundli
+  nepraktickým.
+- Režim `kviz`, stav v `games.kviz_state` (migrácia 0015). Fázy
+  lobby/question/reveal/finished; uzavretie otázky po čase lenivé.
+- Dizajn podľa KD2 a poznámky Daniela: **farba piva, stúpajúce bublinky
+  a pivná pena úplne hore** (namiesto doodles), maskot sova s okuliarmi
+  a krígľom (KD1 A, vlastné SVG), ding pri správnej a bzučiak pri
+  nesprávnej odpovedi + tikot v posledných sekundách (KD3 A + B).
+
+Všetky tri hry sú dlaždicami v mriežke domova 3×3 (už bez „Už čoskoro"
+dlaždíc) a sú zaradené do nekonečného karuselu stránok aj pravidiel.
+Bez migrácie 0015 nové hry pri vytvorení ukážu zrozumiteľnú hlášku a
+ostatné režimy bežia ďalej.

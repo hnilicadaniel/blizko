@@ -13,6 +13,8 @@ import { WORD_TRAPS, ACTION_TRAPS } from '../data/missions'
 import { CHAMELEON_WORDS, CHAMELEON_CATEGORY_LABELS, type ChameleonCategory } from '../data/chameleonWords'
 import { TIEBREAK_QUESTIONS } from './tiebreakQuestions'
 import { KRESLI_WORDS, kresliWordDifficulty, type KresliCategory } from '../data/kresliWords'
+import { NEPREZRAD_CARDS } from '../data/neprezradCards'
+import { KVIZ_QUESTIONS } from '../data/kvizQuestions'
 import {
   generateHadajKtoRoster,
   HADAJKTO_THEME_LABELS,
@@ -261,6 +263,12 @@ export interface GameState {
   kresli: KresliView | null
   /** Pohľad na režim Hádaj kto — null mimo duelu / bez migrácie 0014. */
   hadajkto: HadajKtoView | null
+  /** Pohľad na režim Asociácie — null mimo hry / bez migrácie 0015. */
+  asociacie: AsociacieView | null
+  /** Pohľad na režim Neprezraď! — null mimo hry / bez migrácie 0015. */
+  neprezrad: NeprezradView | null
+  /** Pohľad na režim Krčmový kvíz — null mimo hry / bez migrácie 0015. */
+  kviz: KvizView | null
 }
 
 /** Fázy chameleónového kola. */
@@ -571,6 +579,204 @@ export interface HadajKtoView {
     avgQuestions: { name: string; avg: number }[]
     fastestRound: { round: number; winnerName: string; questions: number } | null
   } | null
+}
+
+
+// ---------------------------------------------------------------------------
+// Tri nové hry (11. 12. 2026): 💭 Asociácie, 🤐 Neprezraď!, 🧠 Krčmový kvíz
+// Rozhodnutia Daniela z brožúry brozurka-nove-hry-2. Stavy v JSONB stĺpcoch
+// games.asociacie_state / neprezrad_state / kviz_state (migrácia 0015).
+// ---------------------------------------------------------------------------
+
+export type AsociaciePhase = 'lobby' | 'writing' | 'reveal' | 'finished'
+
+export interface AsociacieGroup {
+  key: string
+  display: string
+  playerIds: string[]
+  pointsEach: number
+}
+
+export interface AsociacieState {
+  version: number
+  phase: AsociaciePhase
+  round: number
+  word: string
+  usedWords: string[]
+  answers: Record<string, { text: string; at: string }>
+  endsAt: string | null
+  // Nastavenia z lobby (hostiteľ): A2 C — cieľové skóre alebo počet kôl.
+  lengthMode: 'target' | 'rounds'
+  targetScore: number
+  totalRounds: number
+  writeSeconds: number
+  groups: AsociacieGroup[]
+  lastPoints: Record<string, number>
+  uniqueCounts: Record<string, number>
+  biggestMatch: { word: string; answer: string; count: number } | null
+  decisive: boolean
+  tiedIds: string[]
+  /** Hostiteľ v odhalení uznal bod navyše (poznámka Daniela k A5). */
+  hostAwardedTo: string | null
+  winnerIds: string[]
+}
+
+export interface AsociacieView {
+  phase: AsociaciePhase
+  round: number
+  word: string
+  endsAt: string | null
+  lengthMode: 'target' | 'rounds'
+  targetScore: number
+  totalRounds: number
+  writeSeconds: number
+  myAnswer: string | null
+  answeredCount: number
+  answeredNames: string[]
+  canAnswer: boolean
+  decisive: boolean
+  tiedNames: string[]
+  groups: { display: string; names: string[]; pointsEach: number; mine: boolean }[]
+  lastPoints: { name: string; points: number }[]
+  hostAwardedName: string | null
+  mostOriginalName: string | null
+  mostOriginalCount: number
+  biggestMatch: { word: string; answer: string; count: number } | null
+  winnerNames: string[]
+}
+
+export type NeprezradPhase = 'lobby' | 'turn' | 'turnEnd' | 'finished'
+
+export interface NeprezradTurnCard {
+  word: string
+  result: 'guessed' | 'forbidden' | 'skipped'
+}
+
+export interface NeprezradState {
+  version: number
+  phase: NeprezradPhase
+  teamOf: Record<string, number>
+  teamNames: [string, string]
+  teamScores: [number, number]
+  targetScore: number
+  turnSeconds: number
+  difficulty: ChameleonDifficulty
+  turnTeam: number
+  describerId: string | null
+  guardId: string | null
+  describerCounts: Record<string, number>
+  guardCounts: Record<string, number>
+  /** Aktuálna karta — v UI ju vidí len opisujúci a strážca. */
+  card: { word: string; forbidden: string[] } | null
+  cardStartedAt: string | null
+  usedWords: string[]
+  endsAt: string | null
+  turnCards: NeprezradTurnCard[]
+  skipsUsed: number
+  turnScore: number
+  turnsPlayed: [number, number]
+  decisive: boolean
+  decisiveScores: [number | null, number | null]
+  describerStats: Record<string, number>
+  guardStats: Record<string, number>
+  longestWord: { word: string; seconds: number } | null
+  lastEvent: { kind: 'guessed' | 'forbidden' | 'skipped' | 'turnEnd'; seq: number } | null
+  reaction: { byPlayerId: string; emoji: string; seq: number } | null
+  winnerTeam: number | null
+  tieWinners: boolean
+  annulled: boolean
+}
+
+export interface NeprezradView {
+  phase: NeprezradPhase
+  teamNames: [string, string]
+  teamScores: [number, number]
+  teamMembers: [string[], string[]]
+  myTeam: number | null
+  targetScore: number
+  turnSeconds: number
+  difficulty: ChameleonDifficulty
+  turnTeam: number
+  describerName: string | null
+  guardName: string | null
+  isDescriber: boolean
+  isGuard: boolean
+  /** Karta — len opisujúci a strážca počas ťahu. */
+  card: { word: string; forbidden: string[] } | null
+  endsAt: string | null
+  turnCards: NeprezradTurnCard[]
+  skipsUsed: number
+  turnScore: number
+  decisive: boolean
+  lastEvent: { kind: string; seq: number } | null
+  reaction: { byName: string; emoji: string; seq: number; mine: boolean } | null
+  bestDescriberName: string | null
+  bestDescriberCount: number
+  strictestGuardName: string | null
+  strictestGuardCount: number
+  longestWord: { word: string; seconds: number } | null
+  winnerTeam: number | null
+  tieWinners: boolean
+  annulled: boolean
+}
+
+export type KvizPhase = 'lobby' | 'question' | 'reveal' | 'finished'
+
+export interface KvizState {
+  version: number
+  phase: KvizPhase
+  lengthMode: 'questions' | 'target'
+  totalQuestions: number
+  targetScore: number
+  questionSeconds: number
+  difficulty: ChameleonDifficulty
+  questionIds: number[]
+  qIndex: number
+  answers: Record<string, { choice: number; at: string }>
+  endsAt: string | null
+  questionStartedAt: string | null
+  fiftyUsed: Record<string, boolean>
+  fiftyHidden: Record<string, number[]>
+  streaks: Record<string, number>
+  correctCounts: Record<string, number>
+  categoryCorrect: Record<string, Record<string, number>>
+  fastest: { playerId: string; ms: number; question: string } | null
+  lastPoints: Record<string, number>
+  decisive: boolean
+  tiedIds: string[]
+  winnerIds: string[]
+  /** Id otázok, ktoré hostiteľ nedávno videl (KF6) — pri výbere sa vynechajú. */
+  seenIds: number[]
+}
+
+export interface KvizView {
+  phase: KvizPhase
+  lengthMode: 'questions' | 'target'
+  totalQuestions: number
+  targetScore: number
+  questionSeconds: number
+  difficulty: ChameleonDifficulty
+  qNumber: number
+  questionId: number | null
+  category: string | null
+  question: string | null
+  options: string[]
+  /** Správna možnosť — len v reveal/finished. */
+  correct: number | null
+  myChoice: number | null
+  myHidden: number[]
+  fiftyUsed: boolean
+  answeredCount: number
+  canAnswer: boolean
+  endsAt: string | null
+  answers: { name: string; choice: number; correct: boolean }[]
+  lastPoints: { name: string; points: number }[]
+  streaks: { name: string; streak: number }[]
+  decisive: boolean
+  tiedNames: string[]
+  winnerNames: string[]
+  bestCategory: { name: string; category: string; count: number } | null
+  fastest: { name: string; seconds: number; question: string } | null
 }
 
 // ---------------------------------------------------------------------------
@@ -1015,7 +1221,10 @@ export async function createGame(
         status: 'lobby',
         mode,
         // Hádaj kto je bez časomiery (R9 A) bez ohľadu na vstup.
-        duration_seconds: mode === 'hadajkto' ? null : durationSeconds,
+        duration_seconds:
+          mode === 'hadajkto' || mode === 'asociacie' || mode === 'neprezrad' || mode === 'kviz'
+            ? null
+            : durationSeconds,
         ends_at: null,
         round: 1,
         // Cieľové skóre platí pre režim Hádaj slovo a Chameleón; klasika ho ignoruje.
@@ -1046,6 +1255,11 @@ export async function createGame(
         // Hádaj kto: stav sa zapíše hneď pri vytvorení (fáza 'lobby'),
         // aby lobby zobrazila nastavenia (cieľ, tematická sada).
         ...(mode === 'hadajkto' ? { hadajkto_state: emptyHadajKtoState() } : {}),
+        // Tri nové hry (migrácia 0015): stav hneď pri vytvorení, aby lobby
+        // zobrazila nastavenia a nesvietilo falošné varovanie o migrácii.
+        ...(mode === 'asociacie' ? { asociacie_state: emptyAsociacieState() } : {}),
+        ...(mode === 'neprezrad' ? { neprezrad_state: emptyNeprezradState() } : {}),
+        ...(mode === 'kviz' ? { kviz_state: emptyKvizState() } : {}),
       })
       .select()
       .single()
@@ -1081,6 +1295,12 @@ export async function createGame(
         ((error as { code?: string }).code === '23514' || isMissingHadajKtoColumn(error))
       ) {
         throw new Error(HADAJKTO_MISSING_MIGRATION_MSG)
+      }
+      if (
+        (mode === 'asociacie' || mode === 'neprezrad' || mode === 'kviz') &&
+        ((error as { code?: string }).code === '23514' || isMissingNewGamesColumn(error))
+      ) {
+        throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
       }
       throw new Error('Hru sa nepodarilo vytvoriť.')
     }
@@ -1234,6 +1454,15 @@ export async function getState(code: string, token: string): Promise<GameState> 
       game = await fetchGame(code)
     }
   }
+  // Nové hry: lenivé uzavretie kola/otázky/ťahu po vypršaní času.
+  if (
+    (game.mode === 'asociacie' || game.mode === 'neprezrad' || game.mode === 'kviz') &&
+    game.status === 'playing'
+  ) {
+    if (await expireNewGamesIfNeeded(game)) {
+      game = await fetchGame(code)
+    }
+  }
   const me = await fetchMe(game.id, token)
   const [players, allPlayers, missions, customWordsRaw, guessStateRaw] = await Promise.all([
     fetchPlayers(game.id),
@@ -1264,11 +1493,11 @@ export async function getState(code: string, token: string): Promise<GameState> 
       // poistka pre hry rozohrané pred migráciou 0010 — ich stĺpce sú 0
       // a body sa dovtedy počítajú z misií ako doteraz.
       const score =
-        game.mode === 'guess' || game.mode === 'chameleon' || game.mode === 'kresli' || game.mode === 'hadajkto'
+        game.mode === 'guess' || game.mode === 'chameleon' || game.mode === 'kresli' || game.mode === 'hadajkto' || game.mode === 'asociacie' || game.mode === 'neprezrad' || game.mode === 'kviz'
           ? p.total_points
           : Math.max(p.score ?? 0, s.score)
       const totalPoints =
-        game.mode === 'guess' || game.mode === 'chameleon' || game.mode === 'kresli' || game.mode === 'hadajkto'
+        game.mode === 'guess' || game.mode === 'chameleon' || game.mode === 'kresli' || game.mode === 'hadajkto' || game.mode === 'asociacie' || game.mode === 'neprezrad' || game.mode === 'kviz'
           ? p.total_points
           : Math.max(p.total_points ?? 0, s.totalPoints)
       return {
@@ -1436,7 +1665,7 @@ export async function getState(code: string, token: string): Promise<GameState> 
     )
   }
   const meScore =
-    game.mode === 'guess' || game.mode === 'chameleon' || game.mode === 'kresli' || game.mode === 'hadajkto'
+    game.mode === 'guess' || game.mode === 'chameleon' || game.mode === 'kresli' || game.mode === 'hadajkto' || game.mode === 'asociacie' || game.mode === 'neprezrad' || game.mode === 'kviz'
       ? me.total_points
       : Math.max(me.score ?? 0, meStats.score)
   // Režim Čmáranica: slovo aj ponuku vidí len kresliaci (kresliView).
@@ -1449,6 +1678,18 @@ export async function getState(code: string, token: string): Promise<GameState> 
   let hadajkto: HadajKtoView | null = null
   if (game.mode === 'hadajkto') {
     hadajkto = hadajKtoView(parseHadajKto(game.hadajkto_state), me, allPlayers)
+  }
+  let asociacie: AsociacieView | null = null
+  if (game.mode === 'asociacie') {
+    asociacie = asociacieView(parseModeState<AsociacieState>(game.asociacie_state), me, allPlayers)
+  }
+  let neprezrad: NeprezradView | null = null
+  if (game.mode === 'neprezrad') {
+    neprezrad = neprezradView(parseModeState<NeprezradState>(game.neprezrad_state), me, allPlayers)
+  }
+  let kviz: KvizView | null = null
+  if (game.mode === 'kviz') {
+    kviz = kvizView(parseModeState<KvizState>(game.kviz_state), me, allPlayers)
   }
   return {
     gameId: game.id,
@@ -1487,6 +1728,9 @@ export async function getState(code: string, token: string): Promise<GameState> 
     chameleon,
     kresli,
     hadajkto,
+    asociacie,
+    neprezrad,
+    kviz,
   }
 }
 
@@ -1541,6 +1785,20 @@ export async function startGame(code: string, token: string): Promise<void> {
       round: 1,
       starterId: pickRandom(players).id,
     })
+  } else if (game.mode === 'asociacie') {
+    if (players.length < 3) throw new Error('Na Asociácie treba aspoň 3 hráčov.')
+    const prev = parseModeState<AsociacieState>(game.asociacie_state)
+    if (!prev) throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
+    await startAsociacieGame(game, players, prev)
+  } else if (game.mode === 'neprezrad') {
+    if (players.length < 4) throw new Error('Na Neprezraď! treba aspoň 4 hráčov (dva tímy).')
+    const prev = parseModeState<NeprezradState>(game.neprezrad_state)
+    if (!prev) throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
+    await startNeprezradGame(game, players, prev)
+  } else if (game.mode === 'kviz') {
+    const prev = parseModeState<KvizState>(game.kviz_state)
+    if (!prev) throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
+    await startKvizGame(game, players, prev)
   } else if (game.mode === 'guess') {
     await startGuessWord(game.id, players)
   } else {
@@ -1621,6 +1879,54 @@ export async function rematch(code: string, token: string): Promise<void> {
       round: 1,
       starterId: pickRandom(players).id,
     })
+  } else if (
+    game.mode === 'asociacie' ||
+    game.mode === 'neprezrad' ||
+    game.mode === 'kviz'
+  ) {
+    // Odveta nových hier: body na nulu, nastavenia (a tímy v Neprezraď!)
+    // ostávajú, hra sa rozbehne od začiatku.
+    try {
+      await supabase.from('players').update({ total_points: 0, score: 0 }).eq('game_id', game.id)
+    } catch {
+      /* stĺpce ešte nemusia existovať */
+    }
+    if (game.mode === 'asociacie') {
+      if (players.length < 3) throw new Error('Na Asociácie treba aspoň 3 hráčov.')
+      const prev = parseModeState<AsociacieState>(game.asociacie_state)
+      if (!prev) throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
+      const fresh = emptyAsociacieState()
+      fresh.lengthMode = prev.lengthMode
+      fresh.targetScore = prev.targetScore
+      fresh.totalRounds = prev.totalRounds
+      fresh.writeSeconds = prev.writeSeconds
+      fresh.version = prev.version
+      await startAsociacieGame(game, players, fresh)
+    } else if (game.mode === 'neprezrad') {
+      if (players.length < 4) throw new Error('Na Neprezraď! treba aspoň 4 hráčov (dva tímy).')
+      const prev = parseModeState<NeprezradState>(game.neprezrad_state)
+      if (!prev) throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
+      const fresh = emptyNeprezradState()
+      fresh.teamOf = { ...prev.teamOf }
+      fresh.teamNames = [...prev.teamNames] as [string, string]
+      fresh.targetScore = prev.targetScore
+      fresh.turnSeconds = prev.turnSeconds
+      fresh.difficulty = prev.difficulty
+      fresh.version = prev.version
+      await startNeprezradGame(game, players, fresh)
+    } else {
+      const prev = parseModeState<KvizState>(game.kviz_state)
+      if (!prev) throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
+      const fresh = emptyKvizState()
+      fresh.lengthMode = prev.lengthMode
+      fresh.totalQuestions = prev.totalQuestions
+      fresh.targetScore = prev.targetScore
+      fresh.questionSeconds = prev.questionSeconds
+      fresh.difficulty = prev.difficulty
+      fresh.seenIds = [...(prev.seenIds ?? []), ...(prev.questionIds ?? [])].slice(-300)
+      fresh.version = prev.version
+      await startKvizGame(game, players, fresh)
+    }
   } else if (game.mode === 'guess') {
     // Nový večer: body na nulu (B2 — ako v Chameleónovi), starý stav aj
     // rozdané hádacie slová preč, začína sa od slova č. 1.
@@ -3975,6 +4281,1383 @@ async function handleHadajKtoLeave(game: Game, player: Player): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
+// Tri nové hry: implementácia (Asociácie, Neprezraď!, Krčmový kvíz)
+// Rozhodnutia Daniela z brožúry brozurka-nove-hry-2 (11. 12. 2026):
+// Asociácie A1 B (bod za každého zhodného), A2 C (cieľ alebo kolá),
+// A3 B (rozhodujúce kolo), A4 A (celá knižnica), A5 C (spájanie podľa
+// koreňa) + hostiteľ môže v odhalení uznať bod navyše; AF1/AF2 NIE,
+// AF3–AF5 áno, AF6 B (kategória sa neukazuje), AF7 A (20/30/45 s).
+// Kvíz K1 B (1 bod), K2 C (otázky alebo cieľ), K3 A (bez tímov),
+// K4 A (50:50 raz), K5 A (mix kategórií), KF1–KF7 áno.
+// Neprezraď N1 A (len tímy 4–10), N2 A (vždy 5 zakázaných), N3 C (jedno
+// preskočenie zadarmo, ďalšie −1), N4 A (rozhodujúci ťah, potom dvaja
+// víťazi), N5 A (−1 za zakázané), NF1 NIE, NF2 A (vlastné názvy tímov),
+// NF3 A (45/60/90 s), NF4–NF7 áno.
+// ---------------------------------------------------------------------------
+
+export const NEW_GAMES_MISSING_MIGRATION_MSG =
+  'Nové hry ešte nie sú pripravené — v Supabase treba spustiť migráciu 0015: v dashboarde Supabase otvor SQL Editor, vlož obsah súboru supabase/migrations/0015_nove_hry_state.sql a stlač Run. Ostatné hry fungujú ďalej.'
+
+function isMissingNewGamesColumn(e: unknown): boolean {
+  const msg = e instanceof Error ? e.message : String(e ?? '')
+  const code = (e as { code?: string })?.code ?? ''
+  return (
+    code === 'PGRST204' ||
+    code === '42703' ||
+    msg.includes('asociacie_state') ||
+    msg.includes('neprezrad_state') ||
+    msg.includes('kviz_state')
+  )
+}
+
+type ModeStateColumn = 'asociacie_state' | 'neprezrad_state' | 'kviz_state'
+
+function parseModeState<T extends { version: number; phase: string }>(raw: unknown): T | null {
+  if (!raw || typeof raw !== 'object') return null
+  const s = raw as Partial<T>
+  if (typeof s.version !== 'number' || typeof s.phase !== 'string') return null
+  return s as T
+}
+
+function cloneModeState<T>(s: T): T {
+  return JSON.parse(JSON.stringify(s)) as T
+}
+
+async function fetchModeState<T extends { version: number; phase: string }>(
+  gameId: string,
+  column: ModeStateColumn,
+): Promise<T | null> {
+  try {
+    const { data, error } = await supabase
+      .from('games')
+      .select(column)
+      .eq('id', gameId)
+      .maybeSingle()
+    if (error) return null
+    return parseModeState<T>((data as Record<string, unknown> | null)?.[column])
+  } catch {
+    return null
+  }
+}
+
+/** Verziou strážený zápis stavu nového režimu (vzor: updateHadajKto). */
+async function updateModeState<T extends { version: number; phase: string }>(
+  gameId: string,
+  column: ModeStateColumn,
+  mutate: (s: T) => T | null,
+  tries = 5,
+): Promise<{ state: T | null; changed: boolean }> {
+  for (let attempt = 0; attempt < tries; attempt++) {
+    const current = await fetchModeState<T>(gameId, column)
+    if (!current) return { state: null, changed: false }
+    const next = mutate(cloneModeState(current))
+    if (!next) return { state: current, changed: false }
+    next.version = current.version + 1
+    const { data: updated, error: upErr } = await supabase
+      .from('games')
+      .update({ [column]: next })
+      .eq('id', gameId)
+      .eq(`${column}->>version`, String(current.version))
+      .select(column)
+      .maybeSingle()
+    if (upErr) {
+      if (isMissingNewGamesColumn(upErr)) return { state: null, changed: false }
+      throw upErr
+    }
+    if (updated) {
+      return {
+        state: parseModeState<T>((updated as Record<string, unknown>)[column]),
+        changed: true,
+      }
+    }
+  }
+  throw new Error('Stav hry sa nepodarilo aktualizovať — skús to znova.')
+}
+
+async function writeModeState(
+  gameId: string,
+  column: ModeStateColumn,
+  state: { version: number },
+): Promise<void> {
+  const { error } = await supabase
+    .from('games')
+    .update({ [column]: state })
+    .eq('id', gameId)
+  if (error) {
+    if (isMissingNewGamesColumn(error)) throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
+    throw new Error('Hru sa nepodarilo rozdávať.')
+  }
+}
+
+/** Body nových režimov: total_points aj score (vzor ostatných režimov). */
+async function addPlayerPoints(playerId: string, points: number): Promise<void> {
+  if (points === 0) return
+  const { data } = await supabase
+    .from('players')
+    .select('total_points, score')
+    .eq('id', playerId)
+    .single()
+  const row = data as { total_points?: number; score?: number } | null
+  await supabase
+    .from('players')
+    .update({ total_points: (row?.total_points ?? 0) + points })
+    .eq('id', playerId)
+  await supabase
+    .from('players')
+    .update({ score: (row?.score ?? 0) + points })
+    .eq('id', playerId)
+}
+
+async function applyPoints(points: Record<string, number>): Promise<void> {
+  for (const [id, pts] of Object.entries(points)) {
+    if (pts !== 0) await addPlayerPoints(id, pts)
+  }
+}
+
+/** Id hráčov s najvyšším skóre (aspoň 1 bod), inak prázdne. */
+function leadersOf(players: Player[]): string[] {
+  if (players.length === 0) return []
+  const max = Math.max(...players.map((p) => p.total_points))
+  if (max <= 0) return []
+  return players.filter((p) => p.total_points === max).map((p) => p.id)
+}
+
+function shuffled<T>(arr: T[]): T[] {
+  const a = [...arr]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
+}
+
+/** Férová rotácia: hráč s najmenším počítadlom (remízy náhodne). */
+function fairPick(players: Player[], counts: Record<string, number>): Player {
+  const min = Math.min(...players.map((p) => counts[p.id] ?? 0))
+  return pickRandom(players.filter((p) => (counts[p.id] ?? 0) === min))
+}
+
+function nameMap(players: Player[]): Map<string, string> {
+  return new Map(players.map((p) => [p.id, p.name]))
+}
+
+// --- 💭 Asociácie ----------------------------------------------------------
+
+function emptyAsociacieState(): AsociacieState {
+  return {
+    version: 1,
+    phase: 'lobby',
+    round: 0,
+    word: '',
+    usedWords: [],
+    answers: {},
+    endsAt: null,
+    lengthMode: 'target',
+    targetScore: 15,
+    totalRounds: 15,
+    writeSeconds: 30,
+    groups: [],
+    lastPoints: {},
+    uniqueCounts: {},
+    biggestMatch: null,
+    decisive: false,
+    tiedIds: [],
+    hostAwardedTo: null,
+    winnerIds: [],
+  }
+}
+
+/** Koreň slova na spájanie podobných tvarov (A5 C): bez diakritiky,
+ *  oreže bežné slovenské koncovky, kým ostane aspoň 3 znaky. */
+export function asociacieStem(raw: string): string {
+  let w = raw
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z]/g, '')
+  const suffixes = [
+    'ami', 'och', 'eho', 'emu', 'ych', 'ymi', 'ove', 'ova', 'ovo', 'ovu',
+    'om', 'ov', 'ou', 'mi', 'ho', 'mu', 'ej', 'ym', 'ach', 'am',
+    'a', 'u', 'e', 'i', 'o', 'y',
+  ]
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const suf of suffixes) {
+      if (w.length - suf.length >= 3 && w.endsWith(suf)) {
+        w = w.slice(0, -suf.length)
+        changed = true
+        break
+      }
+    }
+  }
+  return w
+}
+
+function pickAsociacieWord(used: string[]): string {
+  const usedSet = new Set(used.map((w) => w.toLowerCase()))
+  const pool = WORD_TRAPS.filter((w) => !usedSet.has(w.toLowerCase()))
+  return pickRandom(pool.length > 0 ? pool : WORD_TRAPS)
+}
+
+function setupAsociacieRound(s: AsociacieState): void {
+  s.phase = 'writing'
+  s.word = pickAsociacieWord(s.usedWords)
+  s.usedWords = [...s.usedWords, s.word]
+  s.answers = {}
+  s.groups = []
+  s.lastPoints = {}
+  s.hostAwardedTo = null
+  s.endsAt = new Date(Date.now() + s.writeSeconds * 1000).toISOString()
+}
+
+/** Uzavrie kolo do odhalenia a vráti body na pripísanie (A1 B). */
+function revealAsociacie(s: AsociacieState): Record<string, number> {
+  const byKey = new Map<string, { display: string; playerIds: string[] }>()
+  for (const [pid, ans] of Object.entries(s.answers)) {
+    const key = asociacieStem(ans.text)
+    const g = byKey.get(key) ?? { display: ans.text, playerIds: [] }
+    g.playerIds.push(pid)
+    byKey.set(key, g)
+  }
+  const points: Record<string, number> = {}
+  s.groups = [...byKey.entries()]
+    .map(([key, g]) => {
+      const pointsEach = g.playerIds.length - 1
+      for (const pid of g.playerIds) {
+        points[pid] = pointsEach
+        if (g.playerIds.length === 1) {
+          s.uniqueCounts = { ...s.uniqueCounts, [pid]: (s.uniqueCounts[pid] ?? 0) + 1 }
+        }
+      }
+      if (
+        g.playerIds.length >= 2 &&
+        (!s.biggestMatch || g.playerIds.length > s.biggestMatch.count)
+      ) {
+        s.biggestMatch = { word: s.word, answer: g.display, count: g.playerIds.length }
+      }
+      return { key, display: g.display, playerIds: g.playerIds, pointsEach }
+    })
+    .sort((a, b) => b.playerIds.length - a.playerIds.length)
+  if (s.decisive) {
+    // Rozhodujúce kolo dvoch remizujúcich by inak nikdy neskončilo
+    // (zhoda = obaja rovnako bodov, nezhoda = obaja nula). Pri zhode
+    // remizujúcich dostane bod navyše ten, kto odpovedal skôr.
+    for (const g of s.groups) {
+      const tiedInGroup = g.playerIds.filter((id) => s.tiedIds.includes(id))
+      if (tiedInGroup.length >= 2) {
+        const fastest = [...tiedInGroup].sort((a, b) =>
+          (s.answers[a]?.at ?? '').localeCompare(s.answers[b]?.at ?? ''),
+        )[0]
+        points[fastest] = (points[fastest] ?? 0) + 1
+        break
+      }
+    }
+  }
+  s.lastPoints = points
+  s.phase = 'reveal'
+  s.endsAt = null
+  return points
+}
+
+function asociacieView(
+  state: AsociacieState | null,
+  me: Player,
+  players: Player[],
+): AsociacieView | null {
+  if (!state) return null
+  const names = nameMap(players)
+  const nameOf = (id: string) => names.get(id) ?? '???'
+  const revealed = state.phase === 'reveal' || state.phase === 'finished'
+  const uniqueEntries = Object.entries(state.uniqueCounts ?? {})
+  const mostUnique = uniqueEntries.sort((a, b) => b[1] - a[1])[0]
+  return {
+    phase: state.phase,
+    round: state.round,
+    word: state.word,
+    endsAt: state.endsAt,
+    lengthMode: state.lengthMode,
+    targetScore: state.targetScore,
+    totalRounds: state.totalRounds,
+    writeSeconds: state.writeSeconds,
+    myAnswer: state.answers?.[me.id]?.text ?? null,
+    answeredCount: Object.keys(state.answers ?? {}).length,
+    answeredNames: Object.keys(state.answers ?? {}).map(nameOf),
+    canAnswer:
+      state.phase === 'writing' &&
+      !state.answers?.[me.id] &&
+      (!state.decisive || state.tiedIds.includes(me.id)),
+    decisive: !!state.decisive,
+    tiedNames: (state.tiedIds ?? []).map(nameOf),
+    groups: revealed
+      ? (state.groups ?? []).map((g) => ({
+          display: g.display,
+          names: g.playerIds.map(nameOf),
+          pointsEach: g.pointsEach,
+          mine: g.playerIds.includes(me.id),
+        }))
+      : [],
+    lastPoints: revealed
+      ? Object.entries(state.lastPoints ?? {}).map(([id, points]) => ({
+          name: nameOf(id),
+          points,
+        }))
+      : [],
+    hostAwardedName: state.hostAwardedTo ? nameOf(state.hostAwardedTo) : null,
+    mostOriginalName: mostUnique ? nameOf(mostUnique[0]) : null,
+    mostOriginalCount: mostUnique?.[1] ?? 0,
+    biggestMatch: state.biggestMatch ?? null,
+    winnerNames: (state.winnerIds ?? []).map(nameOf),
+  }
+}
+
+async function startAsociacieGame(
+  game: Game,
+  players: Player[],
+  prev: AsociacieState,
+): Promise<void> {
+  const state = cloneModeState(prev)
+  state.round = 1
+  state.usedWords = []
+  state.uniqueCounts = {}
+  state.biggestMatch = null
+  state.decisive = false
+  state.tiedIds = []
+  state.winnerIds = []
+  setupAsociacieRound(state)
+  state.version = prev.version + 1
+  await writeModeState(game.id, 'asociacie_state', state)
+  void players
+}
+
+export async function updateAsociacieSettings(
+  code: string,
+  token: string,
+  opts: {
+    lengthMode?: 'target' | 'rounds'
+    targetScore?: number
+    totalRounds?: number
+    writeSeconds?: number
+  },
+): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (!me.is_host) throw new Error('Nastavenia mení len hostiteľ.')
+  if (game.status !== 'lobby') throw new Error('Nastavenia sa dajú meniť len pred štartom.')
+  if (game.mode !== 'asociacie') throw new Error('Toto nie je režim Asociácie.')
+  const prev = parseModeState<AsociacieState>(game.asociacie_state)
+  if (!prev) throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
+  const next = cloneModeState(prev)
+  if (opts.lengthMode) next.lengthMode = opts.lengthMode
+  if (opts.targetScore !== undefined) {
+    if (![10, 15, 20].includes(opts.targetScore)) throw new Error('Cieľ je 10, 15 alebo 20 bodov.')
+    next.targetScore = opts.targetScore
+  }
+  if (opts.totalRounds !== undefined) {
+    if (![10, 15, 20].includes(opts.totalRounds)) throw new Error('Počet kôl je 10, 15 alebo 20.')
+    next.totalRounds = opts.totalRounds
+  }
+  if (opts.writeSeconds !== undefined) {
+    if (![20, 30, 45].includes(opts.writeSeconds)) throw new Error('Čas na písanie je 20, 30 alebo 45 sekúnd.')
+    next.writeSeconds = opts.writeSeconds
+  }
+  next.version = prev.version + 1
+  await writeModeState(game.id, 'asociacie_state', next)
+}
+
+export async function submitAsociacieAnswer(
+  code: string,
+  token: string,
+  text: string,
+): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
+  if (game.mode !== 'asociacie') throw new Error('Toto nie je režim Asociácie.')
+  const clean = text.trim().replace(/\s+/g, ' ')
+  if (/\s/.test(clean)) throw new Error('Asociácia je len jedno slovo.')
+  if (clean.length < 2 || clean.length > 24 || !/^[\p{L}][\p{L}'-]*$/u.test(clean)) {
+    throw new Error('Napíš jedno slovo (2–24 písmen).')
+  }
+  const players = await fetchPlayers(game.id)
+  let points: Record<string, number> = {}
+  const { changed } = await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
+    if (s.phase !== 'writing') return null
+    if (s.decisive && !s.tiedIds.includes(me.id)) {
+      throw new Error('Rozhodujúce kolo hrajú len remizujúci.')
+    }
+    if (s.answers[me.id]) return null
+    s.answers = { ...s.answers, [me.id]: { text: clean, at: new Date().toISOString() } }
+    const eligible = s.decisive
+      ? players.filter((p) => s.tiedIds.includes(p.id))
+      : players
+    if (eligible.every((p) => s.answers[p.id])) {
+      points = revealAsociacie(s)
+    }
+    return s
+  })
+  if (!changed) throw new Error('Odpoveď už máš odoslanú, alebo kolo práve nebeží.')
+  await applyPoints(points)
+}
+
+/** Hostiteľ v odhalení uzná bod navyše pri nezhode (poznámka Daniela). */
+export async function awardAsociaciePoint(
+  code: string,
+  token: string,
+  playerId: string,
+): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (!me.is_host) throw new Error('Bod navyše uznáva len hostiteľ.')
+  if (game.mode !== 'asociacie') throw new Error('Toto nie je režim Asociácie.')
+  const { changed } = await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
+    if (s.phase !== 'reveal' || s.hostAwardedTo) return null
+    s.hostAwardedTo = playerId
+    s.lastPoints = { ...s.lastPoints, [playerId]: (s.lastPoints[playerId] ?? 0) + 1 }
+    return s
+  })
+  if (!changed) throw new Error('Bod navyše sa dá uznať len raz za kolo, pri odhalení.')
+  await addPlayerPoints(playerId, 1)
+}
+
+export async function nextAsociacieRound(code: string, token: string): Promise<void> {
+  const { game } = await loadGame(code, token)
+  if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
+  if (game.mode !== 'asociacie') throw new Error('Toto nie je režim Asociácie.')
+  const players = await fetchPlayers(game.id)
+  let finished = false
+  const { changed } = await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
+    if (s.phase !== 'reveal') return null
+    const byId = new Map(players.map((p) => [p.id, p]))
+    if (s.decisive) {
+      const tied = s.tiedIds.filter((id) => byId.has(id))
+      const max = Math.max(...tied.map((id) => byId.get(id)?.total_points ?? 0))
+      const leaders = tied.filter((id) => (byId.get(id)?.total_points ?? 0) === max)
+      if (leaders.length === 1) {
+        s.phase = 'finished'
+        s.winnerIds = leaders
+        finished = true
+        return s
+      }
+      s.tiedIds = leaders
+      s.round += 1
+      setupAsociacieRound(s)
+      return s
+    }
+    const max = Math.max(...players.map((p) => p.total_points))
+    const leaders = players.filter((p) => p.total_points === max).map((p) => p.id)
+    const endReached =
+      s.lengthMode === 'target' ? max >= s.targetScore : s.round >= s.totalRounds
+    if (endReached && max > 0) {
+      if (leaders.length === 1) {
+        s.phase = 'finished'
+        s.winnerIds = leaders
+        finished = true
+        return s
+      }
+      // A3 B: rozhodujúce kolo remizujúcich.
+      s.decisive = true
+      s.tiedIds = leaders
+      s.round += 1
+      setupAsociacieRound(s)
+      return s
+    }
+    s.round += 1
+    setupAsociacieRound(s)
+    return s
+  })
+  if (!changed) throw new Error('Kolo ešte neskončilo.')
+  if (finished) {
+    await supabase.from('games').update({ status: 'finished' }).eq('id', game.id)
+  }
+}
+
+// --- 🤐 Neprezraď! ---------------------------------------------------------
+
+function emptyNeprezradState(): NeprezradState {
+  return {
+    version: 1,
+    phase: 'lobby',
+    teamOf: {},
+    teamNames: ['Červení', 'Modrí'],
+    teamScores: [0, 0],
+    targetScore: 20,
+    turnSeconds: 60,
+    difficulty: 'mix',
+    turnTeam: 0,
+    describerId: null,
+    guardId: null,
+    describerCounts: {},
+    guardCounts: {},
+    card: null,
+    cardStartedAt: null,
+    usedWords: [],
+    endsAt: null,
+    turnCards: [],
+    skipsUsed: 0,
+    turnScore: 0,
+    turnsPlayed: [0, 0],
+    decisive: false,
+    decisiveScores: [null, null],
+    describerStats: {},
+    guardStats: {},
+    longestWord: null,
+    lastEvent: null,
+    reaction: null,
+    winnerTeam: null,
+    tieWinners: false,
+    annulled: false,
+  }
+}
+
+function drawNeprezradCard(s: NeprezradState): void {
+  const used = new Set(s.usedWords.map((w) => w.toLowerCase()))
+  let pool = NEPREZRAD_CARDS.filter((c) => !used.has(c.word.toLowerCase()))
+  if (s.difficulty === 'lahke') pool = pool.filter((c) => c.difficulty === 'lahka')
+  if (s.difficulty === 'tazke') pool = pool.filter((c) => c.difficulty === 'tazka')
+  if (pool.length === 0) {
+    s.usedWords = []
+    pool = NEPREZRAD_CARDS.filter((c) =>
+      s.difficulty === 'lahke'
+        ? c.difficulty === 'lahka'
+        : s.difficulty === 'tazke'
+          ? c.difficulty === 'tazka'
+          : true,
+    )
+  }
+  const card = pickRandom(pool)
+  s.card = { word: card.word, forbidden: [...card.forbidden] }
+  s.usedWords = [...s.usedWords, card.word]
+  s.cardStartedAt = new Date().toISOString()
+}
+
+function setupNeprezradTurn(s: NeprezradState, players: Player[]): void {
+  const team = players.filter((p) => (s.teamOf[p.id] ?? 0) === s.turnTeam)
+  const other = players.filter((p) => (s.teamOf[p.id] ?? 0) !== s.turnTeam)
+  const describer = fairPick(team, s.describerCounts)
+  const guard = fairPick(other, s.guardCounts)
+  s.describerId = describer.id
+  s.guardId = guard.id
+  s.describerCounts = {
+    ...s.describerCounts,
+    [describer.id]: (s.describerCounts[describer.id] ?? 0) + 1,
+  }
+  s.guardCounts = { ...s.guardCounts, [guard.id]: (s.guardCounts[guard.id] ?? 0) + 1 }
+  s.phase = 'turn'
+  s.turnCards = []
+  s.skipsUsed = 0
+  s.turnScore = 0
+  s.endsAt = new Date(Date.now() + (s.decisive ? 30 : s.turnSeconds) * 1000).toISOString()
+  drawNeprezradCard(s)
+}
+
+function endNeprezradTurn(s: NeprezradState): void {
+  s.phase = 'turnEnd'
+  s.card = null
+  s.endsAt = null
+  s.turnsPlayed = [
+    s.turnsPlayed[0] + (s.turnTeam === 0 ? 1 : 0),
+    s.turnsPlayed[1] + (s.turnTeam === 1 ? 1 : 0),
+  ] as [number, number]
+  s.lastEvent = { kind: 'turnEnd', seq: (s.lastEvent?.seq ?? 0) + 1 }
+}
+
+function neprezradView(
+  state: NeprezradState | null,
+  me: Player,
+  players: Player[],
+): NeprezradView | null {
+  if (!state) return null
+  const names = nameMap(players)
+  const nameOf = (id: string | null | undefined) => (id ? (names.get(id) ?? '???') : null)
+  const active = players.filter((p) => p.active)
+  const members: [string[], string[]] = [[], []]
+  for (const p of active) {
+    const t = state.teamOf?.[p.id]
+    if (t === 0 || t === 1) members[t].push(p.name)
+  }
+  const bestDesc = Object.entries(state.describerStats ?? {}).sort((a, b) => b[1] - a[1])[0]
+  const bestGuard = Object.entries(state.guardStats ?? {}).sort((a, b) => b[1] - a[1])[0]
+  const iSeeCard =
+    state.phase === 'turn' && (state.describerId === me.id || state.guardId === me.id)
+  return {
+    phase: state.phase,
+    teamNames: state.teamNames,
+    teamScores: state.teamScores,
+    teamMembers: members,
+    myTeam: state.teamOf?.[me.id] ?? null,
+    targetScore: state.targetScore,
+    turnSeconds: state.turnSeconds,
+    difficulty: state.difficulty,
+    turnTeam: state.turnTeam,
+    describerName: nameOf(state.describerId),
+    guardName: nameOf(state.guardId),
+    isDescriber: state.describerId === me.id,
+    isGuard: state.guardId === me.id,
+    card: iSeeCard ? state.card : null,
+    endsAt: state.endsAt,
+    turnCards: state.turnCards ?? [],
+    skipsUsed: state.skipsUsed ?? 0,
+    turnScore: state.turnScore ?? 0,
+    decisive: !!state.decisive,
+    lastEvent: state.lastEvent ?? null,
+    reaction: state.reaction
+      ? {
+          byName: nameOf(state.reaction.byPlayerId) ?? '???',
+          emoji: state.reaction.emoji,
+          seq: state.reaction.seq,
+          mine: state.reaction.byPlayerId === me.id,
+        }
+      : null,
+    bestDescriberName: bestDesc ? nameOf(bestDesc[0]) : null,
+    bestDescriberCount: bestDesc?.[1] ?? 0,
+    strictestGuardName: bestGuard ? nameOf(bestGuard[0]) : null,
+    strictestGuardCount: bestGuard?.[1] ?? 0,
+    longestWord: state.longestWord ?? null,
+    winnerTeam: state.winnerTeam ?? null,
+    tieWinners: !!state.tieWinners,
+    annulled: !!state.annulled,
+  }
+}
+
+async function startNeprezradGame(
+  game: Game,
+  players: Player[],
+  prev: NeprezradState,
+): Promise<void> {
+  const state = cloneModeState(prev)
+  // Nerozdelení hráči sa doplnia striedavo do menšieho tímu.
+  const teamOf: Record<string, number> = {}
+  for (const p of players) {
+    if (prev.teamOf[p.id] === 0 || prev.teamOf[p.id] === 1) teamOf[p.id] = prev.teamOf[p.id]
+  }
+  for (const p of players) {
+    if (teamOf[p.id] === undefined) {
+      const c0 = Object.values(teamOf).filter((t) => t === 0).length
+      const c1 = Object.values(teamOf).filter((t) => t === 1).length
+      teamOf[p.id] = c0 <= c1 ? 0 : 1
+    }
+  }
+  const sizes = [0, 1].map((t) => players.filter((p) => teamOf[p.id] === t).length)
+  if (sizes[0] < 2 || sizes[1] < 2) {
+    throw new Error('Každý tím potrebuje aspoň 2 hráčov — rozdeľ partiu v lobby.')
+  }
+  state.teamOf = teamOf
+  state.teamScores = [0, 0]
+  state.turnsPlayed = [0, 0]
+  state.usedWords = []
+  state.describerCounts = {}
+  state.guardCounts = {}
+  state.describerStats = {}
+  state.guardStats = {}
+  state.longestWord = null
+  state.decisive = false
+  state.decisiveScores = [null, null]
+  state.winnerTeam = null
+  state.tieWinners = false
+  state.annulled = false
+  state.reaction = null
+  state.turnTeam = Math.random() < 0.5 ? 0 : 1
+  setupNeprezradTurn(state, players)
+  state.version = prev.version + 1
+  await writeModeState(game.id, 'neprezrad_state', state)
+}
+
+export async function updateNeprezradSettings(
+  code: string,
+  token: string,
+  opts: {
+    targetScore?: number
+    turnSeconds?: number
+    difficulty?: ChameleonDifficulty
+    teamNames?: [string, string]
+    assign?: { playerId: string; team: number }
+    shuffleTeams?: boolean
+  },
+): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (!me.is_host) throw new Error('Nastavenia mení len hostiteľ.')
+  if (game.status !== 'lobby') throw new Error('Nastavenia sa dajú meniť len pred štartom.')
+  if (game.mode !== 'neprezrad') throw new Error('Toto nie je režim Neprezraď!.')
+  const prev = parseModeState<NeprezradState>(game.neprezrad_state)
+  if (!prev) throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
+  const next = cloneModeState(prev)
+  if (opts.targetScore !== undefined) {
+    if (![15, 20, 30].includes(opts.targetScore)) throw new Error('Cieľ je 15, 20 alebo 30 bodov.')
+    next.targetScore = opts.targetScore
+  }
+  if (opts.turnSeconds !== undefined) {
+    if (![45, 60, 90].includes(opts.turnSeconds)) throw new Error('Čas ťahu je 45, 60 alebo 90 sekúnd.')
+    next.turnSeconds = opts.turnSeconds
+  }
+  if (opts.difficulty) next.difficulty = opts.difficulty
+  if (opts.teamNames) {
+    const clean = opts.teamNames.map((n) => n.trim().slice(0, 20)) as [string, string]
+    if (clean.some((n) => n.length < 2)) throw new Error('Názov tímu musí mať aspoň 2 znaky.')
+    next.teamNames = clean
+  }
+  if (opts.assign) {
+    if (opts.assign.team !== 0 && opts.assign.team !== 1) throw new Error('Neznámy tím.')
+    next.teamOf = { ...next.teamOf, [opts.assign.playerId]: opts.assign.team }
+  }
+  if (opts.shuffleTeams) {
+    const players = shuffled(await fetchPlayers(game.id))
+    next.teamOf = Object.fromEntries(players.map((p, i) => [p.id, i % 2]))
+  }
+  next.version = prev.version + 1
+  await writeModeState(game.id, 'neprezrad_state', next)
+}
+
+export async function neprezradCardResult(
+  code: string,
+  token: string,
+  result: 'guessed' | 'forbidden' | 'skipped',
+): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
+  if (game.mode !== 'neprezrad') throw new Error('Toto nie je režim Neprezraď!.')
+  const { changed } = await updateModeState<NeprezradState>(game.id, 'neprezrad_state', (s) => {
+    if (s.phase !== 'turn' || !s.card) return null
+    if (result === 'forbidden') {
+      if (s.guardId !== me.id) throw new Error('Zakázané slovo hlási strážca zo súperného tímu.')
+    } else if (s.describerId !== me.id) {
+      throw new Error('Karty ovláda opisujúci.')
+    }
+    let delta = 0
+    if (result === 'guessed') {
+      delta = 1
+      if (s.describerId) {
+        s.describerStats = {
+          ...s.describerStats,
+          [s.describerId]: (s.describerStats[s.describerId] ?? 0) + 1,
+        }
+      }
+      if (s.cardStartedAt) {
+        const seconds = Math.max(
+          1,
+          Math.round((Date.now() - Date.parse(s.cardStartedAt)) / 1000),
+        )
+        if (!s.longestWord || seconds > s.longestWord.seconds) {
+          s.longestWord = { word: s.card.word, seconds }
+        }
+      }
+    } else if (result === 'forbidden') {
+      delta = -1
+      if (s.guardId) {
+        s.guardStats = {
+          ...s.guardStats,
+          [s.guardId]: (s.guardStats[s.guardId] ?? 0) + 1,
+        }
+      }
+    } else {
+      // N3 C: jedno preskočenie zadarmo, ďalšie −1.
+      delta = s.skipsUsed === 0 ? 0 : -1
+      s.skipsUsed += 1
+    }
+    s.turnCards = [...s.turnCards, { word: s.card.word, result }]
+    s.turnScore += delta
+    const scores: [number, number] = [...s.teamScores] as [number, number]
+    scores[s.turnTeam] = Math.max(0, scores[s.turnTeam] + delta)
+    s.teamScores = scores
+    s.lastEvent = { kind: result, seq: (s.lastEvent?.seq ?? 0) + 1 }
+    drawNeprezradCard(s)
+    return s
+  })
+  if (!changed) throw new Error('Ťah práve nebeží.')
+}
+
+export async function endNeprezradTurnEarly(code: string, token: string): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
+  if (game.mode !== 'neprezrad') throw new Error('Toto nie je režim Neprezraď!.')
+  const { changed } = await updateModeState<NeprezradState>(game.id, 'neprezrad_state', (s) => {
+    if (s.phase !== 'turn') return null
+    if (!me.is_host && s.describerId !== me.id) {
+      throw new Error('Ťah môže ukončiť opisujúci alebo hostiteľ.')
+    }
+    endNeprezradTurn(s)
+    return s
+  })
+  if (!changed) throw new Error('Ťah práve nebeží.')
+}
+
+export async function nextNeprezradTurn(code: string, token: string): Promise<void> {
+  const { game } = await loadGame(code, token)
+  if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
+  if (game.mode !== 'neprezrad') throw new Error('Toto nie je režim Neprezraď!.')
+  const players = await fetchPlayers(game.id)
+  let finished = false
+  const { changed } = await updateModeState<NeprezradState>(game.id, 'neprezrad_state', (s) => {
+    if (s.phase !== 'turnEnd') return null
+    s.annulled = false
+    if (s.decisive) {
+      const scores: [number | null, number | null] = [...s.decisiveScores] as [
+        number | null,
+        number | null,
+      ]
+      scores[s.turnTeam] = s.turnScore
+      s.decisiveScores = scores
+      const other = 1 - s.turnTeam
+      if (scores[other] === null) {
+        s.turnTeam = other
+        setupNeprezradTurn(s, players)
+        return s
+      }
+      s.phase = 'finished'
+      if (scores[0] === scores[1]) {
+        s.winnerTeam = null
+        s.tieWinners = true
+      } else {
+        s.winnerTeam = (scores[0] ?? 0) > (scores[1] ?? 0) ? 0 : 1
+      }
+      finished = true
+      return s
+    }
+    const equalTurns = s.turnsPlayed[0] === s.turnsPlayed[1]
+    const max = Math.max(s.teamScores[0], s.teamScores[1])
+    if (equalTurns && max >= s.targetScore) {
+      if (s.teamScores[0] === s.teamScores[1]) {
+        // N4 A: rozhodujúci ťah oboch tímov (30 s), potom dvaja víťazi.
+        s.decisive = true
+        s.decisiveScores = [null, null]
+        s.turnTeam = 1 - s.turnTeam
+        setupNeprezradTurn(s, players)
+        return s
+      }
+      s.phase = 'finished'
+      s.winnerTeam = s.teamScores[0] > s.teamScores[1] ? 0 : 1
+      finished = true
+      return s
+    }
+    s.turnTeam = 1 - s.turnTeam
+    setupNeprezradTurn(s, players)
+    return s
+  })
+  if (!changed) throw new Error('Ťah ešte neskončil.')
+  if (finished) {
+    await supabase.from('games').update({ status: 'finished' }).eq('id', game.id)
+  }
+}
+
+export async function reactNeprezrad(
+  code: string,
+  token: string,
+  emoji: string,
+): Promise<void> {
+  if (!(REACTION_EMOJIS as readonly string[]).includes(emoji)) {
+    throw new Error('Táto reakcia nie je v ponuke.')
+  }
+  const { game, me } = await loadGame(code, token)
+  if (game.mode !== 'neprezrad') throw new Error('Toto nie je režim Neprezraď!.')
+  await updateModeState<NeprezradState>(game.id, 'neprezrad_state', (s) => {
+    s.reaction = { byPlayerId: me.id, emoji, seq: (s.reaction?.seq ?? 0) + 1 }
+    return s
+  })
+}
+
+// --- 🧠 Krčmový kvíz -------------------------------------------------------
+
+function emptyKvizState(): KvizState {
+  return {
+    version: 1,
+    phase: 'lobby',
+    lengthMode: 'questions',
+    totalQuestions: 15,
+    targetScore: 10,
+    questionSeconds: 20,
+    difficulty: 'mix',
+    questionIds: [],
+    qIndex: 0,
+    answers: {},
+    endsAt: null,
+    questionStartedAt: null,
+    fiftyUsed: {},
+    fiftyHidden: {},
+    streaks: {},
+    correctCounts: {},
+    categoryCorrect: {},
+    fastest: null,
+    lastPoints: {},
+    decisive: false,
+    tiedIds: [],
+    winnerIds: [],
+    seenIds: [],
+  }
+}
+
+function kvizQuestionById(id: number) {
+  return KVIZ_QUESTIONS.find((q) => q.id === id) ?? null
+}
+
+function setupKvizQuestion(s: KvizState): void {
+  s.phase = 'question'
+  s.answers = {}
+  s.fiftyHidden = {}
+  s.lastPoints = {}
+  s.questionStartedAt = new Date().toISOString()
+  s.endsAt = new Date(Date.now() + s.questionSeconds * 1000).toISOString()
+}
+
+/** Uzavrie otázku do odhalenia a vráti body na pripísanie (K1 B: 1 bod). */
+function revealKviz(s: KvizState, players: Player[]): Record<string, number> {
+  const q = kvizQuestionById(s.questionIds[s.qIndex])
+  const points: Record<string, number> = {}
+  if (q) {
+    for (const p of players) {
+      const ans = s.answers[p.id]
+      const correct = !!ans && ans.choice === q.correct
+      if (correct) {
+        points[p.id] = 1
+        s.streaks = { ...s.streaks, [p.id]: (s.streaks[p.id] ?? 0) + 1 }
+        s.correctCounts = { ...s.correctCounts, [p.id]: (s.correctCounts[p.id] ?? 0) + 1 }
+        const cats = { ...(s.categoryCorrect[p.id] ?? {}) }
+        cats[q.category] = (cats[q.category] ?? 0) + 1
+        s.categoryCorrect = { ...s.categoryCorrect, [p.id]: cats }
+        if (ans && s.questionStartedAt) {
+          const ms = Date.parse(ans.at) - Date.parse(s.questionStartedAt)
+          if (ms >= 0 && (!s.fastest || ms < s.fastest.ms)) {
+            s.fastest = { playerId: p.id, ms, question: q.question }
+          }
+        }
+      } else {
+        s.streaks = { ...s.streaks, [p.id]: 0 }
+      }
+    }
+  }
+  s.lastPoints = points
+  s.phase = 'reveal'
+  s.endsAt = null
+  return points
+}
+
+function kvizView(
+  state: KvizState | null,
+  me: Player,
+  players: Player[],
+): KvizView | null {
+  if (!state) return null
+  const names = nameMap(players)
+  const nameOf = (id: string) => names.get(id) ?? '???'
+  const q =
+    state.phase === 'lobby' ? null : kvizQuestionById(state.questionIds?.[state.qIndex] ?? -1)
+  const revealed = state.phase === 'reveal' || state.phase === 'finished'
+  let bestCategory: KvizView['bestCategory'] = null
+  for (const [pid, cats] of Object.entries(state.categoryCorrect ?? {})) {
+    for (const [category, count] of Object.entries(cats)) {
+      if (!bestCategory || count > bestCategory.count) {
+        bestCategory = { name: nameOf(pid), category, count }
+      }
+    }
+  }
+  return {
+    phase: state.phase,
+    lengthMode: state.lengthMode,
+    totalQuestions: state.totalQuestions,
+    targetScore: state.targetScore,
+    questionSeconds: state.questionSeconds,
+    difficulty: state.difficulty,
+    qNumber: state.qIndex + 1,
+    questionId: q?.id ?? null,
+    category: q?.category ?? null,
+    question: q?.question ?? null,
+    options: q ? [...q.options] : [],
+    correct: revealed && q ? q.correct : null,
+    myChoice: state.answers?.[me.id]?.choice ?? null,
+    myHidden: state.fiftyHidden?.[me.id] ?? [],
+    fiftyUsed: !!state.fiftyUsed?.[me.id],
+    answeredCount: Object.keys(state.answers ?? {}).length,
+    canAnswer:
+      state.phase === 'question' &&
+      state.answers?.[me.id] === undefined &&
+      (!state.decisive || state.tiedIds.includes(me.id)),
+    endsAt: state.endsAt,
+    answers: revealed
+      ? Object.entries(state.answers ?? {}).map(([id, a]) => ({
+          name: nameOf(id),
+          choice: a.choice,
+          correct: !!q && a.choice === q.correct,
+        }))
+      : [],
+    lastPoints: revealed
+      ? Object.entries(state.lastPoints ?? {}).map(([id, points]) => ({
+          name: nameOf(id),
+          points,
+        }))
+      : [],
+    streaks: Object.entries(state.streaks ?? {})
+      .filter(([, n]) => n >= 2)
+      .map(([id, streak]) => ({ name: nameOf(id), streak })),
+    decisive: !!state.decisive,
+    tiedNames: (state.tiedIds ?? []).map(nameOf),
+    winnerNames: (state.winnerIds ?? []).map(nameOf),
+    bestCategory,
+    fastest: state.fastest
+      ? {
+          name: nameOf(state.fastest.playerId),
+          seconds: Math.round(state.fastest.ms / 100) / 10,
+          question: state.fastest.question,
+        }
+      : null,
+  }
+}
+
+async function startKvizGame(
+  game: Game,
+  players: Player[],
+  prev: KvizState,
+): Promise<void> {
+  const state = cloneModeState(prev)
+  let pool = KVIZ_QUESTIONS.filter((q) =>
+    state.difficulty === 'lahke'
+      ? q.difficulty === 1
+      : state.difficulty === 'tazke'
+        ? q.difficulty === 3
+        : true,
+  )
+  const seen = new Set(state.seenIds ?? [])
+  const fresh = pool.filter((q) => !seen.has(q.id))
+  if (fresh.length >= 30) pool = fresh
+  const count = state.lengthMode === 'questions' ? state.totalQuestions : 80
+  state.questionIds = shuffled(pool)
+    .slice(0, count)
+    .map((q) => q.id)
+  state.qIndex = 0
+  state.fiftyUsed = {}
+  state.streaks = {}
+  state.correctCounts = {}
+  state.categoryCorrect = {}
+  state.fastest = null
+  state.decisive = false
+  state.tiedIds = []
+  state.winnerIds = []
+  setupKvizQuestion(state)
+  state.version = prev.version + 1
+  await writeModeState(game.id, 'kviz_state', state)
+  void players
+}
+
+export async function updateKvizSettings(
+  code: string,
+  token: string,
+  opts: {
+    lengthMode?: 'questions' | 'target'
+    totalQuestions?: number
+    targetScore?: number
+    questionSeconds?: number
+    difficulty?: ChameleonDifficulty
+    seenIds?: number[]
+  },
+): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (!me.is_host) throw new Error('Nastavenia mení len hostiteľ.')
+  if (game.status !== 'lobby') throw new Error('Nastavenia sa dajú meniť len pred štartom.')
+  if (game.mode !== 'kviz') throw new Error('Toto nie je režim Krčmový kvíz.')
+  const prev = parseModeState<KvizState>(game.kviz_state)
+  if (!prev) throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
+  const next = cloneModeState(prev)
+  if (opts.lengthMode) next.lengthMode = opts.lengthMode
+  if (opts.totalQuestions !== undefined) {
+    if (![10, 15, 20].includes(opts.totalQuestions)) {
+      throw new Error('Počet otázok je 10, 15 alebo 20.')
+    }
+    next.totalQuestions = opts.totalQuestions
+  }
+  if (opts.targetScore !== undefined) {
+    if (![5, 10, 15].includes(opts.targetScore)) throw new Error('Cieľ je 5, 10 alebo 15 bodov.')
+    next.targetScore = opts.targetScore
+  }
+  if (opts.questionSeconds !== undefined) {
+    if (![15, 20, 30].includes(opts.questionSeconds)) {
+      throw new Error('Čas na odpoveď je 15, 20 alebo 30 sekúnd.')
+    }
+    next.questionSeconds = opts.questionSeconds
+  }
+  if (opts.difficulty) next.difficulty = opts.difficulty
+  if (opts.seenIds) {
+    next.seenIds = [...new Set([...(next.seenIds ?? []), ...opts.seenIds])].slice(-300)
+  }
+  next.version = prev.version + 1
+  await writeModeState(game.id, 'kviz_state', next)
+}
+
+export async function answerKviz(
+  code: string,
+  token: string,
+  choice: number,
+): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
+  if (game.mode !== 'kviz') throw new Error('Toto nie je režim Krčmový kvíz.')
+  if (![0, 1, 2, 3].includes(choice)) throw new Error('Neznáma odpoveď.')
+  const players = await fetchPlayers(game.id)
+  let points: Record<string, number> = {}
+  const { changed } = await updateModeState<KvizState>(game.id, 'kviz_state', (s) => {
+    if (s.phase !== 'question') return null
+    if (s.decisive && !s.tiedIds.includes(me.id)) {
+      throw new Error('Rozhodujúcu otázku hrajú len remizujúci.')
+    }
+    if (s.answers[me.id]) return null
+    s.answers = { ...s.answers, [me.id]: { choice, at: new Date().toISOString() } }
+    const eligible = s.decisive ? players.filter((p) => s.tiedIds.includes(p.id)) : players
+    if (eligible.every((p) => s.answers[p.id])) {
+      points = revealKviz(s, players)
+    }
+    return s
+  })
+  if (!changed) throw new Error('Odpoveď už máš odoslanú, alebo otázka práve nebeží.')
+  await applyPoints(points)
+}
+
+export async function useKvizFifty(code: string, token: string): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
+  if (game.mode !== 'kviz') throw new Error('Toto nie je režim Krčmový kvíz.')
+  const { changed } = await updateModeState<KvizState>(game.id, 'kviz_state', (s) => {
+    if (s.phase !== 'question') return null
+    if (s.fiftyUsed[me.id]) throw new Error('Záchranné koleso 50:50 si už použil.')
+    if (s.answers[me.id]) throw new Error('Po odpovedi sa koleso použiť nedá.')
+    const q = kvizQuestionById(s.questionIds[s.qIndex])
+    if (!q) return null
+    const wrong = shuffled([0, 1, 2, 3].filter((i) => i !== q.correct))
+    s.fiftyUsed = { ...s.fiftyUsed, [me.id]: true }
+    s.fiftyHidden = { ...s.fiftyHidden, [me.id]: wrong.slice(0, 2) }
+    return s
+  })
+  if (!changed) throw new Error('Otázka práve nebeží.')
+}
+
+export async function nextKvizQuestion(code: string, token: string): Promise<void> {
+  const { game } = await loadGame(code, token)
+  if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
+  if (game.mode !== 'kviz') throw new Error('Toto nie je režim Krčmový kvíz.')
+  const players = await fetchPlayers(game.id)
+  let finished = false
+  const { changed } = await updateModeState<KvizState>(game.id, 'kviz_state', (s) => {
+    if (s.phase !== 'reveal') return null
+    const advance = () => {
+      s.qIndex += 1
+      if (s.qIndex >= s.questionIds.length) {
+        // Banka vyčerpaná — doplň náhodné otázky mimo doterajších.
+        const used = new Set(s.questionIds)
+        const extra = shuffled(KVIZ_QUESTIONS.filter((q) => !used.has(q.id)))
+          .slice(0, 20)
+          .map((q) => q.id)
+        s.questionIds = [...s.questionIds, ...extra]
+      }
+      setupKvizQuestion(s)
+    }
+    if (s.decisive) {
+      const q = kvizQuestionById(s.questionIds[s.qIndex])
+      const correctTied = s.tiedIds
+        .filter((id) => q && s.answers[id]?.choice === q.correct)
+        .sort((a, b) => (s.answers[a]?.at ?? '').localeCompare(s.answers[b]?.at ?? ''))
+      if (correctTied.length > 0) {
+        s.phase = 'finished'
+        s.winnerIds = [correctTied[0]]
+        finished = true
+        return s
+      }
+      advance()
+      return s
+    }
+    const max = Math.max(...players.map((p) => p.total_points))
+    const leaders = players.filter((p) => p.total_points === max).map((p) => p.id)
+    const endReached =
+      s.lengthMode === 'questions'
+        ? s.qIndex + 1 >= s.totalQuestions
+        : max >= s.targetScore
+    if (endReached && max > 0) {
+      if (leaders.length === 1) {
+        s.phase = 'finished'
+        s.winnerIds = leaders
+        finished = true
+        return s
+      }
+      s.decisive = true
+      s.tiedIds = leaders
+      advance()
+      return s
+    }
+    advance()
+    return s
+  })
+  if (!changed) throw new Error('Otázka ešte neskončila.')
+  if (finished) {
+    await supabase.from('games').update({ status: 'finished' }).eq('id', game.id)
+  }
+}
+
+// --- Spoločné: lenivé uzavretie časov + odchod hráča ----------------------
+
+async function expireNewGamesIfNeeded(game: Game): Promise<boolean> {
+  try {
+    if (game.mode === 'asociacie') {
+      const st = parseModeState<AsociacieState>(game.asociacie_state)
+      if (!st || st.phase !== 'writing' || !st.endsAt || Date.now() < Date.parse(st.endsAt)) {
+        return false
+      }
+      const players = await fetchPlayers(game.id)
+      let points: Record<string, number> = {}
+      const { changed } = await updateModeState<AsociacieState>(
+        game.id,
+        'asociacie_state',
+        (s) => {
+          if (s.phase !== 'writing' || !s.endsAt || Date.now() < Date.parse(s.endsAt)) return null
+          points = revealAsociacie(s)
+          return s
+        },
+      )
+      if (changed) await applyPoints(points)
+      void players
+      return changed
+    }
+    if (game.mode === 'kviz') {
+      const st = parseModeState<KvizState>(game.kviz_state)
+      if (!st || st.phase !== 'question' || !st.endsAt || Date.now() < Date.parse(st.endsAt)) {
+        return false
+      }
+      const players = await fetchPlayers(game.id)
+      let points: Record<string, number> = {}
+      const { changed } = await updateModeState<KvizState>(game.id, 'kviz_state', (s) => {
+        if (s.phase !== 'question' || !s.endsAt || Date.now() < Date.parse(s.endsAt)) return null
+        points = revealKviz(s, players)
+        return s
+      })
+      if (changed) await applyPoints(points)
+      return changed
+    }
+    if (game.mode === 'neprezrad') {
+      const st = parseModeState<NeprezradState>(game.neprezrad_state)
+      if (!st || st.phase !== 'turn' || !st.endsAt || Date.now() < Date.parse(st.endsAt)) {
+        return false
+      }
+      const { changed } = await updateModeState<NeprezradState>(
+        game.id,
+        'neprezrad_state',
+        (s) => {
+          if (s.phase !== 'turn' || !s.endsAt || Date.now() < Date.parse(s.endsAt)) return null
+          endNeprezradTurn(s)
+          return s
+        },
+      )
+      return changed
+    }
+  } catch {
+    return false
+  }
+  return false
+}
+
+async function handleNewGamesLeave(game: Game, player: Player): Promise<void> {
+  const players = await fetchPlayers(game.id)
+  const remaining = players.filter((p) => p.id !== player.id)
+  await supabase.from('players').update({ active: false, is_host: false }).eq('id', player.id)
+  if (remaining.length === 0) {
+    await supabase.from('games').delete().eq('id', game.id)
+    return
+  }
+  if (player.is_host) {
+    const nextHost = remaining[0]
+    await supabase.from('players').update({ is_host: true }).eq('id', nextHost.id)
+    await supabase.from('games').update({ host_player_id: nextHost.id }).eq('id', game.id)
+  }
+  if (game.status !== 'playing') return
+
+  if (game.mode === 'asociacie') {
+    let points: Record<string, number> = {}
+    let finished = false
+    await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
+      if (s.phase === 'finished') return null
+      delete s.answers[player.id]
+      s.tiedIds = s.tiedIds.filter((id) => id !== player.id)
+      if (remaining.length < 3 || (s.decisive && s.tiedIds.length < 2)) {
+        s.phase = 'finished'
+        s.winnerIds =
+          s.decisive && s.tiedIds.length === 1 ? s.tiedIds : leadersOf(remaining)
+        finished = true
+        return s
+      }
+      if (s.phase === 'writing') {
+        const eligible = s.decisive
+          ? remaining.filter((p) => s.tiedIds.includes(p.id))
+          : remaining
+        if (eligible.length > 0 && eligible.every((p) => s.answers[p.id])) {
+          points = revealAsociacie(s)
+        }
+      }
+      return s
+    }).catch(() => null)
+    await applyPoints(points)
+    if (finished) {
+      await supabase.from('games').update({ status: 'finished' }).eq('id', game.id)
+    }
+    return
+  }
+
+  if (game.mode === 'kviz') {
+    let points: Record<string, number> = {}
+    let finished = false
+    await updateModeState<KvizState>(game.id, 'kviz_state', (s) => {
+      if (s.phase === 'finished') return null
+      delete s.answers[player.id]
+      s.tiedIds = s.tiedIds.filter((id) => id !== player.id)
+      if (remaining.length < 2 || (s.decisive && s.tiedIds.length < 2)) {
+        s.phase = 'finished'
+        s.winnerIds =
+          s.decisive && s.tiedIds.length === 1
+            ? s.tiedIds
+            : remaining.length === 1
+              ? [remaining[0].id]
+              : leadersOf(remaining)
+        finished = true
+        return s
+      }
+      if (s.phase === 'question') {
+        const eligible = s.decisive
+          ? remaining.filter((p) => s.tiedIds.includes(p.id))
+          : remaining
+        if (eligible.length > 0 && eligible.every((p) => s.answers[p.id])) {
+          points = revealKviz(s, remaining)
+        }
+      }
+      return s
+    }).catch(() => null)
+    await applyPoints(points)
+    if (finished) {
+      await supabase.from('games').update({ status: 'finished' }).eq('id', game.id)
+    }
+    return
+  }
+
+  // Neprezraď!
+  let finished = false
+  await updateModeState<NeprezradState>(game.id, 'neprezrad_state', (s) => {
+    if (s.phase === 'finished') return null
+    const sizes = [0, 1].map(
+      (t) => remaining.filter((p) => (s.teamOf[p.id] ?? 0) === t).length,
+    )
+    if (sizes[0] < 2 || sizes[1] < 2) {
+      s.phase = 'finished'
+      s.winnerTeam =
+        s.teamScores[0] === s.teamScores[1] ? null : s.teamScores[0] > s.teamScores[1] ? 0 : 1
+      s.tieWinners = s.teamScores[0] === s.teamScores[1]
+      finished = true
+      return s
+    }
+    if (s.phase === 'turn' && (s.describerId === player.id || s.guardId === player.id)) {
+      // Ťah sa anuluje bez bodov a opisuje ďalší v rotácii (návrh).
+      const scores: [number, number] = [...s.teamScores] as [number, number]
+      scores[s.turnTeam] = Math.max(0, scores[s.turnTeam] - s.turnScore)
+      s.teamScores = scores
+      setupNeprezradTurn(s, remaining)
+      s.annulled = true
+    }
+    return s
+  }).catch(() => null)
+  if (finished) {
+    await supabase.from('games').update({ status: 'finished' }).eq('id', game.id)
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Misie: claim / withdraw / give up / respond
 // ---------------------------------------------------------------------------
 
@@ -4218,6 +5901,32 @@ export async function endGame(code: string, token: string): Promise<void> {
       s.matchWinnerId = leader
       return s
     }).catch(() => null)
+  }
+  if (game.mode === 'asociacie' || game.mode === 'neprezrad' || game.mode === 'kviz') {
+    // Predčasný koniec hostiteľom: fáza finished odhalí stav; víťaz podľa
+    // aktuálneho skóre (pri remíze viacerí / oba tímy).
+    const playersNow = await fetchPlayers(game.id)
+    if (game.mode === 'asociacie') {
+      await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
+        s.phase = 'finished'
+        s.winnerIds = leadersOf(playersNow)
+        return s
+      }).catch(() => null)
+    } else if (game.mode === 'kviz') {
+      await updateModeState<KvizState>(game.id, 'kviz_state', (s) => {
+        s.phase = 'finished'
+        s.winnerIds = leadersOf(playersNow)
+        return s
+      }).catch(() => null)
+    } else {
+      await updateModeState<NeprezradState>(game.id, 'neprezrad_state', (s) => {
+        s.phase = 'finished'
+        s.winnerTeam =
+          s.teamScores[0] === s.teamScores[1] ? null : s.teamScores[0] > s.teamScores[1] ? 0 : 1
+        s.tieWinners = s.teamScores[0] === s.teamScores[1]
+        return s
+      }).catch(() => null)
+    }
   }
   // Remíza na prvom mieste → rozstrel; inak obyčajný koniec ako doteraz.
   const [players, missions] = await Promise.all([fetchPlayers(game.id), fetchMissions(game.id)])
@@ -4808,6 +6517,11 @@ async function removePlayerFromGame(game: Game, player: Player): Promise<void> {
   // Hádaj kto má vlastnú logiku odchodu (R10 B) — misie tu nie sú.
   if (game.mode === 'hadajkto') {
     await handleHadajKtoLeave(game, player)
+    return
+  }
+  // Tri nové hry majú vlastnú logiku odchodu — misie tu nie sú.
+  if (game.mode === 'asociacie' || game.mode === 'neprezrad' || game.mode === 'kviz') {
+    await handleNewGamesLeave(game, player)
     return
   }
   const players = await fetchPlayers(game.id)

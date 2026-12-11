@@ -15,7 +15,15 @@ export type GameStatus = 'lobby' | 'playing' | 'finished'
 
 /** Herný režim: 'classic' = tajné úlohy, 'guess' = Hádaj slovo,
  *  'chameleon' = Chameleón, 'kresli' = Čmáranica, 'hadajkto' = Hádaj kto. */
-export type GameMode = 'classic' | 'guess' | 'chameleon' | 'kresli' | 'hadajkto'
+export type GameMode =
+  | 'classic'
+  | 'guess'
+  | 'chameleon'
+  | 'kresli'
+  | 'hadajkto'
+  | 'asociacie'
+  | 'neprezrad'
+  | 'kviz'
 
 export interface Game {
   id: string
@@ -45,6 +53,12 @@ export interface Game {
    *  Tvar: HadajKtoState z game.ts. Pred migráciou stĺpec v DB neexistuje
    *  a select('*') ho nevráti — kód s tým počíta (undefined → null). */
   hadajkto_state: unknown
+  /** Stav hry Asociácie (JSONB, migrácia 0015). null = žiadne Asociácie. */
+  asociacie_state: unknown
+  /** Stav hry Neprezraď! (JSONB, migrácia 0015). null = žiadne Neprezraď!. */
+  neprezrad_state: unknown
+  /** Stav hry Krčmový kvíz (JSONB, migrácia 0015). null = žiadny kvíz. */
+  kviz_state: unknown
 }
 
 export interface Player {

@@ -51,6 +51,16 @@ import {
 // slovník sk_SK (~15-tisíc slov) tak nespomalí štart ostatných hier.
 const SlovneSchody = lazy(() => import('./components/SlovneSchody'))
 
+import {
+  AsociaciePanel,
+  BrainSparkSvg,
+  KvizPanel,
+  LockEyesSvg,
+  NeprezradPanel,
+  OwlBeerSvg,
+  readKvizSeen,
+} from './components/NewGames'
+
 const DOODLE_CHARS = [
   '❓', '⭐', '🍺', '🍷', '🎲', '🃏', '🎵', '🎸', '🍕', '🎉', '😂', '🔥', '👀', '🤫',
   '🎯', '🍀', '🌙', '💡', '🎤', '🥳', '🍻', '🎭', '♠️', '♥️', '♣️', '♦️', '🎶',
@@ -77,15 +87,49 @@ const SCHODY_DOODLE_CHARS = [
   '🪜', '🔤', '📝', '⭐', '✨', '🧠', '💡', '🎯', '❓', '🪵', '🍊', '🔠',
 ]
 
+// Asociácie (AD2 C): modrofialová s hviezdami.
+const ASOCIACIE_DOODLE_CHARS = [
+  '💭', '⭐', '✨', '🧠', '💡', '🌙', '🔮', '💬', '❓', '🌊', '🎯', '🫧',
+]
+
+// Neprezraď! (ND2 B): červená s čiernymi pruhmi ako výstražná páska.
+const NEPREZRAD_DOODLE_CHARS = [
+  '🤐', '🔒', '🚫', '⚠️', '🗣️', '👀', '❗', '🔇', '🎭', '⭐', '🛡️', '🤫',
+]
+
+// Krčmový kvíz (KD2 + poznámka Daniela): farba piva, stúpajúce bublinky.
+const KVIZ_DOODLE_CHARS = [
+  '🍺', '🫧', '🦉', '❓', '💡', '🧠', '🏆', '⭐', '🍻', '📚', '🎯', '✨',
+]
+
 /** Režim domovskej obrazovky — téma celej stránky. Ukladá sa do localStorage. */
-export type HomeMode = 'blizko' | 'hadaj' | 'chameleon' | 'cmaranica' | 'hadajkto' | 'schody'
+export type HomeMode =
+  | 'blizko'
+  | 'hadaj'
+  | 'chameleon'
+  | 'cmaranica'
+  | 'hadajkto'
+  | 'schody'
+  | 'asociacie'
+  | 'neprezrad'
+  | 'kviz'
 
 const HOME_MODE_KEY = 'blizko-home-mode'
 
 function readHomeMode(): HomeMode {
   try {
     const v = localStorage.getItem(HOME_MODE_KEY)
-    if (v === 'hadaj' || v === 'chameleon' || v === 'cmaranica' || v === 'hadajkto' || v === 'schody') return v
+    if (
+      v === 'hadaj' ||
+      v === 'chameleon' ||
+      v === 'cmaranica' ||
+      v === 'hadajkto' ||
+      v === 'schody' ||
+      v === 'asociacie' ||
+      v === 'neprezrad' ||
+      v === 'kviz'
+    )
+      return v
   } catch {
     /* ignore */
   }
@@ -162,7 +206,13 @@ function Doodles({ variant = 'blizko' }: { variant?: HomeMode }) {
             ? HADAJKTO_DOODLE_CHARS
             : variant === 'schody'
               ? SCHODY_DOODLE_CHARS
-              : DOODLE_CHARS
+              : variant === 'asociacie'
+                ? ASOCIACIE_DOODLE_CHARS
+                : variant === 'neprezrad'
+                  ? NEPREZRAD_DOODLE_CHARS
+                  : variant === 'kviz'
+                    ? KVIZ_DOODLE_CHARS
+                    : DOODLE_CHARS
   const items = useMemo(
     () =>
       Array.from({ length: 90 }, (_, i) => ({
@@ -513,11 +563,87 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
       text: 'Predvolene 10 bodov — pri dvoch chameleónoch treba chytiť oboch.',
     },
   ],
+  asociacie: [
+    {
+      title: 'Napíš prvé slovo, čo ti napadne',
+      text: 'Appka ukáže slovo, ty tajne napíšeš jedno slovo — prvú asociáciu.',
+    },
+    {
+      title: 'Body za zhodu s ostatnými',
+      text: 'Bod máš za každého hráča, s ktorým sa zhodneš. Jedinečná asociácia je za nulu.',
+    },
+    {
+      title: 'Podobné tvary sa spájajú',
+      text: 'Appka spája aj tvary podľa koreňa; pri nezhode môže hostiteľ uznať bod navyše.',
+    },
+    {
+      title: 'Cieľ alebo počet kôl',
+      text: 'V lobby si vyberiete cieľové skóre, alebo pevný počet kôl.',
+    },
+    {
+      title: 'Pri remíze rozhodujúce kolo',
+      text: 'Remizujúci hrajú ďalšie kolo, kým sa nerozhodne.',
+    },
+  ],
+  neprezrad: [
+    {
+      title: 'Opíš slovo bez zakázaných slov',
+      text: 'Opisujúci vidí slovo a 5 zakázaných slov, ktoré nesmie povedať.',
+    },
+    {
+      title: 'Strážca ťa chytí za −1 bod',
+      text: 'Kartu vidí aj strážca zo súperného tímu. Povieš zakázané, tím stráca bod.',
+    },
+    {
+      title: 'Čo najviac slov za ťah',
+      text: 'Uhádnuté slovo +1, jedno preskočenie zadarmo, ďalšie −1.',
+    },
+    {
+      title: 'Dva tímy, férové striedanie',
+      text: 'Tímy sa striedajú a dohrá sa celé kolo, aby mali rovnaký počet ťahov.',
+    },
+    {
+      title: 'Pri remíze rozhodujúci ťah',
+      text: 'Každý tím jeden 30-sekundový ťah; ak je stále remíza, víťazi sú oba tímy.',
+    },
+  ],
+  kviz: [
+    {
+      title: 'Každý odpovedá sám za seba',
+      text: 'Ťukni na jednu zo štyroch možností — správna odpoveď je za 1 bod.',
+    },
+    {
+      title: 'Na otázku máš len pár sekúnd',
+      text: 'Odpoveď sa po ťuknutí nedá zmeniť. Kto neodpovie, má za otázku nulu.',
+    },
+    {
+      title: 'Záchranné koleso 50:50',
+      text: 'Raz za hru si môžeš nechať skryť dve nesprávne možnosti.',
+    },
+    {
+      title: 'Otázky alebo cieľové skóre',
+      text: 'V lobby si vyberiete počet otázok, alebo cieľové skóre.',
+    },
+    {
+      title: 'Pri remíze rozhodujúca otázka',
+      text: 'Prvá správna odpoveď remizujúcich vyhráva večer.',
+    },
+  ],
 }
 
 /** Poradie hier na obrazovke Pravidlá — len hrateľné režimy (bez „Už čoskoro"),
  * v poradí dlaždíc na domove. Listovanie (swipe/šípky) je cyklické. */
-const RULES_ORDER: HomeMode[] = ['blizko', 'hadaj', 'chameleon', 'schody', 'hadajkto', 'cmaranica']
+const RULES_ORDER: HomeMode[] = [
+  'blizko',
+  'hadaj',
+  'chameleon',
+  'schody',
+  'hadajkto',
+  'cmaranica',
+  'asociacie',
+  'neprezrad',
+  'kviz',
+]
 
 const RULES_META: Record<HomeMode, { title: string; players: string; icon: string }> = {
   blizko: { title: '?BLIZKO!', players: '2–10 hráčov', icon: '🎯' },
@@ -526,6 +652,9 @@ const RULES_META: Record<HomeMode, { title: string; players: string; icon: strin
   cmaranica: { title: 'Čmáranica', players: '2–10 hráčov', icon: '🎨' },
   hadajkto: { title: 'Hádaj kto', players: '2 hráči', icon: '🕵️' },
   schody: { title: 'Slovné schody', players: '1 hráč', icon: '🪜' },
+  asociacie: { title: 'Asociácie', players: '3–10 hráčov', icon: '💭' },
+  neprezrad: { title: 'Neprezraď!', players: '4–10 hráčov', icon: '🤐' },
+  kviz: { title: 'Krčmový kvíz', players: '2–10 hráčov', icon: '🧠' },
 }
 
 /** Pravidlá jednej hry — 5 pravidiel, prvé 3 zakrúžkované navrchu;
@@ -4150,6 +4279,13 @@ export default function App() {
     if (state.mode === 'hadajkto' && state.hadajkto?.matchWinnerName) {
       winners = [state.hadajkto.matchWinnerName]
     }
+    // Neprezraď!: víťazom archívu je víťazný tím.
+    if (state.mode === 'neprezrad' && state.neprezrad) {
+      winners =
+        state.neprezrad.winnerTeam !== null
+          ? state.neprezrad.teamMembers[state.neprezrad.winnerTeam]
+          : []
+    }
     // Čmáranica v tímoch: víťazom archívu je víťazný tím (F3/F8).
     if (state.mode === 'kresli' && state.kresli?.teamsEnabled) {
       const [a, b] = state.kresli.teamScores
@@ -4284,7 +4420,12 @@ export default function App() {
       return
     }
     const seconds =
-      homeMode === 'chameleon' || homeMode === 'cmaranica' || homeMode === 'hadajkto'
+      homeMode === 'chameleon' ||
+      homeMode === 'cmaranica' ||
+      homeMode === 'hadajkto' ||
+      homeMode === 'asociacie' ||
+      homeMode === 'neprezrad' ||
+      homeMode === 'kviz'
         ? null
         : duration === 'none'
           ? null
@@ -4298,7 +4439,13 @@ export default function App() {
             ? 'kresli'
             : homeMode === 'hadajkto'
               ? 'hadajkto'
-              : 'classic'
+              : homeMode === 'asociacie'
+                ? 'asociacie'
+                : homeMode === 'neprezrad'
+                  ? 'neprezrad'
+                  : homeMode === 'kviz'
+                    ? 'kviz'
+                    : 'classic'
     void runAction(async () => {
       const res = await game.createGame(
         cleanName,
@@ -4714,6 +4861,115 @@ export default function App() {
     })
   }
 
+  const submitAsociacieAnswer = (text: string) => {
+    if (!session) return
+    void runAction(async () => {
+      await game.submitAsociacieAnswer(session.code, session.token, text)
+    })
+  }
+
+  const nextAsociacieRound = () => {
+    if (!session) return
+    void runAction(async () => {
+      await game.nextAsociacieRound(session.code, session.token)
+    })
+  }
+
+  const awardAsociaciePoint = (playerId: string) => {
+    if (!session) return
+    void runAction(async () => {
+      await game.awardAsociaciePoint(session.code, session.token, playerId)
+    })
+  }
+
+  const updateAsociacieSettings = (opts: Parameters<typeof game.updateAsociacieSettings>[2]) => {
+    if (!session) return
+    void runAction(async () => {
+      await game.updateAsociacieSettings(session.code, session.token, opts)
+    })
+  }
+
+  const neprezradCardResult = (result: 'guessed' | 'forbidden' | 'skipped') => {
+    if (!session) return
+    void runAction(async () => {
+      await game.neprezradCardResult(session.code, session.token, result)
+    })
+  }
+
+  const endNeprezradTurn = () => {
+    if (!session) return
+    void runAction(async () => {
+      await game.endNeprezradTurnEarly(session.code, session.token)
+    })
+  }
+
+  const nextNeprezradTurn = () => {
+    if (!session) return
+    void runAction(async () => {
+      await game.nextNeprezradTurn(session.code, session.token)
+    })
+  }
+
+  const reactNeprezrad = (emoji: string) => {
+    if (!session) return
+    void runAction(async () => {
+      await game.reactNeprezrad(session.code, session.token, emoji)
+    })
+  }
+
+  const updateNeprezradSettings = (opts: Parameters<typeof game.updateNeprezradSettings>[2]) => {
+    if (!session) return
+    void runAction(async () => {
+      await game.updateNeprezradSettings(session.code, session.token, opts)
+    })
+  }
+
+  const answerKviz = (choice: number) => {
+    if (!session) return
+    void runAction(async () => {
+      await game.answerKviz(session.code, session.token, choice)
+    })
+  }
+
+  const useKvizFifty = () => {
+    if (!session) return
+    void runAction(async () => {
+      await game.useKvizFifty(session.code, session.token)
+    })
+  }
+
+  const nextKvizQuestion = () => {
+    if (!session) return
+    void runAction(async () => {
+      await game.nextKvizQuestion(session.code, session.token)
+    })
+  }
+
+  const updateKvizSettings = (opts: Parameters<typeof game.updateKvizSettings>[2]) => {
+    if (!session) return
+    void runAction(async () => {
+      await game.updateKvizSettings(session.code, session.token, opts)
+    })
+  }
+
+  // KF6: hostiteľ v lobby kvízu pošle pamäť videných otázok z telefónu,
+  // aby sa otázky neopakovali medzi večermi.
+  const kvizSeenSentRef = useRef<string>('')
+  useEffect(() => {
+    if (!session || !state || state.mode !== 'kviz' || state.status !== 'lobby') return
+    if (!state.me.isHost) return
+    const key = state.gameId
+    if (kvizSeenSentRef.current === key) return
+    kvizSeenSentRef.current = key
+    const seen = readKvizSeen()
+    if (seen.length === 0) return
+    void game
+      .updateKvizSettings(session.code, session.token, { seenIds: seen })
+      .then(() => refresh())
+      .catch(() => undefined)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session, state?.gameId, state?.mode, state?.status, state?.me.isHost])
+
   const rematchGame = () => {
     if (!session) return
     const s = session
@@ -4769,6 +5025,12 @@ export default function App() {
     if (s.mode === 'hadajkto' && s.hadajkto) {
       if (s.hadajkto.endedByLeave) return 'Zápas sa skončil odchodom — bez celkového víťaza'
       if (s.hadajkto.matchWinnerName) return `Zápas vyhráva ${s.hadajkto.matchWinnerName}!`
+    }
+    if (s.mode === 'neprezrad' && s.neprezrad) {
+      if (s.neprezrad.tieWinners) return 'Remíza — víťazi sú oba tímy!'
+      if (s.neprezrad.winnerTeam !== null) {
+        return `Večer vyhráva tím ${s.neprezrad.teamNames[s.neprezrad.winnerTeam]}!`
+      }
     }
     if (s.mode === 'kresli' && s.kresli?.teamsEnabled) {
       const [a, b] = s.kresli.teamScores
@@ -4867,9 +5129,9 @@ export default function App() {
     { key: 'schody', icon: '🪜', name: 'Slovné schody', players: '1 hráč', cls: 'game-tile-schody', mode: 'schody' },
     { key: 'hadajkto', icon: '🕵️', name: 'Hádaj kto', players: '2 hráči', cls: 'game-tile-dvaja', mode: 'hadajkto' },
     { key: 'cmaranica', icon: '🎨', name: 'Čmáranica', players: '2–10 hráčov', cls: 'game-tile-cmaranica', mode: 'cmaranica' },
-    { key: 'nova2', icon: '❔', name: 'Nová hra', players: 'Už čoskoro', cls: 'game-tile-soon', soon: true },
-    { key: 'nova3', icon: '❔', name: 'Nová hra', players: 'Už čoskoro', cls: 'game-tile-soon', soon: true },
-    { key: 'nova4', icon: '❔', name: 'Nová hra', players: 'Už čoskoro', cls: 'game-tile-soon', soon: true },
+    { key: 'asociacie', icon: '💭', name: 'Asociácie', players: '3–10 hráčov', cls: 'game-tile-asociacie', mode: 'asociacie' },
+    { key: 'neprezrad', icon: '🤐', name: 'Neprezraď!', players: '4–10 hráčov', cls: 'game-tile-neprezrad', mode: 'neprezrad' },
+    { key: 'kviz', icon: '🧠', name: 'Krčmový kvíz', players: '2–10 hráčov', cls: 'game-tile-kviz', mode: 'kviz' },
   ]
   const gameGrid = (
     <div className="game-grid" role="group" aria-label="Hry">
@@ -4910,7 +5172,13 @@ export default function App() {
             ? 'Vyber si tajnú postavu. Súper ju musí uhádnuť — skôr, než uhádneš ty jeho.'
             : homeMode === 'schody'
               ? 'Sólo slovná hra — zmeň vždy jedno písmeno a dôjdi od štartu k cieľu.'
-              : 'Jeden z vás je chameleón — nájdite ho skôr, ako uhádne slovo.'
+              : homeMode === 'asociacie'
+                ? 'Appka ukáže slovo, všetci tajne napíšu prvú asociáciu. Body za zhodu!'
+                : homeMode === 'neprezrad'
+                  ? 'Opíš slovo svojmu tímu — ale zakázané slová nesmieš povedať.'
+                  : homeMode === 'kviz'
+                    ? 'Vedomostné otázky pre celú partiu — kto vie najviac?'
+                    : 'Jeden z vás je chameleón — nájdite ho skôr, ako uhádne slovo.'
 
   const rulesTitle = RULES_META[rulesMode].title
 
@@ -4989,8 +5257,14 @@ export default function App() {
             : effMode === 'hadajkto'
               ? 'app theme-hadajkto'
               : effMode === 'schody'
-                ? 'app theme-schody'
-                : 'app'
+              ? 'app theme-schody'
+              : effMode === 'asociacie'
+                ? 'app theme-asociacie'
+                : effMode === 'neprezrad'
+                  ? 'app theme-neprezrad'
+                  : effMode === 'kviz'
+                    ? 'app theme-kviz'
+                    : 'app'
     return (
       <div className={homeClass}>
         <Doodles variant={effMode} />
@@ -5045,6 +5319,12 @@ export default function App() {
                   </h1>
                 ) : effMode === 'schody' ? (
                   <h1 className="schody-logo">🪜 Slovné schody</h1>
+                ) : effMode === 'asociacie' ? (
+                  <h1 className="asociacie-logo">💭 Asociácie</h1>
+                ) : effMode === 'neprezrad' ? (
+                  <h1 className="neprezrad-logo">🤐 Neprezraď!</h1>
+                ) : effMode === 'kviz' ? (
+                  <h1 className="kviz-logo">🧠 Krčmový kvíz</h1>
                 ) : (
                   <h1>
                     <span className="q-mark">?</span>BLIZKO<span className="q-excl">!</span>
@@ -5061,7 +5341,13 @@ export default function App() {
                           ? 'Duel pre dvoch — kto prvý uhádne tajnú postavu súpera?'
                           : effMode === 'schody'
                             ? 'Sólo slovná hra — jedno písmeno po druhom.'
-                            : 'Tajná párty hra pre partiu pri stole v krčme.'}
+                            : effMode === 'asociacie'
+                              ? 'Traf sa na rovnakú vlnu ako ostatní.'
+                              : effMode === 'neprezrad'
+                                ? 'Opisuj, hádaj — a hlavne neprezraď zakázané slová.'
+                                : effMode === 'kviz'
+                                  ? 'Vedomostný kvíz pre partiu pri stole.'
+                                  : 'Tajná párty hra pre partiu pri stole v krčme.'}
                 </p>
               </header>
 
@@ -5118,6 +5404,24 @@ export default function App() {
                 </div>
               )}
 
+              {homeView === 'game' && homeMode === 'asociacie' && (
+                <div className="newgame-mascot" aria-hidden="true">
+                  <BrainSparkSvg size={92} />
+                </div>
+              )}
+
+              {homeView === 'game' && homeMode === 'neprezrad' && (
+                <div className="newgame-mascot" aria-hidden="true">
+                  <LockEyesSvg size={92} />
+                </div>
+              )}
+
+              {homeView === 'game' && homeMode === 'kviz' && (
+                <div className="newgame-mascot" aria-hidden="true">
+                  <OwlBeerSvg size={92} />
+                </div>
+              )}
+
               {homeView === 'game' && homeMode === 'schody' && (
                 <Suspense fallback={<p className="muted">Načítavam Slovné schody…</p>}>
                   <SlovneSchody onPlayingChange={setSchodyPlaying} />
@@ -5145,7 +5449,7 @@ export default function App() {
                             maxLength={20}
                           />
                         </label>
-                        {homeMode !== 'chameleon' && homeMode !== 'cmaranica' && homeMode !== 'hadajkto' && (
+                        {homeMode !== 'chameleon' && homeMode !== 'cmaranica' && homeMode !== 'hadajkto' && homeMode !== 'asociacie' && homeMode !== 'neprezrad' && homeMode !== 'kviz' && (
                           <>
                             <p className="label">Dĺžka hry</p>
                             <div className="pills">
@@ -5241,6 +5545,17 @@ export default function App() {
                               postavy) si hostiteľ vyberie v lobby. Hrajú presne dvaja.
                             </p>
                           </>
+                        )}
+                        {(homeMode === 'asociacie' ||
+                          homeMode === 'neprezrad' ||
+                          homeMode === 'kviz') && (
+                          <p className="muted small">
+                            {homeMode === 'asociacie'
+                              ? 'Dĺžku hry (cieľ alebo kolá) a čas na písanie si hostiteľ nastaví v lobby. Treba aspoň 3 hráčov.'
+                              : homeMode === 'neprezrad'
+                                ? 'Tímy, názvy tímov, cieľ a čas ťahu si hostiteľ nastaví v lobby. Treba aspoň 4 hráčov.'
+                                : 'Počet otázok alebo cieľ, čas a obtiažnosť si hostiteľ nastaví v lobby.'}
+                          </p>
                         )}
                         {homeMode === 'hadaj' && (
                           <>
@@ -5429,6 +5744,21 @@ export default function App() {
                         <span className="paint-dot dot-pink" />
                         <span className="paint-dot dot-yellow" />
                         <span className="paint-dot dot-blue" />
+                      </span>
+                    )}
+                    {rulesMode === 'asociacie' && (
+                      <span className="asociacie-logo rules-logo-new">
+                        <BrainSparkSvg size={44} /> Asociácie
+                      </span>
+                    )}
+                    {rulesMode === 'neprezrad' && (
+                      <span className="neprezrad-logo rules-logo-new">
+                        <LockEyesSvg size={44} /> Neprezraď!
+                      </span>
+                    )}
+                    {rulesMode === 'kviz' && (
+                      <span className="kviz-logo rules-logo-new">
+                        <OwlBeerSvg size={44} /> Krčmový kvíz
                       </span>
                     )}
                   </h2>
@@ -5745,8 +6075,14 @@ export default function App() {
             : state?.mode === 'kresli'
               ? 'app mode-cmaranica'
               : state?.mode === 'hadajkto'
-                ? 'app mode-hadajkto'
-                : 'app'
+            ? 'app mode-hadajkto'
+            : state?.mode === 'asociacie'
+              ? 'app mode-asociacie'
+              : state?.mode === 'neprezrad'
+                ? 'app mode-neprezrad'
+                : state?.mode === 'kviz'
+                  ? 'app mode-kviz'
+                  : 'app'
       }
     >
       <Doodles
@@ -5759,7 +6095,13 @@ export default function App() {
                 ? 'cmaranica'
                 : state?.mode === 'hadajkto'
                   ? 'hadajkto'
-                  : 'blizko'
+                  : state?.mode === 'asociacie'
+                    ? 'asociacie'
+                    : state?.mode === 'neprezrad'
+                      ? 'neprezrad'
+                      : state?.mode === 'kviz'
+                        ? 'kviz'
+                        : 'blizko'
         }
       />
       <main className="content">
@@ -5855,7 +6197,7 @@ export default function App() {
                   </button>
                 )}
               </div>
-              {state.mode !== 'chameleon' && state.mode !== 'kresli' && state.mode !== 'hadajkto' && (
+              {state.mode !== 'chameleon' && state.mode !== 'kresli' && state.mode !== 'hadajkto' && state.mode !== 'asociacie' && state.mode !== 'neprezrad' && state.mode !== 'kviz' && (
                 <p className="muted">⏱️ {durationLabel(state.durationSeconds)}</p>
               )}
               <p className="muted">
@@ -5867,7 +6209,13 @@ export default function App() {
                       ? '🎨 Režim: Čmáranica'
                       : state.mode === 'hadajkto'
                         ? '🕵️ Režim: Hádaj kto'
-                        : '🎯 Režim: ?BLIZKO!'}
+                        : state.mode === 'asociacie'
+                          ? '💭 Režim: Asociácie'
+                          : state.mode === 'neprezrad'
+                            ? '🤐 Režim: Neprezraď!'
+                            : state.mode === 'kviz'
+                              ? '🧠 Režim: Krčmový kvíz'
+                              : '🎯 Režim: ?BLIZKO!'}
               </p>
             </section>
 
@@ -6193,6 +6541,345 @@ export default function App() {
               </section>
             )}
 
+
+            {state.mode === 'asociacie' && (
+              <section className="card">
+                <p className="muted">
+                  Appka ukáže slovo a všetci tajne napíšete prvú asociáciu. Bod máš za
+                  každého hráča, s ktorým sa zhodneš.
+                </p>
+                {state.asociacie ? (
+                  <div className="chameleon-settings">
+                    <p className="label">Dĺžka hry</p>
+                    <div className="pills">
+                      {[
+                        { v: 'target' as const, label: 'Cieľové skóre' },
+                        { v: 'rounds' as const, label: 'Počet kôl' },
+                      ].map((opt) => (
+                        <button
+                          key={opt.v}
+                          type="button"
+                          className={`pill ${state.asociacie?.lengthMode === opt.v ? 'active' : ''}`}
+                          disabled={!state.me.isHost || acting}
+                          onClick={() => updateAsociacieSettings({ lengthMode: opt.v })}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                    {state.asociacie.lengthMode === 'target' ? (
+                      <>
+                        <p className="label">Cieľové skóre</p>
+                        <div className="pills">
+                          {[10, 15, 20].map((v) => (
+                            <button
+                              key={v}
+                              type="button"
+                              className={`pill ${state.asociacie?.targetScore === v ? 'active' : ''}`}
+                              disabled={!state.me.isHost || acting}
+                              onClick={() => updateAsociacieSettings({ targetScore: v })}
+                            >
+                              {v} bodov
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <p className="label">Počet kôl</p>
+                        <div className="pills">
+                          {[10, 15, 20].map((v) => (
+                            <button
+                              key={v}
+                              type="button"
+                              className={`pill ${state.asociacie?.totalRounds === v ? 'active' : ''}`}
+                              disabled={!state.me.isHost || acting}
+                              onClick={() => updateAsociacieSettings({ totalRounds: v })}
+                            >
+                              {v} kôl
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                    <p className="label">Čas na písanie</p>
+                    <div className="pills">
+                      {[20, 30, 45].map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          className={`pill ${state.asociacie?.writeSeconds === v ? 'active' : ''}`}
+                          disabled={!state.me.isHost || acting}
+                          onClick={() => updateAsociacieSettings({ writeSeconds: v })}
+                        >
+                          {v} s
+                        </button>
+                      ))}
+                    </div>
+                    {!state.me.isHost && <p className="muted small">Nastavenia mení hostiteľ.</p>}
+                  </div>
+                ) : (
+                  <p className="muted small">
+                    Asociácie ešte nie sú pripravené — v Supabase treba spustiť migráciu 0015
+                    (pozri SPEC). Hra sa nedá spustiť, kým migrácia nie je aplikovaná.
+                  </p>
+                )}
+              </section>
+            )}
+
+            {state.mode === 'neprezrad' && (
+              <section className="card">
+                <p className="muted">
+                  Dva tímy: opisujúci opisuje slovo svojmu tímu, ale nesmie povedať 5
+                  zakázaných slov. Kartu vidí aj strážca zo súperného tímu.
+                </p>
+                {state.neprezrad ? (
+                  <div className="chameleon-settings">
+                    <p className="label">Tímy — hostiteľ ťuknutím presúva hráčov</p>
+                    <ul className="players">
+                      {state.players.map((pl) => {
+                        const team = state.neprezrad?.teamMembers[0].includes(pl.name)
+                          ? 0
+                          : state.neprezrad?.teamMembers[1].includes(pl.name)
+                            ? 1
+                            : null
+                        return (
+                          <li key={pl.id}>
+                            <span>
+                              {pl.name}
+                              {pl.isMe && <span className="badge you">Ty</span>}
+                            </span>
+                            <span className="pills">
+                              {[0, 1].map((t) => (
+                                <button
+                                  key={t}
+                                  type="button"
+                                  className={`pill ${team === t ? 'active' : ''}`}
+                                  disabled={!state.me.isHost || acting}
+                                  onClick={() =>
+                                    updateNeprezradSettings({
+                                      assign: { playerId: pl.id, team: t },
+                                    })
+                                  }
+                                >
+                                  {state.neprezrad?.teamNames[t]}
+                                </button>
+                              ))}
+                            </span>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                    {state.me.isHost && (
+                      <>
+                        <div className="row">
+                          <label>
+                            Názov tímu 1
+                            <input
+                              key={state.neprezrad.teamNames[0]}
+                              defaultValue={state.neprezrad.teamNames[0]}
+                              maxLength={20}
+                              onBlur={(e) => {
+                                const v = e.target.value.trim()
+                                if (v && v !== state.neprezrad?.teamNames[0]) {
+                                  updateNeprezradSettings({
+                                    teamNames: [v, state.neprezrad?.teamNames[1] ?? 'Modrí'],
+                                  })
+                                }
+                              }}
+                            />
+                          </label>
+                          <label>
+                            Názov tímu 2
+                            <input
+                              key={state.neprezrad.teamNames[1]}
+                              defaultValue={state.neprezrad.teamNames[1]}
+                              maxLength={20}
+                              onBlur={(e) => {
+                                const v = e.target.value.trim()
+                                if (v && v !== state.neprezrad?.teamNames[1]) {
+                                  updateNeprezradSettings({
+                                    teamNames: [state.neprezrad?.teamNames[0] ?? 'Červení', v],
+                                  })
+                                }
+                              }}
+                            />
+                          </label>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn ghost small"
+                          disabled={acting}
+                          onClick={() => updateNeprezradSettings({ shuffleTeams: true })}
+                        >
+                          🎲 Rozdeliť tímy náhodne
+                        </button>
+                      </>
+                    )}
+                    <p className="label">Cieľové skóre tímu</p>
+                    <div className="pills">
+                      {[15, 20, 30].map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          className={`pill ${state.neprezrad?.targetScore === v ? 'active' : ''}`}
+                          disabled={!state.me.isHost || acting}
+                          onClick={() => updateNeprezradSettings({ targetScore: v })}
+                        >
+                          {v} bodov
+                        </button>
+                      ))}
+                    </div>
+                    <p className="label">Čas ťahu</p>
+                    <div className="pills">
+                      {[45, 60, 90].map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          className={`pill ${state.neprezrad?.turnSeconds === v ? 'active' : ''}`}
+                          disabled={!state.me.isHost || acting}
+                          onClick={() => updateNeprezradSettings({ turnSeconds: v })}
+                        >
+                          {v} s
+                        </button>
+                      ))}
+                    </div>
+                    <p className="label">Obtiažnosť kariet</p>
+                    <div className="pills">
+                      {(
+                        [
+                          { v: 'lahke' as ChameleonDifficulty, label: 'Ľahké' },
+                          { v: 'mix' as ChameleonDifficulty, label: 'Mix' },
+                          { v: 'tazke' as ChameleonDifficulty, label: 'Ťažké' },
+                        ]
+                      ).map((opt) => (
+                        <button
+                          key={opt.v}
+                          type="button"
+                          className={`pill ${state.neprezrad?.difficulty === opt.v ? 'active' : ''}`}
+                          disabled={!state.me.isHost || acting}
+                          onClick={() => updateNeprezradSettings({ difficulty: opt.v })}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                    {!state.me.isHost && <p className="muted small">Nastavenia mení hostiteľ.</p>}
+                  </div>
+                ) : (
+                  <p className="muted small">
+                    Neprezraď! ešte nie je pripravené — v Supabase treba spustiť migráciu 0015
+                    (pozri SPEC). Hra sa nedá spustiť, kým migrácia nie je aplikovaná.
+                  </p>
+                )}
+              </section>
+            )}
+
+            {state.mode === 'kviz' && (
+              <section className="card">
+                <p className="muted">
+                  Vedomostné otázky pre všetkých naraz — správna odpoveď je za 1 bod,
+                  raz za hru máš záchranné koleso 50:50.
+                </p>
+                {state.kviz ? (
+                  <div className="chameleon-settings">
+                    <p className="label">Dĺžka hry</p>
+                    <div className="pills">
+                      {[
+                        { v: 'questions' as const, label: 'Počet otázok' },
+                        { v: 'target' as const, label: 'Cieľové skóre' },
+                      ].map((opt) => (
+                        <button
+                          key={opt.v}
+                          type="button"
+                          className={`pill ${state.kviz?.lengthMode === opt.v ? 'active' : ''}`}
+                          disabled={!state.me.isHost || acting}
+                          onClick={() => updateKvizSettings({ lengthMode: opt.v })}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                    {state.kviz.lengthMode === 'questions' ? (
+                      <>
+                        <p className="label">Počet otázok</p>
+                        <div className="pills">
+                          {[10, 15, 20].map((v) => (
+                            <button
+                              key={v}
+                              type="button"
+                              className={`pill ${state.kviz?.totalQuestions === v ? 'active' : ''}`}
+                              disabled={!state.me.isHost || acting}
+                              onClick={() => updateKvizSettings({ totalQuestions: v })}
+                            >
+                              {v} otázok
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <p className="label">Cieľové skóre</p>
+                        <div className="pills">
+                          {[5, 10, 15].map((v) => (
+                            <button
+                              key={v}
+                              type="button"
+                              className={`pill ${state.kviz?.targetScore === v ? 'active' : ''}`}
+                              disabled={!state.me.isHost || acting}
+                              onClick={() => updateKvizSettings({ targetScore: v })}
+                            >
+                              {v} bodov
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                    <p className="label">Čas na odpoveď</p>
+                    <div className="pills">
+                      {[15, 20, 30].map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          className={`pill ${state.kviz?.questionSeconds === v ? 'active' : ''}`}
+                          disabled={!state.me.isHost || acting}
+                          onClick={() => updateKvizSettings({ questionSeconds: v })}
+                        >
+                          {v} s
+                        </button>
+                      ))}
+                    </div>
+                    <p className="label">Obtiažnosť otázok</p>
+                    <div className="pills">
+                      {(
+                        [
+                          { v: 'lahke' as ChameleonDifficulty, label: 'Ľahké' },
+                          { v: 'mix' as ChameleonDifficulty, label: 'Mix' },
+                          { v: 'tazke' as ChameleonDifficulty, label: 'Ťažké' },
+                        ]
+                      ).map((opt) => (
+                        <button
+                          key={opt.v}
+                          type="button"
+                          className={`pill ${state.kviz?.difficulty === opt.v ? 'active' : ''}`}
+                          disabled={!state.me.isHost || acting}
+                          onClick={() => updateKvizSettings({ difficulty: opt.v })}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                    {!state.me.isHost && <p className="muted small">Nastavenia mení hostiteľ.</p>}
+                  </div>
+                ) : (
+                  <p className="muted small">
+                    Krčmový kvíz ešte nie je pripravený — v Supabase treba spustiť migráciu
+                    0015 (pozri SPEC). Hra sa nedá spustiť, kým migrácia nie je aplikovaná.
+                  </p>
+                )}
+              </section>
+            )}
+
             {state.mode === 'classic' && (
               <PushCard pushState={pushState} failStep={pushFailStep} busy={pushBusy} onEnable={enablePush} />
             )}
@@ -6213,7 +6900,7 @@ export default function App() {
               <button
                 type="button"
                 className="btn primary big"
-                disabled={(state.mode === 'chameleon' ? state.players.length < 3 : state.mode === 'hadajkto' ? state.players.length !== 2 : state.players.length < 2) || acting}
+                disabled={(state.mode === 'chameleon' || state.mode === 'asociacie' ? state.players.length < 3 : state.mode === 'neprezrad' ? state.players.length < 4 : state.mode === 'hadajkto' ? state.players.length !== 2 : state.players.length < 2) || acting}
                 onClick={() => {
                   if (!session) return
                   const s = session
@@ -6235,7 +6922,13 @@ export default function App() {
                 Hádaj kto hrajú presne dvaja — počkaj na súpera s kódom hry.
               </p>
             )}
-            {state.me.isHost && state.mode !== 'chameleon' && state.mode !== 'hadajkto' && state.players.length < 2 && (
+            {state.me.isHost && state.mode === 'asociacie' && state.players.length < 3 && (
+              <p className="center muted small">Na Asociácie treba aspoň 3 hráčov.</p>
+            )}
+            {state.me.isHost && state.mode === 'neprezrad' && state.players.length < 4 && (
+              <p className="center muted small">Na Neprezraď! treba aspoň 4 hráčov (dva tímy).</p>
+            )}
+            {state.me.isHost && state.mode !== 'chameleon' && state.mode !== 'hadajkto' && state.mode !== 'asociacie' && state.mode !== 'neprezrad' && state.players.length < 2 && (
               <p className="center muted small">Na hru treba aspoň 2 hráčov.</p>
             )}
           </>
@@ -6332,6 +7025,74 @@ export default function App() {
                   <p className="muted">
                     V Supabase chýba migrácia 0014 — Daniel ju musí spustiť v dashboarde
                     (SQL Editor → súbor supabase/migrations/0014_hadajkto_state.sql → Run).
+                  </p>
+                </section>
+              ))}
+
+
+            {state.mode === 'asociacie' &&
+              (state.asociacie ? (
+                <AsociaciePanel
+                  view={state.asociacie}
+                  players={state.players}
+                  acting={acting}
+                  isHost={state.me.isHost}
+                  onSubmit={submitAsociacieAnswer}
+                  onNext={nextAsociacieRound}
+                  onAward={awardAsociaciePoint}
+                  onRematch={rematchGame}
+                />
+              ) : (
+                <section className="card center">
+                  <h2>💭 Asociácie ešte nie sú pripravené</h2>
+                  <p className="muted">
+                    V Supabase chýba migrácia 0015 — Daniel ju musí spustiť v dashboarde
+                    (SQL Editor → súbor supabase/migrations/0015_nove_hry_state.sql → Run).
+                  </p>
+                </section>
+              ))}
+
+            {state.mode === 'neprezrad' &&
+              (state.neprezrad ? (
+                <NeprezradPanel
+                  view={state.neprezrad}
+                  players={state.players}
+                  acting={acting}
+                  isHost={state.me.isHost}
+                  onResult={neprezradCardResult}
+                  onEndTurn={endNeprezradTurn}
+                  onNextTurn={nextNeprezradTurn}
+                  onReact={reactNeprezrad}
+                  onRematch={rematchGame}
+                />
+              ) : (
+                <section className="card center">
+                  <h2>🤐 Neprezraď! ešte nie je pripravené</h2>
+                  <p className="muted">
+                    V Supabase chýba migrácia 0015 — Daniel ju musí spustiť v dashboarde
+                    (SQL Editor → súbor supabase/migrations/0015_nove_hry_state.sql → Run).
+                  </p>
+                </section>
+              ))}
+
+            {state.mode === 'kviz' &&
+              (state.kviz ? (
+                <KvizPanel
+                  view={state.kviz}
+                  players={state.players}
+                  acting={acting}
+                  isHost={state.me.isHost}
+                  onAnswer={answerKviz}
+                  onFifty={useKvizFifty}
+                  onNext={nextKvizQuestion}
+                  onRematch={rematchGame}
+                />
+              ) : (
+                <section className="card center">
+                  <h2>🧠 Krčmový kvíz ešte nie je pripravený</h2>
+                  <p className="muted">
+                    V Supabase chýba migrácia 0015 — Daniel ju musí spustiť v dashboarde
+                    (SQL Editor → súbor supabase/migrations/0015_nove_hry_state.sql → Run).
                   </p>
                 </section>
               ))}
@@ -6573,7 +7334,9 @@ export default function App() {
             {state.mode === 'kresli' && (
               <CustomWordsPanel words={state.customWords} canAdd onAdd={addCustomWord} categoryMode excludeOsoba />
             )}
-            <Scoreboard players={state.players} title="🏆 Rebríček večera" hideStats={state.mode !== 'classic'} />
+            {state.mode !== 'asociacie' && state.mode !== 'neprezrad' && state.mode !== 'kviz' && (
+              <Scoreboard players={state.players} title="🏆 Rebríček večera" hideStats={state.mode !== 'classic'} />
+            )}
             {state.mode === 'classic' && (
               <Feed feed={state.feed} showRound={state.round > 1} onReact={onReact} />
             )}
@@ -6665,6 +7428,43 @@ export default function App() {
                 onRematch={rematchGame}
               />
             )}
+            {state.mode === 'asociacie' && state.asociacie?.phase === 'finished' && (
+              <AsociaciePanel
+                view={state.asociacie}
+                players={state.players}
+                acting={acting}
+                isHost={state.me.isHost}
+                onSubmit={submitAsociacieAnswer}
+                onNext={nextAsociacieRound}
+                onAward={awardAsociaciePoint}
+                onRematch={rematchGame}
+              />
+            )}
+            {state.mode === 'neprezrad' && state.neprezrad?.phase === 'finished' && (
+              <NeprezradPanel
+                view={state.neprezrad}
+                players={state.players}
+                acting={acting}
+                isHost={state.me.isHost}
+                onResult={neprezradCardResult}
+                onEndTurn={endNeprezradTurn}
+                onNextTurn={nextNeprezradTurn}
+                onReact={reactNeprezrad}
+                onRematch={rematchGame}
+              />
+            )}
+            {state.mode === 'kviz' && state.kviz?.phase === 'finished' && (
+              <KvizPanel
+                view={state.kviz}
+                players={state.players}
+                acting={acting}
+                isHost={state.me.isHost}
+                onAnswer={answerKviz}
+                onFifty={useKvizFifty}
+                onNext={nextKvizQuestion}
+                onRematch={rematchGame}
+              />
+            )}
             {tbActive ? (
               <TiebreakPanel
                 state={state}
@@ -6698,7 +7498,7 @@ export default function App() {
               </section>
             )}
 
-            {!tbActive && state.mode !== 'hadajkto' && (
+            {!tbActive && state.mode !== 'hadajkto' && state.mode !== 'asociacie' && state.mode !== 'neprezrad' && state.mode !== 'kviz' && (
               <button type="button" className="btn primary big" onClick={() => void shareResults()}>
                 {shareCopied ? 'Skopírované ✓' : '📤 Zdieľať výsledky večera'}
               </button>
@@ -6716,9 +7516,13 @@ export default function App() {
               </section>
             )}
 
-            <Scoreboard players={state.players} title="🏆 Poradie kola" detailed hideStats={state.mode !== 'classic'} />
-            {state.round > 1 && (
-              <Scoreboard players={state.players} title="🌟 Celkové poradie večera" byTotal hideStats={state.mode !== 'classic'} />
+            {state.mode !== 'asociacie' && state.mode !== 'neprezrad' && state.mode !== 'kviz' && (
+              <>
+                <Scoreboard players={state.players} title="🏆 Poradie kola" detailed hideStats={state.mode !== 'classic'} />
+                {state.round > 1 && (
+                  <Scoreboard players={state.players} title="🌟 Celkové poradie večera" byTotal hideStats={state.mode !== 'classic'} />
+                )}
+              </>
             )}
 
             {state.mode === 'classic' && state.unfinished.length > 0 && (
@@ -6748,6 +7552,9 @@ export default function App() {
 
             {!tbActive &&
               state.mode !== 'hadajkto' &&
+              state.mode !== 'asociacie' &&
+              state.mode !== 'neprezrad' &&
+              state.mode !== 'kviz' &&
               (state.me.isHost ? (
                 <button
                   type="button"

@@ -4090,3 +4090,125 @@ input.code-input {
 }
 .char-count { display: block; text-align: right; margin-top: 2px; }
 .scoreboard-legend { margin: 8px 0 0; }
+
+/* ---------------------------------------------------------------------------
+   Dávka 3 nočných opráv (12. 12. 2026): D2 stránka režimu, D4 téma
+   v hernej obrazovke + jednotné karty vo Viac, D5 prístupnosť, B13.
+   --------------------------------------------------------------------------- */
+
+/* D2: počet hráčov na stránke režimu */
+.mode-players {
+  text-align: center;
+  font-weight: 800;
+  margin: 2px 0 8px;
+  color: #fff;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+}
+.theme-hadaj .mode-players { color: #1e40af; text-shadow: none; }
+.theme-chameleon .mode-players { color: #14532d; text-shadow: none; }
+.theme-cmaranica .mode-players { color: #042f2e; text-shadow: none; }
+.theme-hadajkto .mode-players { color: #500724; text-shadow: none; }
+.theme-schody .mode-players { color: #431407; text-shadow: none; }
+.theme-kviz .mode-players { color: #451a03; text-shadow: none; }
+
+/* B13: kategória slova v Hádaj slovo */
+.guess-category {
+  display: inline-block;
+  background: #e0f2fe;
+  border: 2px solid #0284c7;
+  color: #075985;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-weight: 700;
+  margin: 4px 0 10px;
+}
+
+/* D4: Hádaj slovo má tému aj v hernej obrazovke (predtým fialové pozadie
+   klasiky, modré len tlačidlá) — rovnaký modrý gradient ako stránka režimu. */
+.app.mode-guess {
+  background: linear-gradient(165deg, #7dd3fc 0%, #0369a1 100%);
+  --m-accent: #fde047;
+}
+.mode-guess .card {
+  background: #e8f2ff;
+  border-color: #0284c7;
+}
+.mode-guess .pill.active {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #fff;
+}
+.mode-guess input:focus { border-color: #2563eb; }
+.mode-guess .game-code { color: #082f49; }
+.mode-guess .icon-btn { background: rgba(8, 47, 73, 0.18); }
+
+/* D4: jednotné karty vo Viac — rozbalené telo vyzerá ako karta riadku. */
+.more-body {
+  background: var(--surface);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 16px;
+  padding: 14px;
+  box-shadow: 0 6px 18px rgba(10, 5, 40, 0.25);
+  color: var(--ink);
+}
+.more-body .card {
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  background: transparent;
+}
+.more-row[aria-expanded='true'] .more-chevron {
+  transform: rotate(90deg);
+}
+.more-chevron { transition: transform 0.15s ease; }
+
+/* D5: dotykové plochy min. 44 px */
+.btn,
+.btn.small,
+.pill,
+.faq-q,
+.mode-rules-head,
+.more-row,
+.link-btn {
+  min-height: 44px;
+}
+.icon-btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+.carousel-dots { gap: 0; }
+.carousel-dot {
+  /* vizuálne 12px bodka, dotyková plocha 44px */
+  width: 44px;
+  height: 44px;
+  padding: 15px;
+  border: 0;
+  background-clip: content-box !important;
+}
+.back-to-grid { min-height: 44px; }
+
+/* D5: viditeľný focus pre ovládanie klávesnicou */
+button:focus-visible,
+input:focus-visible,
+[role='button']:focus-visible {
+  outline: 3px solid var(--m-accent, #ffd60a);
+  outline-offset: 2px;
+}
+
+/* D5: prefers-reduced-motion — doodles, bublinky, konfety aj animácie
+   stoja (obsah ostáva, len sa nehýbe). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .doodle,
+  .beer-bubble,
+  .confetti-rain span {
+    animation: none !important;
+  }
+}

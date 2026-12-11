@@ -390,6 +390,14 @@ function ConfettiRain() {
 }
 
 function errMsg(e: unknown): string {
+  // B10: chyba spojenia sa hlási ako chyba spojenia, nie ako chyba hry.
+  const offline =
+    (typeof navigator !== 'undefined' && !navigator.onLine) ||
+    (e instanceof Error &&
+      /failed to fetch|networkerror|load failed|fetch failed/i.test(e.message))
+  if (offline) {
+    return '📡 Nemáš spojenie — skontroluj internet a skús to znova.'
+  }
   if (e instanceof Error) return e.message
   return 'Niečo sa nepodarilo. Skús to ešte raz.'
 }
@@ -832,15 +840,27 @@ function RulesBody({
   mode,
   faqOpen,
   setFaqOpen,
+  part = 'all',
 }: {
   mode: HomeMode
   faqOpen: number | null
   setFaqOpen: (i: number | null) => void
+  /** D2: 'top' = len 3 zakrúžkované pravidlá, 'rest' = zvyšné + FAQ. */
+  part?: 'all' | 'top' | 'rest'
 }) {
+  const rules =
+    part === 'top'
+      ? RULES[mode].slice(0, 3)
+      : part === 'rest'
+        ? RULES[mode].slice(3)
+        : RULES[mode]
+  const offset = part === 'rest' ? 3 : 0
   return (
     <>
       <ol className="rules-list">
-        {RULES[mode].map((r, i) => (
+        {rules.map((r, j) => {
+          const i = j + offset
+          return (
           <li key={r.title} className={i < 3 ? 'rule-top' : 'rule-rest'}>
             <span className="rule-num">{i + 1}</span>
             <span className="rule-text">
@@ -848,15 +868,17 @@ function RulesBody({
               <span>{r.text}</span>
             </span>
           </li>
-        ))}
+          )
+        })}
       </ol>
-      {mode === 'blizko' && (
+      {mode === 'blizko' && part !== 'top' && (
         <ul className="faq">
           {FAQ.map((item, i) => (
             <li key={item.q}>
               <button
                 type="button"
                 className="faq-q"
+                aria-expanded={faqOpen === i}
                 onClick={() => setFaqOpen(faqOpen === i ? null : i)}
               >
                 <span>{item.q}</span>
@@ -867,11 +889,11 @@ function RulesBody({
           ))}
         </ul>
       )}
-      {mode === 'hadaj' && (
+      {mode === 'hadaj' && part !== 'top' && (
         <p className="muted small">
           Na začiatku slova opisujúci nahlas povie kategóriu (zviera, vec, jedlo,
-          miesto alebo osoba). Slovo na jeho displeji je skryté — ukáže sa len
-          na podržanie.
+          miesto alebo osoba) — kategóriu ukazuje appka všetkým. Slovo na jeho
+          displeji je skryté — ukáže sa len na podržanie.
         </p>
       )}
     </>
@@ -1145,6 +1167,7 @@ function CustomWordsPanel({
                     key={c}
                     type="button"
                     className={`pill ${category === c ? 'active' : ''}`}
+                    aria-pressed={category === c}
                     onClick={() => setCategory(c)}
                   >
                     {CHAMELEON_CATEGORY_LABELS[c]}
@@ -1646,6 +1669,12 @@ function GuessModePanel({
       <h2>
         🔍 Hádaj slovo · slovo {guess.wordNo} · {guess.round}. kolo
       </h2>
+      {guess.categoryLabel && guess.status !== 'done' && (
+        <p className="guess-category">
+          Kategória: <strong>{guess.categoryLabel}</strong>
+          {guess.isDescriber ? ' — povedz ju nahlas partii.' : ''}
+        </p>
+      )}
       {guess.status === 'done' ? (
         <div className="reveal-box">
           {guessed ? (
@@ -2544,6 +2573,7 @@ function KresliPanel({
                     key={w}
                     type="button"
                     className={`pill ${width === w ? 'active' : ''}`}
+                    aria-pressed={width === w}
                     onClick={() => setWidth(w)}
                   >
                     {w === 5 ? 'Tenká čiara' : 'Hrubá čiara'}
@@ -4092,6 +4122,7 @@ export default function App() {
     })
   }
   const [todayStats, setTodayStats] = useState<{ games: number; players: number } | null>(null)
+  const [statsFailed, setStatsFailed] = useState(false)
   const [todayVisitors, setTodayVisitors] = useState<number | null>(null)
   const [bugOpen, setBugOpen] = useState(false)
   const [bugText, setBugText] = useState('')
@@ -4200,7 +4231,7 @@ export default function App() {
   const [rulesMode, setRulesMode] = useState<HomeMode>(readHomeMode)
   const [rulesDir, setRulesDir] = useState<1 | -1>(1)
   const [homeDir, setHomeDir] = useState<1 | -1>(1)
-  const [modeRulesOpen, setModeRulesOpen] = useState(true)
+  const [modeRulesOpen, setModeRulesOpen] = useState(false)
   // Počas hrania Slovných schodov sa karusel nesmie prepnúť swipeom.
   const [schodyPlaying, setSchodyPlaying] = useState(false)
   // Úvodná animácia pri spustení hry — len vizuálna vrstva nad hrou,
@@ -4444,9 +4475,18 @@ export default function App() {
     if (session) return
     let alive = true
     const load = () => {
-      void game.getTodayStats().then((s) => {
-        if (alive) setTodayStats(s)
-      })
+      void game
+        .getTodayStats()
+        .then((s) => {
+          if (!alive) return
+          setTodayStats(s)
+          // B10: null = nepodarilo sa načítať (offline/chyba) — ukáž
+          // chybový stav namiesto večného „Načítavam štatistiky…".
+          setStatsFailed(s === null)
+        })
+        .catch(() => {
+          if (alive) setStatsFailed(true)
+        })
     }
     load()
     const timer = window.setInterval(load, 30000)
@@ -5796,6 +5836,71 @@ export default function App() {
                   : effMode === 'kviz'
                     ? 'app theme-kviz'
                     : 'app'
+    // D2: pripojenie kódom priamo na stránke režimu aj na domove.
+    const joinForm = (
+                    <section className="form-card">
+                      <div className="panel-body">
+                        <>
+                        {/* Cez QR kód sa pýtame len na meno — kód už poznáme. */}
+                        {!qrJoin && (
+                        <>
+                        <label>
+                          Kód hry
+                          <input
+                            value={joinCode}
+                            onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                            placeholder="XXXX"
+                            maxLength={4}
+                            className="code-input"
+                            autoCapitalize="characters"
+                            autoCorrect="off"
+                            spellCheck={false}
+                          />
+                        </label>
+                        <button type="button" className="btn ghost big" onClick={() => { setScanError(''); setScanOpen(true) }}>
+                          📷 Naskenovať QR kód
+                        </button>
+                        {scanOpen && (
+                          <div className="scanner">
+                            <video ref={scanVideoRef} playsInline muted />
+                            <canvas ref={scanCanvasRef} hidden />
+                            <p className="muted small">Namier QR kód hry z hostiteľovho telefónu.</p>
+                            <button type="button" className="btn ghost" onClick={stopScan}>
+                              Zrušiť skenovanie
+                            </button>
+                          </div>
+                        )}
+                        {scanError && <p className="error">{scanError}</p>}
+                        </>
+                        )}
+                        <label>
+                          Tvoje meno
+                          <input
+                            value={joinName}
+                            onChange={(e) => setJoinName(e.target.value)}
+                            onKeyDown={(e) => { if (e.key === 'Enter') handleJoin() }}
+                            placeholder="Napr. Ferko"
+                            maxLength={20}
+                            autoFocus={qrJoin}
+                            autoCapitalize="words"
+                            autoCorrect="off"
+                            spellCheck={false}
+                          />
+                          <span className="muted small char-count">{joinName.length}/20</span>
+                        </label>
+                        {!qrJoin && (
+                        <p className="muted small">
+                          Ak si v tejto hre už hral a vypadol si, zadaj rovnaké meno a kód — vrátiš
+                          sa presne tam, kde si skončil.
+                        </p>
+                        )}
+                        <button type="button" className="btn primary big" disabled={acting} onClick={handleJoin}>
+                          Pripojiť sa ku hre
+                        </button>
+                        </>
+                      </div>
+                    </section>
+                      )
     return (
       <div className={homeClass}>
         <Doodles variant={effMode} />
@@ -5892,6 +5997,7 @@ export default function App() {
                     ← Všetky hry
                   </button>
                   <p className="mode-note">{modeNote}</p>
+                  <p className="mode-players">👥 {RULES_META[homeMode].players}</p>
                   <div className="carousel-dots" role="group" aria-label="Hry">
                     {RULES_ORDER.map((m) => (
                       <button
@@ -5969,6 +6075,7 @@ export default function App() {
                   <button
                     type="button"
                     className="btn primary big home-cta"
+                    aria-expanded={createOpen}
                     onClick={() => setCreateOpen((o) => !o)}
                   >
                     {createOpen ? '－ Nová hra' : '＋ Nová hra'}
@@ -6004,6 +6111,7 @@ export default function App() {
                                   key={opt.v}
                                   type="button"
                                   className={`pill ${duration === opt.v ? 'active' : ''}`}
+                                  aria-pressed={duration === opt.v}
                                   onClick={() => setDuration(opt.v)}
                                 >
                                   {opt.label}
@@ -6026,6 +6134,7 @@ export default function App() {
                                   key={opt.label}
                                   type="button"
                                   className={`pill ${targetScores.chameleon === opt.v ? 'active' : ''}`}
+                                  aria-pressed={targetScores.chameleon === opt.v}
                                   onClick={() => setTargetScores((t) => ({ ...t, chameleon: opt.v }))}
                                 >
                                   {opt.label}
@@ -6051,6 +6160,7 @@ export default function App() {
                                   key={opt.label}
                                   type="button"
                                   className={`pill ${targetScores.cmaranica === opt.v ? 'active' : ''}`}
+                                  aria-pressed={targetScores.cmaranica === opt.v}
                                   onClick={() => setTargetScores((t) => ({ ...t, cmaranica: opt.v }))}
                                 >
                                   {opt.label}
@@ -6075,6 +6185,7 @@ export default function App() {
                                   key={opt.label}
                                   type="button"
                                   className={`pill ${targetScores.hadajkto === opt.v ? 'active' : ''}`}
+                                  aria-pressed={targetScores.hadajkto === opt.v}
                                   onClick={() => setTargetScores((t) => ({ ...t, hadajkto: opt.v }))}
                                 >
                                   {opt.label}
@@ -6112,6 +6223,7 @@ export default function App() {
                                   key={opt.label}
                                   type="button"
                                   className={`pill ${targetScores.hadaj === opt.v ? 'active' : ''}`}
+                                  aria-pressed={targetScores.hadaj === opt.v}
                                   onClick={() => setTargetScores((t) => ({ ...t, hadaj: opt.v }))}
                                 >
                                   {opt.label}
@@ -6133,17 +6245,20 @@ export default function App() {
                 </>
               )}
               {homeView === 'game' && homeMode !== 'schody' && (
-                <button
-                  type="button"
-                  className="btn ghost big"
-                  onClick={() => {
-                    setQrJoin(false)
-                    setHomeView('grid')
-                    setJoinOpen(true)
-                  }}
-                >
-                  Pripojiť sa kódom
-                </button>
+                <>
+                  <button
+                    type="button"
+                    className="btn ghost big"
+                    aria-expanded={joinOpen}
+                    onClick={() => {
+                      setQrJoin(false)
+                      setJoinOpen((o) => !o)
+                    }}
+                  >
+                    {joinOpen ? 'Zavrieť pripojenie' : 'Pripojiť sa kódom'}
+                  </button>
+                  {joinOpen && joinForm}
+                </>
               )}
               {homeView === 'game' && (
                 <section className="card mode-rules" aria-label={`Pravidlá — ${RULES_META[homeMode].title}`}>
@@ -6159,8 +6274,11 @@ export default function App() {
                     </span>
                     <span>{modeRulesOpen ? '▲' : '▼'}</span>
                   </button>
+                  {/* D2: 3 zakrúžkované pravidlá sú vidieť stále, zvyšok
+                      (ďalšie pravidlá + FAQ) sa rozbalí tlačidlom vyššie. */}
+                  <RulesBody mode={homeMode} faqOpen={faqOpen} setFaqOpen={setFaqOpen} part="top" />
                   {modeRulesOpen && (
-                    <RulesBody mode={homeMode} faqOpen={faqOpen} setFaqOpen={setFaqOpen} />
+                    <RulesBody mode={homeMode} faqOpen={faqOpen} setFaqOpen={setFaqOpen} part="rest" />
                   )}
                 </section>
               )}
@@ -6169,74 +6287,12 @@ export default function App() {
                   <button
                     type="button"
                     className="btn primary big home-cta"
+                    aria-expanded={joinOpen}
                     onClick={() => { setQrJoin(false); setJoinOpen((o) => !o) }}
                   >
                     {joinOpen ? 'Zavrieť pripojenie' : 'Pripojiť sa kódom'}
                   </button>
-                  {joinOpen && (
-                    <section className="form-card">
-                      <div className="panel-body">
-                        <>
-                        {/* Cez QR kód sa pýtame len na meno — kód už poznáme. */}
-                        {!qrJoin && (
-                        <>
-                        <label>
-                          Kód hry
-                          <input
-                            value={joinCode}
-                            onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
-                            placeholder="XXXX"
-                            maxLength={4}
-                            className="code-input"
-                            autoCapitalize="characters"
-                            autoCorrect="off"
-                            spellCheck={false}
-                          />
-                        </label>
-                        <button type="button" className="btn ghost big" onClick={() => { setScanError(''); setScanOpen(true) }}>
-                          📷 Naskenovať QR kód
-                        </button>
-                        {scanOpen && (
-                          <div className="scanner">
-                            <video ref={scanVideoRef} playsInline muted />
-                            <canvas ref={scanCanvasRef} hidden />
-                            <p className="muted small">Namier QR kód hry z hostiteľovho telefónu.</p>
-                            <button type="button" className="btn ghost" onClick={stopScan}>
-                              Zrušiť skenovanie
-                            </button>
-                          </div>
-                        )}
-                        {scanError && <p className="error">{scanError}</p>}
-                        </>
-                        )}
-                        <label>
-                          Tvoje meno
-                          <input
-                            value={joinName}
-                            onChange={(e) => setJoinName(e.target.value)}
-                            onKeyDown={(e) => { if (e.key === 'Enter') handleJoin() }}
-                            placeholder="Napr. Ferko"
-                            maxLength={20}
-                            autoFocus={qrJoin}
-                            autoCapitalize="words"
-                            autoCorrect="off"
-                            spellCheck={false}
-                          />
-                          <span className="muted small char-count">{joinName.length}/20</span>
-                        </label>
-                        {!qrJoin && (
-                        <p className="muted small">
-                          Ak si v tejto hre už hral a vypadol si, zadaj rovnaké meno a kód — vrátiš
-                          sa presne tam, kde si skončil.
-                        </p>
-                        )}
-                        <button type="button" className="btn primary big" disabled={acting} onClick={handleJoin}>
-                          Pripojiť sa ku hre
-                        </button>
-                        </>
-                      </div>
-                    </section>
-                  )}
+                  {joinOpen && joinForm}
                 </>
               )}
 
@@ -6369,6 +6425,7 @@ export default function App() {
                 <button
                   type="button"
                   className="more-row"
+                  aria-expanded={moreOpen === 'profil'}
                   onClick={() => setMoreOpen(moreOpen === 'profil' ? null : 'profil')}
                 >
                   <span
@@ -6445,6 +6502,7 @@ export default function App() {
                 <button
                   type="button"
                   className="more-row"
+                  aria-expanded={moreOpen === 'upozornenia'}
                   onClick={() => setMoreOpen(moreOpen === 'upozornenia' ? null : 'upozornenia')}
                 >
                   <span className="more-icon">🔔</span>
@@ -6469,6 +6527,7 @@ export default function App() {
                 <button
                   type="button"
                   className="more-row"
+                  aria-expanded={moreOpen === 'plochu'}
                   onClick={() => setMoreOpen(moreOpen === 'plochu' ? null : 'plochu')}
                 >
                   <span className="more-icon">📲</span>
@@ -6491,6 +6550,7 @@ export default function App() {
                 <button
                   type="button"
                   className="more-row"
+                  aria-expanded={moreOpen === 'statistiky'}
                   onClick={() => setMoreOpen(moreOpen === 'statistiky' ? null : 'statistiky')}
                 >
                   <span className="more-icon">📊</span>
@@ -6523,6 +6583,11 @@ export default function App() {
                       ) : (
                         <p className="muted">Dnes zatiaľ nikto nehral — buďte prví! 🎉</p>
                       )
+                    ) : statsFailed ? (
+                      <p className="muted">
+                        📡 Štatistiky sa nepodarilo načítať — skontroluj spojenie,
+                        obnovia sa samy.
+                      </p>
                     ) : (
                       <p className="muted">
                         <span className="spinner" aria-hidden="true" /> Načítavam štatistiky…
@@ -6544,6 +6609,7 @@ export default function App() {
                 <button
                   type="button"
                   className="more-row"
+                  aria-expanded={moreOpen === 'ohre'}
                   onClick={() => setMoreOpen(moreOpen === 'ohre' ? null : 'ohre')}
                 >
                   <span className="more-icon">ℹ️</span>
@@ -6576,6 +6642,7 @@ export default function App() {
                 <button
                   type="button"
                   className="more-row"
+                  aria-expanded={moreOpen === 'archiv'}
                   onClick={() => setMoreOpen(moreOpen === 'archiv' ? null : 'archiv')}
                 >
                   <span className="more-icon">🗄️</span>
@@ -6703,6 +6770,7 @@ export default function App() {
                 <button
                   type="button"
                   className="more-row"
+                  aria-expanded={moreOpen === 'ohre'}
                   onClick={() => setMoreOpen(moreOpen === 'ohre' ? null : 'ohre')}
                 >
                   <span className="more-icon">ℹ️</span>
@@ -6761,7 +6829,11 @@ export default function App() {
             <span>Viac</span>
           </button>
         </nav>
-        {toast && <div className="toast toast-above-nav">{toast}</div>}
+        {toast && (
+          <div className="toast toast-above-nav" role="status" aria-live="polite">
+            {toast}
+          </div>
+        )}
         {introMode && <GameIntro mode={introMode} onDone={closeIntro} />}
         {bugModal}
       </div>
@@ -6864,7 +6936,7 @@ export default function App() {
             {leaveConfirm ? (
               <>
                 <span className="leave-confirm-text">
-                  Naozaj odísť? Do tejto hry sa už nebudeš môcť vrátiť.
+                  Naozaj odísť? Vrátiť sa môžeš kódom a rovnakým menom.
                 </span>
                 <button
                   type="button"
@@ -7100,6 +7172,7 @@ export default function App() {
                             key={opt.v}
                             type="button"
                             className={`pill ${state.chameleon?.difficulty === opt.v ? 'active' : ''}`}
+                            aria-pressed={state.chameleon?.difficulty === opt.v}
                             disabled={!state.me.isHost || acting}
                             onClick={() => updateChameleonSettings({ difficulty: opt.v })}
                           >
@@ -7114,6 +7187,7 @@ export default function App() {
                             key={v}
                             type="button"
                             className={`pill ${state.targetScore === v ? 'active' : ''}`}
+                            aria-pressed={state.targetScore === v}
                             disabled={!state.me.isHost || acting}
                             onClick={() => updateChameleonSettings({ targetScore: v })}
                           >
@@ -7130,6 +7204,7 @@ export default function App() {
                                 key={v}
                                 type="button"
                                 className={`pill ${state.chameleon?.chameleonCount === v ? 'active' : ''}`}
+                                aria-pressed={state.chameleon?.chameleonCount === v}
                                 disabled={!state.me.isHost || acting}
                                 onClick={() => updateChameleonSettings({ chameleonCount: v })}
                               >
@@ -7171,6 +7246,7 @@ export default function App() {
                           key={v}
                           type="button"
                           className={`pill ${state.kresli?.roundSeconds === v ? 'active' : ''}`}
+                          aria-pressed={state.kresli?.roundSeconds === v}
                           disabled={!state.me.isHost || acting}
                           onClick={() => updateKresliSettings({ roundSeconds: v })}
                         >
@@ -7185,6 +7261,7 @@ export default function App() {
                           key={v}
                           type="button"
                           className={`pill ${state.targetScore === v ? 'active' : ''}`}
+                          aria-pressed={state.targetScore === v}
                           disabled={!state.me.isHost || acting}
                           onClick={() => updateKresliSettings({ targetScore: v })}
                         >
@@ -7205,6 +7282,7 @@ export default function App() {
                           key={opt.v}
                           type="button"
                           className={`pill ${state.kresli?.difficulty === opt.v ? 'active' : ''}`}
+                          aria-pressed={state.kresli?.difficulty === opt.v}
                           disabled={!state.me.isHost || acting}
                           onClick={() => updateKresliSettings({ difficulty: opt.v })}
                         >
@@ -7225,6 +7303,7 @@ export default function App() {
                           key={opt.v}
                           type="button"
                           className={`pill ${state.kresli?.hintLevel === opt.v ? 'active' : ''}`}
+                          aria-pressed={state.kresli?.hintLevel === opt.v}
                           disabled={!state.me.isHost || acting}
                           onClick={() => updateKresliSettings({ hintLevel: opt.v })}
                         >
@@ -7245,6 +7324,7 @@ export default function App() {
                           key={opt.label}
                           type="button"
                           className={`pill ${state.kresli?.teamsEnabled === opt.v ? 'active' : ''}`}
+                          aria-pressed={state.kresli?.teamsEnabled === opt.v}
                           disabled={!state.me.isHost || acting}
                           onClick={() => updateKresliSettings({ teamsEnabled: opt.v })}
                         >
@@ -7294,6 +7374,7 @@ export default function App() {
                           key={opt.v}
                           type="button"
                           className={`pill ${state.hadajkto?.theme === opt.v ? 'active' : ''}`}
+                          aria-pressed={state.hadajkto?.theme === opt.v}
                           disabled={!state.me.isHost || acting}
                           onClick={() => updateHadajKtoSettings({ theme: opt.v })}
                         >
@@ -7311,6 +7392,7 @@ export default function App() {
                           key={v}
                           type="button"
                           className={`pill ${state.targetScore === v ? 'active' : ''}`}
+                          aria-pressed={state.targetScore === v}
                           disabled={!state.me.isHost || acting}
                           onClick={() => updateHadajKtoSettings({ targetScore: v })}
                         >
@@ -7350,6 +7432,7 @@ export default function App() {
                           key={opt.v}
                           type="button"
                           className={`pill ${state.asociacie?.lengthMode === opt.v ? 'active' : ''}`}
+                          aria-pressed={state.asociacie?.lengthMode === opt.v}
                           disabled={!state.me.isHost || acting}
                           onClick={() => updateAsociacieSettings({ lengthMode: opt.v })}
                         >
@@ -7366,6 +7449,7 @@ export default function App() {
                               key={v}
                               type="button"
                               className={`pill ${state.asociacie?.targetScore === v ? 'active' : ''}`}
+                              aria-pressed={state.asociacie?.targetScore === v}
                               disabled={!state.me.isHost || acting}
                               onClick={() => updateAsociacieSettings({ targetScore: v })}
                             >
@@ -7383,6 +7467,7 @@ export default function App() {
                               key={v}
                               type="button"
                               className={`pill ${state.asociacie?.totalRounds === v ? 'active' : ''}`}
+                              aria-pressed={state.asociacie?.totalRounds === v}
                               disabled={!state.me.isHost || acting}
                               onClick={() => updateAsociacieSettings({ totalRounds: v })}
                             >
@@ -7399,6 +7484,7 @@ export default function App() {
                           key={v}
                           type="button"
                           className={`pill ${state.asociacie?.writeSeconds === v ? 'active' : ''}`}
+                          aria-pressed={state.asociacie?.writeSeconds === v}
                           disabled={!state.me.isHost || acting}
                           onClick={() => updateAsociacieSettings({ writeSeconds: v })}
                         >
@@ -7445,6 +7531,7 @@ export default function App() {
                                   key={t}
                                   type="button"
                                   className={`pill ${team === t ? 'active' : ''}`}
+                                  aria-pressed={team === t}
                                   disabled={!state.me.isHost || acting}
                                   onClick={() =>
                                     updateNeprezradSettings({
@@ -7519,6 +7606,7 @@ export default function App() {
                           key={v}
                           type="button"
                           className={`pill ${state.neprezrad?.targetScore === v ? 'active' : ''}`}
+                          aria-pressed={state.neprezrad?.targetScore === v}
                           disabled={!state.me.isHost || acting}
                           onClick={() => updateNeprezradSettings({ targetScore: v })}
                         >
@@ -7533,6 +7621,7 @@ export default function App() {
                           key={v}
                           type="button"
                           className={`pill ${state.neprezrad?.turnSeconds === v ? 'active' : ''}`}
+                          aria-pressed={state.neprezrad?.turnSeconds === v}
                           disabled={!state.me.isHost || acting}
                           onClick={() => updateNeprezradSettings({ turnSeconds: v })}
                         >
@@ -7553,6 +7642,7 @@ export default function App() {
                           key={opt.v}
                           type="button"
                           className={`pill ${state.neprezrad?.difficulty === opt.v ? 'active' : ''}`}
+                          aria-pressed={state.neprezrad?.difficulty === opt.v}
                           disabled={!state.me.isHost || acting}
                           onClick={() => updateNeprezradSettings({ difficulty: opt.v })}
                         >
@@ -7589,6 +7679,7 @@ export default function App() {
                           key={opt.v}
                           type="button"
                           className={`pill ${state.kviz?.lengthMode === opt.v ? 'active' : ''}`}
+                          aria-pressed={state.kviz?.lengthMode === opt.v}
                           disabled={!state.me.isHost || acting}
                           onClick={() => updateKvizSettings({ lengthMode: opt.v })}
                         >
@@ -7605,6 +7696,7 @@ export default function App() {
                               key={v}
                               type="button"
                               className={`pill ${state.kviz?.totalQuestions === v ? 'active' : ''}`}
+                              aria-pressed={state.kviz?.totalQuestions === v}
                               disabled={!state.me.isHost || acting}
                               onClick={() => updateKvizSettings({ totalQuestions: v })}
                             >
@@ -7622,6 +7714,7 @@ export default function App() {
                               key={v}
                               type="button"
                               className={`pill ${state.kviz?.targetScore === v ? 'active' : ''}`}
+                              aria-pressed={state.kviz?.targetScore === v}
                               disabled={!state.me.isHost || acting}
                               onClick={() => updateKvizSettings({ targetScore: v })}
                             >
@@ -7638,6 +7731,7 @@ export default function App() {
                           key={v}
                           type="button"
                           className={`pill ${state.kviz?.questionSeconds === v ? 'active' : ''}`}
+                          aria-pressed={state.kviz?.questionSeconds === v}
                           disabled={!state.me.isHost || acting}
                           onClick={() => updateKvizSettings({ questionSeconds: v })}
                         >
@@ -7658,6 +7752,7 @@ export default function App() {
                           key={opt.v}
                           type="button"
                           className={`pill ${state.kviz?.difficulty === opt.v ? 'active' : ''}`}
+                          aria-pressed={state.kviz?.difficulty === opt.v}
                           disabled={!state.me.isHost || acting}
                           onClick={() => updateKvizSettings({ difficulty: opt.v })}
                         >
@@ -8135,6 +8230,66 @@ export default function App() {
               <Feed feed={state.feed} showRound={state.round > 1} onReact={onReact} />
             )}
 
+            {/* B17: hostiteľ vie zaseknutého hráča vyhodiť aj počas
+                klasickej hry (nielen v lobby). Vyhodený sa môže vrátiť
+                kódom a menom (D1), história večera ostáva. */}
+            {state.mode === 'classic' && state.me.isHost && state.players.length > 1 && (
+              <section className="card">
+                <h2>Pri stole ({state.players.length})</h2>
+                <ul className="players">
+                  {state.players.map((p) => (
+                    <li key={p.id}>
+                      <span>
+                        {p.name}
+                        {p.isHost && <span className="badge">Hostiteľ</span>}
+                        {p.isMe && <span className="badge you">Ty</span>}
+                      </span>
+                      {!p.isMe &&
+                        (kickId === p.id ? (
+                          <span className="row">
+                            <button
+                              type="button"
+                              className="btn danger small"
+                              disabled={acting}
+                              onClick={() => {
+                                if (!session) return
+                                const sess = session
+                                const pid = p.id
+                                setKickId(null)
+                                void runAction(async () => {
+                                  await game.kickPlayer(sess.code, sess.token, pid)
+                                })
+                              }}
+                            >
+                              Vyhodiť
+                            </button>
+                            <button
+                              type="button"
+                              className="btn ghost small"
+                              onClick={() => setKickId(null)}
+                            >
+                              Zrušiť
+                            </button>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn ghost small"
+                            onClick={() => setKickId(p.id)}
+                          >
+                            Vyhodiť
+                          </button>
+                        ))}
+                    </li>
+                  ))}
+                </ul>
+                <p className="muted small">
+                  Vyhodený hráč sa môže vrátiť kódom a rovnakým menom — body aj
+                  história večera mu ostanú.
+                </p>
+              </section>
+            )}
+
             {state.me.isHost && (
               <div className="card center">
                 {!endConfirm ? (
@@ -8381,7 +8536,11 @@ export default function App() {
           </button>
         </p>
       </main>
-      {toast && <div className="toast">{toast}</div>}
+      {toast && (
+        <div className="toast" role="status" aria-live="polite">
+          {toast}
+        </div>
+      )}
       {introMode && <GameIntro mode={introMode} onDone={closeIntro} />}
       {bugModal}
     </div>

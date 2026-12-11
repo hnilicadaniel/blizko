@@ -10,7 +10,12 @@ import {
   type Player,
 } from './supabase'
 import { WORD_TRAPS, ACTION_TRAPS } from '../data/missions'
-import { CHAMELEON_WORDS, CHAMELEON_CATEGORY_LABELS, type ChameleonCategory } from '../data/chameleonWords'
+import {
+  CHAMELEON_WORDS,
+  CHAMELEON_WORD_MAP,
+  CHAMELEON_CATEGORY_LABELS,
+  type ChameleonCategory,
+} from '../data/chameleonWords'
 import { TIEBREAK_QUESTIONS } from './tiebreakQuestions'
 import { KRESLI_WORDS, kresliWordDifficulty, type KresliCategory } from '../data/kresliWords'
 import { NEPREZRAD_CARDS } from '../data/neprezradCards'
@@ -237,6 +242,10 @@ export interface GuessView {
   questionTurnName: string | null
   /** Koľko otázok už v tomto slove padlo. */
   questionsAsked: number
+  /** Kategória slova z knižnice (B13) — viditeľná všetkým, opisujúci ju
+   *  na začiatku slova povie nahlas. Null pri 235 abstraktných slovách
+   *  bez kategórie (vtedy sa kategória nehlási). */
+  categoryLabel: string | null
 }
 
 export interface GameState {
@@ -1399,22 +1408,139 @@ export async function joinGame(
   return { code: upper, token, playerId: (player as Player).id }
 }
 
+/**
+ * D1: zaradenie vráteného hráča späť do bežiacej hry podľa režimu.
+ * Hráč bol pri odchode len deaktivovaný (active=false), takže body aj
+ * história večera ostávajú; tu sa len doplní do aktuálneho kola tak,
+ * aby kolo nezaseklo a aby nemal výhodu z toho, čo medzitým videl.
+ * Chyba zaradenia nesmie pokaziť samotný návrat — v najhoršom prípade
+ * hráč počká na ďalšie kolo.
+ */
+async function restoreReturnedPlayer(game: Game, player: Player): Promise<void> {
+  if (game.status !== 'playing') return
+  try {
+    const players = await fetchPlayers(game.id)
+    if (game.mode === 'classic') {
+      // Aktívna/čakajúca misia sa pri odchode zmazala — vrátený lovec
+      // dostane novú na náhodného hráča (ostatní si svoje nechávajú).
+      const missions = await fetchMissions(game.id)
+      const hasMission = missions.some(
+        (m) =>
+          m.hunter_id === player.id && (m.status === 'active' || m.status === 'pending'),
+      )
+      if (!hasMission && players.length >= 2) {
+        const prevTargetId = await latestMissionTargetId(game.id, player.id)
+        const target = randomOtherPlayerNoRepeat(players, player.id, prevTargetId)
+        if (target) {
+          const dealt = await fetchDealtSet(game.id)
+          const customWords = await fetchCustomWordStrings(game.id)
+          await dealMission(game.id, player.id, target, game.round, dealt, customWords)
+        }
+      }
+      return
+    }
+    if (game.mode === 'guess') {
+      // Vrátený sa pridá na koniec poradia otázok aktuálneho slova
+      // (opisujúci ním byť nemôže — odchod opisujúceho rozdal nové slovo).
+      const gs = await fetchGuessState(game.id)
+      if (!gs || gs.describer_id === player.id || gs.status === 'done') return
+      const order = gs.question_order ?? []
+      if (!order.includes(player.id) && !gs.eliminated.includes(player.id)) {
+        await supabase
+          .from('guess_state')
+          .update({ question_order: [...order, player.id] })
+          .eq('id', gs.id)
+      }
+      return
+    }
+    if (game.mode === 'chameleon') {
+      // Vrátený nie je chameleón aktuálneho kola (odchod chameleóna kolo
+      // reštartoval bez neho), slovo vidí ako ostatní. Do poradia nápoved
+      // sa pridá na koniec, hlasovať môže hneď — inak by hlasovanie
+      // čakalo na hráča, ktorý hlasovať nemôže.
+      await updateChameleon(game.id, (st) => {
+        if (st.phase === 'clues' && !st.clueOrder.includes(player.id)) {
+          st.clueOrder = [...st.clueOrder, player.id]
+        }
+        return st
+      }).catch(() => null)
+      return
+    }
+    if (game.mode === 'kresli') {
+      // V tímoch sa vrátený zaradí do menšieho tímu, aby smel hádať;
+      // v rozhodujúcom kole hádať nesmie (nie je remizujúci) — počká.
+      await updateKresli(game.id, (st) => {
+        if (st.teamsEnabled && st.teamOf[player.id] == null) {
+          const sizes = [0, 1].map(
+            (t) => players.filter((p) => st.teamOf[p.id] === t).length,
+          )
+          st.teamOf[player.id] = sizes[0] <= sizes[1] ? 0 : 1
+        }
+        return st
+      }).catch(() => null)
+      return
+    }
+    if (game.mode === 'neprezrad') {
+      // Tím vráteného pri odchode ostal v stave; ak chýba, menší tím.
+      await updateModeState<NeprezradState>(game.id, 'neprezrad_state', (st) => {
+        if (st.teamOf[player.id] == null) {
+          const sizes = [0, 1].map(
+            (t) => players.filter((p) => (st.teamOf[p.id] ?? 0) === t).length,
+          )
+          st.teamOf[player.id] = sizes[0] <= sizes[1] ? 0 : 1
+        }
+        return st
+      }).catch(() => null)
+      return
+    }
+    // Asociácie a Krčmový kvíz: vrátený môže odpovedať na aktuálnu
+    // otázku/slovo hneď (odpočet beží ďalej), ďalšie kolá ho berú
+    // automaticky. Hádaj kto: odchod zápas ukončil, návrat je len
+    // do lobby. Netreba nič dopĺňať.
+  } catch {
+    // Zaradenie zlyhalo — hráč je aktívny a od ďalšieho kola hrá normálne.
+  }
+}
+
 export async function rejoinGame(
   code: string,
   name: string,
 ): Promise<{ code: string; token: string; playerId: string }> {
   const clean = name.trim()
   const game = await fetchGame(code)
-  const players = await fetchPlayers(game.id)
-  const found = players.find((p) => p.name.toLowerCase() === clean.toLowerCase())
+  // D1: hľadá sa aj medzi odídenými (active=false) — návrat po odchode
+  // do bežiacej hry. Aktívny hráč s tým istým menom má prednosť.
+  const all = await fetchAllPlayers(game.id)
+  const matches = all.filter((p) => p.name.toLowerCase() === clean.toLowerCase())
+  const found = matches.find((p) => p.active) ?? matches[0]
   if (!found) throw new Error('Žiadny hráč s týmto menom v tejto hre nie je.')
-  // K5 (bez PINu, rozhodnutie Daniela): návrat kódom+menom vydá nový token.
-  // Ostatným sa tým zmení returnStamp hráča a appka im ukáže toast
+  const returning = !found.active
+  if (returning) {
+    // E3: kto odišiel pred koncom, vo finále ani archíve neostáva —
+    // do skončenej hry sa vrátiť nedá.
+    if (game.status === 'finished') {
+      throw new Error('Táto hra už skončila — vrátiť sa do nej nedá.')
+    }
+    const activeCount = all.filter((p) => p.active && !p.is_bot).length
+    if (game.mode === 'hadajkto' && activeCount >= 2) {
+      throw new Error('Hádaj kto je už plná — hrajú len dvaja hráči.')
+    }
+    if (activeCount >= MAX_PLAYERS) {
+      throw new Error('Hra je plná (najviac 10 hráčov).')
+    }
+  }
+  // K5/E2 (bez PINu, rozhodnutie Daniela): návrat kódom+menom vydá nový
+  // token. Ostatným sa tým zmení returnStamp hráča a appka im ukáže toast
   // „X sa vrátil do hry" — prevzatie cudzieho miesta tak partia uvidí.
-  // Staré zariadenie s pôvodným tokenom prestane fungovať.
+  // Staré zariadenie s pôvodným tokenom prestane fungovať. Hostiteľstvo
+  // sa návratom nevracia — hostiteľom ostáva ten, kto ho prevzal.
   const token = generateToken()
-  const { error } = await supabase.from('players').update({ token }).eq('id', found.id)
+  const { error } = await supabase
+    .from('players')
+    .update({ token, active: true })
+    .eq('id', found.id)
   if (error) throw new Error('Návrat do hry sa nepodaril — skús to znova.')
+  if (returning) await restoreReturnedPlayer(game, found)
   const upper = normalizeCode(code)
   saveSession({ code: upper, token })
   return { code: upper, token, playerId: found.id }
@@ -1676,6 +1802,11 @@ export async function getState(code: string, token: string): Promise<GameState> 
         guessStateRow.round === 1,
       questionTurnName: showOrder ? (playerById.get(orderIds[qIdx])?.name ?? null) : null,
       questionsAsked: (guessStateRow.round - 1) * orderIds.length + qIdx,
+      // B13: kategória sa odvodí z knižnice podľa slova — netreba stĺpec
+      // v DB. Abstraktné slová bez kategórie dostanú null.
+      categoryLabel: CHAMELEON_WORD_MAP[guessStateRow.word.toLowerCase()]
+        ? CHAMELEON_CATEGORY_LABELS[CHAMELEON_WORD_MAP[guessStateRow.word.toLowerCase()]]
+        : null,
     }
   }
 

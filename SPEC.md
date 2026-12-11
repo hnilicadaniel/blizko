@@ -1708,3 +1708,48 @@ ostatné režimy bežia ďalej.
   víťaza", input atribúty, počítadlo znakov mena, spinner načítavania.
 - **C12:** prepísaná kap. 15 podľa súčasného stavu, aktualizované
   kap. 12 a 18.
+
+## 32. Dávka 3 opráv z revízie (12. 12. 2026)
+
+- **D1/E2/E3:** hráč sa pri odchode/kicku vo všetkých režimoch len
+  deaktivuje (`players.active=false`), nikdy nemaže — body, misie
+  (dokončené/vzdané), reakcie aj mená v histórii večera ostávajú.
+  Návrat kódom + rovnakým menom (`rejoinGame`) nájde aj odídeného,
+  reaktivuje ho s novým tokenom (ostatní vidia toast „X sa vrátil do
+  hry", bez PINu) a zaradí späť do bežiacej hry: klasika = nová tajná
+  úloha, Hádaj slovo = koniec poradia otázok, Chameleón = koniec
+  poradia nápoved (hlasovať môže hneď, chameleónom aktuálneho kola
+  nie je), Čmáranica/Neprezraď! = menší tím, Asociácie/Kvíz =
+  odpovedá hneď. Hostiteľstvo sa návratom nevracia. Do skončenej hry
+  sa odídený vrátiť nedá a vo finále/archíve neostáva (E3). Plná hra
+  (10 aktívnych, Hádaj kto 2) návrat odmietne. Bez migrácie.
+- **D2/E8:** stránka režimu je vstupná — pripojenie kódom (formulár
+  vrátane QR skenu) priamo na nej, počet hráčov pod popisom, 3
+  zakrúžkované pravidlá viditeľné stále, zvyšné pravidlá + FAQ sa
+  rozbalia tlačidlom.
+- **D4:** téma a doodles režimu aj v hernej obrazovke (Hádaj slovo
+  dostalo modré pozadie/karty/pilulky ako stránka režimu; ostatné
+  režimy tému už mali); karty vo Viac jednotné (rozbalené telo =
+  karta v štýle riadku, šípka sa otáča).
+- **D5:** prístupnosť — `aria-expanded` (FAQ, Viac, formuláre,
+  pravidlá), `aria-pressed` (pilulky nastavení, navigácia, profil),
+  toasty `role="status"` + `aria-live="polite"`, viditeľný focus,
+  dotykové plochy min. 44 px, `prefers-reduced-motion` zastaví
+  doodles/bublinky/konfety/animácie.
+- **B10:** offline škrupina — service worker (popri push) kešuje
+  vstupnú stránku, manifest, ikony a statické súbory appky;
+  navigácia network-first s fallbackom na škrupinu, resp. slovenskú
+  offline hlášku. Dáta Supabase sa nekešujú. Chyba spojenia sa
+  v toastóch hlási ako chyba spojenia; štatistiky majú chybový stav
+  namiesto večného načítavania.
+- **B13:** kategória v Hádaj slovo — odvodí sa z kategorizovanej
+  knižnice podľa slova (bez stĺpca v DB), viditeľná všetkým,
+  opisujúci ju povie nahlas. 235 abstraktných slov bez kategórie
+  kategóriu neukazuje.
+- **B17:** hostiteľ vie hráča vyhodiť aj počas klasickej hry
+  (karta „Pri stole" pod rebríčkom, s potvrdením); vyhodený sa môže
+  vrátiť podľa D1.
+- **E9:** archív ukladá všetky režimy (pole `mode`, víťaz vrátane
+  tímových režimov a Hádaj kto po odchode) — overené v dávke 3,
+  bez zmeny.
+- **D3** (online/offline prítomnosť) Daniel zrušil — nerobí sa.

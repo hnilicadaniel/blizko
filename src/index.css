@@ -763,8 +763,12 @@ input.code-input {
 }
 
 .blurred {
-  filter: blur(7px);
+  /* Silné rozmazanie tajných slov/úloh — nesmie sa dať prečítať
+     ani zblízka (Daniel 11. 12. 2026 počas testu). */
+  filter: blur(18px);
+  opacity: 0.55;
   user-select: none;
+  -webkit-user-select: none;
 }
 
 .pending-box {
@@ -2489,7 +2493,7 @@ input.code-input {
   user-select: none;
   -webkit-user-select: none;
 }
-.hk-blurred { filter: blur(7px); }
+.hk-blurred { filter: blur(18px); opacity: 0.55; }
 .hk-my-char-text { font-size: 15px; }
 
 /* Indikátor ťahu */

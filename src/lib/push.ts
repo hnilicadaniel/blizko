@@ -84,6 +84,56 @@ async function saveSubscriptionRow(
   return !error
 }
 
+/** ID zariadenia — rovnaké náhodné ID ako počítadlo návštevníkov. */
+function getDeviceId(): string {
+  const KEY = 'blizko.visitor.v1'
+  try {
+    let id = localStorage.getItem(KEY)
+    if (!id) {
+      id =
+        typeof crypto !== 'undefined' && 'randomUUID' in crypto
+          ? crypto.randomUUID()
+          : `v-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`
+      localStorage.setItem(KEY, id)
+    }
+    return id
+  } catch {
+    return 'unknown-device'
+  }
+}
+
+/**
+ * Uloží odber zariadenia nezávisle od hry (migrácia 0017) — prežije aj
+ * zmazanie hier, aby broadcast vedel zariadenie osloviť. Best-effort.
+ */
+async function saveDeviceSubscription(sub: PushSubscription): Promise<boolean> {
+  try {
+    const p256dh = arrayBufferToBase64url(sub.getKey('p256dh'))
+    const auth = arrayBufferToBase64url(sub.getKey('auth'))
+    if (!p256dh || !auth) return false
+    const row = {
+      device_id: getDeviceId(),
+      endpoint: sub.endpoint,
+      p256dh,
+      auth,
+      updated_at: new Date().toISOString(),
+    }
+    const { error } = await supabase
+      .from('device_push_subscriptions')
+      .upsert(row, { onConflict: 'device_id' })
+    if (!error) return true
+    // Rovnaký endpoint už môže existovať pod iným device_id (legacy prenos
+    // z migrácie) — vtedy záznam len aktualizuj podľa endpointu.
+    const { error: error2 } = await supabase
+      .from('device_push_subscriptions')
+      .update(row)
+      .eq('endpoint', sub.endpoint)
+    return !error2
+  } catch {
+    return false
+  }
+}
+
 /** Aktuálny stav odberu pre tento prehliadač (bez zápisu do DB). */
 export async function getPushState(): Promise<PushState> {
   if (!isPushSupported()) return 'unsupported'
@@ -136,6 +186,8 @@ export async function subscribePush(
   } catch {
     return { state: 'error', failStep: 'subscribe-failed' }
   }
+  // Odber zariadenia ulož vždy — aj mimo hry, nech prežije zmazanie hier.
+  await saveDeviceSubscription(sub)
   if (!gameId || !playerId) return { state: 'subscribed', failStep: null }
   const ok = await saveSubscriptionRow(gameId, playerId, sub)
   return ok
@@ -153,6 +205,7 @@ export async function ensurePushRow(gameId: string, playerId: string): Promise<v
     const reg = await getRegistration()
     const sub = await reg?.pushManager.getSubscription()
     if (!sub) return
+    await saveDeviceSubscription(sub)
     await saveSubscriptionRow(gameId, playerId, sub)
   } catch {
     /* ignore */
@@ -179,6 +232,11 @@ export async function unsubscribePush(gameId: string, playerId: string): Promise
       .delete()
       .eq('game_id', gameId)
       .eq('player_id', playerId)
+    // Výslovné vypnutie upozornení maže aj odber zariadenia.
+    await supabase
+      .from('device_push_subscriptions')
+      .delete()
+      .eq('device_id', getDeviceId())
   } catch {
     /* ignore */
   }

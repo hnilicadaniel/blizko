@@ -26,6 +26,11 @@ export function setSoundEnabled(on: boolean): void {
   if (!on) {
     stopHeartbeatLoop()
     stopTicking()
+  } else {
+    // Zapnutie prepínača je užívateľské gesto — odomkni audio a zahraj
+    // krátke potvrdenie, nech hráč hneď počuje, že zvuky bežia.
+    unlockAudio()
+    playDing()
   }
 }
 
@@ -37,8 +42,16 @@ function ensureCtx(): AudioContext | null {
       master = ctx.createGain()
       master.gain.value = 0.85
       master.connect(ctx.destination)
+      // iOS po zamknutí telefónu / prepnutí appky kontext „preruší"
+      // (state 'interrupted') — pri návrate ho treba znova rozbehnúť.
+      ctx.onstatechange = () => {
+        if (ctx && ctx.state !== 'running' && !document.hidden) void ctx.resume()
+      }
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && ctx && ctx.state !== 'running') void ctx.resume()
+      })
     }
-    if (ctx.state === 'suspended') void ctx.resume()
+    if (ctx.state !== 'running') void ctx.resume()
     return ctx
   } catch {
     return null
@@ -47,7 +60,21 @@ function ensureCtx(): AudioContext | null {
 
 /** Odomkni AudioContext prvým dotykom — volať z pointerdown/keydown handlera. */
 export function unlockAudio(): void {
-  ensureCtx()
+  const c = ensureCtx()
+  if (!c || !master) return
+  // iOS Safari odomkne audio len vtedy, keď sa v rámci gesta naozaj
+  // niečo prehrá — samotné resume() nestačí. Krátky tichý buffer
+  // kontext definitívne rozbehne.
+  try {
+    const buffer = c.createBuffer(1, 1, 22050)
+    const source = c.createBufferSource()
+    source.buffer = buffer
+    source.connect(master)
+    source.start(0)
+  } catch {
+    /* ignore */
+  }
+  if (c.state !== 'running') void c.resume()
 }
 
 function tone(

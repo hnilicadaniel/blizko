@@ -3807,6 +3807,22 @@ input.code-input {
 }
 .game-intro .intro-mascot { will-change: transform; }
 
+
+/* --- Intro v2: veľký maskot, squash & stretch, filmový titulok --- */
+.game-intro .intro-scene { width: min(92vw, 380px); height: 262px; }
+.game-intro .intro-mascot { font-size: 142px; }
+.game-intro .intro-mascot svg { transform: scale(1.35); }
+.game-intro .intro-hop { animation: intro-hop2 0.72s cubic-bezier(0.28, 1.55, 0.45, 1) 4 both; }
+@keyframes intro-hop2 {
+  0% { transform: translateY(70px) scale(1.18, 0.72) rotate(-6deg); opacity: 0; }
+  38% { transform: translateY(-42px) scale(0.88, 1.16) rotate(5deg); opacity: 1; }
+  62% { transform: translateY(8px) scale(1.14, 0.8) rotate(-2deg); }
+  82% { transform: translateY(-14px) scale(0.96, 1.06) rotate(2deg); }
+  100% { transform: translateY(0) scale(1, 1); opacity: 1; }
+}
+.game-intro .intro-title { font-size: clamp(48px, 13vw, 72px); letter-spacing: 1px; }
+.game-intro .intro-glow { background: radial-gradient(circle, rgba(255,255,255,0.72), rgba(255,255,255,0) 52%); }
+
 /* --- Rešpektuj nastavenie obmedzeného pohybu --- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

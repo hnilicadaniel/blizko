@@ -1671,3 +1671,14 @@ ostatné režimy bežia ďalej.
 - Ťuknutím sa preskočí; pri `prefers-reduced-motion` sa nezobrazí.
   Intro je len vizuálna vrstva nad už bežiacou hrou — nič neblokuje
   okrem vlastného ťuknutia na preskočenie.
+
+## 30. Bot v Chameleónovi (od 11. 12. 2026)
+
+- Keď chcú hrať iba dvaja, hostiteľ v lobby tlačidlom pridá bota
+  „Robo 🤖" (dá sa aj odobrať); minimálny počet 3 sa splní
+  s 2 ľuďmi + botom. Bot sa nepočíta do limitu 10 ľudských hráčov.
+- Bot dostane kartu ako hráč (vrátane rotácie chameleóna), v kole
+  nápovedí povie jedno slovo cez appku (príbuzné z kategórie, ako
+  chameleón všeobecné), hlasuje náhodne za iného hráča a ako chytený
+  chameleón háda slovo z kategórie. Ťahy vykonáva hostiteľov telefón
+  s malým oneskorením; funguje aj po obnovení stránky hostiteľa.

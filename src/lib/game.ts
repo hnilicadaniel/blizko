@@ -155,6 +155,7 @@ export interface PlayerView {
   score: number
   isHost: boolean
   isMe: boolean
+  isBot: boolean
   catches: number
   caught: number
   giveUps: number
@@ -291,6 +292,8 @@ export interface ChameleonState {
   clueIdx: number
   /** Kolo nápoved v rámci kola hry (1 = prvé, 2 = po remíze). */
   clueRound: number
+  /** Nápovedy bota v aktuálnom kole (bot hovorí cez appku). */
+  botClues?: { name: string; word: string; clueRound: number }[]
   /** Hlasy aktuálneho hlasovania: voterId -> targetId. */
   votes: Record<string, string>
   /** Kto v ktoromkoľvek hlasovaní kola hlasoval za chameleóna (na body). */
@@ -331,6 +334,7 @@ export interface ChameleonView {
   clueIdx: number
   clueTurnName: string | null
   clueRound: number
+  botClues: { name: string; word: string; clueRound: number }[]
   votedCount: number
   votersCount: number
   iVoted: boolean
@@ -1367,7 +1371,7 @@ export async function joinGame(
   if (game.mode === 'hadajkto' && players.length >= 2) {
     throw new Error('Hádaj kto je už plná — hrajú len dvaja hráči.')
   }
-  if (players.length >= MAX_PLAYERS) throw new Error('Hra je plná (najviac 10 hráčov).')
+  if (players.filter((p) => !p.is_bot).length >= MAX_PLAYERS) throw new Error('Hra je plná (najviac 10 hráčov).')
   if (players.some((p) => p.name.toLowerCase() === clean.toLowerCase())) {
     throw new Error('Toto meno už v hre je. Vyber si iné.')
   }
@@ -1532,6 +1536,7 @@ export async function getState(code: string, token: string): Promise<GameState> 
         score,
         isHost: p.is_host,
         isMe: p.id === me.id,
+        isBot: !!p.is_bot,
         catches: s.catches,
         caught: s.caught,
         giveUps: s.giveUps,
@@ -2407,6 +2412,7 @@ function emptyChameleonState(): ChameleonState {
     clueOrder: [],
     clueIdx: 0,
     clueRound: 1,
+    botClues: [],
     votes: {},
     votedForChameleon: {},
     round: 0,
@@ -2453,6 +2459,7 @@ function chameleonView(
     clueIdx: state.clueIdx,
     clueTurnName: byId.get(state.clueOrder[state.clueIdx])?.name ?? null,
     clueRound: state.clueRound,
+    botClues: state.botClues ?? [],
     votedCount: Object.keys(state.votes).filter(
       (id) => byId.has(id) && (!activeIds || activeIds.has(id)),
     ).length,
@@ -2695,6 +2702,117 @@ export async function updateChameleonSettings(
     // Chýbajúci stĺpec: nastavenia ostávajú len u hostiteľa; štart aj tak
     // zahlási migráciu zrozumiteľne.
   }
+}
+
+/** Bot do Chameleóna (Daniel 11. 12. 2026): keď chcú hrať iba dvaja,
+ *  hostiteľ v lobby pridá tretieho bota. Bot je bežný hráč v tabuľke
+ *  players (is_bot), jeho ťahy vykonáva hostiteľov telefón. */
+export async function addChameleonBot(code: string, token: string): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (!me.is_host) throw new Error('Bota pridáva len hostiteľ.')
+  if (game.mode !== 'chameleon') throw new Error('Bot je len pre Chameleóna.')
+  if (game.status !== 'lobby') throw new Error('Bot sa pridáva pred štartom hry.')
+  const players = await fetchPlayers(game.id)
+  if (players.some((p) => p.is_bot)) throw new Error('Bot už pri stole je.')
+  const { error } = await supabase.from('players').insert({
+    game_id: game.id,
+    name: 'Robo 🤖',
+    token: generateToken(),
+    is_host: false,
+    is_bot: true,
+    active: true,
+  })
+  if (error) throw new Error('Bota sa nepodarilo pridať.')
+}
+
+export async function removeChameleonBot(code: string, token: string): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (!me.is_host) throw new Error('Bota odoberá len hostiteľ.')
+  if (game.mode !== 'chameleon') throw new Error('Bot je len pre Chameleóna.')
+  if (game.status !== 'lobby') throw new Error('Bot sa odoberá pred štartom hry.')
+  const players = await fetchPlayers(game.id)
+  const bot = players.find((p) => p.is_bot)
+  if (!bot) return
+  const { error } = await supabase.from('players').delete().eq('id', bot.id)
+  if (error) throw new Error('Bota sa nepodarilo odobrať.')
+}
+
+const BOT_GENERIC_CLUES: Record<string, string[]> = {
+  zviera: ['les', 'srsť', 'chvost', 'príroda', 'labky'],
+  vec: ['dom', 'ruky', 'každý deň', 'vec', 'používanie'],
+  jedlo: ['chuť', 'kuchyňa', 'tanier', 'hlad', 'recept'],
+  miesto: ['cesta', 'ľudia', 'vonku', 'výlet', 'mapa'],
+  osoba: ['človek', 'práca', 'meno', 'priateľ', 'život'],
+}
+
+function botCategoryWord(state: ChameleonState, excludeSecret: boolean): string {
+  const pool = CHAMELEON_WORDS.filter(
+    (w) =>
+      w.category === state.category &&
+      normalizeChameleonWord(w.word) !== 'chameleon' &&
+      (!excludeSecret || normalizeChameleonWord(w.word) !== normalizeChameleonWord(state.word)),
+  )
+  return pool.length > 0 ? pickRandom(pool).word : 'niečo'
+}
+
+/** Jeden ťah bota — volá hostiteľov klient s oneskorením. Vráti true,
+ *  ak bot niečo urobil. Bezpečné volať opakovane (stav sa kontroluje). */
+export async function chameleonBotTurn(code: string, token: string): Promise<boolean> {
+  const { game, me } = await loadGame(code, token)
+  if (!me.is_host || game.mode !== 'chameleon' || game.status !== 'playing') return false
+  const players = await fetchPlayers(game.id)
+  const bot = players.find((p) => p.is_bot)
+  if (!bot) return false
+  const state = await fetchChameleonState(game.id)
+  if (!state) return false
+  // Nápoveda: bot je na rade v kole nápoved.
+  if (state.phase === 'clues' && state.clueOrder[state.clueIdx] === bot.id) {
+    const isCham = state.chameleonIds.includes(bot.id)
+    const clue = isCham
+      ? pickRandom(BOT_GENERIC_CLUES[state.category] ?? ['niečo'])
+      : botCategoryWord(state, true)
+    const updated = await updateChameleon(game.id, (s) => {
+      if (s.phase !== 'clues' || s.clueOrder[s.clueIdx] !== bot.id) return null
+      s.botClues = [...(s.botClues ?? []), { name: bot.name, word: clue, clueRound: s.clueRound }]
+      s.clueIdx += 1
+      if (s.clueIdx >= s.clueOrder.length) {
+        s.phase = 'voting'
+        s.votes = {}
+      }
+      return s
+    })
+    return !!updated
+  }
+  // Hlasovanie: bot hlasuje náhodne za iného hráča (nie za seba/chyteného).
+  if (
+    state.phase === 'voting' &&
+    !state.votes[bot.id] &&
+    !state.caughtIds.includes(bot.id)
+  ) {
+    const targets = players.filter((p) => p.id !== bot.id && !state.caughtIds.includes(p.id))
+    if (targets.length === 0) return false
+    const target = pickRandom(targets)
+    const updated = await updateChameleon(game.id, (s) => {
+      if (s.phase !== 'voting' || s.votes[bot.id]) return null
+      s.votes = { ...s.votes, [bot.id]: target.id }
+      return s
+    })
+    if (!updated) return false
+    await resolveChameleonVoting(game)
+    return true
+  }
+  // Chytený bot-chameleón háda slovo z kategórie.
+  if (state.phase === 'accused' && state.accusedId === bot.id && state.guessResult === null) {
+    const guess = botCategoryWord(state, false)
+    const correct = normalizeChameleonWord(guess) === normalizeChameleonWord(state.word)
+    const updated = await updateChameleon(game.id, (s) => {
+      if (s.phase !== 'accused' || s.accusedId !== bot.id || s.guessResult !== null) return null
+      s.guessResult = correct ? 'guessed' : 'missed'
+      return s
+    })
+    return !!updated
+  }
+  return false
 }
 
 /** Posun poradia nápoved (ktokoľvek, s potvrdením na klientovi — F2 A).
@@ -6681,6 +6799,7 @@ export async function kickPlayer(code: string, token: string, playerId: string):
   const players = await fetchPlayers(game.id)
   const target = players.find((p) => p.id === playerId)
   if (!target) throw new Error('Tento hráč už v hre nie je.')
+  if (target.is_bot) throw new Error('Bota odober tlačidlom v lobby Chameleóna.')
   await removePlayerFromGame(game, target)
 }
 

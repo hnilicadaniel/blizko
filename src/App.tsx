@@ -1021,6 +1021,7 @@ function Scoreboard({
                 </span>
               )}
               {p.isHost && <span className="badge">Hostiteľ</span>}
+                      {p.isBot && <span className="badge">Bot</span>}
               {p.isMe && <span className="badge you">Ty</span>}
             </span>
             <span className="sb-stats">
@@ -3756,6 +3757,16 @@ function ChameleonPanel({
               </li>
             ))}
           </ul>
+          {chameleon.botClues.length > 0 && (
+            <p className="muted">
+              {chameleon.botClues.map((c, i) => (
+                <span key={i}>
+                  🤖 {c.name} povedal: <strong>{c.word}</strong>
+                  {i < chameleon.botClues.length - 1 ? ' · ' : ''}
+                </span>
+              ))}
+            </p>
+          )}
           <div className="row">
             {confirmNext ? (
               <>
@@ -4121,6 +4132,27 @@ export default function App() {
     prevSchodyPlayingRef.current = schodyPlaying
     if (!was && schodyPlaying) showIntro('schody')
   }, [schodyPlaying, showIntro])
+  // Bot v Chameleónovi: ťahy vykonáva hostiteľov telefón s oneskorením,
+  // aby pôsobili prirodzene; funguje aj po obnovení stránky hostiteľa.
+  const botKey =
+    state?.mode === 'chameleon' && state.status === 'playing' && state.me.isHost &&
+    state.players.some((p) => p.isBot) && state.chameleon
+      ? `${state.code}:${state.chameleon.round}:${state.chameleon.phase}:${state.chameleon.clueRound}:${state.chameleon.clueIdx}:${state.chameleon.votedCount}:${state.chameleon.accusedName ?? ''}:${state.chameleon.guessResult ?? ''}`
+      : null
+  useEffect(() => {
+    if (!botKey || !session) return
+    const s = session
+    const t = setTimeout(() => {
+      void game
+        .chameleonBotTurn(s.code, s.token)
+        .then((acted) => {
+          if (acted) void refresh()
+        })
+        .catch(() => undefined)
+    }, 1900)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [botKey, session])
   const swipeRef = useRef<{ x: number; y: number; id: number } | null>(null)
   const swipedAtRef = useRef(0)
   const [archive, setArchive] = useState<ArchiveEntry[]>(() => game.loadArchive())
@@ -6570,7 +6602,7 @@ export default function App() {
                       {p.isHost && <span className="badge">Hostiteľ</span>}
                       {p.isMe && <span className="badge you">Ty</span>}
                     </span>
-                    {state.me.isHost && !p.isMe && (
+                    {state.me.isHost && !p.isMe && !p.isBot && (
                       <>
                         {kickId === p.id ? (
                           <span className="row">
@@ -6603,6 +6635,41 @@ export default function App() {
                   </li>
                 ))}
               </ul>
+              {state.mode === 'chameleon' && state.me.isHost && (
+                <p className="center">
+                  {state.players.some((p) => p.isBot) ? (
+                    <button
+                      type="button"
+                      className="btn ghost small"
+                      disabled={acting}
+                      onClick={() => {
+                        if (!session) return
+                        const s = session
+                        void runAction(async () => {
+                          await game.removeChameleonBot(s.code, s.token)
+                        })
+                      }}
+                    >
+                      🤖 Odobrať bota
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn small"
+                      disabled={acting}
+                      onClick={() => {
+                        if (!session) return
+                        const s = session
+                        void runAction(async () => {
+                          await game.addChameleonBot(s.code, s.token)
+                        })
+                      }}
+                    >
+                      🤖 Pridať bota (keď ste len dvaja)
+                    </button>
+                  )}
+                </p>
+              )}
               {state.players.length === 2 && state.mode === 'classic' && (
                 <p className="muted">
                   Hráte vo dvojici: lovíte jeden druhého — ale tajnú úlohu toho druhého

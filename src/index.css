@@ -3409,6 +3409,336 @@ input.code-input {
 .game-tile { transition: transform 0.15s ease; }
 .game-tile:active { transform: scale(0.94) rotate(-1deg); }
 
+
+/* ============================================================
+   Úvodné animácie hier (Daniel 11. 12. 2026) — celá obrazovka
+   v téme hry, maskot v pohybe, nápis s odrazom, ~2,3 s,
+   ťuknutím sa preskočí. Len vizuálna vrstva nad bežiacou hrou.
+   ============================================================ */
+.game-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  overflow: hidden;
+  cursor: pointer;
+  animation: intro-in 0.25s ease-out both, intro-out 0.35s ease-in 1.95s both;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+@keyframes intro-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes intro-out {
+  to { opacity: 0; visibility: hidden; }
+}
+.intro-blizko { background: radial-gradient(circle at 50% 32%, #7c3aed, #3b1470 72%); color: #fff; }
+.intro-hadaj { background: linear-gradient(180deg, #bfdbfe, #60a5fa); color: #12315e; }
+.intro-chameleon { background: linear-gradient(180deg, #86efac, #16a34a 78%); color: #052e16; }
+.intro-cmaranica { background: linear-gradient(160deg, #99f6e4, #14b8a6 75%); color: #042f2e; }
+.intro-hadajkto { background: linear-gradient(180deg, #fbcfe8, #ec4899 80%); color: #500724; }
+.intro-schody { background: linear-gradient(180deg, #fed7aa, #f97316 80%); color: #431407; }
+.intro-asociacie { background: linear-gradient(180deg, #ddd6fe, #8b5cf6 80%); color: #2e1065; }
+.intro-neprezrad { background: linear-gradient(180deg, #fecaca, #dc2626 82%); color: #450a0a; }
+.intro-kviz { background: linear-gradient(180deg, #fde68a 0%, #f59e0b 42%, #b45309 100%); color: #451a03; }
+
+.intro-particles { position: absolute; inset: 0; pointer-events: none; }
+.intro-particles span {
+  position: absolute;
+  bottom: -24px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.55);
+  box-shadow: inset -2px -2px 4px rgba(255, 255, 255, 0.9);
+  animation: intro-rise 2.1s ease-in both;
+}
+.intro-blizko .intro-particles span { background: #facc15; border-radius: 3px; }
+.intro-cmaranica .intro-particles span:nth-child(3n) { background: #ec4899; }
+.intro-cmaranica .intro-particles span:nth-child(3n + 1) { background: #facc15; }
+.intro-cmaranica .intro-particles span:nth-child(3n + 2) { background: #3b82f6; }
+@keyframes intro-rise {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 0; }
+  12% { opacity: 0.95; }
+  100% { transform: translate(var(--drift, 0), -108vh) rotate(320deg); opacity: 0; }
+}
+
+.intro-scene {
+  position: relative;
+  width: min(86vw, 340px);
+  height: 210px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.intro-mascot { font-size: 104px; line-height: 1; filter: drop-shadow(0 14px 18px rgba(0, 0, 0, 0.28)); }
+.intro-hop { animation: intro-hop 0.62s cubic-bezier(0.28, 1.6, 0.45, 1) 3 both; }
+@keyframes intro-hop {
+  0% { transform: translateY(46px) scale(0.7) rotate(-7deg); opacity: 0; }
+  45% { transform: translateY(-26px) scale(1.08) rotate(4deg); opacity: 1; }
+  70% { transform: translateY(4px) scale(0.96); }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+.intro-title {
+  margin: 0;
+  font-size: clamp(40px, 11vw, 58px);
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  text-align: center;
+  text-shadow: 0 4px 0 rgba(0, 0, 0, 0.16);
+  animation: intro-title-in 0.85s cubic-bezier(0.2, 1.7, 0.4, 1) 0.25s both;
+}
+@keyframes intro-title-in {
+  0% { transform: translateY(56px) scale(0.55) rotate(-4deg); opacity: 0; }
+  55% { transform: translateY(-12px) scale(1.09) rotate(1.5deg); opacity: 1; }
+  75% { transform: translateY(4px) scale(0.97); }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+.intro-logo-q { color: #facc15; }
+.intro-logo-e { color: #f472b6; }
+.intro-sub {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  text-align: center;
+  animation: intro-sub-in 0.6s ease-out 0.75s both;
+}
+@keyframes intro-sub-in {
+  from { transform: translateY(18px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.intro-skip {
+  position: absolute;
+  bottom: calc(26px + env(safe-area-inset-bottom));
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  opacity: 0.75;
+  animation: intro-sub-in 0.6s ease-out 1s both;
+}
+
+/* ?BLIZKO!: veľké otázniky a výkričník poskakujú okolo maskota */
+.intro-big {
+  position: absolute;
+  font-weight: 900;
+  text-shadow: 0 6px 0 rgba(0, 0, 0, 0.22);
+}
+.intro-q1 { left: 2%; top: 6px; font-size: 92px; color: #facc15; animation: intro-hop 0.62s cubic-bezier(0.28, 1.6, 0.45, 1) 3 both; }
+.intro-q2 { right: 4%; top: 26px; font-size: 96px; color: #f472b6; animation: intro-hop 0.62s cubic-bezier(0.28, 1.6, 0.45, 1) 0.16s 3 both; }
+.intro-q3 { left: 16%; bottom: 0; font-size: 54px; color: #fff; animation: intro-hop 0.62s cubic-bezier(0.28, 1.6, 0.45, 1) 0.3s 3 both; }
+
+/* Hádaj slovo: bubliny ÁNO/NIE naskakujú */
+.intro-bubble {
+  position: absolute;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: #fff;
+  font-weight: 900;
+  font-size: 21px;
+  box-shadow: 0 8px 16px rgba(18, 49, 94, 0.25);
+}
+.intro-bubble-a { left: 0; top: 14px; color: #16a34a; animation: intro-pop 0.55s cubic-bezier(0.2, 1.8, 0.4, 1) 0.15s both; }
+.intro-bubble-b { right: 0; top: 44px; color: #dc2626; animation: intro-pop 0.55s cubic-bezier(0.2, 1.8, 0.4, 1) 0.45s both; }
+.intro-bubble-c { left: 8%; bottom: 4px; font-size: 30px; animation: intro-pop 0.55s cubic-bezier(0.2, 1.8, 0.4, 1) 0.75s both; }
+@keyframes intro-pop {
+  0% { transform: scale(0) rotate(-14deg); opacity: 0; }
+  70% { transform: scale(1.18) rotate(4deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+
+/* Chameleón: jazyk vystrelí a chytí muchu, maskot mení farbu */
+.intro-cham-wrap { position: relative; width: 300px; height: 190px; }
+.intro-cham { position: absolute; left: 6px; bottom: 8px; animation: intro-cham-in 0.7s cubic-bezier(0.2, 1.5, 0.4, 1) both, mascot-color 2.2s ease-in-out 0.4s both; }
+@keyframes intro-cham-in {
+  from { transform: translateX(-130px) rotate(-8deg); opacity: 0; }
+  to { transform: translateX(0) rotate(0); opacity: 1; }
+}
+.intro-tongue {
+  position: absolute;
+  left: 128px;
+  top: 74px;
+  height: 7px;
+  width: 0;
+  border-radius: 999px;
+  background: #ec4899;
+  transform-origin: left center;
+  animation: intro-tongue 1.5s ease-in-out 0.55s both;
+}
+@keyframes intro-tongue {
+  0% { width: 0; }
+  32% { width: 118px; }
+  48% { width: 118px; }
+  100% { width: 0; }
+}
+.intro-fly {
+  position: absolute;
+  right: 8px;
+  top: 44px;
+  font-size: 40px;
+  animation: intro-fly 2.1s ease-in-out both;
+}
+@keyframes intro-fly {
+  0% { transform: translate(60px, -30px) rotate(20deg); opacity: 0; }
+  25% { transform: translate(0, 0) rotate(-8deg); opacity: 1; }
+  42% { transform: translate(-6px, 8px) rotate(10deg); opacity: 1; }
+  58% { transform: translate(-118px, 26px) scale(0.4) rotate(-40deg); opacity: 0.9; }
+  70%, 100% { transform: translate(-132px, 30px) scale(0); opacity: 0; }
+}
+
+/* Čmáranica: štetec nakreslí farebný ťah, škvrny sa rozlejú */
+.intro-stroke { position: absolute; width: 300px; height: 90px; bottom: 18px; overflow: visible; }
+.intro-stroke path {
+  fill: none;
+  stroke: #ec4899;
+  stroke-width: 13;
+  stroke-linecap: round;
+  stroke-dasharray: 420;
+  stroke-dashoffset: 420;
+  animation: intro-draw 1.25s ease-in-out 0.3s both;
+}
+@keyframes intro-draw { to { stroke-dashoffset: 0; } }
+.intro-brush { animation: intro-brush-move 1.5s ease-in-out 0.2s both; }
+@keyframes intro-brush-move {
+  0% { transform: translate(-118px, 38px) rotate(-24deg); opacity: 0; }
+  18% { opacity: 1; }
+  55% { transform: translate(6px, -34px) rotate(14deg); }
+  100% { transform: translate(112px, 6px) rotate(30deg); opacity: 1; }
+}
+.intro-splat { position: absolute; border-radius: 46% 54% 60% 40% / 55% 45% 55% 45%; opacity: 0; }
+.intro-splat-a { left: 12%; top: 16px; width: 44px; height: 40px; background: #facc15; animation: intro-splat-in 0.5s cubic-bezier(0.2, 1.8, 0.4, 1) 0.85s both; }
+.intro-splat-b { right: 10%; top: 4px; width: 34px; height: 32px; background: #3b82f6; animation: intro-splat-in 0.5s cubic-bezier(0.2, 1.8, 0.4, 1) 1.05s both; }
+.intro-splat-c { right: 24%; bottom: 8px; width: 26px; height: 24px; background: #a855f7; animation: intro-splat-in 0.5s cubic-bezier(0.2, 1.8, 0.4, 1) 1.25s both; }
+@keyframes intro-splat-in {
+  0% { transform: scale(0) rotate(-30deg); opacity: 0; }
+  70% { transform: scale(1.25) rotate(8deg); opacity: 1; }
+  100% { transform: scale(1); opacity: 0.95; }
+}
+
+/* Hádaj kto: lupa prechádza po tvárach */
+.intro-faces { display: flex; gap: 8px; font-size: 52px; }
+.intro-faces span { animation: intro-pop 0.55s cubic-bezier(0.2, 1.8, 0.4, 1) both; }
+.intro-faces span:nth-child(2) { animation-delay: 0.12s; }
+.intro-faces span:nth-child(3) { animation-delay: 0.24s; }
+.intro-faces span:nth-child(4) { animation-delay: 0.36s; }
+.intro-faces span:nth-child(5) { animation-delay: 0.48s; }
+.intro-lupa {
+  position: absolute;
+  left: 0;
+  bottom: 6px;
+  font-size: 92px;
+  animation: intro-lupa-move 1.9s ease-in-out 0.3s both;
+}
+@keyframes intro-lupa-move {
+  0% { transform: translate(-16px, 26px) rotate(-18deg) scale(0.7); opacity: 0; }
+  18% { opacity: 1; }
+  45% { transform: translate(96px, -34px) rotate(8deg) scale(1.12); }
+  72% { transform: translate(196px, 8px) rotate(-6deg) scale(1.05); }
+  100% { transform: translate(216px, -16px) rotate(12deg) scale(1.18); opacity: 1; }
+}
+
+/* Slovné schody: schody sa postavia, postavička vybehne hore */
+.intro-stairs { position: relative; width: 300px; height: 190px; }
+.intro-step {
+  position: absolute;
+  bottom: 0;
+  width: 56px;
+  background: linear-gradient(180deg, #fff7ed, #ffedd5);
+  border: 3px solid rgba(67, 20, 7, 0.35);
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+  transform-origin: bottom;
+  animation: intro-step-in 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.intro-step-1 { left: 0; height: 34px; animation-delay: 0.1s; }
+.intro-step-2 { left: 58px; height: 64px; animation-delay: 0.28s; }
+.intro-step-3 { left: 116px; height: 94px; animation-delay: 0.46s; }
+.intro-step-4 { left: 174px; height: 124px; animation-delay: 0.64s; }
+.intro-step-5 { left: 232px; height: 154px; animation-delay: 0.82s; }
+@keyframes intro-step-in {
+  from { transform: scaleY(0); opacity: 0; }
+  to { transform: scaleY(1); opacity: 1; }
+}
+.intro-climber {
+  position: absolute;
+  left: 2px;
+  bottom: 30px;
+  font-size: 52px;
+  animation: intro-climb 1.55s ease-in-out 0.35s both;
+}
+@keyframes intro-climb {
+  0% { transform: translate(0, 26px); opacity: 0; }
+  14% { transform: translate(26px, -16px); opacity: 1; }
+  34% { transform: translate(84px, -44px); }
+  54% { transform: translate(142px, -74px); }
+  74% { transform: translate(200px, -104px); }
+  100% { transform: translate(238px, -128px) rotate(-8deg); opacity: 1; }
+}
+.intro-flag { position: absolute; right: -6px; top: -8px; font-size: 42px; animation: intro-pop 0.55s cubic-bezier(0.2, 1.8, 0.4, 1) 1.35s both; }
+
+/* Asociácie: dve myšlienkové bubliny sa spoja a rozsvietia */
+.intro-thought { position: absolute; font-size: 74px; }
+.intro-thought-a { left: 2%; top: 22px; animation: intro-merge-a 1.7s ease-in-out both; }
+.intro-thought-b { right: 2%; top: 22px; animation: intro-merge-b 1.7s ease-in-out both; }
+@keyframes intro-merge-a {
+  0% { transform: translateX(-70px) scale(0.6); opacity: 0; }
+  35% { opacity: 1; }
+  72% { transform: translateX(74px) scale(1.05); opacity: 1; filter: drop-shadow(0 0 16px #facc15); }
+  100% { transform: translateX(84px) scale(0.9); opacity: 0.25; }
+}
+@keyframes intro-merge-b {
+  0% { transform: translateX(70px) scale(0.6) scaleX(-1); opacity: 0; }
+  35% { opacity: 1; }
+  72% { transform: translateX(-74px) scale(1.05) scaleX(-1); opacity: 1; filter: drop-shadow(0 0 16px #facc15); }
+  100% { transform: translateX(-84px) scale(0.9) scaleX(-1); opacity: 0.25; }
+}
+
+/* Neprezraď!: zámok sa trasie a odomkne sa pssst */
+.intro-lockwrap { position: relative; animation: intro-lock 1.8s ease-in-out both; }
+@keyframes intro-lock {
+  0% { transform: translateY(52px) scale(0.65) rotate(-8deg); opacity: 0; }
+  26% { transform: translateY(0) scale(1.06) rotate(3deg); opacity: 1; }
+  40% { transform: rotate(-5deg); }
+  52% { transform: rotate(5deg); }
+  64% { transform: rotate(-4deg); }
+  78% { transform: translateY(-14px) scale(1.1) rotate(0); }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+.intro-shh {
+  position: absolute;
+  right: -52px;
+  top: -16px;
+  font-size: 56px;
+  animation: intro-pop 0.55s cubic-bezier(0.2, 1.8, 0.4, 1) 1.05s both;
+}
+
+/* Krčmový kvíz: pena vyšplechne, sova vyskočí z piva */
+.intro-foam {
+  position: absolute;
+  top: -34vh;
+  left: -10%;
+  right: -10%;
+  height: 30vh;
+  background:
+    radial-gradient(circle at 12% 96%, #fff 34px, transparent 35px),
+    radial-gradient(circle at 30% 100%, #fff 46px, transparent 47px),
+    radial-gradient(circle at 52% 94%, #fff 38px, transparent 39px),
+    radial-gradient(circle at 72% 100%, #fff 50px, transparent 51px),
+    radial-gradient(circle at 90% 95%, #fff 36px, transparent 37px),
+    linear-gradient(180deg, #fff 78%, transparent);
+  animation: intro-foam-in 1.1s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+@keyframes intro-foam-in {
+  0% { transform: translateY(-46vh); }
+  62% { transform: translateY(30vh); }
+  82% { transform: translateY(26vh); }
+  100% { transform: translateY(28vh); }
+}
+.intro-owl { animation: intro-hop 0.62s cubic-bezier(0.28, 1.6, 0.45, 1) 0.35s 3 both; }
+
 /* --- Rešpektuj nastavenie obmedzeného pohybu --- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

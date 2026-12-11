@@ -269,6 +269,157 @@ function ChameleonSvg({ variant = 0, size = 40 }: { variant?: number; size?: num
   )
 }
 
+/** Úvodná animácia pri spustení hry (Daniel 11. 12. 2026): celá obrazovka
+ *  v téme hry, maskot v pohybe, nápis s odrazom, asi 2,3 s, ťuknutím sa
+ *  preskočí. Len vizuálna vrstva nad hrou — hra pod ňou už beží. */
+const INTRO_META: Record<HomeMode, { title: string; sub: string }> = {
+  blizko: { title: '?BLIZKO!', sub: 'Tajné misie začínajú…' },
+  hadaj: { title: 'Hádaj slovo', sub: 'Pýtajte sa — áno, či nie?' },
+  chameleon: { title: 'Chameleón', sub: 'Niekto medzi vami blafuje…' },
+  cmaranica: { title: 'Čmáranica', sub: 'Štetce pripraviť!' },
+  hadajkto: { title: 'Hádaj kto', sub: 'Kto je tvoj tajný človek?' },
+  schody: { title: 'Slovné schody', sub: 'Krok za krokom k cieľu!' },
+  asociacie: { title: 'Asociácie', sub: 'Čo ti prvé napadne?' },
+  neprezrad: { title: 'Neprezraď!', sub: 'Ani muk o zakázaných slovách!' },
+  kviz: { title: 'Krčmový kvíz', sub: 'Na zdravie a veľa šťastia!' },
+}
+
+function GameIntro({ mode, onDone }: { mode: HomeMode; onDone: () => void }) {
+  useEffect(() => {
+    const t = setTimeout(onDone, 2300)
+    return () => clearTimeout(t)
+  }, [onDone])
+  const meta = INTRO_META[mode]
+  const particles = Array.from({ length: 26 }, (_, i) => ({
+    left: `${(i * 37 + 11) % 100}%`,
+    delay: `${(i % 9) * 0.14}s`,
+    size: 6 + ((i * 13) % 14),
+    drift: `${((i * 29) % 61) - 30}px`,
+  }))
+  return (
+    <div
+      className={`game-intro intro-${mode}`}
+      role="presentation"
+      aria-hidden="true"
+      onPointerDown={onDone}
+    >
+      <div className="intro-particles">
+        {particles.map((p, i) => (
+          <span
+            key={i}
+            style={
+              {
+                left: p.left,
+                width: p.size,
+                height: p.size,
+                animationDelay: p.delay,
+                '--drift': p.drift,
+              } as CSSProperties
+            }
+          />
+        ))}
+      </div>
+      <div className="intro-scene">
+        {mode === 'blizko' && (
+          <>
+            <span className="intro-big intro-q intro-q1">?</span>
+            <span className="intro-big intro-q intro-q2">!</span>
+            <span className="intro-big intro-q intro-q3">?</span>
+            <div className="intro-mascot intro-hop">🕵️</div>
+          </>
+        )}
+        {mode === 'hadaj' && (
+          <>
+            <span className="intro-bubble intro-bubble-a">ÁNO?</span>
+            <span className="intro-bubble intro-bubble-b">NIE!</span>
+            <span className="intro-bubble intro-bubble-c">💬</span>
+            <div className="intro-mascot intro-hop">🤔</div>
+          </>
+        )}
+        {mode === 'chameleon' && (
+          <div className="intro-cham-wrap">
+            <div className="intro-mascot intro-cham">
+              <ChameleonSvg variant={1} size={150} />
+            </div>
+            <span className="intro-tongue" />
+            <span className="intro-fly">🪰</span>
+          </div>
+        )}
+        {mode === 'cmaranica' && (
+          <>
+            <svg className="intro-stroke" viewBox="0 0 300 90" aria-hidden="true">
+              <path d="M8 70 C 70 10, 130 95, 190 35 S 275 20, 292 45" />
+            </svg>
+            <span className="intro-splat intro-splat-a" />
+            <span className="intro-splat intro-splat-b" />
+            <span className="intro-splat intro-splat-c" />
+            <div className="intro-mascot intro-brush">
+              <BrushSvg size={120} />
+            </div>
+          </>
+        )}
+        {mode === 'hadajkto' && (
+          <>
+            <div className="intro-faces">
+              <span>😀</span>
+              <span>🧔</span>
+              <span>👩</span>
+              <span>👴</span>
+              <span>👱‍♀️</span>
+            </div>
+            <div className="intro-mascot intro-lupa">🔎</div>
+          </>
+        )}
+        {mode === 'schody' && (
+          <div className="intro-stairs">
+            <span className="intro-step intro-step-1" />
+            <span className="intro-step intro-step-2" />
+            <span className="intro-step intro-step-3" />
+            <span className="intro-step intro-step-4" />
+            <span className="intro-step intro-step-5" />
+            <span className="intro-climber">🧗</span>
+            <span className="intro-flag">🏁</span>
+          </div>
+        )}
+        {mode === 'asociacie' && (
+          <>
+            <span className="intro-thought intro-thought-a">💭</span>
+            <span className="intro-thought intro-thought-b">💭</span>
+            <div className="intro-mascot intro-hop">
+              <BrainSparkSvg size={130} />
+            </div>
+          </>
+        )}
+        {mode === 'neprezrad' && (
+          <div className="intro-mascot intro-lockwrap">
+            <LockEyesSvg size={140} />
+            <span className="intro-shh">🤫</span>
+          </div>
+        )}
+        {mode === 'kviz' && (
+          <>
+            <div className="intro-foam" />
+            <div className="intro-mascot intro-owl">
+              <OwlBeerSvg size={140} />
+            </div>
+          </>
+        )}
+      </div>
+      <h2 className="intro-title">
+        {mode === 'blizko' ? (
+          <>
+            <span className="intro-logo-q">?</span>BLIZKO<span className="intro-logo-e">!</span>
+          </>
+        ) : (
+          meta.title
+        )}
+      </h2>
+      <p className="intro-sub">{meta.sub}</p>
+      <p className="intro-skip">Ťukni pre preskočenie</p>
+    </div>
+  )
+}
+
 function Doodles({ variant = 'blizko' }: { variant?: HomeMode }) {
   const chars =
     variant === 'hadaj'
@@ -3917,6 +4068,44 @@ export default function App() {
   const [modeRulesOpen, setModeRulesOpen] = useState(true)
   // Počas hrania Slovných schodov sa karusel nesmie prepnúť swipeom.
   const [schodyPlaying, setSchodyPlaying] = useState(false)
+  // Úvodná animácia pri spustení hry — len vizuálna vrstva nad hrou,
+  // ťuknutím sa preskočí, pri prefers-reduced-motion sa nezobrazí.
+  const [introMode, setIntroMode] = useState<HomeMode | null>(null)
+  const prevGameStatusRef = useRef<{ code: string; status: string } | null>(null)
+  const prevSchodyPlayingRef = useRef(false)
+  const showIntro = useCallback((m: HomeMode) => {
+    try {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    } catch {
+      /* ignore */
+    }
+    setIntroMode(m)
+  }, [])
+  const closeIntro = useCallback(() => setIntroMode(null), [])
+  useEffect(() => {
+    if (!state) return
+    const prev = prevGameStatusRef.current
+    prevGameStatusRef.current = { code: state.code, status: state.status }
+    if (!prev || prev.code !== state.code) return
+    if (prev.status !== 'playing' && state.status === 'playing') {
+      const map: Record<string, HomeMode> = {
+        classic: 'blizko',
+        guess: 'hadaj',
+        chameleon: 'chameleon',
+        kresli: 'cmaranica',
+        hadajkto: 'hadajkto',
+        asociacie: 'asociacie',
+        neprezrad: 'neprezrad',
+        kviz: 'kviz',
+      }
+      showIntro(map[state.mode] ?? 'blizko')
+    }
+  }, [state, showIntro])
+  useEffect(() => {
+    const was = prevSchodyPlayingRef.current
+    prevSchodyPlayingRef.current = schodyPlaying
+    if (!was && schodyPlaying) showIntro('schody')
+  }, [schodyPlaying, showIntro])
   const swipeRef = useRef<{ x: number; y: number; id: number } | null>(null)
   const swipedAtRef = useRef(0)
   const [archive, setArchive] = useState<ArchiveEntry[]>(() => game.loadArchive())
@@ -6180,6 +6369,7 @@ export default function App() {
           </button>
         </nav>
         {toast && <div className="toast toast-above-nav">{toast}</div>}
+        {introMode && <GameIntro mode={introMode} onDone={closeIntro} />}
         {bugModal}
       </div>
     )
@@ -7722,6 +7912,7 @@ export default function App() {
         </p>
       </main>
       {toast && <div className="toast">{toast}</div>}
+      {introMode && <GameIntro mode={introMode} onDone={closeIntro} />}
       {bugModal}
     </div>
   )

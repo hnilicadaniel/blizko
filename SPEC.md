@@ -1661,3 +1661,13 @@ ostatné režimy bežia ďalej.
 - Pod **Viac → Štatistiky** sa zobrazí „Dnes: X návštevníkov" popri
   počte partií a hráčov. Bez migrácie 0016 appka beží normálne a
   počítadlo sa jednoducho nezobrazí.
+
+## 29. Úvodné animácie hier (od 11. 12. 2026)
+
+- Pri spustení každej z 9 hier (prechod lobby → playing všetkým
+  hráčom, vrátane odvety; pri Slovných schodoch pri štarte úlohy)
+  sa ukáže krátke intro na celú obrazovku v téme hry: maskot
+  v pohybe, efekty pozadia, nápis hry s odrazom, asi 2,3 s.
+- Ťuknutím sa preskočí; pri `prefers-reduced-motion` sa nezobrazí.
+  Intro je len vizuálna vrstva nad už bežiacou hrou — nič neblokuje
+  okrem vlastného ťuknutia na preskočenie.

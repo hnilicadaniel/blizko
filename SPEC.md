@@ -800,17 +800,19 @@ Tri krátke obrazovky so spodnou lištou (`nav.bottom-nav`): **Domov** (🏠),
   mriežka dlaždíc 3×3, každá s ikonkou, názvom a počtom hráčov pod
   názvom: ?BLIZKO! (fialová, 2–10 hráčov), Hádaj slovo (svetlomodrá,
   2–10 hráčov), Chameleón (zelená, 3–10 hráčov), Slovné schody
-  (oranžová, 1 hráč, „Už čoskoro"), Hra pre dvoch (ružová, 2 hráči,
-  „Už čoskoro") a 4× Nová hra (tlmená sivofialová, „Už čoskoro").
+  (oranžová, 1 hráč, „Už čoskoro"), Hádaj kto (magenta, 2 hráči,
+  kap. 23), Čmáranica (tyrkysová, 2–10 hráčov) a 3× Nová hra
+  (tlmená sivofialová, „Už čoskoro").
   Pásik štatistík na domove nie je (len pod Viac).
 - Klik na skutočnú hru otvorí jej farebnú stránku (téma režimu: klasická
   fialová / svetlomodrá Hádaj slovo / zelená Chameleón / tyrkysová
-  Čmáranica, logo a slogan režimu, jedna veta o režime, bodky karuselu
+  Čmáranica / magenta Hádaj kto, logo a slogan režimu, jedna veta
+  o režime, bodky karuselu
   a nápoveda na swipe, tlačidlo **＋ Nová hra** s formulárom a
   rozbaľovacia karta **📖 Pravidlá — <hra>** s pravidlami danej hry —
   5 pravidiel, prvé 3 zakrúžkované navrchu, v klasike aj rozbaľovacie
   FAQ; predvolene otvorená) s tlačidlom **← Všetky hry** späť na
-  mriežku. Stránky 4 hrateľných režimov tvoria **nekonečný karusel**:
+  mriežku. Stránky 5 hrateľných režimov tvoria **nekonečný karusel**:
   swipe do boku na stránke hry prepne na ďalšiu/predchádzajúcu hru
   v slučke (po Čmáranici znova ?BLIZKO! a naopak) vrátane témy, názvu
   aj pravidiel na tej istej stránke; vybraná hra sa zapamätá
@@ -825,7 +827,7 @@ Tri krátke obrazovky so spodnou lištou (`nav.bottom-nav`): **Domov** (🏠),
   dlaždicu ukáže toast „Už čoskoro 🎁" a nikam nenaviguje. Posledná
   vybraná hra sa pamätá v `localStorage` (`blizko-home-mode`) — na nej
   sa Pravidlá predvolene otvoria (predvolene ?BLIZKO!), listovať sa
-  v nich dá medzi všetkými 4 hrateľnými hrami (pozri Pravidlá nižšie). Odchod z hry aj klik na
+  v nich dá medzi všetkými 5 hrateľnými hrami (pozri Pravidlá nižšie). Odchod z hry aj klik na
   Domov v spodnej lište vedú vždy na mriežku; obnova rozohranej hry po
   návrate do appky sa tým nemení.
 - **Nová hra** (formulár): meno + dĺžka hry (Bez limitu / 15 / 30 /
@@ -840,13 +842,15 @@ Tri krátke obrazovky so spodnou lištou (`nav.bottom-nav`): **Domov** (🏠),
 - **Pravidlá** (obrazovka): navrchu farebný banner s logom/názvom
   zobrazenej hry v jej farbách (fialová ?BLIZKO! so žltým ? a ružovým !,
   svetlomodrá Hádaj slovo, zelená Chameleón s maskotom, tyrkysová
-  Čmáranica so štetcom a škvrnami) + počet hráčov; téma pozadia celej
-  obrazovky sa prispôsobí zobrazenej hre. Medzi pravidlami 4 hrateľných
-  hier (?BLIZKO!, Hádaj slovo, Chameleón, Čmáranica — v poradí dlaždíc
+  Čmáranica so štetcom a škvrnami, magenta Hádaj kto s detektívom)
+  + počet hráčov; téma pozadia celej
+  obrazovky sa prispôsobí zobrazenej hre. Medzi pravidlami 5 hrateľných
+  hier (?BLIZKO!, Hádaj slovo, Chameleón, Hádaj kto, Čmáranica
+  — v poradí dlaždíc
   na domove; „Už čoskoro" hry v prepínači nie sú) sa listuje
   **posunutím prsta do boku** (swipe, cyklicky — za Čmáranicou nasleduje
   znova ?BLIZKO!), šípkami ‹ › pri bannere aj prepínacími pilulkami so
-  všetkými 4 hrami (aktívna vyplnená farbou režimu). Swipe rozlišuje
+  všetkými 5 hrami (aktívna vyplnená farbou režimu). Swipe rozlišuje
   vodorovný a zvislý pohyb (`touch-action: pan-y`, prah 48 px a prevaha
   vodorovnej osi), takže scrollovanie stránky ani ťuknutie na
   rozbaľovacie FAQ pravidlá neprepne; klik po swipe sa potlačí.
@@ -1368,3 +1372,114 @@ biele písmená s farebnými škvrnami od farby (D3 B), názov **Čmáranica**
 (D6), animácia odhalenia — prelistovanie skicára, slovo vyskočí,
 konfety (D7). **Žiadne zvuky pre tento režim** (D8 NIE) — `sounds.ts`
 sa nemenil.
+
+## 23. Režim 🕵️ Hádaj kto — duel pre dvoch (od 11. 12. 2026)
+
+Návrh: `navrh-rezimu-hadaj-kto-v1.md`; rozhodnutia z brožúry
+`brozurka-hadaj-kto` (D1–D8, R1–R10, F1–F12) prebíjajú návrh tam, kde
+sa líšia. Dlaždica „Hra pre dvoch" je po nasadení hrateľná **Hádaj kto**
+(🕵️, 2 hráči, magenta); stránka režimu, pravidlá aj pripojenie kódom
+sú súčasťou nekonečného karuselu stránok aj pravidiel (kap. 15.1,
+poradie ?BLIZKO! → Hádaj slovo → Chameleón → Hádaj kto → Čmáranica).
+
+### 23.1 Pravidlá (rozhodnutia Daniela)
+
+- **Presne 2 hráči** (R1 A: mriežka 24 postáv 4×6); tretí sa
+  nepripojí („Hádaj kto je už plná — hrajú len dvaja hráči.").
+  Lobby: kód + QR, nastavenia hostiteľa (cieľové skóre, tematická
+  sada), štart až pri dvoch hráčoch.
+- **Tajný výber** obaja naraz z mriežky + tlačidlo **Náhodná** (R2 A);
+  **rovnaká postava oboch je povolená** (R3 A) — appka výber nikdy
+  neodmietne kvôli súperovi, nič sa neprezradí.
+- **Otázky sú ústne áno/nie, nič sa nepíše.** Odpovedajúci ťukne
+  **ÁNO/NIE** a tým posunie ťah (R4 A); otázka sa započíta
+  pýtajúcemu (interne). Indikátor ťahu + počet zostávajúcich
+  podozrivých na vlastnej doske.
+- **Hádam!** namiesto otázky: výber postavy + potvrdenie, kontrola
+  proti súperovmu výberu prebehne v `guessHadajKtoCharacter`
+  (klient výsledok vopred nepozná). **Nesprávne hádanie = okamžitá
+  prehra kola** (R5 A), bod má súper. Správne = výhra kola +1 bod
+  a **+1 bod navyše za uhádnutie do 5 otázok vrátane** (R8 A, víťaz
+  kola môže dostať 2 body).
+- **Cieľové skóre 5/10/15** ako ostatné režimy, predvolené 10 (R6 B).
+  **Prvé kolo začína náhodne, ďalšie porazený** (R7 A). **Bez
+  časomiery** (R9 A, `duration_seconds` je vždy null).
+- **Explicitný odchod** (R10 B): zostávajúci vyhráva len aktuálne
+  kolo (+1 bod, ak kolo bežalo), zápas sa ukončí **bez celkového
+  víťaza** (`endedByLeave`, archív bez víťaza, žiadna odveta).
+  V lobby odchod zápas neukončí — zostávajúci čaká na nového súpera.
+  Výpadok spojenia odchod nie je; session aj sklopená doska sa obnovia.
+- Po kole odhalenie oboch postáv, body a skóre; **Ďalšie kolo**
+  ťukne ktorýkoľvek z dvojice. Pri cieli finále so štatistikami
+  a tlačidlom **Odveta** (F9 A, rovnaká dvojica, spúšťa hostiteľ
+  ako rematch ostatných režimov; body aj štatistiky na nulu, sada
+  ostáva, nová zostava, začína náhodne).
+
+### 23.2 Postavy a funkcie
+
+- **Generované zostavy + tematické sady (F1 B + C):** každé kolo nová
+  zostava 24 postáv z kombinácií čŕt (`src/data/hadajKtoCharacters.ts`),
+  hostiteľ v lobby vyberá sadu **Krčmová partia / Športovci /
+  Rozprávkové postavy** (mená, paleta odevu a tematický doplnok:
+  motýlik/šál/retiazka, čelenka/medaila/číslo na drese,
+  koruna/mašľa/špicaté uši). Generovanie je vyvážené kvótami
+  z návrhu kap. 2.2 (12 žien + 12 mužov; vlasy 6/6/5/3/2/2, dlhé 8,
+  okuliare 8, pokrývka 17/2/2/3, brada 5, fúzy 5, náušnice 6,
+  tmavšia pleť 6, odev 5/5/5/4/5, pehy 6, úsmev so zubami 8,
+  doplnok 8), každá postava je jedinečná kombinácia čŕt a obaja
+  hráči majú tú istú zostavu (roster + seed uložené v stave).
+  Mená sú vymyslené. **Žiadne fotky/vlastné postavy (F10 NIE).**
+- **Parametrické SVG tváre** z čŕt (`CharacterFace` v `App.tsx`),
+  žiadne externé obrázky.
+- **Poradie tvárí premiešané na každom telefóne inak** (F2 B),
+  stabilné pre hráča počas kola (seed z hry, rozdania a id hráča).
+- **Sklápanie len ručné ťukaním, dá sa vrátiť** (F3 A); doska je
+  čisto lokálna v `localStorage` (kľúč podľa hry, rozdania a hráča),
+  súper ju nevidí a server ju nepozná.
+- **Počítadlo otázok skryté počas hry, ukáže sa až vo finále**
+  (F4 B; interné počítanie pre bonus a štatistiky áno).
+  **Žiadny záznam odpovedí v UI** (F5 C). **Ticho pri sklápaní
+  (D7 C) aj pri ÁNO/NIE (F6 C).** **Vibrácia pri tvojom ťahu** (F7 A).
+- **Finále (F8 A):** priemerný počet otázok na kolo (aj na hráča),
+  najrýchlejšie kolo (najmenej otázok spolu) a zdieľanie výsledku
+  ako obrázok (canvas, vzor Chameleóna).
+- **Emoji reakcie ako v klasike** (F11 A): rad emoji, súperovi sa
+  ukáže bublina s reakciou (posledná reakcia v stave, `seq`).
+- **Podržaním tváre črty textom** (F12 A; ťuknutie = sklopenie/
+  výber, podržanie 450 ms = črty; vlastná pripnutá postava sa
+  podržaním odrozmaže, D5 A).
+
+### 23.3 Technika a tajnosť
+
+- **Migrácia 0014** (`supabase/migrations/0014_hadajkto_state.sql`):
+  `games.hadajkto_state` jsonb + `games_mode_check` rozšírený
+  o `'hadajkto'` popri classic/guess/chameleon/kresli. Stav sa zapíše
+  už pri vytvorení hry (fáza `lobby`). **Pred migráciou** je kód
+  bezpečný pre ostatné režimy a vytvorenie/štart Hádaj kto skončí
+  zrozumiteľnou hláškou `HADAJKTO_MISSING_MIGRATION_MSG`, nie pádom;
+  `getState` vracia `hadajkto: null`.
+- Fázy: `lobby → picking → playing → reveal → finished`. Prechody sú
+  verziou strážené (`updateHadajKto`, vzor `updateKresli`), boduje
+  len prvé uzavretie kola. Body v `players.total_points` aj
+  `players.score` (vzor ostatných režimov; `getState` berie
+  `total_points`). Pri cieli vždy vedie víťaz kola (boduje len on),
+  remíza zápasu nemôže vzniknúť.
+- **Tajný výber sa v UI posiela len vlastníkovi** (`hadajKtoView`:
+  `myPickId`; súperov `opponentPickId` až v reveal/finished, počty
+  otázok a štatistiky až vo finále) — známy kompromis celého riadku
+  hry (kap. 16) sa nezhoršuje. Akcie: `createGame('hadajkto')`,
+  `joinGame` (strop 2), `updateHadajKtoSettings`,
+  `pickHadajKtoCharacter`, `answerHadajKtoQuestion`,
+  `guessHadajKtoCharacter`, `nextHadajKtoRound`, `reactHadajKto`,
+  `rematch`, odchod (R10 B).
+
+### 23.4 Dizajn
+
+Magenta s neónovými akcentmi (D1 C, `#86198f → #e879f9`, neónová
+tyrkysová), maskot **detektív s lupou** + farebné logo 🕵️ Hádaj kto
+(D2 A, vlastné SVG), doodles tváre/lupy/otázniky (D3 A), sklopená
+karta **3D flip chrbtom s veľkým ?** (D4 A), vlastná postava
+pripnutá hore rozmazaná (D5 A), **lupa priblíži víťaznú tvár** pri
+odhalení (D6 B), primárne tlačidlá **biele s ružovým textom**
+(D8 C), ÁNO zelené / NIE červené. Zvuky len existujúce
+(win jingle/buzzer/finále), `sounds.ts` sa nemenil.

@@ -13,8 +13,9 @@ export const supabase = createClient(url ?? '', anonKey ?? '')
 
 export type GameStatus = 'lobby' | 'playing' | 'finished'
 
-/** Herný režim: 'classic' = tajné úlohy, 'guess' = Hádaj slovo, 'chameleon' = Chameleón. */
-export type GameMode = 'classic' | 'guess' | 'chameleon' | 'kresli'
+/** Herný režim: 'classic' = tajné úlohy, 'guess' = Hádaj slovo,
+ *  'chameleon' = Chameleón, 'kresli' = Čmáranica, 'hadajkto' = Hádaj kto. */
+export type GameMode = 'classic' | 'guess' | 'chameleon' | 'kresli' | 'hadajkto'
 
 export interface Game {
   id: string
@@ -40,6 +41,10 @@ export interface Game {
    *  Tvar: KresliState z game.ts. Pred migráciou stĺpec v DB neexistuje
    *  a select('*') ho nevráti — kód s tým počíta (undefined → null). */
   kresli_state: unknown
+  /** Stav hry Hádaj kto (JSONB, migrácia 0014). null = žiadne Hádaj kto.
+   *  Tvar: HadajKtoState z game.ts. Pred migráciou stĺpec v DB neexistuje
+   *  a select('*') ho nevráti — kód s tým počíta (undefined → null). */
+  hadajkto_state: unknown
 }
 
 export interface Player {

@@ -2405,3 +2405,304 @@ input.code-input {
   font-weight: 700;
   color: var(--muted);
 }
+
+/* ---------------------------------------------------------------------------
+   Režim 🕵️ Hádaj kto (od 11. 12. 2026, rozhodnutia z brožúry)
+   Magenta s neónovými akcentmi (D1 C), detektív s lupou + farebné logo
+   (D2 A), doodles tváre/lupy/otázniky (D3 A), sklopená karta 3D flip
+   chrbtom s veľkým ? (D4 A), vlastná postava pripnutá hore rozmazaná
+   (D5 A), lupa priblíži víťaznú tvár (D6 B), primárne tlačidlá biele
+   s ružovým textom (D8 C).
+   --------------------------------------------------------------------------- */
+.app.theme-hadajkto {
+  background: linear-gradient(165deg, #e879f9 0%, #c026d3 45%, #86198f 100%);
+  --m-accent: #22d3ee;
+}
+.theme-hadajkto .tagline { color: #500724; }
+.theme-hadajkto .mode-note { color: #500724; }
+.theme-hadajkto .home-cta.primary,
+.mode-hadajkto .btn.primary {
+  background: #fff;
+  border: 2px solid #d946ef;
+  color: #c026d3;
+}
+.theme-hadajkto .pill.active,
+.mode-hadajkto .pill.active {
+  background: #c026d3;
+  border-color: #c026d3;
+  color: #fff;
+}
+.theme-hadajkto input:focus { border-color: #c026d3; }
+.theme-hadajkto .rule-top { background: #fae8ff; border-color: #c026d3; }
+.theme-hadajkto .rule-num {
+  background: transparent;
+  border-color: #c026d3;
+  color: #a21caf;
+}
+.theme-hadajkto .more-screen h2 { color: #500724; }
+.theme-hadajkto .carousel-hint { color: #500724; text-shadow: none; }
+.theme-hadajkto .carousel-dot { border-color: rgba(0, 0, 0, 0.45); }
+.theme-hadajkto .carousel-dot.active { background: #86198f; }
+
+.hadajkto-logo {
+  color: #fff;
+  text-shadow: 0 3px 0 #86198f, 0 8px 24px rgba(80, 7, 36, 0.45);
+}
+.hadajkto-logo .hk-logo-a { color: #fff; }
+.hadajkto-logo .hk-logo-b { color: #22d3ee; }
+.game-tile-dvaja { background: linear-gradient(160deg, #e879f9, #a21caf); }
+
+.app.mode-hadajkto {
+  background: linear-gradient(165deg, #86198f 0%, #c026d3 55%, #e879f9 100%);
+}
+.mode-hadajkto .card { border-color: #d946ef; }
+
+.rules-banner-hadajkto { background: linear-gradient(160deg, #d946ef, #86198f); }
+.rules-banner-hadajkto h2.rules-logo { font-size: 30px; }
+.rules-logo-hadajkto {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.rules-pill-hadajkto { border-color: #c026d3; color: #86198f; }
+.rules-pill-hadajkto.active { background: #c026d3; border-color: #c026d3; color: #fff; }
+
+.hk-mascot {
+  display: flex;
+  justify-content: center;
+  margin: 6px 0 2px;
+}
+.hk-panel, .hk-finale { position: relative; }
+.hk-finale { text-align: center; border: 2px solid #22d3ee; }
+.hk-title { text-align: center; margin-bottom: 2px; }
+.hk-theme-label { text-align: center; margin-top: 0; }
+.hk-instruction { text-align: center; font-weight: 700; }
+.hk-hint { text-align: center; }
+
+/* Moja tajná postava pripnutá hore (D5 A) */
+.hk-my-char {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  margin: 8px 0;
+  border: 2px dashed #d946ef;
+  border-radius: 14px;
+  background: #fdf4ff;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.hk-blurred { filter: blur(7px); }
+.hk-my-char-text { font-size: 15px; }
+
+/* Indikátor ťahu */
+.hk-turn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 12px;
+  margin: 8px 0;
+  border-radius: 14px;
+  background: #fae8ff;
+  border: 2px solid #e879f9;
+  font-weight: 800;
+  text-align: center;
+}
+.hk-turn.mine {
+  background: #fef9c3;
+  border-color: #facc15;
+  animation: hk-turn-pulse 1s ease-in-out infinite alternate;
+}
+@keyframes hk-turn-pulse {
+  from { box-shadow: 0 0 0 rgba(250, 204, 21, 0); }
+  to { box-shadow: 0 0 18px rgba(250, 204, 21, 0.75); }
+}
+.hk-suspects { font-size: 13px; font-weight: 700; color: #86198f; }
+
+/* Doska 4×6 (R1 A) */
+.hk-board {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 10px 0;
+}
+.hk-card {
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+  perspective: 600px;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.hk-card-inner {
+  position: relative;
+  display: block;
+  aspect-ratio: 3 / 4.1;
+  transform-style: preserve-3d;
+  transition: transform 0.45s ease;
+}
+.hk-card.flipped .hk-card-inner { transform: rotateY(180deg); }
+.hk-card-front, .hk-card-back {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 12px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+}
+.hk-card-front {
+  background: #fff7ed;
+  border: 2px solid #86198f;
+  padding: 4px 2px;
+}
+.hk-card-front svg { max-width: 100%; height: auto; }
+.hk-card-name {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #500724;
+  line-height: 1.1;
+  text-align: center;
+}
+.hk-card.selected .hk-card-front {
+  border-color: #22d3ee;
+  box-shadow: 0 0 0 3px #22d3ee, 0 8px 18px rgba(134, 25, 143, 0.4);
+  transform: translateY(-3px);
+}
+.hk-card-back {
+  transform: rotateY(180deg);
+  background:
+    radial-gradient(circle at 25% 25%, rgba(34, 211, 238, 0.5) 0 6px, transparent 7px),
+    radial-gradient(circle at 75% 70%, rgba(250, 204, 21, 0.5) 0 6px, transparent 7px),
+    linear-gradient(160deg, #d946ef, #86198f);
+  border: 2px solid #500724;
+  color: #fff;
+  font-size: 44px;
+  font-weight: 900;
+  text-shadow: 0 3px 0 #500724;
+}
+.hk-actions { justify-content: center; flex-wrap: wrap; }
+
+/* ÁNO / NIE */
+.hk-answer { text-align: center; }
+.hk-answer-row { justify-content: center; gap: 12px; }
+.hk-yes {
+  background: #16a34a;
+  border: 2px solid #14532d;
+  color: #fff;
+  min-width: 130px;
+  font-size: 20px;
+}
+.hk-no {
+  background: #dc2626;
+  border: 2px solid #7f1d1d;
+  color: #fff;
+  min-width: 130px;
+  font-size: 20px;
+}
+.hk-guess-banner {
+  text-align: center;
+  padding: 10px 12px;
+  border: 2px solid #facc15;
+  border-radius: 14px;
+  background: #fef9c3;
+}
+.hk-waiting { text-align: center; padding: 12px 0; }
+
+/* Odhalenie (D6 B: lupa priblíži víťaznú tvár) */
+.hk-reveal { text-align: center; }
+.hk-reveal .confetti {
+  font-size: 32px;
+  margin: 4px 0;
+  animation: confetti-bounce 1.2s ease-in-out infinite;
+}
+.hk-reveal-faces {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  margin: 12px 0;
+  flex-wrap: wrap;
+}
+.hk-reveal-figure { margin: 0; text-align: center; }
+.hk-reveal-figure figcaption { font-size: 14px; margin-top: 4px; }
+.hk-face-wrap { position: relative; display: inline-block; }
+.hk-winner-zoom .hk-face-wrap { animation: hk-zoom 0.9s ease-out; }
+@keyframes hk-zoom {
+  0% { transform: scale(0.55); }
+  55% { transform: scale(1.22); }
+  100% { transform: scale(1.08); }
+}
+.hk-magnifier {
+  position: absolute;
+  right: -14px;
+  bottom: 2px;
+  font-size: 38px;
+  animation: hk-magnifier-move 1.6s ease-in-out infinite alternate;
+}
+@keyframes hk-magnifier-move {
+  from { transform: translate(0, 0) rotate(-8deg); }
+  to { transform: translate(-16px, -22px) rotate(8deg); }
+}
+.hk-stats { text-align: left; margin: 14px 0; }
+
+/* Emoji reakcie (F11 A) */
+.hk-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+  margin-top: 14px;
+}
+.hk-reaction-btn {
+  font-size: 20px;
+  padding: 6px 9px;
+  border-radius: 999px;
+  border: 2px solid #f0abfc;
+  background: #fdf4ff;
+  cursor: pointer;
+  font-family: inherit;
+}
+.hk-reaction-btn:active { transform: scale(0.92); }
+.hk-reaction-bubble {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #fff;
+  border: 2px solid #d946ef;
+  font-weight: 800;
+  font-size: 13px;
+  box-shadow: 0 8px 20px rgba(80, 7, 36, 0.35);
+  animation: hk-bubble-in 0.35s ease-out;
+}
+.hk-reaction-emoji { font-size: 26px; }
+@keyframes hk-bubble-in {
+  from { transform: scale(0.4) translateY(10px); opacity: 0; }
+  to { transform: scale(1) translateY(0); opacity: 1; }
+}
+
+.hk-traits-modal {
+  text-align: center;
+  max-width: 360px;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}

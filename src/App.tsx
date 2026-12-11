@@ -16,6 +16,7 @@ import type {
 } from './lib/game'
 import { TIEBREAK_QUESTIONS } from './lib/tiebreakQuestions'
 import { CHAMELEON_CATEGORY_LABELS } from './data/chameleonWords'
+import { describeHadajKtoCharacter, HADAJKTO_SHIRTS } from './data/hadajKtoCharacters'
 import {
   ensurePushRow,
   getPushState,
@@ -63,15 +64,20 @@ const CMARANICA_DOODLE_CHARS = [
   '🎨', '🖌️', '🖍️', '✏️', '🌀', '⭐', '💧', '🎭', '🖼️', '✨', '🌈', '❓',
 ]
 
+// Hádaj kto (D3 A): tváre + lupy + otázniky.
+const HADAJKTO_DOODLE_CHARS = [
+  '🕵️', '🔍', '❓', '😀', '😎', '🤠', '🥸', '👀', '❔', '🎭', '👓', '⭐',
+]
+
 /** Režim domovskej obrazovky — téma celej stránky. Ukladá sa do localStorage. */
-export type HomeMode = 'blizko' | 'hadaj' | 'chameleon' | 'cmaranica'
+export type HomeMode = 'blizko' | 'hadaj' | 'chameleon' | 'cmaranica' | 'hadajkto'
 
 const HOME_MODE_KEY = 'blizko-home-mode'
 
 function readHomeMode(): HomeMode {
   try {
     const v = localStorage.getItem(HOME_MODE_KEY)
-    if (v === 'hadaj' || v === 'chameleon' || v === 'cmaranica') return v
+    if (v === 'hadaj' || v === 'chameleon' || v === 'cmaranica' || v === 'hadajkto') return v
   } catch {
     /* ignore */
   }
@@ -144,7 +150,9 @@ function Doodles({ variant = 'blizko' }: { variant?: HomeMode }) {
         ? null
         : variant === 'cmaranica'
           ? CMARANICA_DOODLE_CHARS
-          : DOODLE_CHARS
+          : variant === 'hadajkto'
+            ? HADAJKTO_DOODLE_CHARS
+            : DOODLE_CHARS
   const items = useMemo(
     () =>
       Array.from({ length: 90 }, (_, i) => ({
@@ -429,6 +437,28 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
       text: 'Predvolene 10 bodov — pri remíze na cieli rozhodne rozhodujúce kolo kreslenia.',
     },
   ],
+  hadajkto: [
+    {
+      title: 'Otázky len áno/nie, ústne',
+      text: 'Nič sa nepíše — pýtaš sa nahlas, súper odpovie a ťukne ÁNO alebo NIE.',
+    },
+    {
+      title: 'Nesprávne hádanie = prehra kola',
+      text: 'Pomenuješ nesprávnu postavu a kolo okamžite vyhráva súper.',
+    },
+    {
+      title: 'Svoju postavu nikomu neukazuj',
+      text: 'Tajný výber vidíš len ty; na doske je rozmazaný, ukáže sa podržaním.',
+    },
+    {
+      title: 'Bonus za rýchle uhádnutie',
+      text: 'Správne uhádnutie do 5 otázok vrátane dáva bod navyše.',
+    },
+    {
+      title: 'Hrá sa do cieľového skóre',
+      text: 'Predvolene 10 bodov, presne dvaja hráči, bez časomiery.',
+    },
+  ],
   chameleon: [
     {
       title: 'Slovo poznajú všetci okrem chameleóna',
@@ -455,13 +485,14 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
 
 /** Poradie hier na obrazovke Pravidlá — len hrateľné režimy (bez „Už čoskoro"),
  * v poradí dlaždíc na domove. Listovanie (swipe/šípky) je cyklické. */
-const RULES_ORDER: HomeMode[] = ['blizko', 'hadaj', 'chameleon', 'cmaranica']
+const RULES_ORDER: HomeMode[] = ['blizko', 'hadaj', 'chameleon', 'hadajkto', 'cmaranica']
 
 const RULES_META: Record<HomeMode, { title: string; players: string; icon: string }> = {
   blizko: { title: '?BLIZKO!', players: '2–10 hráčov', icon: '🎯' },
   hadaj: { title: 'Hádaj slovo', players: '2–10 hráčov', icon: '💬' },
   chameleon: { title: 'Chameleón', players: '3–10 hráčov', icon: '🦎' },
   cmaranica: { title: 'Čmáranica', players: '2–10 hráčov', icon: '🎨' },
+  hadajkto: { title: 'Hádaj kto', players: '2 hráči', icon: '🕵️' },
 }
 
 /** Pravidlá jednej hry — 5 pravidiel, prvé 3 zakrúžkované navrchu;
@@ -2183,6 +2214,872 @@ function KresliPanel({
  * Slovo vidia len ne-chameleóni (server ho chameleónovi vôbec nepošle);
  * obrazovka chameleóna vyzerá zvonku rovnako ako ostatné (D11).
  */
+const HK_HAIR_HEX: Record<string, string> = {
+  cierne: '#26221f',
+  hnede: '#6b4226',
+  blond: '#e8c15a',
+  rysave: '#c85a1e',
+  sive: '#b8bcc4',
+  plesaty: '#9ca3af',
+}
+
+/** Parametrická SVG tvár postavy Hádaj kto z jej čŕt — žiadne externé
+ *  obrázky. Vrstvy: tričko, dlhé vlasy vzadu, uši, hlava, črty tváre,
+ *  brada/fúzy, vlasy vpredu, okuliare, pokrývka, tematický doplnok. */
+function CharacterFace({
+  character,
+  theme,
+  size = 72,
+}: {
+  character: game.HadajKtoCharacter
+  theme: game.HadajKtoTheme
+  size?: number
+}) {
+  const c = character
+  const skin = c.skin === 'tmavsia' ? '#a9713f' : '#ffd9b3'
+  const skinShade = c.skin === 'tmavsia' ? '#8f5c31' : '#f2c491'
+  const hair = HK_HAIR_HEX[c.hairColor]
+  const shirt = HADAJKTO_SHIRTS[theme][c.shirt]?.[0] ?? '#9333ea'
+  const pointyEars = theme === 'rozpravka' && c.extra === 'c'
+  return (
+    <svg width={size} height={size * 1.1} viewBox="0 0 100 110" aria-hidden="true">
+      {/* tričko / dres / odev */}
+      <path d="M12 110 C14 90 30 80 50 80 C70 80 86 90 88 110 Z" fill={shirt} />
+      <path d="M40 81 L50 92 L60 81 L56 79 L50 86 L44 79 Z" fill="rgba(0,0,0,0.18)" />
+      {theme === 'sport' && c.extra === 'c' && (
+        <text x="50" y="106" textAnchor="middle" fontSize="15" fontWeight="900" fill="#fff">
+          10
+        </text>
+      )}
+      {/* krk */}
+      <rect x="44" y="66" width="12" height="16" rx="4" fill={skinShade} />
+      {/* dlhé vlasy vzadu */}
+      {c.hairLength === 'dlhe' && (
+        <path
+          d="M27 34 C22 58 24 82 29 94 L71 94 C76 82 78 58 73 34 C68 16 32 16 27 34 Z"
+          fill={hair}
+        />
+      )}
+      {/* uši (rozprávkové špicaté pri doplnku c) */}
+      {pointyEars ? (
+        <>
+          <path d="M31 46 L16 36 L29 58 Z" fill={skin} />
+          <path d="M69 46 L84 36 L71 58 Z" fill={skin} />
+        </>
+      ) : (
+        <>
+          <circle cx="29" cy="52" r="6" fill={skin} />
+          <circle cx="71" cy="52" r="6" fill={skin} />
+        </>
+      )}
+      {c.earrings && (
+        <>
+          <circle cx="29" cy="60" r="2.6" fill="#facc15" stroke="#b45309" strokeWidth="0.8" />
+          <circle cx="71" cy="60" r="2.6" fill="#facc15" stroke="#b45309" strokeWidth="0.8" />
+        </>
+      )}
+      {/* hlava */}
+      <ellipse cx="50" cy="48" rx="21" ry="24" fill={skin} />
+      {/* pehy */}
+      {c.freckles && (
+        <g fill="#c2703d">
+          <circle cx="38" cy="56" r="1.3" />
+          <circle cx="42" cy="58" r="1.1" />
+          <circle cx="58" cy="58" r="1.1" />
+          <circle cx="62" cy="56" r="1.3" />
+          <circle cx="50" cy="57" r="1" />
+        </g>
+      )}
+      {/* obočie a oči */}
+      <path d="M37 44 q5 -3 9 0" stroke={hair} strokeWidth="2.4" fill="none" strokeLinecap="round" />
+      <path d="M54 44 q5 -3 9 0" stroke={hair} strokeWidth="2.4" fill="none" strokeLinecap="round" />
+      <circle cx="42" cy="49" r="2.6" fill="#26221f" />
+      <circle cx="58" cy="49" r="2.6" fill="#26221f" />
+      {c.gender === 'zena' && (
+        <g stroke="#26221f" strokeWidth="1.4" strokeLinecap="round">
+          <path d="M38.5 46.5 l-2 -2" />
+          <path d="M61.5 46.5 l2 -2" />
+        </g>
+      )}
+      {/* nos */}
+      <path d="M50 52 q2 4 0 6" stroke={skinShade} strokeWidth="2" fill="none" strokeLinecap="round" />
+      {/* ústa: úsmev so zubami / bez */}
+      {c.teeth ? (
+        <g>
+          <path d="M41 63 Q50 71 59 63 Q50 66 41 63 Z" fill="#fff" stroke="#9a3412" strokeWidth="1.4" />
+          <path d="M46 64.6 L46 67 M50 65.2 L50 68 M54 64.6 L54 67" stroke="#d6d3d1" strokeWidth="1" />
+        </g>
+      ) : (
+        <path d="M42 64 Q50 69 58 64" stroke="#9a3412" strokeWidth="2.4" fill="none" strokeLinecap="round" />
+      )}
+      {/* brada */}
+      {c.beard && (
+        <path
+          d="M31 50 C31 70 39 80 50 80 C61 80 69 70 69 50 C65 62 59 67 50 67 C41 67 35 62 31 50 Z"
+          fill={hair}
+          opacity="0.92"
+        />
+      )}
+      {/* fúzy */}
+      {c.mustache && (
+        <g fill={hair}>
+          <ellipse cx="44" cy="61" rx="6" ry="2.8" transform="rotate(-12 44 61)" />
+          <ellipse cx="56" cy="61" rx="6" ry="2.8" transform="rotate(12 56 61)" />
+        </g>
+      )}
+      {/* vlasy vpredu / plešina */}
+      {c.hairColor === 'plesaty' ? (
+        <ellipse cx="43" cy="32" rx="7" ry="3.4" fill="#fff" opacity="0.45" transform="rotate(-18 43 32)" />
+      ) : c.hairLength === 'dlhe' ? (
+        <path
+          d="M28 48 C26 28 37 19 50 19 C63 19 74 28 72 48 C70 36 63 30 50 30 C37 30 30 36 28 48 Z"
+          fill={hair}
+        />
+      ) : (
+        <path
+          d="M29 45 C28 27 38 19 50 19 C62 19 72 27 71 45 C65 35 59 32 50 32 C41 32 35 35 29 45 Z"
+          fill={hair}
+        />
+      )}
+      {/* čelenka (šport, doplnok a) */}
+      {theme === 'sport' && c.extra === 'a' && (
+        <path d="M29 40 C34 31 66 31 71 40 L71 46 C64 38 36 38 29 46 Z" fill="#e11d48" />
+      )}
+      {/* okuliare */}
+      {c.glasses && (
+        <g fill="rgba(255,255,255,0.14)" stroke="#26221f" strokeWidth="2.4">
+          <rect x="33" y="43" width="15" height="12" rx="4" />
+          <rect x="52" y="43" width="15" height="12" rx="4" />
+          <path d="M48 47 L52 47" fill="none" />
+        </g>
+      )}
+      {/* pokrývka hlavy */}
+      {c.hat === 'klobuk' && (
+        <g>
+          <ellipse cx="50" cy="31" rx="27" ry="6" fill="#57534e" />
+          <path d="M36 31 C36 18 42 13 50 13 C58 13 64 18 64 31 Z" fill="#78716c" />
+          <rect x="36" y="26" width="28" height="5" fill="#44403c" />
+        </g>
+      )}
+      {c.hat === 'ciapka' && (
+        <g>
+          <path d="M30 36 C30 20 40 14 50 14 C60 14 70 20 70 36 Z" fill="#0ea5e9" />
+          <rect x="29" y="33" width="42" height="7" rx="3.5" fill="#0369a1" />
+          <circle cx="50" cy="12" r="5" fill="#f0f9ff" />
+        </g>
+      )}
+      {c.hat === 'siltovka' && (
+        <g>
+          <path d="M31 36 C31 21 40 15 50 15 C60 15 69 21 69 36 Z" fill="#dc2626" />
+          <ellipse cx="50" cy="38" rx="24" ry="5" fill="#991b1b" />
+          <circle cx="50" cy="15" r="3" fill="#991b1b" />
+        </g>
+      )}
+      {/* tematické doplnky */}
+      {theme === 'krcma' && c.extra === 'a' && (
+        <g fill="#c026d3">
+          <path d="M50 84 L36 77 L36 91 Z" />
+          <path d="M50 84 L64 77 L64 91 Z" />
+          <circle cx="50" cy="84" r="3.4" fill="#86198f" />
+        </g>
+      )}
+      {theme === 'krcma' && c.extra === 'b' && (
+        <g>
+          <path d="M36 78 Q50 86 64 78 L64 86 Q50 94 36 86 Z" fill="#f59e0b" />
+          <path d="M58 86 L66 86 L64 102 L57 102 Z" fill="#d97706" />
+        </g>
+      )}
+      {theme === 'krcma' && c.extra === 'c' && (
+        <g fill="none" stroke="#facc15" strokeWidth="2.6">
+          <path d="M38 80 Q50 94 62 80" />
+          <circle cx="50" cy="91" r="3.4" fill="#facc15" stroke="#b45309" strokeWidth="1" />
+        </g>
+      )}
+      {theme === 'sport' && c.extra === 'b' && (
+        <g>
+          <path d="M42 80 L50 96 L58 80" fill="none" stroke="#2563eb" strokeWidth="4" />
+          <circle cx="50" cy="100" r="7" fill="#facc15" stroke="#b45309" strokeWidth="1.6" />
+          <text x="50" y="104" textAnchor="middle" fontSize="9" fontWeight="900" fill="#92400e">
+            1
+          </text>
+        </g>
+      )}
+      {theme === 'rozpravka' && c.extra === 'a' && (
+        <g fill="#facc15" stroke="#b45309" strokeWidth="1.4">
+          <path d="M34 26 L34 12 L43 20 L50 8 L57 20 L66 12 L66 26 Z" />
+          <circle cx="50" cy="21" r="2.6" fill="#e11d48" stroke="none" />
+        </g>
+      )}
+      {theme === 'rozpravka' && c.extra === 'b' && (
+        <g fill="#ec4899">
+          <ellipse cx="68" cy="30" rx="8" ry="5" transform="rotate(-28 68 30)" />
+          <ellipse cx="76" cy="38" rx="8" ry="5" transform="rotate(38 76 38)" />
+          <circle cx="71" cy="34" r="3.4" fill="#be185d" />
+        </g>
+      )}
+    </svg>
+  )
+}
+
+/** Maskot detektív s lupou (D2 A) — vlastné ploché SVG. */
+function DetectiveSvg({ size = 84 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 120 120" aria-hidden="true">
+      <path d="M28 120 C30 96 44 86 60 86 C76 86 90 96 92 120 Z" fill="#86198f" />
+      <path d="M50 88 L60 102 L70 88 L64 85 L60 92 L56 85 Z" fill="#fdf4ff" />
+      <ellipse cx="60" cy="58" rx="24" ry="26" fill="#ffd9b3" />
+      <circle cx="51" cy="58" r="3" fill="#26221f" />
+      <circle cx="69" cy="58" r="3" fill="#26221f" />
+      <path d="M51 72 Q60 78 69 72" stroke="#9a3412" strokeWidth="3" fill="none" strokeLinecap="round" />
+      <ellipse cx="60" cy="40" rx="34" ry="7" fill="#57534e" />
+      <path d="M42 40 C42 24 50 17 60 17 C70 17 78 24 78 40 Z" fill="#78716c" />
+      <rect x="42" y="34" width="36" height="6" fill="#c026d3" />
+      <circle cx="88" cy="82" r="17" fill="rgba(165,243,252,0.45)" stroke="#164e63" strokeWidth="5" />
+      <path d="M100 94 L112 108" stroke="#164e63" strokeWidth="8" strokeLinecap="round" />
+      <path d="M80 74 q5 -5 11 -4" stroke="#fff" strokeWidth="4" fill="none" strokeLinecap="round" opacity="0.8" />
+    </svg>
+  )
+}
+
+/** Panel režimu 🕵️ Hádaj kto: tajný výber, doska 4×6 so sklápaním,
+ *  ústne otázky (ÁNO/NIE ťuká odpovedajúci), hádanie, odhalenie, finále. */
+function HadajKtoPanel({
+  view,
+  players,
+  acting,
+  isHost,
+  gameId,
+  myId,
+  onPick,
+  onAnswer,
+  onGuess,
+  onNextRound,
+  onReact,
+  onRematch,
+}: {
+  view: game.HadajKtoView
+  players: PlayerView[]
+  acting: boolean
+  isHost: boolean
+  gameId: string
+  myId: string
+  onPick: (characterId: string) => void
+  onAnswer: (answer: boolean) => void
+  onGuess: (characterId: string) => void
+  onNextRound: () => void
+  onReact: (emoji: string) => void
+  onRematch: () => void
+}) {
+  const [selectedPick, setSelectedPick] = useState<string | null>(null)
+  const [guessMode, setGuessMode] = useState(false)
+  const [guessConfirm, setGuessConfirm] = useState<game.HadajKtoCharacter | null>(null)
+  const [traitsChar, setTraitsChar] = useState<game.HadajKtoCharacter | null>(null)
+  const [myHeld, setMyHeld] = useState(false)
+  const [sharing, setSharing] = useState(false)
+  const [reactionShown, setReactionShown] = useState(false)
+  const longPressTimer = useRef<number | null>(null)
+  const longPressedRef = useRef(false)
+
+  // Sklopená doska je čisto lokálna (F3 A) — localStorage podľa hry,
+  // rozdania kola a hráča; výpadok/refresh ju obnoví.
+  const boardKey = `blizko-hadajkto-board-${gameId}-${view.roundSeq}-${myId}`
+  const [flipped, setFlipped] = useState<Set<string>>(new Set())
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(boardKey)
+      setFlipped(new Set(raw ? (JSON.parse(raw) as string[]) : []))
+    } catch {
+      setFlipped(new Set())
+    }
+    setSelectedPick(null)
+    setGuessMode(false)
+    setGuessConfirm(null)
+    setTraitsChar(null)
+    setMyHeld(false)
+  }, [boardKey])
+
+  const toggleFlipped = (id: string) => {
+    setFlipped((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      try {
+        localStorage.setItem(boardKey, JSON.stringify([...next]))
+      } catch {
+        /* doska nesmie pokaziť hru */
+      }
+      return next
+    })
+  }
+
+  // Poradie tvárí premiešané na každom telefóne inak (F2 B), ale stabilné
+  // pre hráča počas kola — seed z hry, rozdania a id hráča.
+  const orderedRoster = useMemo(() => {
+    const arr = [...view.roster]
+    let h = 2166136261
+    const seedStr = `${gameId}:${view.roundSeq}:${myId}`
+    for (let i = 0; i < seedStr.length; i++) {
+      h ^= seedStr.charCodeAt(i)
+      h = Math.imul(h, 16777619)
+    }
+    let a = h >>> 0
+    const rng = () => {
+      a = (a + 0x6d2b79f5) >>> 0
+      let t = a
+      t = Math.imul(t ^ (t >>> 15), t | 1)
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1))
+      ;[arr[i], arr[j]] = [arr[j], arr[i]]
+    }
+    return arr
+  }, [view.roster, view.roundSeq, gameId, myId])
+
+  // Vibrácia pri tvojom ťahu (F7 A).
+  const prevTurnRef = useRef<boolean>(false)
+  useEffect(() => {
+    if (view.isMyTurn && !prevTurnRef.current) {
+      try {
+        if (typeof navigator.vibrate === 'function') navigator.vibrate(140)
+      } catch {
+        /* ignore */
+      }
+    }
+    prevTurnRef.current = view.isMyTurn
+  }, [view.isMyTurn, view.roundSeq])
+
+  // Zvuky odhalenia/finále (sklápanie aj ÁNO/NIE sú ticho — D7 C, F6 C).
+  const prevPhaseRef = useRef<string>(view.phase)
+  useEffect(() => {
+    const prev = prevPhaseRef.current
+    if (prev !== view.phase) {
+      if (view.phase === 'reveal') {
+        if (view.iWonRound) playWinJingle()
+        else playBuzzer()
+      } else if (view.phase === 'finished' && !view.endedByLeave) {
+        playFinale()
+      }
+    }
+    prevPhaseRef.current = view.phase
+  }, [view.phase, view.iWonRound, view.endedByLeave])
+
+  // Emoji reakcia súpera (F11 A) — bublina na pár sekúnd.
+  const reactionSeq = view.reaction?.seq ?? 0
+  useEffect(() => {
+    if (!reactionSeq) return
+    setReactionShown(true)
+    const t = window.setTimeout(() => setReactionShown(false), 2800)
+    return () => window.clearTimeout(t)
+  }, [reactionSeq])
+
+  const myChar = view.roster.find((c) => c.id === view.myPickId) ?? null
+  const oppChar = view.roster.find((c) => c.id === view.opponentPickId) ?? null
+  const guessedChar = view.roster.find((c) => c.id === view.lastGuess?.characterId) ?? null
+  const suspectsLeft = view.roster.length - flipped.size
+  const sorted = [...players].sort((a, b) => b.totalPoints - a.totalPoints)
+
+  /** Ťuknutie = akcia podľa fázy; podržanie = črty textom (F12 A). */
+  const cardHandlers = (c: game.HadajKtoCharacter, onTap: () => void) => ({
+    onPointerDown: () => {
+      longPressedRef.current = false
+      if (longPressTimer.current) window.clearTimeout(longPressTimer.current)
+      longPressTimer.current = window.setTimeout(() => {
+        longPressedRef.current = true
+        setTraitsChar(c)
+      }, 450)
+    },
+    onPointerUp: () => {
+      if (longPressTimer.current) window.clearTimeout(longPressTimer.current)
+      if (!longPressedRef.current) onTap()
+    },
+    onPointerLeave: () => {
+      if (longPressTimer.current) window.clearTimeout(longPressTimer.current)
+    },
+    onPointerCancel: () => {
+      if (longPressTimer.current) window.clearTimeout(longPressTimer.current)
+    },
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+  })
+
+  const renderCard = (c: game.HadajKtoCharacter, onTap: () => void, extraCls = '') => {
+    const isFlipped = view.phase === 'playing' && flipped.has(c.id)
+    return (
+      <button
+        key={c.id}
+        type="button"
+        className={`hk-card ${isFlipped ? 'flipped' : ''} ${extraCls}`}
+        aria-label={isFlipped ? `${c.name} (sklopená)` : c.name}
+        {...cardHandlers(c, onTap)}
+      >
+        <span className="hk-card-inner">
+          <span className="hk-card-front">
+            <CharacterFace character={c} theme={view.theme} size={64} />
+            <span className="hk-card-name">{c.name}</span>
+          </span>
+          <span className="hk-card-back" aria-hidden="true">
+            ?
+          </span>
+        </span>
+      </button>
+    )
+  }
+
+  const reactionsUi = (
+    <div className="hk-reactions" role="group" aria-label="Emoji reakcie">
+      {game.REACTION_EMOJIS.map((emoji) => (
+        <button
+          key={emoji}
+          type="button"
+          className="hk-reaction-btn"
+          disabled={acting}
+          onClick={() => onReact(emoji)}
+        >
+          {emoji}
+        </button>
+      ))}
+    </div>
+  )
+
+  const reactionBubble = reactionShown && view.reaction && (
+    <div className="hk-reaction-bubble" role="status">
+      <span className="hk-reaction-emoji">{view.reaction.emoji}</span>
+      <span>{view.reaction.mine ? 'Ty' : view.reaction.byName}</span>
+    </div>
+  )
+
+  const traitsModal = traitsChar && (
+    <div className="bug-overlay" role="dialog" aria-label={`Črty — ${traitsChar.name}`}>
+      <div className="card hk-traits-modal">
+        <CharacterFace character={traitsChar} theme={view.theme} size={120} />
+        <h2>{traitsChar.name}</h2>
+        <p>{describeHadajKtoCharacter(traitsChar, view.theme)}</p>
+        <button type="button" className="btn primary big" onClick={() => setTraitsChar(null)}>
+          Zavrieť
+        </button>
+      </div>
+    </div>
+  )
+
+  /** Zdieľanie výsledku zápasu ako obrázok (F8 A). */
+  const shareAsImage = async () => {
+    if (sharing) return
+    setSharing(true)
+    try {
+      const canvas = document.createElement('canvas')
+      canvas.width = 800
+      canvas.height = 1000
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return
+      const grad = ctx.createLinearGradient(0, 0, 0, 1000)
+      grad.addColorStop(0, '#86198f')
+      grad.addColorStop(1, '#e879f9')
+      ctx.fillStyle = grad
+      ctx.fillRect(0, 0, 800, 1000)
+      ctx.fillStyle = '#fff'
+      ctx.textAlign = 'center'
+      ctx.font = 'bold 64px sans-serif'
+      ctx.fillText('🕵️ Hádaj kto', 400, 110)
+      ctx.font = 'bold 44px sans-serif'
+      ctx.fillText(
+        view.matchWinnerName ? `🏆 ${view.matchWinnerName}` : 'Zápas skončil',
+        400,
+        190,
+      )
+      ctx.font = '36px sans-serif'
+      sorted.forEach((p, i) => {
+        ctx.fillText(
+          `${i + 1}. ${p.name} — ${p.totalPoints} ${pointsLabel(p.totalPoints)}`,
+          400,
+          280 + i * 56,
+        )
+      })
+      if (view.stats) {
+        ctx.font = '30px sans-serif'
+        ctx.fillText(
+          `Priemerne ${String(view.stats.avgQuestionsPerRound).replace('.', ',')} otázok na kolo`,
+          400,
+          430,
+        )
+        if (view.stats.fastestRound) {
+          ctx.fillText(
+            `Najrýchlejšie kolo: ${view.stats.fastestRound.winnerName} (${view.stats.fastestRound.questions} otázok)`,
+            400,
+            480,
+          )
+        }
+      }
+      ctx.font = 'bold 36px sans-serif'
+      ctx.fillText('Hrali sme na blizko.win', 400, 920)
+      const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/png'))
+      if (!blob) return
+      const file = new File([blob], 'hadaj-kto-vysledky.png', { type: 'image/png' })
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: 'Hádaj kto — výsledok zápasu' })
+      } else {
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = 'hadaj-kto-vysledky.png'
+        a.click()
+        URL.revokeObjectURL(url)
+      }
+    } catch {
+      /* zdieľanie je len doplnok */
+    } finally {
+      setSharing(false)
+    }
+  }
+
+  // Finále zápasu (F8 A + odveta F9 A).
+  if (view.phase === 'finished') {
+    return (
+      <section className="card hk-finale">
+        {reactionBubble}
+        <div className="hk-mascot" aria-hidden="true">
+          <DetectiveSvg size={92} />
+        </div>
+        <h2>
+          {view.endedByLeave
+            ? 'Zápas sa skončil odchodom'
+            : view.matchWinnerName
+              ? `👑 Zápas vyhráva ${view.matchWinnerName}!`
+              : 'Zápas skončil remízou'}
+        </h2>
+        {view.endedByLeave && (
+          <p className="muted">
+            {view.leftName ?? 'Súper'} odišiel — {view.roundWinnerName ?? 'zostávajúci'} vyhral
+            len aktuálne kolo, celkový víťaz zápasu nie je.
+          </p>
+        )}
+        {(myChar || oppChar) && (
+          <div className="hk-reveal-faces">
+            {myChar && (
+              <figure className="hk-reveal-figure">
+                <CharacterFace character={myChar} theme={view.theme} size={96} />
+                <figcaption>
+                  Ty si bol/a <strong>{myChar.name}</strong>
+                </figcaption>
+              </figure>
+            )}
+            {oppChar && (
+              <figure className="hk-reveal-figure">
+                <CharacterFace character={oppChar} theme={view.theme} size={96} />
+                <figcaption>
+                  {view.opponentName ?? 'Súper'} bol/a <strong>{oppChar.name}</strong>
+                </figcaption>
+              </figure>
+            )}
+          </div>
+        )}
+        {view.stats && (
+          <div className="hk-stats">
+            <p>
+              🎤 Priemerný počet otázok na kolo:{' '}
+              <strong>{String(view.stats.avgQuestionsPerRound).replace('.', ',')}</strong>
+              {view.stats.avgQuestions.length > 0 &&
+                ` (${view.stats.avgQuestions
+                  .map((a) => `${a.name} ${String(a.avg).replace('.', ',')}`)
+                  .join(' · ')})`}
+            </p>
+            {view.stats.fastestRound && (
+              <p>
+                ⚡ Najrýchlejšie kolo: <strong>{view.stats.fastestRound.winnerName}</strong> —
+                kolo {view.stats.fastestRound.round} len {view.stats.fastestRound.questions}{' '}
+                {view.stats.fastestRound.questions === 1
+                  ? 'otázka'
+                  : view.stats.fastestRound.questions >= 2 &&
+                      view.stats.fastestRound.questions <= 4
+                    ? 'otázky'
+                    : 'otázok'}
+                .
+              </p>
+            )}
+            <p className="muted small">Odohraných kôl: {view.stats.rounds}</p>
+          </div>
+        )}
+        <button
+          type="button"
+          className="btn primary big"
+          disabled={sharing}
+          onClick={() => void shareAsImage()}
+        >
+          {sharing ? 'Pripravujem…' : '📤 Zdieľať výsledok ako obrázok'}
+        </button>
+        {!view.endedByLeave &&
+          (isHost ? (
+            <button type="button" className="btn primary big" disabled={acting} onClick={onRematch}>
+              🔄 Odveta — rovnaká dvojica
+            </button>
+          ) : (
+            <p className="muted">Odveta spustí hostiteľ.</p>
+          ))}
+        {reactionsUi}
+        {traitsModal}
+      </section>
+    )
+  }
+
+  return (
+    <section className="card hk-panel">
+      {reactionBubble}
+      <h2 className="hk-title">
+        🕵️ Hádaj kto · {view.round}. kolo
+      </h2>
+      <p className="muted small hk-theme-label">{game.HADAJKTO_THEME_LABELS[view.theme]}</p>
+
+      {/* Moja tajná postava pripnutá hore, rozmazaná (D5 A). */}
+      {myChar && view.phase !== 'picking' && (
+        <div
+          className="hk-my-char"
+          role="button"
+          aria-label="Moja tajná postava — podrž, aby si ju videl"
+          onPointerDown={() => setMyHeld(true)}
+          onPointerUp={() => setMyHeld(false)}
+          onPointerLeave={() => setMyHeld(false)}
+          onPointerCancel={() => setMyHeld(false)}
+          onContextMenu={(e) => e.preventDefault()}
+        >
+          <span className={myHeld ? '' : 'hk-blurred'}>
+            <CharacterFace character={myChar} theme={view.theme} size={44} />
+          </span>
+          <span className="hk-my-char-text">
+            Tvoja tajná postava:{' '}
+            <strong className={myHeld ? '' : 'hk-blurred'}>{myChar.name}</strong>
+            {!myHeld && <span className="muted small"> (podrž, aby si ju videl)</span>}
+          </span>
+        </div>
+      )}
+
+      {view.phase === 'picking' && (
+        <>
+          {view.myPickId ? (
+            <div className="hk-waiting">
+              {myChar && <CharacterFace character={myChar} theme={view.theme} size={110} />}
+              <p>
+                Tvoja postava je <strong>{myChar?.name}</strong> — nikomu ju neukazuj!
+              </p>
+              <p className="muted">
+                {view.opponentPicked
+                  ? 'Obaja máte vybrané — kolo sa rozbieha…'
+                  : `Súper ${view.opponentName ?? ''} si ešte vyberá postavu…`}
+              </p>
+            </div>
+          ) : (
+            <>
+              <p className="hk-instruction">
+                Vyber si tajnú postavu — súper ju musí uhádnuť. Ťuknutím vyberieš, podržaním
+                uvidíš črty.
+              </p>
+              <div className="hk-board">
+                {orderedRoster.map((c) =>
+                  renderCard(
+                    c,
+                    () => setSelectedPick(c.id),
+                    selectedPick === c.id ? 'selected' : '',
+                  ),
+                )}
+              </div>
+              <div className="row hk-actions">
+                <button
+                  type="button"
+                  className="btn ghost big"
+                  disabled={acting}
+                  onClick={() =>
+                    setSelectedPick(
+                      orderedRoster[Math.floor(Math.random() * orderedRoster.length)]?.id ?? null,
+                    )
+                  }
+                >
+                  🎲 Náhodná
+                </button>
+                <button
+                  type="button"
+                  className="btn primary big"
+                  disabled={acting || !selectedPick}
+                  onClick={() => selectedPick && onPick(selectedPick)}
+                >
+                  Toto je moja postava
+                </button>
+              </div>
+            </>
+          )}
+        </>
+      )}
+
+      {view.phase === 'playing' && (
+        <>
+          <div className={`hk-turn ${view.isMyTurn ? 'mine' : ''}`} role="status">
+            {view.isMyTurn ? (
+              <>🎤 Pýtaš sa ty — polož ústne jednu áno/nie otázku.</>
+            ) : (
+              <>🎤 Pýta sa {view.turnName ?? 'súper'}…</>
+            )}
+            <span className="hk-suspects">Ostáva ti {suspectsLeft} podozrivých</span>
+          </div>
+          <div className="hk-board">
+            {orderedRoster.map((c) =>
+              renderCard(c, () => {
+                if (guessMode) setGuessConfirm(c)
+                else toggleFlipped(c.id)
+              }),
+            )}
+          </div>
+          <p className="muted small hk-hint">
+            Ťuknutím sklopíš/vrátiš kartu na svojej doske, podržaním uvidíš črty. Súper tvoju
+            dosku nevidí.
+          </p>
+          {view.isMyTurn ? (
+            guessMode ? (
+              <div className="hk-guess-banner">
+                <p>
+                  <strong>Hádam!</strong> Ťukni na postavu, o ktorej si myslíš, že je súperova.
+                  Nesprávne hádanie = prehra kola!
+                </p>
+                <button type="button" className="btn ghost" onClick={() => setGuessMode(false)}>
+                  Zrušiť hádanie
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="btn primary big"
+                disabled={acting}
+                onClick={() => setGuessMode(true)}
+              >
+                🔍 Hádam!
+              </button>
+            )
+          ) : (
+            <div className="hk-answer">
+              <p className="muted">
+                Súper sa pýta ústne — odpovedz nahlas a ťukni:
+              </p>
+              <div className="row hk-answer-row">
+                <button
+                  type="button"
+                  className="btn hk-yes big"
+                  disabled={acting}
+                  onClick={() => onAnswer(true)}
+                >
+                  ÁNO
+                </button>
+                <button
+                  type="button"
+                  className="btn hk-no big"
+                  disabled={acting}
+                  onClick={() => onAnswer(false)}
+                >
+                  NIE
+                </button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {view.phase === 'reveal' && (
+        <div className="hk-reveal">
+          <p className="confetti" aria-hidden="true">
+            {view.iWonRound ? '🎉 ✨ 🎊' : '🕵️ 🔍'}
+          </p>
+          <h3>
+            {view.iWonRound
+              ? 'Vyhrávaš kolo! 🎉'
+              : `${view.roundWinnerName ?? 'Súper'} vyhráva kolo.`}
+          </h3>
+          {view.lastGuess && guessedChar && (
+            <p className="muted">
+              {view.lastGuess.correct
+                ? `${view.lastGuess.byName} správne uhádol/la postavu ${guessedChar.name}.`
+                : `${view.lastGuess.byName} hádal/a ${guessedChar.name} — nesprávne, kolo prehráva.`}
+            </p>
+          )}
+          {/* Lupa priblíži víťaznú tvár (D6 B). */}
+          <div className="hk-reveal-faces">
+            {myChar && (
+              <figure
+                className={`hk-reveal-figure ${view.iWonRound ? 'hk-winner-zoom' : ''}`}
+              >
+                <span className="hk-face-wrap">
+                  <CharacterFace character={myChar} theme={view.theme} size={104} />
+                  {view.iWonRound && <span className="hk-magnifier" aria-hidden="true">🔍</span>}
+                </span>
+                <figcaption>
+                  Ty si bol/a <strong>{myChar.name}</strong>
+                </figcaption>
+              </figure>
+            )}
+            {oppChar && (
+              <figure
+                className={`hk-reveal-figure ${view.iWonRound === false ? 'hk-winner-zoom' : ''}`}
+              >
+                <span className="hk-face-wrap">
+                  <CharacterFace character={oppChar} theme={view.theme} size={104} />
+                  {view.iWonRound === false && (
+                    <span className="hk-magnifier" aria-hidden="true">🔍</span>
+                  )}
+                </span>
+                <figcaption>
+                  {view.opponentName ?? 'Súper'} bol/a <strong>{oppChar.name}</strong>
+                </figcaption>
+              </figure>
+            )}
+          </div>
+          {view.lastPoints.length > 0 && (
+            <p>
+              Body: {view.lastPoints.map((p) => `${p.name} +${p.points}`).join(' · ')}
+              {view.lastPoints.some((p) => p.points > 1) &&
+                ' (vrátane bonusu za rýchle uhádnutie)'}
+            </p>
+          )}
+          <p className="muted">
+            Skóre: {sorted.map((p) => `${p.name} ${p.totalPoints}`).join(' · ')}
+          </p>
+          <button type="button" className="btn primary big" disabled={acting} onClick={onNextRound}>
+            Ďalšie kolo
+          </button>
+          <p className="muted small">Ďalšie kolo začína porazený, s novou zostavou postáv.</p>
+        </div>
+      )}
+
+      {reactionsUi}
+      {traitsModal}
+
+      {guessConfirm && (
+        <div className="bug-overlay" role="dialog" aria-label="Potvrdenie hádania">
+          <div className="card hk-traits-modal">
+            <CharacterFace character={guessConfirm} theme={view.theme} size={120} />
+            <h2>Hádam, že si {guessConfirm.name}. Naozaj?</h2>
+            <p className="muted">
+              Ak sa mýliš, okamžite prehrávaš kolo a bod má súper.
+            </p>
+            <div className="row">
+              <button
+                type="button"
+                className="btn primary big"
+                disabled={acting}
+                onClick={() => {
+                  const id = guessConfirm.id
+                  setGuessConfirm(null)
+                  setGuessMode(false)
+                  onGuess(id)
+                }}
+              >
+                Áno, hádam
+              </button>
+              <button type="button" className="btn ghost big" onClick={() => setGuessConfirm(null)}>
+                Zrušiť
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}
+
 function ChameleonPanel({
   chameleon,
   players,
@@ -2727,7 +3624,8 @@ export default function App() {
     hadaj: number | null
     chameleon: number | null
     cmaranica: number | null
-  }>({ hadaj: 10, chameleon: 10, cmaranica: 10 })
+    hadajkto: number | null
+  }>({ hadaj: 10, chameleon: 10, cmaranica: 10, hadajkto: 10 })
   const [createOpen, setCreateOpen] = useState(false)
   const [joinOpen, setJoinOpen] = useState(false)
   const [homeTab, setHomeTab] = useState<'domov' | 'pravidla' | 'viac'>('domov')
@@ -3212,6 +4110,11 @@ export default function App() {
     archiveSavedRef.current = key
     const max = state.players.length > 0 ? Math.max(...state.players.map((p) => p.score)) : 0
     let winners = max > 0 ? state.players.filter((p) => p.score === max).map((p) => p.name) : []
+    // Hádaj kto po odchode: zápas bez celkového víťaza (R10 B).
+    if (state.mode === 'hadajkto' && state.hadajkto?.endedByLeave) winners = []
+    if (state.mode === 'hadajkto' && state.hadajkto?.matchWinnerName) {
+      winners = [state.hadajkto.matchWinnerName]
+    }
     // Čmáranica v tímoch: víťazom archívu je víťazný tím (F3/F8).
     if (state.mode === 'kresli' && state.kresli?.teamsEnabled) {
       const [a, b] = state.kresli.teamScores
@@ -3346,7 +4249,7 @@ export default function App() {
       return
     }
     const seconds =
-      homeMode === 'chameleon' || homeMode === 'cmaranica'
+      homeMode === 'chameleon' || homeMode === 'cmaranica' || homeMode === 'hadajkto'
         ? null
         : duration === 'none'
           ? null
@@ -3358,7 +4261,9 @@ export default function App() {
           ? 'chameleon'
           : homeMode === 'cmaranica'
             ? 'kresli'
-            : 'classic'
+            : homeMode === 'hadajkto'
+              ? 'hadajkto'
+              : 'classic'
     void runAction(async () => {
       const res = await game.createGame(
         cleanName,
@@ -3370,7 +4275,9 @@ export default function App() {
             ? targetScores.chameleon
             : mode === 'kresli'
               ? targetScores.cmaranica
-              : null,
+              : mode === 'hadajkto'
+                ? targetScores.hadajkto
+                : null,
       )
       rememberName(cleanName)
       enterGame({ code: res.code, token: res.token })
@@ -3727,6 +4634,59 @@ export default function App() {
     })
   }
 
+  const pickHadajKtoCharacter = (characterId: string) => {
+    if (!session) return
+    void runAction(async () => {
+      await game.pickHadajKtoCharacter(session.code, session.token, characterId)
+    })
+  }
+
+  const answerHadajKtoQuestion = (answer: boolean) => {
+    if (!session) return
+    void runAction(async () => {
+      await game.answerHadajKtoQuestion(session.code, session.token, answer)
+    })
+  }
+
+  const guessHadajKtoCharacter = (characterId: string) => {
+    if (!session) return
+    void runAction(async () => {
+      await game.guessHadajKtoCharacter(session.code, session.token, characterId)
+    })
+  }
+
+  const nextHadajKtoRound = () => {
+    if (!session) return
+    void runAction(async () => {
+      await game.nextHadajKtoRound(session.code, session.token)
+    })
+  }
+
+  const reactHadajKto = (emoji: string) => {
+    if (!session) return
+    void runAction(async () => {
+      await game.reactHadajKto(session.code, session.token, emoji)
+    })
+  }
+
+  const updateHadajKtoSettings = (opts: {
+    targetScore?: number
+    theme?: game.HadajKtoTheme
+  }) => {
+    if (!session) return
+    void runAction(async () => {
+      await game.updateHadajKtoSettings(session.code, session.token, opts)
+    })
+  }
+
+  const rematchGame = () => {
+    if (!session) return
+    const s = session
+    void runAction(async () => {
+      await game.rematch(s.code, s.token)
+    })
+  }
+
   const onReact = (missionId: string, emoji: string) => {
     if (!session) return
     void runAction(async () => {
@@ -3771,6 +4731,10 @@ export default function App() {
   }
 
   const winnersText = (s: GameState): string => {
+    if (s.mode === 'hadajkto' && s.hadajkto) {
+      if (s.hadajkto.endedByLeave) return 'Zápas sa skončil odchodom — bez celkového víťaza'
+      if (s.hadajkto.matchWinnerName) return `Zápas vyhráva ${s.hadajkto.matchWinnerName}!`
+    }
     if (s.mode === 'kresli' && s.kresli?.teamsEnabled) {
       const [a, b] = s.kresli.teamScores
       if (a !== b) return `Večer vyhráva ${a > b ? '🟢 Tím 1' : '🟣 Tím 2'}!`
@@ -3866,7 +4830,7 @@ export default function App() {
     { key: 'hadaj', icon: '💬', name: 'Hádaj slovo', players: '2–10 hráčov', cls: 'game-tile-hadaj', mode: 'hadaj' },
     { key: 'chameleon', icon: '🦎', name: 'Chameleón', players: '3–10 hráčov', cls: 'game-tile-chameleon', mode: 'chameleon' },
     { key: 'schody', icon: '🪜', name: 'Slovné schody', players: '1 hráč', cls: 'game-tile-schody', soon: true },
-    { key: 'dvaja', icon: '👥', name: 'Hra pre dvoch', players: '2 hráči', cls: 'game-tile-dvaja', soon: true },
+    { key: 'hadajkto', icon: '🕵️', name: 'Hádaj kto', players: '2 hráči', cls: 'game-tile-dvaja', mode: 'hadajkto' },
     { key: 'cmaranica', icon: '🎨', name: 'Čmáranica', players: '2–10 hráčov', cls: 'game-tile-cmaranica', mode: 'cmaranica' },
     { key: 'nova2', icon: '❔', name: 'Nová hra', players: 'Už čoskoro', cls: 'game-tile-soon', soon: true },
     { key: 'nova3', icon: '❔', name: 'Nová hra', players: 'Už čoskoro', cls: 'game-tile-soon', soon: true },
@@ -3907,7 +4871,9 @@ export default function App() {
         ? 'Jeden myslí slovo, ostatní sa pýtajú. Odpoveď je len áno alebo nie.'
         : homeMode === 'cmaranica'
           ? 'Jeden kreslí, ostatní hádajú písaním v appke. Čím horšia kresba, tým lepšia zábava.'
-          : 'Jeden z vás je chameleón — nájdite ho skôr, ako uhádne slovo.'
+          : homeMode === 'hadajkto'
+            ? 'Vyber si tajnú postavu. Súper ju musí uhádnuť — skôr, než uhádneš ty jeho.'
+            : 'Jeden z vás je chameleón — nájdite ho skôr, ako uhádne slovo.'
 
   const rulesTitle = RULES_META[rulesMode].title
 
@@ -3983,7 +4949,9 @@ export default function App() {
           ? 'app theme-chameleon'
           : effMode === 'cmaranica'
             ? 'app theme-cmaranica'
-            : 'app'
+            : effMode === 'hadajkto'
+              ? 'app theme-hadajkto'
+              : 'app'
     return (
       <div className={homeClass}>
         <Doodles variant={effMode} />
@@ -4031,6 +4999,11 @@ export default function App() {
                   <h1 className="cmaranica-logo">
                     🎨 Čmáranica<span className="paint-dot dot-pink" /><span className="paint-dot dot-yellow" /><span className="paint-dot dot-blue" />
                   </h1>
+                ) : effMode === 'hadajkto' ? (
+                  <h1 className="hadajkto-logo">
+                    🕵️ <span className="hk-logo-a">Hádaj</span>{' '}
+                    <span className="hk-logo-b">kto</span>
+                  </h1>
                 ) : (
                   <h1>
                     <span className="q-mark">?</span>BLIZKO<span className="q-excl">!</span>
@@ -4043,7 +5016,9 @@ export default function App() {
                       ? 'Impostor hra pre partiu pri stole.'
                       : effMode === 'cmaranica'
                         ? 'Kresliaca párty hra pre partiu pri stole.'
-                        : 'Tajná párty hra pre partiu pri stole v krčme.'}
+                        : effMode === 'hadajkto'
+                          ? 'Duel pre dvoch — kto prvý uhádne tajnú postavu súpera?'
+                          : 'Tajná párty hra pre partiu pri stole v krčme.'}
                 </p>
               </header>
 
@@ -4094,6 +5069,12 @@ export default function App() {
                 </div>
               )}
 
+              {homeView === 'game' && homeMode === 'hadajkto' && (
+                <div className="hk-mascot" aria-hidden="true">
+                  <DetectiveSvg size={92} />
+                </div>
+              )}
+
               {homeView === 'game' && (
                 <>
                   <button
@@ -4116,7 +5097,7 @@ export default function App() {
                             maxLength={20}
                           />
                         </label>
-                        {homeMode !== 'chameleon' && homeMode !== 'cmaranica' && (
+                        {homeMode !== 'chameleon' && homeMode !== 'cmaranica' && homeMode !== 'hadajkto' && (
                           <>
                             <p className="label">Dĺžka hry</p>
                             <div className="pills">
@@ -4188,6 +5169,31 @@ export default function App() {
                             </p>
                           </>
                         )}
+                        {homeMode === 'hadajkto' && (
+                          <>
+                            <p className="label">Cieľové skóre — kto prvý dosiahne cieľ, vyhráva zápas</p>
+                            <div className="pills">
+                              {[
+                                { v: 5 as number | null, label: '5 bodov' },
+                                { v: 10 as number | null, label: '10 bodov' },
+                                { v: 15 as number | null, label: '15 bodov' },
+                              ].map((opt) => (
+                                <button
+                                  key={opt.label}
+                                  type="button"
+                                  className={`pill ${targetScores.hadajkto === opt.v ? 'active' : ''}`}
+                                  onClick={() => setTargetScores((t) => ({ ...t, hadajkto: opt.v }))}
+                                >
+                                  {opt.label}
+                                </button>
+                              ))}
+                            </div>
+                            <p className="muted small">
+                              Tematickú sadu postáv (krčmová partia, športovci, rozprávkové
+                              postavy) si hostiteľ vyberie v lobby. Hrajú presne dvaja.
+                            </p>
+                          </>
+                        )}
                         {homeMode === 'hadaj' && (
                           <>
                             <p className="label">Cieľové skóre — kto prvý dosiahne cieľ, vyhráva večer</p>
@@ -4218,6 +5224,18 @@ export default function App() {
                     </section>
                   )}
                 </>
+              )}
+              {homeView === 'game' && homeMode === 'hadajkto' && (
+                <button
+                  type="button"
+                  className="btn ghost big"
+                  onClick={() => {
+                    setHomeView('grid')
+                    setJoinOpen(true)
+                  }}
+                >
+                  Pripojiť sa kódom
+                </button>
               )}
               {homeView === 'game' && (
                 <section className="card mode-rules" aria-label={`Pravidlá — ${RULES_META[homeMode].title}`}>
@@ -4345,6 +5363,13 @@ export default function App() {
                       <span className="rules-logo-chameleon">
                         <ChameleonSvg variant={1} size={40} />
                         Chameleón
+                      </span>
+                    )}
+                    {rulesMode === 'hadajkto' && (
+                      <span className="hadajkto-logo rules-logo-hadajkto">
+                        <DetectiveSvg size={44} />{' '}
+                        <span className="hk-logo-a">Hádaj</span>{' '}
+                        <span className="hk-logo-b">kto</span>
                       </span>
                     )}
                     {rulesMode === 'cmaranica' && (
@@ -4596,7 +5621,7 @@ export default function App() {
                       iného a nikto nevie, kto loví jeho. Okrem klasiky si môžete zahrať aj
                       Hádaj slovo (jeden opisuje, ostatní hádajú), Chameleóna (jeden nevie
                       tajné slovo a partia ho musí odhaliť) a Čmáranicu (jeden kreslí,
-                      ostatní hádajú písaním v appke). Vznikla v decembri 2026.
+                      ostatní hádajú písaním v appke) a Hádaj kto (duel pre dvoch — uhádni tajnú postavu súpera). Vznikla v decembri 2026.
                     </p>
                     <p className="muted small">blizko.win</p>
                   </div>
@@ -4668,7 +5693,9 @@ export default function App() {
             ? 'app mode-chameleon'
             : state?.mode === 'kresli'
               ? 'app mode-cmaranica'
-              : 'app'
+              : state?.mode === 'hadajkto'
+                ? 'app mode-hadajkto'
+                : 'app'
       }
     >
       <Doodles
@@ -4679,7 +5706,9 @@ export default function App() {
               ? 'chameleon'
               : state?.mode === 'kresli'
                 ? 'cmaranica'
-                : 'blizko'
+                : state?.mode === 'hadajkto'
+                  ? 'hadajkto'
+                  : 'blizko'
         }
       />
       <main className="content">
@@ -4775,7 +5804,7 @@ export default function App() {
                   </button>
                 )}
               </div>
-              {state.mode !== 'chameleon' && state.mode !== 'kresli' && (
+              {state.mode !== 'chameleon' && state.mode !== 'kresli' && state.mode !== 'hadajkto' && (
                 <p className="muted">⏱️ {durationLabel(state.durationSeconds)}</p>
               )}
               <p className="muted">
@@ -4785,12 +5814,14 @@ export default function App() {
                     ? '🦎 Režim: Chameleón'
                     : state.mode === 'kresli'
                       ? '🎨 Režim: Čmáranica'
-                      : '🎯 Režim: ?BLIZKO!'}
+                      : state.mode === 'hadajkto'
+                        ? '🕵️ Režim: Hádaj kto'
+                        : '🎯 Režim: ?BLIZKO!'}
               </p>
             </section>
 
             <section className="card">
-              <h2>Pri stole ({state.players.length}/10)</h2>
+              <h2>Pri stole ({state.players.length}/{state.mode === 'hadajkto' ? 2 : 10})</h2>
               <ul className="players">
                 {state.players.map((p) => (
                   <li key={p.id}>
@@ -5051,6 +6082,66 @@ export default function App() {
               </section>
             )}
 
+            {state.mode === 'hadajkto' && (
+              <section className="card">
+                <p className="muted">
+                  Duel pre dvoch: každý si tajne vyberie postavu a ústnymi áno/nie otázkami
+                  háda postavu súpera. Nesprávne hádanie = prehra kola.
+                  {state.targetScore != null &&
+                    ` Cieľ: ${state.targetScore} bodov — kto prvý dosiahne cieľ, vyhráva zápas.`}
+                </p>
+                {state.hadajkto ? (
+                  <div className="chameleon-settings">
+                    <p className="label">Sada postáv</p>
+                    <div className="pills">
+                      {(
+                        [
+                          { v: 'krcma' as game.HadajKtoTheme, label: '🍺 Krčmová partia' },
+                          { v: 'sport' as game.HadajKtoTheme, label: '🏅 Športovci' },
+                          { v: 'rozpravka' as game.HadajKtoTheme, label: '🧚 Rozprávkové' },
+                        ]
+                      ).map((opt) => (
+                        <button
+                          key={opt.v}
+                          type="button"
+                          className={`pill ${state.hadajkto?.theme === opt.v ? 'active' : ''}`}
+                          disabled={!state.me.isHost || acting}
+                          onClick={() => updateHadajKtoSettings({ theme: opt.v })}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="muted small">
+                      Zostava 24 postáv sa generuje nanovo každé kolo — vždy iná.
+                    </p>
+                    <p className="label">Cieľové skóre</p>
+                    <div className="pills">
+                      {[5, 10, 15].map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          className={`pill ${state.targetScore === v ? 'active' : ''}`}
+                          disabled={!state.me.isHost || acting}
+                          onClick={() => updateHadajKtoSettings({ targetScore: v })}
+                        >
+                          {v} bodov
+                        </button>
+                      ))}
+                    </div>
+                    {!state.me.isHost && (
+                      <p className="muted small">Nastavenia mení hostiteľ.</p>
+                    )}
+                  </div>
+                ) : (
+                  <p className="muted small">
+                    Hádaj kto ešte nie je pripravené — v Supabase treba spustiť migráciu 0014
+                    (pozri SPEC). Hra sa nedá spustiť, kým migrácia nie je aplikovaná.
+                  </p>
+                )}
+              </section>
+            )}
+
             {state.mode === 'classic' && (
               <PushCard pushState={pushState} failStep={pushFailStep} busy={pushBusy} onEnable={enablePush} />
             )}
@@ -5071,7 +6162,7 @@ export default function App() {
               <button
                 type="button"
                 className="btn primary big"
-                disabled={(state.mode === 'chameleon' ? state.players.length < 3 : state.players.length < 2) || acting}
+                disabled={(state.mode === 'chameleon' ? state.players.length < 3 : state.mode === 'hadajkto' ? state.players.length !== 2 : state.players.length < 2) || acting}
                 onClick={() => {
                   if (!session) return
                   const s = session
@@ -5088,7 +6179,12 @@ export default function App() {
             {state.me.isHost && state.mode === 'chameleon' && state.players.length < 3 && (
               <p className="center muted small">Na Chameleóna treba aspoň 3 hráčov.</p>
             )}
-            {state.me.isHost && state.mode !== 'chameleon' && state.players.length < 2 && (
+            {state.me.isHost && state.mode === 'hadajkto' && state.players.length !== 2 && (
+              <p className="center muted small">
+                Hádaj kto hrajú presne dvaja — počkaj na súpera s kódom hry.
+              </p>
+            )}
+            {state.me.isHost && state.mode !== 'chameleon' && state.mode !== 'hadajkto' && state.players.length < 2 && (
               <p className="center muted small">Na hru treba aspoň 2 hráčov.</p>
             )}
           </>
@@ -5159,6 +6255,32 @@ export default function App() {
                   <p className="muted">
                     V Supabase chýba migrácia 0013 — Daniel ju musí spustiť v dashboarde
                     (SQL Editor → súbor supabase/migrations/0013_kresli_state.sql → Run).
+                  </p>
+                </section>
+              ))}
+
+            {state.mode === 'hadajkto' &&
+              (state.hadajkto ? (
+                <HadajKtoPanel
+                  view={state.hadajkto}
+                  players={state.players}
+                  acting={acting}
+                  isHost={state.me.isHost}
+                  gameId={state.gameId}
+                  myId={state.me.id}
+                  onPick={pickHadajKtoCharacter}
+                  onAnswer={answerHadajKtoQuestion}
+                  onGuess={guessHadajKtoCharacter}
+                  onNextRound={nextHadajKtoRound}
+                  onReact={reactHadajKto}
+                  onRematch={rematchGame}
+                />
+              ) : (
+                <section className="card center">
+                  <h2>🕵️ Hádaj kto ešte nie je pripravené</h2>
+                  <p className="muted">
+                    V Supabase chýba migrácia 0014 — Daniel ju musí spustiť v dashboarde
+                    (SQL Editor → súbor supabase/migrations/0014_hadajkto_state.sql → Run).
                   </p>
                 </section>
               ))}
@@ -5476,6 +6598,22 @@ export default function App() {
                 onSaveStrokes={saveKresliStrokes}
               />
             )}
+            {state.mode === 'hadajkto' && state.hadajkto?.phase === 'finished' && (
+              <HadajKtoPanel
+                view={state.hadajkto}
+                players={state.players}
+                acting={acting}
+                isHost={state.me.isHost}
+                gameId={state.gameId}
+                myId={state.me.id}
+                onPick={pickHadajKtoCharacter}
+                onAnswer={answerHadajKtoQuestion}
+                onGuess={guessHadajKtoCharacter}
+                onNextRound={nextHadajKtoRound}
+                onReact={reactHadajKto}
+                onRematch={rematchGame}
+              />
+            )}
             {tbActive ? (
               <TiebreakPanel
                 state={state}
@@ -5509,7 +6647,7 @@ export default function App() {
               </section>
             )}
 
-            {!tbActive && (
+            {!tbActive && state.mode !== 'hadajkto' && (
               <button type="button" className="btn primary big" onClick={() => void shareResults()}>
                 {shareCopied ? 'Skopírované ✓' : '📤 Zdieľať výsledky večera'}
               </button>
@@ -5558,6 +6696,7 @@ export default function App() {
             )}
 
             {!tbActive &&
+              state.mode !== 'hadajkto' &&
               (state.me.isHost ? (
                 <button
                   type="button"

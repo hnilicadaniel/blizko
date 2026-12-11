@@ -5,7 +5,10 @@
 // 235 slov bez jasnej kategórie (abstraktné pojmy, čas, športy, rastliny,
 // časti tela, prírodné javy) sa do Chameleóna nedostane — chameleón by
 // z kategórie nič neuhádol. Všetkých 1500 nových slov kategóriu má.
-// Počty: zviera 459, jedlo 603, miesto 545, osoba 510, vec 648 (spolu 2765).
+// Počty: zviera 458, jedlo 603, miesto 545, osoba 510, vec 648 (spolu 2764).
+// Slovo „chameleón" je z poolu zámerne vylúčené (Daniel 11. 12. 2026) —
+// tajným slovom v Chameleónovi nesmie byť zviera chameleón. V knižnici
+// pre ostatné hry ostáva.
 
 export type ChameleonCategory = 'zviera' | 'vec' | 'jedlo' | 'miesto' | 'osoba'
 
@@ -59,7 +62,6 @@ const ZVIERA_WORDS: string[] = [
   'byvol',
   'býk',
   'cap',
-  'chameleón',
   'chobotnica',
   'chowchow',
   'chriašteľ',

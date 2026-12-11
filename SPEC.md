@@ -1087,9 +1087,13 @@ prebíjajú návrh v1 tam, kde sa líšia.
 
 - **Hráči:** 3–10, štart len hostiteľ.
 - **Slovo:** appka vyberie tajné slovo z kategorizovanej knižnice
-  (`src/data/chameleonWords.ts`, 2765 slov: zviera 459, jedlo 603,
+  (`src/data/chameleonWords.ts`, 2764 slov: zviera 458, jedlo 603,
   miesto 545, osoba 510, vec 648; 235 slov bez jasnej kategórie sa
-  do Chameleóna nedostane). Chameleón vidí **len kategóriu**
+  do Chameleóna nedostane). Slovo „chameleón" je z výberu vylúčené
+  (aj ako vlastné slovo partie, aj bez diakritiky) — tajným slovom
+  nesmie byť zviera chameleón (Daniel 11. 12. 2026); v knižnici pre
+  ostatné hry ostáva. Karta každého hráča je od začiatku kola
+  rozmazaná a obsah sa ukáže len počas podržania. Chameleón vidí **len kategóriu**
   (zviera / vec / jedlo / miesto / osoba), nie slovo.
 - **Obtiažnosť (F11):** Ľahké (krátke slová) / Mix (celá knižnica) /
   Ťažké (dlhé slová) — dĺžka podľa `difficultyForWord` z `game.ts`;

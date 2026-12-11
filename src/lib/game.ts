@@ -2504,7 +2504,11 @@ async function pickChameleonWord(
       .select('word, category')
       .eq('game_id', gameId)
     const customs = ((data ?? []) as { word: string; category?: string | null }[]).filter(
-      (r) => r.category && !dealt.has(`c:${r.word.toLowerCase()}`),
+      (r) =>
+        r.category &&
+        !dealt.has(`c:${r.word.toLowerCase()}`) &&
+        // „chameleón" (aj bez diakritiky) nesmie byť tajným slovom (Daniel 11. 12. 2026).
+        normalizeChameleonWord(r.word) !== 'chameleon',
     )
     if (customs.length > 0) {
       const c = pickRandom(customs)
@@ -2517,6 +2521,8 @@ async function pickChameleonWord(
     // Stĺpec category ešte neexistuje (migrácia 0012) — vlastné slová sa preskočia.
   }
   const byDiff = (w: { word: string }): boolean => {
+    // Poistka: „chameleón" nikdy nie je tajné slovo, ani keby sa vrátil do dát.
+    if (normalizeChameleonWord(w.word) === 'chameleon') return false
     if (difficulty === 'mix') return true
     const d = difficultyForWord(w.word)
     return difficulty === 'lahke' ? d === 'lahka' : d === 'tazka'
@@ -6698,6 +6704,9 @@ export async function addCustomWord(
     throw new Error('Kategória Osoba sa v Čmáranici nekreslí — vyber inú kategóriu.')
   }
   const clean = word.trim().replace(/\s+/g, ' ')
+  if (game.mode === 'chameleon' && normalizeChameleonWord(clean) === 'chameleon') {
+    throw new Error('Slovo „chameleón" sa v tejto hre nedá použiť — vyber iné.')
+  }
   if (clean.length < 2) throw new Error('Slovo musí mať aspoň 2 znaky.')
   if (clean.length > 24) throw new Error('Slovo môže obsahovať len písmená, medzery a spojovníky.')
   if (!/^[\p{L}][\p{L}\s'-]*$/u.test(clean)) {

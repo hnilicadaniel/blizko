@@ -3372,7 +3372,14 @@ function ChameleonPanel({
   onNextRound: () => void
   onCancelRound: () => void
 }) {
-  const [wordHeld, setWordHeld] = useState(false)
+  // Karta je od začiatku kola rozmazaná pre všetkých a odkryje sa len
+  // počas podržania (Daniel 11. 12. 2026). Držanie je viazané na konkrétne
+  // kolo/slovo, takže nové kolo sa nemôže ani na okamih ukázať odkryté,
+  // aj keby hráč držal prst na karte pri jeho začiatku.
+  const cardKey = `${chameleon.round}:${chameleon.clueRound}:${chameleon.word ?? ''}:${chameleon.isChameleon ? 'c' : 'p'}`
+  const [heldCardKey, setHeldCardKey] = useState<string | null>(null)
+  const wordHeld = heldCardKey === cardKey
+  const setWordHeld = (held: boolean) => setHeldCardKey(held ? cardKey : null)
   const [confirmNext, setConfirmNext] = useState(false)
   const [confirmVote, setConfirmVote] = useState(false)
   const [confirmCancel, setConfirmCancel] = useState(false)

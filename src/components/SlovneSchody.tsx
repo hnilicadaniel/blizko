@@ -396,7 +396,7 @@ export default function SlovneSchody({
               </button>
             </div>
             <p className="sc-foot">
-              Sólo hra ?BLIZKO! — ukážka (preview). Funguje aj offline.
+              Sólo hra ?BLIZKO! — funguje aj offline, všetko ostáva v tvojom telefóne.
             </p>
           </div>
         )}

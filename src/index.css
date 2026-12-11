@@ -3837,7 +3837,7 @@ input.code-input {
 }
 
 /* --- Krčmový kvíz intro v2 (Daniel schválil video 11. 12. 2026) --- */
-.kviz-intro{position:fixed;inset:0;z-index:90;overflow:hidden;cursor:pointer;animation:k-intro-out .5s ease-in-out 4.5s both}
+.kviz-intro{position:fixed;inset:0;z-index:90;overflow:hidden;cursor:pointer;animation:k-intro-out .5s ease-in-out 6.7s both}
 @keyframes k-intro-out{to{opacity:0;transform:scale(1.12);visibility:hidden}}
 .kviz-intro .k-stage{position:relative;width:min(100vw,430px);height:100%;margin:0 auto;overflow:hidden}
 .kviz-intro .k-title{top:67%;font-size:clamp(38px,12vw,52px)}
@@ -3847,7 +3847,7 @@ input.code-input {
 
 .kviz-intro .k-title{position:absolute;left:0;right:0;text-align:center;font-weight:900;letter-spacing:.5px;opacity:0}
 .kviz-intro .k-sub{position:absolute;left:0;right:0;text-align:center;font-weight:700;opacity:0}
-.kviz-intro .k-skip{position:absolute;bottom:30px;left:0;right:0;text-align:center;font-size:14px;font-weight:600;opacity:0;animation:k-fadeIn .6s ease 3.9s both}
+.kviz-intro .k-skip{position:absolute;bottom:30px;left:0;right:0;text-align:center;font-size:14px;font-weight:600;opacity:0;animation:k-fadeIn .6s ease 4.2s both}
 @keyframes k-fadeIn{to{opacity:.8}}
 @keyframes k-titleIn{0%{transform:translateY(64px) scale(.5) rotate(-4deg);opacity:0}55%{transform:translateY(-12px) scale(1.1) rotate(1.5deg);opacity:1}75%{transform:translateY(5px) scale(.97);opacity:1}100%{transform:translateY(0) scale(1);opacity:1}}
 @keyframes k-subIn{from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1}}
@@ -3859,7 +3859,7 @@ input.code-input {
 .kviz-intro{background:radial-gradient(circle at 50% 26%,#92400e 0%,#451a03 55%,#1c0a00 105%);color:#fff7ed}
 .kviz-intro .lamp{position:absolute;top:0;width:3px;background:rgba(0,0,0,.6)}
 .kviz-intro .lamp i{position:absolute;left:50%;bottom:-34px;transform:translateX(-50%);width:64px;height:36px;border-radius:50% 50% 46% 46%;background:radial-gradient(circle at 50% 78%,#fef3c7,#f59e0b 62%,#92400e);box-shadow:0 0 54px 22px rgba(245,158,11,.5)}
-.kviz-intro .k-bokeh span{position:absolute;border-radius:50%;background:radial-gradient(circle,rgba(253,224,171,.75),rgba(253,224,171,0) 70%);animation:k-bokeh 4.6s ease-in-out both}
+.kviz-intro .k-bokeh span{position:absolute;border-radius:50%;background:radial-gradient(circle,rgba(253,224,171,.75),rgba(253,224,171,0) 70%);animation:k-bokeh 6.8s ease-in-out both}
 @keyframes k-bokeh{from{transform:translateY(24px);opacity:0}25%{opacity:.9}to{transform:translateY(-46px);opacity:.55}}
 .kviz-intro .shelf{position:absolute;left:0;right:0;height:10px;background:rgba(0,0,0,.45);box-shadow:0 16px 24px rgba(0,0,0,.4)}
 .kviz-intro .bottles{position:absolute;display:flex;gap:16px;opacity:.5}
@@ -3893,8 +3893,8 @@ input.code-input {
  radial-gradient(circle at 90% 95%,#fff 44px,transparent 45px),linear-gradient(180deg,#fff 80%,transparent);
  animation:k-wipe .8s cubic-bezier(.5,0,.3,1) 2.9s both;pointer-events:none}
 @keyframes k-wipe{0%{transform:translateY(0);opacity:1}70%{transform:translateY(300%);opacity:1}100%{transform:translateY(400%);opacity:0}}
-.kviz-intro .k-title{top:67%;font-size:52px;color:#fff7ed;text-shadow:0 4px 0 rgba(69,26,3,.85),0 0 34px rgba(245,158,11,.9);animation:k-titleIn .95s cubic-bezier(.2,1.7,.4,1) 3.7s both;padding:0 10px}
-.kviz-intro .k-sub{top:76%;font-size:20px;color:#fde68a;animation:k-subIn .6s ease-out 4.15s both}
+.kviz-intro .k-title{top:67%;font-size:52px;color:#fff7ed;text-shadow:0 4px 0 rgba(69,26,3,.85),0 0 34px rgba(245,158,11,.9);animation:k-titleIn .8s cubic-bezier(.2,1.7,.4,1) 3.5s both;padding:0 10px}
+.kviz-intro .k-sub{top:76%;font-size:20px;color:#fde68a;animation:k-subIn .6s ease-out 4s both}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-delay:0ms!important}}
 
 /* Intro Chameleóna v3 — Daniel schválil video 11. 12. 2026 */

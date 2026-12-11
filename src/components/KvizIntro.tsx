@@ -2,10 +2,11 @@ import { useEffect } from 'react'
 
 /** Intro Krčmového kvízu v2 — Daniel schválil video 11. 12. 2026:
  *  prázdny krígeľ sa načapuje, priblíži sa k divákovi, penový prechod
- *  a múdra sova s krígľom + nadpis. ~5 s, ťuknutím sa preskočí. */
+ *  a múdra sova s krígľom + nadpis. ~7 s, názov drží ~2,8 s,
+ *  ťuknutím sa preskočí. */
 export function KvizIntro({ onDone }: { onDone: () => void }) {
   useEffect(() => {
-    const t = setTimeout(onDone, 5000)
+    const t = setTimeout(onDone, 7200)
     return () => clearTimeout(t)
   }, [onDone])
   return (

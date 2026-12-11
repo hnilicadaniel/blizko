@@ -1141,9 +1141,12 @@ prebíjajú návrh v1 tam, kde sa líšia.
 
 ### 20.3 Priebeh kola
 
-1. Rozdanie: ostatní kategória + slovo (blur, podržať na odhalenie);
-   chameleón len kategória + červená výstražná karta (D5 B).
-   Obrazovka chameleóna vyzerá zvonku rovnako ako ostatné (D11).
+1. Rozdanie: všetci rovnaká diskrétna karta — kategória viditeľná
+   všetkým, obsah rozmazaný, podržať na odhalenie. Chameleónovi sa
+   po podržaní ukáže „Si chameleón" namiesto slova a v rohu
+   kartičky má malú červenú bodku ako diskrétny znak. Žiadny červený
+   baner (zrušené 11. 12. 2026 — prezrádzal chameleóna cez stôl);
+   obrazovka chameleóna vyzerá zvonku rovnako ako ostatné (D11).
    Animácia: chameleón vystrelí jazyk a chytí muchu (D3 A).
 2. Nápovedy po rade, potom hlasovanie.
 3. Obvinenie a prípadné uhádnutie slova.

@@ -3553,35 +3553,33 @@ function ChameleonPanel({
             <span className="tongue-line" />
             <span className="tongue-fly">🪰</span>
           </div>
-          {chameleon.isChameleon ? (
-            <div className="chameleon-card-red">
-              <p className="chameleon-red-title">🦎 Si CHAMELEÓN!</p>
-              <p>
-                Slovo nevidíš — vidíš len kategóriu: <strong>{chameleon.categoryLabel}</strong>
-              </p>
+          {/* Diskrétna karta rovnaká pre všetkých (11. 12. 2026): chameleón
+              nesmie byť rozoznateľný od ostatných ani cez stôl — žiadny
+              červený baner. Kategóriu vidia všetci rovnako, obsah karty je
+              rozmazaný a odkryje sa podržaním ako tajné slovo. */}
+          <div className="chameleon-word-card">
+            {chameleon.isChameleon && <span className="chameleon-dot" aria-hidden="true" />}
+            <p className="muted">Kategória: {chameleon.categoryLabel}</p>
+            <p
+              className={`big-code guess-word guess-word-hold${wordHeld ? '' : ' blurred'}`}
+              onPointerDown={() => setWordHeld(true)}
+              onPointerUp={() => setWordHeld(false)}
+              onPointerLeave={() => setWordHeld(false)}
+              onPointerCancel={() => setWordHeld(false)}
+              onContextMenu={(e) => e.preventDefault()}
+            >
+              {chameleon.isChameleon ? (wordHeld ? 'Si chameleón' : 'chameleón') : chameleon.word}
+            </p>
+            {!wordHeld ? (
+              <p className="muted small">👆 Podrž slovo, aby si ho videl — nikomu ho neukazuj.</p>
+            ) : (
               <p className="muted small">
-                Tvár sa, že ho poznáš. Počúvaj nápovedy ostatných a vymysli takú, čo sedí, ale
-                nič neprezradí.
+                {chameleon.isChameleon
+                  ? 'Slovo nevidíš, len kategóriu. Tvár sa, že ho poznáš.'
+                  : 'Nikomu ho neukazuj.'}
               </p>
-            </div>
-          ) : (
-            <div className="chameleon-word-card">
-              <p className="muted">Kategória: {chameleon.categoryLabel}</p>
-              <p
-                className={`big-code guess-word guess-word-hold${wordHeld ? '' : ' blurred'}`}
-                onPointerDown={() => setWordHeld(true)}
-                onPointerUp={() => setWordHeld(false)}
-                onPointerLeave={() => setWordHeld(false)}
-                onPointerCancel={() => setWordHeld(false)}
-                onContextMenu={(e) => e.preventDefault()}
-              >
-                {chameleon.word}
-              </p>
-              {!wordHeld && (
-                <p className="muted small">👆 Podrž slovo, aby si ho videl — nikomu ho neukazuj.</p>
-              )}
-            </div>
-          )}
+            )}
+          </div>
           <h3>
             Povedz jedno slovo, ktoré ti napadne k tajnému slovu
             {chameleon.clueRound === 2 ? ' (2. kolo nápoved po remíze)' : ''}

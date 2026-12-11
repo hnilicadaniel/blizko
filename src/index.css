@@ -1820,8 +1820,10 @@ input.code-input {
   55%, 100% { transform: translate(-26px, 2px) scale(0.7); opacity: 0.6; }
 }
 
-/* Karta slova + červená výstražná karta chameleóna (D5 B) */
+/* Karta slova — rovnaká diskrétna karta aj pre chameleóna (bez červeného banera).
+   Chameleón má len malú červenú bodku v rohu kartičky. */
 .chameleon-word-card {
+  position: relative;
   background: #f0fdf4;
   border: 2px solid #16a34a;
   border-radius: 16px;
@@ -1829,21 +1831,14 @@ input.code-input {
   margin: 10px 0;
   text-align: center;
 }
-.chameleon-card-red {
-  background: linear-gradient(150deg, #dc2626, #991b1b);
-  color: #fff;
-  border-radius: 16px;
-  padding: 16px;
-  margin: 10px 0;
-  text-align: center;
-}
-.chameleon-card-red .chameleon-red-title {
-  font-size: 24px;
-  font-weight: 900;
-  margin: 0 0 6px;
-}
-.chameleon-card-red .muted {
-  color: #fecaca;
+.chameleon-dot {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #dc2626;
 }
 
 /* Poradie nápoved (F6 A) */
@@ -3306,9 +3301,6 @@ input.code-input {
   33% { filter: hue-rotate(70deg); transform: translateY(-5px); }
   66% { filter: hue-rotate(150deg); transform: translateY(0); }
 }
-.chameleon-card-red { animation: red-card-in 0.5s ease-out both; }
-@keyframes red-card-in {
-  0% { transform: scale(0.85) rotate(-2deg); opacity: 0; }
   100% { transform: scale(1) rotate(0deg); opacity: 1; }
 }
 

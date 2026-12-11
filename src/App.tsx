@@ -453,6 +453,70 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
   ],
 }
 
+/** Poradie hier na obrazovke Pravidlá — len hrateľné režimy (bez „Už čoskoro"),
+ * v poradí dlaždíc na domove. Listovanie (swipe/šípky) je cyklické. */
+const RULES_ORDER: HomeMode[] = ['blizko', 'hadaj', 'chameleon', 'cmaranica']
+
+const RULES_META: Record<HomeMode, { title: string; players: string; icon: string }> = {
+  blizko: { title: '?BLIZKO!', players: '2–10 hráčov', icon: '🎯' },
+  hadaj: { title: 'Hádaj slovo', players: '2–10 hráčov', icon: '💬' },
+  chameleon: { title: 'Chameleón', players: '3–10 hráčov', icon: '🦎' },
+  cmaranica: { title: 'Čmáranica', players: '2–10 hráčov', icon: '🎨' },
+}
+
+/** Pravidlá jednej hry — 5 pravidiel, prvé 3 zakrúžkované navrchu;
+ * v klasike aj rozbaľovacie FAQ, v Hádaj slovo poznámka o kategórii.
+ * Zdieľa obrazovka Pravidlá aj stránka režimu (karusel). */
+function RulesBody({
+  mode,
+  faqOpen,
+  setFaqOpen,
+}: {
+  mode: HomeMode
+  faqOpen: number | null
+  setFaqOpen: (i: number | null) => void
+}) {
+  return (
+    <>
+      <ol className="rules-list">
+        {RULES[mode].map((r, i) => (
+          <li key={r.title} className={i < 3 ? 'rule-top' : 'rule-rest'}>
+            <span className="rule-num">{i + 1}</span>
+            <span className="rule-text">
+              <strong>{r.title}</strong>
+              <span>{r.text}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+      {mode === 'blizko' && (
+        <ul className="faq">
+          {FAQ.map((item, i) => (
+            <li key={item.q}>
+              <button
+                type="button"
+                className="faq-q"
+                onClick={() => setFaqOpen(faqOpen === i ? null : i)}
+              >
+                <span>{item.q}</span>
+                <span>{faqOpen === i ? '▲' : '▼'}</span>
+              </button>
+              {faqOpen === i && <p className="faq-a">{item.a}</p>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {mode === 'hadaj' && (
+        <p className="muted small">
+          Na začiatku slova opisujúci nahlas povie kategóriu (zviera, vec, jedlo,
+          miesto alebo osoba). Slovo na jeho displeji je skryté — ukáže sa len
+          na podržanie.
+        </p>
+      )}
+    </>
+  )
+}
+
 function Scoreboard({
   players,
   title,
@@ -2672,6 +2736,15 @@ export default function App() {
   const [moreOpen, setMoreOpen] = useState<string | null>(null)
   const [faqOpen, setFaqOpen] = useState<number | null>(null)
   const [homeMode, setHomeModeState] = useState<HomeMode>(readHomeMode)
+  // Hra zobrazená na obrazovke Pravidlá — vlastný stav, aby listovanie
+  // pravidlami nemenilo vybranú hru na domove ani localStorage.
+  // Pri otvorení Pravidiel sa nastaví na posledný vybraný režim (homeMode).
+  const [rulesMode, setRulesMode] = useState<HomeMode>(readHomeMode)
+  const [rulesDir, setRulesDir] = useState<1 | -1>(1)
+  const [homeDir, setHomeDir] = useState<1 | -1>(1)
+  const [modeRulesOpen, setModeRulesOpen] = useState(true)
+  const swipeRef = useRef<{ x: number; y: number; id: number } | null>(null)
+  const swipedAtRef = useRef(0)
   const [archive, setArchive] = useState<ArchiveEntry[]>(() => game.loadArchive())
 
   // Push upozornenia + karta „Pridať na plochu"
@@ -3836,19 +3909,73 @@ export default function App() {
           ? 'Jeden kreslí, ostatní hádajú písaním v appke. Čím horšia kresba, tým lepšia zábava.'
           : 'Jeden z vás je chameleón — nájdite ho skôr, ako uhádne slovo.'
 
-  const modeTitle =
-    homeMode === 'blizko'
-      ? '?BLIZKO!'
-      : homeMode === 'hadaj'
-        ? 'Hádaj slovo'
-        : homeMode === 'cmaranica'
-          ? 'Čmáranica'
-          : 'Chameleón'
+  const rulesTitle = RULES_META[rulesMode].title
+
+  // Prepnutie pravidiel na inú hru (pilulky/šípky/swipe) — homeMode sa nemení.
+  const switchRules = (m: HomeMode, dir: 1 | -1) => {
+    if (m === rulesMode) return
+    setRulesDir(dir)
+    setRulesMode(m)
+    setFaqOpen(null)
+  }
+  const stepRules = (dir: 1 | -1) => {
+    const i = RULES_ORDER.indexOf(rulesMode)
+    const next = RULES_ORDER[(i + dir + RULES_ORDER.length) % RULES_ORDER.length]
+    switchRules(next, dir)
+  }
+  // Nekonečný karusel stránok režimov: swipe na stránke hry prepne na
+  // ďalšiu/predchádzajúcu hru v slučke (téma, názov aj pravidlá),
+  // vybraná hra sa zapamätá ako pri ťuknutí na dlaždicu.
+  const stepHomeMode = (dir: 1 | -1) => {
+    const i = RULES_ORDER.indexOf(homeMode)
+    const next = RULES_ORDER[(i + dir + RULES_ORDER.length) % RULES_ORDER.length]
+    setHomeDir(dir)
+    setHomeMode(next)
+    setFaqOpen(null)
+  }
+  // Swipe do boku (zdieľaný pre Pravidlá aj karusel režimov): horizontálny
+  // pohyb prepne hru, vertikálny patrí scrollovaniu (touch-action: pan-y
+  // v CSS, prehliadač vtedy pošle pointercancel). Prah 48 px a prevaha
+  // vodorovnej osi, aby ťuknutie na tlačidlá/FAQ ani scroll hru neprepli.
+  // Swipe začínajúci vo formulárovom poli sa ignoruje.
+  const swipePointerDown = (e: React.PointerEvent) => {
+    if ((e.target as HTMLElement).closest('input, textarea, select')) {
+      swipeRef.current = null
+      return
+    }
+    swipeRef.current = { x: e.clientX, y: e.clientY, id: e.pointerId }
+  }
+  const swipePointerUp = (e: React.PointerEvent, step: (dir: 1 | -1) => void) => {
+    const start = swipeRef.current
+    swipeRef.current = null
+    if (!start || start.id !== e.pointerId) return
+    const dx = e.clientX - start.x
+    const dy = e.clientY - start.y
+    if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      swipedAtRef.current = Date.now()
+      step(dx < 0 ? 1 : -1)
+    }
+  }
+  const swipePointerCancel = () => {
+    swipeRef.current = null
+  }
+  // Klik po swipe nesmie aktivovať tlačidlo/FAQ pod prstom.
+  const swipeClickCapture = (e: React.MouseEvent) => {
+    if (Date.now() - swipedAtRef.current < 400) {
+      e.preventDefault()
+      e.stopPropagation()
+    }
+  }
 
   if (!session) {
     // Mriežka hier má vždy fialovú tému ?BLIZKO!; farebná téma režimu patrí
     // stránke vybranej hry a obrazovkám Pravidlá/Viac (posledný režim).
-    const effMode: HomeMode = homeTab === 'domov' && homeView === 'grid' ? 'blizko' : homeMode
+    const effMode: HomeMode =
+      homeTab === 'pravidla'
+        ? rulesMode
+        : homeTab === 'domov' && homeView === 'grid'
+          ? 'blizko'
+          : homeMode
     const homeClass =
       effMode === 'hadaj'
         ? 'app theme-hadaj'
@@ -3860,9 +3987,36 @@ export default function App() {
     return (
       <div className={homeClass}>
         <Doodles variant={effMode} />
-        <main className="content home-content">
+        <main
+          className={
+            homeTab === 'domov' && homeView === 'game'
+              ? 'content home-content carousel-page'
+              : 'content home-content'
+          }
+          onPointerDown={
+            homeTab === 'domov' && homeView === 'game' ? swipePointerDown : undefined
+          }
+          onPointerUp={
+            homeTab === 'domov' && homeView === 'game'
+              ? (e) => swipePointerUp(e, stepHomeMode)
+              : undefined
+          }
+          onPointerCancel={
+            homeTab === 'domov' && homeView === 'game' ? swipePointerCancel : undefined
+          }
+          onClickCapture={
+            homeTab === 'domov' && homeView === 'game' ? swipeClickCapture : undefined
+          }
+        >
           {homeTab === 'domov' && (
-            <>
+            <div
+              key={homeView === 'game' ? homeMode : 'grid'}
+              className={
+                homeView === 'game'
+                  ? `home-slide ${homeDir === 1 ? 'rules-slide-next' : 'rules-slide-prev'}`
+                  : 'home-slide'
+              }
+            >
               <header className="hero home-hero">
                 {effMode === 'hadaj' ? (
                   <h1 className="guess-logo">
@@ -3903,6 +4057,26 @@ export default function App() {
                     ← Všetky hry
                   </button>
                   <p className="mode-note">{modeNote}</p>
+                  <div className="carousel-dots" role="group" aria-label="Hry">
+                    {RULES_ORDER.map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        className={`carousel-dot${m === homeMode ? ' active' : ''}`}
+                        aria-label={RULES_META[m].title}
+                        aria-pressed={m === homeMode}
+                        onClick={() => {
+                          if (m === homeMode) return
+                          setHomeDir(
+                            RULES_ORDER.indexOf(m) >= RULES_ORDER.indexOf(homeMode) ? 1 : -1,
+                          )
+                          setHomeMode(m)
+                          setFaqOpen(null)
+                        }}
+                      />
+                    ))}
+                  </div>
+                  <p className="carousel-hint">‹ Posuň prstom do boku pre ďalšiu hru ›</p>
                 </>
               )}
 
@@ -4045,6 +4219,25 @@ export default function App() {
                   )}
                 </>
               )}
+              {homeView === 'game' && (
+                <section className="card mode-rules" aria-label={`Pravidlá — ${RULES_META[homeMode].title}`}>
+                  <button
+                    type="button"
+                    className="mode-rules-head"
+                    aria-expanded={modeRulesOpen}
+                    onClick={() => setModeRulesOpen((o) => !o)}
+                  >
+                    <span>
+                      📖 Pravidlá — {RULES_META[homeMode].title}
+                      <span className="mode-rules-players"> · {RULES_META[homeMode].players}</span>
+                    </span>
+                    <span>{modeRulesOpen ? '▲' : '▼'}</span>
+                  </button>
+                  {modeRulesOpen && (
+                    <RulesBody mode={homeMode} faqOpen={faqOpen} setFaqOpen={setFaqOpen} />
+                  )}
+                </section>
+              )}
               {homeView === 'grid' && (
                 <>
                   <button
@@ -4111,48 +4304,94 @@ export default function App() {
                   {gameGrid}
                 </>
               )}
-            </>
+            </div>
           )}
 
           {homeTab === 'pravidla' && (
-            <section className="card rules-screen">
-              <h2>📖 Pravidlá — {modeTitle}</h2>
-              <p className="muted">Tri najdôležitejšie sú zakrúžkované navrchu, zvyšok je pod nimi.</p>
-              <ol className="rules-list">
-                {RULES[homeMode].map((r, i) => (
-                  <li key={r.title} className={i < 3 ? 'rule-top' : 'rule-rest'}>
-                    <span className="rule-num">{i + 1}</span>
-                    <span className="rule-text">
-                      <strong>{r.title}</strong>
-                      <span>{r.text}</span>
-                    </span>
-                  </li>
+            <section
+              className="card rules-screen"
+              aria-label={`Pravidlá — ${rulesTitle}`}
+              onPointerDown={swipePointerDown}
+              onPointerUp={(e) => swipePointerUp(e, stepRules)}
+              onPointerCancel={swipePointerCancel}
+              onClickCapture={swipeClickCapture}
+            >
+              <div className={`rules-banner rules-banner-${rulesMode}`}>
+                <button
+                  type="button"
+                  className="rules-arrow"
+                  aria-label="Predchádzajúca hra"
+                  onClick={() => stepRules(-1)}
+                >
+                  ‹
+                </button>
+                <div className="rules-banner-center">
+                  <p className="rules-eyebrow">📖 Pravidlá</p>
+                  <h2 className="rules-logo" aria-label={rulesTitle}>
+                    {rulesMode === 'blizko' && (
+                      <span className="rules-logo-blizko">
+                        <span className="q-mark">?</span>BLIZKO<span className="q-excl">!</span>
+                      </span>
+                    )}
+                    {rulesMode === 'hadaj' && (
+                      <span className="guess-logo">
+                        <span className="guess-mark">💬</span>
+                        <span className="w-hadaj">Hádaj</span>{' '}
+                        <span className="w-slovo">slovo</span>
+                        <span className="guess-mark">❓</span>
+                      </span>
+                    )}
+                    {rulesMode === 'chameleon' && (
+                      <span className="rules-logo-chameleon">
+                        <ChameleonSvg variant={1} size={40} />
+                        Chameleón
+                      </span>
+                    )}
+                    {rulesMode === 'cmaranica' && (
+                      <span className="cmaranica-logo rules-logo-cmaranica">
+                        <BrushSvg size={36} /> Čmáranica
+                        <span className="paint-dot dot-pink" />
+                        <span className="paint-dot dot-yellow" />
+                        <span className="paint-dot dot-blue" />
+                      </span>
+                    )}
+                  </h2>
+                  <p className="rules-players">{RULES_META[rulesMode].players}</p>
+                </div>
+                <button
+                  type="button"
+                  className="rules-arrow"
+                  aria-label="Ďalšia hra"
+                  onClick={() => stepRules(1)}
+                >
+                  ›
+                </button>
+              </div>
+              <div className="rules-pills" role="group" aria-label="Vyber hru">
+                {RULES_ORDER.map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    className={`rules-pill rules-pill-${m}${m === rulesMode ? ' active' : ''}`}
+                    aria-pressed={m === rulesMode}
+                    onClick={() =>
+                      switchRules(m, RULES_ORDER.indexOf(m) >= RULES_ORDER.indexOf(rulesMode) ? 1 : -1)
+                    }
+                  >
+                    <span aria-hidden="true">{RULES_META[m].icon}</span> {RULES_META[m].title}
+                  </button>
                 ))}
-              </ol>
-              {homeMode === 'blizko' && (
-                <ul className="faq">
-                  {FAQ.map((item, i) => (
-                    <li key={item.q}>
-                      <button
-                        type="button"
-                        className="faq-q"
-                        onClick={() => setFaqOpen(faqOpen === i ? null : i)}
-                      >
-                        <span>{item.q}</span>
-                        <span>{faqOpen === i ? '▲' : '▼'}</span>
-                      </button>
-                      {faqOpen === i && <p className="faq-a">{item.a}</p>}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {homeMode === 'hadaj' && (
-                <p className="muted small">
-                  Na začiatku slova opisujúci nahlas povie kategóriu (zviera, vec, jedlo,
-                  miesto alebo osoba). Slovo na jeho displeji je skryté — ukáže sa len
-                  na podržanie.
-                </p>
-              )}
+              </div>
+              <p className="muted small rules-hint">
+                Listuj posunutím prsta do boku, šípkami alebo ťuknutím na hru. Tri
+                najdôležitejšie pravidlá sú zakrúžkované navrchu, zvyšok je pod nimi.
+              </p>
+              <div
+                key={rulesMode}
+                className={rulesDir === 1 ? 'rules-slide-next' : 'rules-slide-prev'}
+              >
+              <RulesBody mode={rulesMode} faqOpen={faqOpen} setFaqOpen={setFaqOpen} />
+              </div>
             </section>
           )}
 
@@ -4380,7 +4619,11 @@ export default function App() {
             type="button"
             className={homeTab === 'pravidla' ? 'active' : ''}
             aria-pressed={homeTab === 'pravidla'}
-            onClick={() => setHomeTab('pravidla')}
+            onClick={() => {
+              setRulesMode(homeMode)
+              setFaqOpen(null)
+              setHomeTab('pravidla')
+            }}
           >
             <span className="nav-icon">📖</span>
             <span>Pravidlá</span>

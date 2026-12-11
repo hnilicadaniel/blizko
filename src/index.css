@@ -2194,3 +2194,214 @@ input.code-input {
   margin-top: 6px;
 }
 .archive-gallery { margin-top: 8px; }
+
+/* ---------------------------------------------------------------------------
+   Obrazovka Pravidlá — názov hry v jej farbách + listovanie medzi hrami
+   (swipe do boku / šípky / pilulky, cyklicky, od 11. 12. 2026).
+   touch-action: pan-y — vertikálny pohyb scrolluje stránku, horizontálny
+   dostane JS (pointer events) a prepne hru.
+   --------------------------------------------------------------------------- */
+.rules-screen {
+  touch-action: pan-y;
+}
+.rules-banner {
+  display: flex;
+  align-items: center;
+  min-height: 124px;
+  gap: 6px;
+  padding: 14px 10px;
+  border-radius: 16px;
+  margin-bottom: 12px;
+  box-shadow: 0 8px 20px rgba(10, 5, 40, 0.3);
+}
+.rules-banner-blizko { background: linear-gradient(160deg, #7c3aed, #4c1d95); }
+.rules-banner-hadaj { background: linear-gradient(160deg, #0ea5e9, #0369a1); }
+.rules-banner-chameleon { background: linear-gradient(160deg, #16a34a, #14532d); }
+.rules-banner-cmaranica { background: linear-gradient(160deg, #14b8a6, #0f766e); }
+.rules-banner-center {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.rules-eyebrow {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+.card h2.rules-logo {
+  margin: 4px 0 2px;
+  font-size: 34px;
+  font-weight: 900;
+  line-height: 1.12;
+  color: #fff;
+}
+.rules-banner-hadaj h2.rules-logo { font-size: 30px; }
+.rules-banner-chameleon h2.rules-logo { font-size: 29px; }
+.rules-banner-cmaranica h2.rules-logo { font-size: 31px; }
+.rules-logo-cmaranica {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.rules-logo-blizko {
+  letter-spacing: 0.1em;
+  color: #fff;
+  text-shadow: 0 3px 0 var(--pink), 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.rules-logo-blizko .q-mark { color: var(--accent); }
+.rules-logo-blizko .q-excl { color: var(--pink); }
+.rules-logo .guess-logo {
+  font-family: 'Arial Rounded MT Bold', 'Helvetica Rounded', ui-rounded,
+    'SF Pro Rounded', system-ui, sans-serif;
+  letter-spacing: 0.02em;
+}
+.rules-logo .guess-mark { font-size: 22px; vertical-align: middle; }
+.rules-logo-chameleon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #fff;
+  text-shadow: 0 3px 0 #14532d, 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.rules-logo .cmaranica-logo svg { vertical-align: middle; }
+.rules-players {
+  margin: 2px 0 0;
+  color: rgba(255, 255, 255, 0.95);
+  font-size: 13px;
+  font-weight: 700;
+}
+.rules-arrow {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  background: rgba(0, 0, 0, 0.25);
+  color: #fff;
+  font-size: 28px;
+  line-height: 1;
+  font-family: inherit;
+  cursor: pointer;
+  padding: 0 0 4px;
+}
+.rules-arrow:active { transform: scale(0.94); }
+.rules-pills {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.rules-pill {
+  padding: 10px 6px;
+  border-radius: 999px;
+  border: 2px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.rules-pill:active { transform: scale(0.97); }
+.rules-pill-blizko { border-color: #7c3aed; color: #4c1d95; }
+.rules-pill-hadaj { border-color: #0284c7; color: #075985; }
+.rules-pill-chameleon { border-color: #16a34a; color: #14532d; }
+.rules-pill-cmaranica { border-color: #0d9488; color: #115e59; }
+.rules-pill-blizko.active { background: #7c3aed; border-color: #7c3aed; color: #fff; }
+.rules-pill-hadaj.active { background: #0284c7; border-color: #0284c7; color: #fff; }
+.rules-pill-chameleon.active { background: #15803d; border-color: #15803d; color: #fff; }
+.rules-pill-cmaranica.active { background: #0d9488; border-color: #0d9488; color: #fff; }
+.rules-hint {
+  text-align: center;
+  margin: 10px 0 0;
+}
+.rules-slide-next { animation: rules-slide-next 0.25s ease-out; }
+.rules-slide-prev { animation: rules-slide-prev 0.25s ease-out; }
+@keyframes rules-slide-next {
+  from { transform: translateX(28px); opacity: 0.25; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes rules-slide-prev {
+  from { transform: translateX(-28px); opacity: 0.25; }
+  to { transform: translateX(0); opacity: 1; }
+}
+/* Čmáranica: čísla a zakrúžkované pravidlá v tyrkysovej (nie fialové pozadie) */
+.theme-cmaranica .rule-top { background: #ccfbf1; }
+.theme-cmaranica .rule-num {
+  background: transparent;
+  border-color: #0d9488;
+  color: #0f766e;
+}
+
+/* Nekonečný karusel stránok režimov (swipe do boku, od 11. 12. 2026):
+   vertikálny pohyb scrolluje, horizontálny prepne hru v slučke. */
+.carousel-page { touch-action: pan-y; }
+.home-slide {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+}
+.carousel-dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.carousel-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  background: rgba(0, 0, 0, 0.25);
+  padding: 0;
+  cursor: pointer;
+}
+.carousel-dot.active {
+  background: #fff;
+  transform: scale(1.25);
+}
+.carousel-hint {
+  text-align: center;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.9);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+}
+.theme-hadaj .carousel-hint { color: #1e40af; text-shadow: none; }
+.theme-chameleon .carousel-hint { color: #14532d; text-shadow: none; }
+.theme-cmaranica .carousel-hint { color: #042f2e; text-shadow: none; }
+.theme-hadaj .carousel-dot,
+.theme-chameleon .carousel-dot,
+.theme-cmaranica .carousel-dot { border-color: rgba(0, 0, 0, 0.45); }
+.theme-hadaj .carousel-dot.active { background: #1d4ed8; }
+.theme-chameleon .carousel-dot.active { background: #14532d; }
+.theme-cmaranica .carousel-dot.active { background: #0f766e; }
+/* Pravidlá na stránke režimu — rozbaľovacia karta, listuje sa s karuselom */
+.mode-rules-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  background: none;
+  border: none;
+  padding: 2px 0;
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.mode-rules-players {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}

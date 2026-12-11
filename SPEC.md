@@ -804,12 +804,28 @@ Tri krátke obrazovky so spodnou lištou (`nav.bottom-nav`): **Domov** (🏠),
   „Už čoskoro") a 4× Nová hra (tlmená sivofialová, „Už čoskoro").
   Pásik štatistík na domove nie je (len pod Viac).
 - Klik na skutočnú hru otvorí jej farebnú stránku (téma režimu: klasická
-  fialová / svetlomodrá Hádaj slovo / zelená Chameleón, logo a slogan
-  režimu, jedna veta o režime, tlačidlo **＋ Nová hra** s formulárom)
-  s tlačidlom **← Všetky hry** späť na mriežku; klik na „Už čoskoro"
+  fialová / svetlomodrá Hádaj slovo / zelená Chameleón / tyrkysová
+  Čmáranica, logo a slogan režimu, jedna veta o režime, bodky karuselu
+  a nápoveda na swipe, tlačidlo **＋ Nová hra** s formulárom a
+  rozbaľovacia karta **📖 Pravidlá — <hra>** s pravidlami danej hry —
+  5 pravidiel, prvé 3 zakrúžkované navrchu, v klasike aj rozbaľovacie
+  FAQ; predvolene otvorená) s tlačidlom **← Všetky hry** späť na
+  mriežku. Stránky 4 hrateľných režimov tvoria **nekonečný karusel**:
+  swipe do boku na stránke hry prepne na ďalšiu/predchádzajúcu hru
+  v slučke (po Čmáranici znova ?BLIZKO! a naopak) vrátane témy, názvu
+  aj pravidiel na tej istej stránke; vybraná hra sa zapamätá
+  (`blizko-home-mode`) ako pri ťuknutí na dlaždicu. Swipe rozlišuje
+  vodorovný a zvislý pohyb (rovnaká logika ako na obrazovke Pravidlá —
+  `touch-action: pan-y`, prah 48 px, prevaha vodorovnej osi, klik po
+  swipe sa potlačí, swipe z formulárového poľa sa ignoruje), takže
+  scrollovanie ani tlačidlá (**＋ Nová hra**, **← Všetky hry**,
+  **Pripojiť sa kódom** na mriežke) swipe neruší. Bodky karuselu
+  ukazujú pozíciu a ťuknutím na bodku sa dá na hru skočiť priamo.
+  Klik na „Už čoskoro"
   dlaždicu ukáže toast „Už čoskoro 🎁" a nikam nenaviguje. Posledná
-  vybraná hra sa pamätá v `localStorage` (`blizko-home-mode`) — podľa nej
-  sa ukazujú Pravidlá (predvolene ?BLIZKO!). Odchod z hry aj klik na
+  vybraná hra sa pamätá v `localStorage` (`blizko-home-mode`) — na nej
+  sa Pravidlá predvolene otvoria (predvolene ?BLIZKO!), listovať sa
+  v nich dá medzi všetkými 4 hrateľnými hrami (pozri Pravidlá nižšie). Odchod z hry aj klik na
   Domov v spodnej lište vedú vždy na mriežku; obnova rozohranej hry po
   návrate do appky sa tým nemení.
 - **Nová hra** (formulár): meno + dĺžka hry (Bez limitu / 15 / 30 /
@@ -821,8 +837,24 @@ Tri krátke obrazovky so spodnou lištou (`nav.bottom-nav`): **Domov** (🏠),
 - Meno sa pamätá: po úspešnom vytvorení hry aj po úspešnom pripojení sa
   orezané meno uloží do `localStorage` (`blizko-last-name`) a pri ďalšom
   otvorení domovskej obrazovky sa predvyplní v oboch formulároch.
-- **Pravidlá** (obrazovka): pravidlá aktuálneho režimu — 5 pravidiel,
-  prvé 3 sú zakrúžkované navrchu (plná výplň), zvyšné 2 pod nimi
+- **Pravidlá** (obrazovka): navrchu farebný banner s logom/názvom
+  zobrazenej hry v jej farbách (fialová ?BLIZKO! so žltým ? a ružovým !,
+  svetlomodrá Hádaj slovo, zelená Chameleón s maskotom, tyrkysová
+  Čmáranica so štetcom a škvrnami) + počet hráčov; téma pozadia celej
+  obrazovky sa prispôsobí zobrazenej hre. Medzi pravidlami 4 hrateľných
+  hier (?BLIZKO!, Hádaj slovo, Chameleón, Čmáranica — v poradí dlaždíc
+  na domove; „Už čoskoro" hry v prepínači nie sú) sa listuje
+  **posunutím prsta do boku** (swipe, cyklicky — za Čmáranicou nasleduje
+  znova ?BLIZKO!), šípkami ‹ › pri bannere aj prepínacími pilulkami so
+  všetkými 4 hrami (aktívna vyplnená farbou režimu). Swipe rozlišuje
+  vodorovný a zvislý pohyb (`touch-action: pan-y`, prah 48 px a prevaha
+  vodorovnej osi), takže scrollovanie stránky ani ťuknutie na
+  rozbaľovacie FAQ pravidlá neprepne; klik po swipe sa potlačí.
+  Predvolene sa Pravidlá otvoria na poslednom vybranom režime
+  (`blizko-home-mode`); listovanie pravidlami vybranú hru na domove ani
+  `localStorage` nemení a opätovné otvorenie Pravidiel sa vráti na
+  posledný vybraný režim. Každá hra má 5 pravidiel, prvé 3 sú
+  zakrúžkované navrchu (plná výplň vo farbe režimu), zvyšné 2 pod nimi
   s prerušovaným okrajom; v režime ?BLIZKO! aj rozbaľovacie otázky
   (FAQ); v režime Hádaj slovo poznámka o kategórii povedanej nahlas
   a o skrytom slove (ukáže sa len na podržanie).

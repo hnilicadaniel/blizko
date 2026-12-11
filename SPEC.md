@@ -1483,3 +1483,44 @@ pripnutá hore rozmazaná (D5 A), **lupa priblíži víťaznú tvár** pri
 odhalení (D6 B), primárne tlačidlá **biele s ružovým textom**
 (D8 C), ÁNO zelené / NIE červené. Zvuky len existujúce
 (win jingle/buzzer/finále), `sounds.ts` sa nemenil.
+
+## 24. Režim 🪜 Slovné schody — sólo hra (od 11. 12. 2026)
+
+### 24.1 Pravidlá (rozhodnutia Daniela)
+
+- **1 hráč, čisto lokálne** — hra nevytvára záznam v DB, nemení
+  `daily_stats`, funguje aj offline. Denná úloha, štatistiky,
+  história, použité rebríky a nastavenia sa ukladajú len do
+  `localStorage` telefónu (`blizko.schody.*.v1`).
+- Cieľ: od štartového slova k cieľovému zmenou **práve jedného
+  písmena** v každom kroku; každé medzislovo musí byť v slovníku.
+  Dĺžka slov 3/4/5 na výber, obtiažnosť Ľahká/Stredná/Ťažká,
+  počet úloh v hre 1/3/5 (predvolene 5), voliteľný časový limit
+  (bez limitu / 5 min na úlohu / 60 s na krok).
+- Kontrola slov: slovník **sk_SK** (14 945 slov 3–5 písmen,
+  schválený variant „všetky slovenské slová"); zadávanie je
+  zhovievavé k diakritike („macka" → „mačka"). 360 vopred
+  vygenerovaných rebríkov, štart aj cieľ z 1500-slovnej knižnice.
+- **Bez bodovania, bez páru, bez titulov** (Daniel odmietol).
+  Nápoveda ukáže ďalší krok najkratšieho riešenia.
+- **Denná úloha** (rovnaká pre všetkých, dĺžka rotuje 3/4/5),
+  **voľné schody** (vlastný štart aj cieľ), štatistiky vrátane
+  série dní a grafu 14 dní, história s detailom (vlastné aj
+  najkratšie riešenie), zdieľanie výsledku ako obrázok.
+- Dizajn prepínateľný **Zoznam / Schody / Cesta** (Daniel chcel
+  aj možnosť C navyše), zvuky len existujúce (`sounds.ts`).
+
+### 24.2 Technika a dizajn
+
+- Komponent `src/components/SlovneSchody.tsx` sa načítava
+  **lazy** (`React.lazy`) až po otvorení hry — slovník
+  (`src/data/slovneSchody.ts`, ~139 kB) je v samostatnom chunku
+  a nespomalí štart ostatných hier. Logika
+  `src/lib/slovneSchody.ts` (BFS najkratšia cesta, graf susedov
+  s lenivým cache per dĺžka slova).
+- Žiadna migrácia DB. Dlaždica „Slovné schody" (1 hráč) je
+  hrateľná, hra je v nekonečnom karuseli stránok aj pravidiel
+  v poradí …Chameleón → Slovné schody → Hádaj kto…; počas
+  hrania sa karusel swipeom neprepne.
+- Oranžová téma podľa dlaždice (`#fdba74 → #ea580c`), logo
+  🪜 Slovné schody, doodles písmená/schody.

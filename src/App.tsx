@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import jsQR from 'jsqr'
 import * as game from './lib/game'
@@ -47,6 +47,10 @@ import {
   unlockAudio,
 } from './lib/sounds'
 
+// Slovné schody (sólo, lokálne) sa načítajú až po otvorení hry —
+// slovník sk_SK (~15-tisíc slov) tak nespomalí štart ostatných hier.
+const SlovneSchody = lazy(() => import('./components/SlovneSchody'))
+
 const DOODLE_CHARS = [
   '❓', '⭐', '🍺', '🍷', '🎲', '🃏', '🎵', '🎸', '🍕', '🎉', '😂', '🔥', '👀', '🤫',
   '🎯', '🍀', '🌙', '💡', '🎤', '🥳', '🍻', '🎭', '♠️', '♥️', '♣️', '♦️', '🎶',
@@ -69,15 +73,19 @@ const HADAJKTO_DOODLE_CHARS = [
   '🕵️', '🔍', '❓', '😀', '😎', '🤠', '🥸', '👀', '❔', '🎭', '👓', '⭐',
 ]
 
+const SCHODY_DOODLE_CHARS = [
+  '🪜', '🔤', '📝', '⭐', '✨', '🧠', '💡', '🎯', '❓', '🪵', '🍊', '🔠',
+]
+
 /** Režim domovskej obrazovky — téma celej stránky. Ukladá sa do localStorage. */
-export type HomeMode = 'blizko' | 'hadaj' | 'chameleon' | 'cmaranica' | 'hadajkto'
+export type HomeMode = 'blizko' | 'hadaj' | 'chameleon' | 'cmaranica' | 'hadajkto' | 'schody'
 
 const HOME_MODE_KEY = 'blizko-home-mode'
 
 function readHomeMode(): HomeMode {
   try {
     const v = localStorage.getItem(HOME_MODE_KEY)
-    if (v === 'hadaj' || v === 'chameleon' || v === 'cmaranica' || v === 'hadajkto') return v
+    if (v === 'hadaj' || v === 'chameleon' || v === 'cmaranica' || v === 'hadajkto' || v === 'schody') return v
   } catch {
     /* ignore */
   }
@@ -152,7 +160,9 @@ function Doodles({ variant = 'blizko' }: { variant?: HomeMode }) {
           ? CMARANICA_DOODLE_CHARS
           : variant === 'hadajkto'
             ? HADAJKTO_DOODLE_CHARS
-            : DOODLE_CHARS
+            : variant === 'schody'
+              ? SCHODY_DOODLE_CHARS
+              : DOODLE_CHARS
   const items = useMemo(
     () =>
       Array.from({ length: 90 }, (_, i) => ({
@@ -459,6 +469,28 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
       text: 'Predvolene 10 bodov, presne dvaja hráči, bez časomiery.',
     },
   ],
+  schody: [
+    {
+      title: 'V každom kroku zmeň jedno písmeno',
+      text: 'Dostaň sa od štartového slova k cieľovému — napríklad DOM → DAM → SAM → SEM → SEN.',
+    },
+    {
+      title: 'Každé medzislovo musí existovať',
+      text: 'Appka slovo skontroluje v slovníku; diakritiku písať nemusíš.',
+    },
+    {
+      title: 'Bez bodov, len pre radosť',
+      text: 'Žiadne bodovanie ani tituly — počíta sa, či dôjdeš do cieľa.',
+    },
+    {
+      title: 'Denná úloha a voľné schody',
+      text: 'Každý deň jedna úloha pre všetkých, navyše si môžeš zvoliť vlastný štart aj cieľ.',
+    },
+    {
+      title: 'Všetko ostáva v telefóne',
+      text: 'Štatistiky aj história sa ukladajú len na tomto zariadení a hra funguje aj offline.',
+    },
+  ],
   chameleon: [
     {
       title: 'Slovo poznajú všetci okrem chameleóna',
@@ -485,7 +517,7 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
 
 /** Poradie hier na obrazovke Pravidlá — len hrateľné režimy (bez „Už čoskoro"),
  * v poradí dlaždíc na domove. Listovanie (swipe/šípky) je cyklické. */
-const RULES_ORDER: HomeMode[] = ['blizko', 'hadaj', 'chameleon', 'hadajkto', 'cmaranica']
+const RULES_ORDER: HomeMode[] = ['blizko', 'hadaj', 'chameleon', 'schody', 'hadajkto', 'cmaranica']
 
 const RULES_META: Record<HomeMode, { title: string; players: string; icon: string }> = {
   blizko: { title: '?BLIZKO!', players: '2–10 hráčov', icon: '🎯' },
@@ -493,6 +525,7 @@ const RULES_META: Record<HomeMode, { title: string; players: string; icon: strin
   chameleon: { title: 'Chameleón', players: '3–10 hráčov', icon: '🦎' },
   cmaranica: { title: 'Čmáranica', players: '2–10 hráčov', icon: '🎨' },
   hadajkto: { title: 'Hádaj kto', players: '2 hráči', icon: '🕵️' },
+  schody: { title: 'Slovné schody', players: '1 hráč', icon: '🪜' },
 }
 
 /** Pravidlá jednej hry — 5 pravidiel, prvé 3 zakrúžkované navrchu;
@@ -3641,6 +3674,8 @@ export default function App() {
   const [rulesDir, setRulesDir] = useState<1 | -1>(1)
   const [homeDir, setHomeDir] = useState<1 | -1>(1)
   const [modeRulesOpen, setModeRulesOpen] = useState(true)
+  // Počas hrania Slovných schodov sa karusel nesmie prepnúť swipeom.
+  const [schodyPlaying, setSchodyPlaying] = useState(false)
   const swipeRef = useRef<{ x: number; y: number; id: number } | null>(null)
   const swipedAtRef = useRef(0)
   const [archive, setArchive] = useState<ArchiveEntry[]>(() => game.loadArchive())
@@ -4829,7 +4864,7 @@ export default function App() {
     },
     { key: 'hadaj', icon: '💬', name: 'Hádaj slovo', players: '2–10 hráčov', cls: 'game-tile-hadaj', mode: 'hadaj' },
     { key: 'chameleon', icon: '🦎', name: 'Chameleón', players: '3–10 hráčov', cls: 'game-tile-chameleon', mode: 'chameleon' },
-    { key: 'schody', icon: '🪜', name: 'Slovné schody', players: '1 hráč', cls: 'game-tile-schody', soon: true },
+    { key: 'schody', icon: '🪜', name: 'Slovné schody', players: '1 hráč', cls: 'game-tile-schody', mode: 'schody' },
     { key: 'hadajkto', icon: '🕵️', name: 'Hádaj kto', players: '2 hráči', cls: 'game-tile-dvaja', mode: 'hadajkto' },
     { key: 'cmaranica', icon: '🎨', name: 'Čmáranica', players: '2–10 hráčov', cls: 'game-tile-cmaranica', mode: 'cmaranica' },
     { key: 'nova2', icon: '❔', name: 'Nová hra', players: 'Už čoskoro', cls: 'game-tile-soon', soon: true },
@@ -4873,7 +4908,9 @@ export default function App() {
           ? 'Jeden kreslí, ostatní hádajú písaním v appke. Čím horšia kresba, tým lepšia zábava.'
           : homeMode === 'hadajkto'
             ? 'Vyber si tajnú postavu. Súper ju musí uhádnuť — skôr, než uhádneš ty jeho.'
-            : 'Jeden z vás je chameleón — nájdite ho skôr, ako uhádne slovo.'
+            : homeMode === 'schody'
+              ? 'Sólo slovná hra — zmeň vždy jedno písmeno a dôjdi od štartu k cieľu.'
+              : 'Jeden z vás je chameleón — nájdite ho skôr, ako uhádne slovo.'
 
   const rulesTitle = RULES_META[rulesMode].title
 
@@ -4951,7 +4988,9 @@ export default function App() {
             ? 'app theme-cmaranica'
             : effMode === 'hadajkto'
               ? 'app theme-hadajkto'
-              : 'app'
+              : effMode === 'schody'
+                ? 'app theme-schody'
+                : 'app'
     return (
       <div className={homeClass}>
         <Doodles variant={effMode} />
@@ -4962,18 +5001,18 @@ export default function App() {
               : 'content home-content'
           }
           onPointerDown={
-            homeTab === 'domov' && homeView === 'game' ? swipePointerDown : undefined
+            homeTab === 'domov' && homeView === 'game' && !schodyPlaying ? swipePointerDown : undefined
           }
           onPointerUp={
-            homeTab === 'domov' && homeView === 'game'
+            homeTab === 'domov' && homeView === 'game' && !schodyPlaying
               ? (e) => swipePointerUp(e, stepHomeMode)
               : undefined
           }
           onPointerCancel={
-            homeTab === 'domov' && homeView === 'game' ? swipePointerCancel : undefined
+            homeTab === 'domov' && homeView === 'game' && !schodyPlaying ? swipePointerCancel : undefined
           }
           onClickCapture={
-            homeTab === 'domov' && homeView === 'game' ? swipeClickCapture : undefined
+            homeTab === 'domov' && homeView === 'game' && !schodyPlaying ? swipeClickCapture : undefined
           }
         >
           {homeTab === 'domov' && (
@@ -5004,6 +5043,8 @@ export default function App() {
                     🕵️ <span className="hk-logo-a">Hádaj</span>{' '}
                     <span className="hk-logo-b">kto</span>
                   </h1>
+                ) : effMode === 'schody' ? (
+                  <h1 className="schody-logo">🪜 Slovné schody</h1>
                 ) : (
                   <h1>
                     <span className="q-mark">?</span>BLIZKO<span className="q-excl">!</span>
@@ -5018,7 +5059,9 @@ export default function App() {
                         ? 'Kresliaca párty hra pre partiu pri stole.'
                         : effMode === 'hadajkto'
                           ? 'Duel pre dvoch — kto prvý uhádne tajnú postavu súpera?'
-                          : 'Tajná párty hra pre partiu pri stole v krčme.'}
+                          : effMode === 'schody'
+                            ? 'Sólo slovná hra — jedno písmeno po druhom.'
+                            : 'Tajná párty hra pre partiu pri stole v krčme.'}
                 </p>
               </header>
 
@@ -5075,7 +5118,12 @@ export default function App() {
                 </div>
               )}
 
-              {homeView === 'game' && (
+              {homeView === 'game' && homeMode === 'schody' && (
+                <Suspense fallback={<p className="muted">Načítavam Slovné schody…</p>}>
+                  <SlovneSchody onPlayingChange={setSchodyPlaying} />
+                </Suspense>
+              )}
+              {homeView === 'game' && homeMode !== 'schody' && (
                 <>
                   <button
                     type="button"
@@ -5372,6 +5420,9 @@ export default function App() {
                         <span className="hk-logo-b">kto</span>
                       </span>
                     )}
+                    {rulesMode === 'schody' && (
+                      <span className="schody-logo rules-logo-schody">🪜 Slovné schody</span>
+                    )}
                     {rulesMode === 'cmaranica' && (
                       <span className="cmaranica-logo rules-logo-cmaranica">
                         <BrushSvg size={36} /> Čmáranica
@@ -5621,7 +5672,7 @@ export default function App() {
                       iného a nikto nevie, kto loví jeho. Okrem klasiky si môžete zahrať aj
                       Hádaj slovo (jeden opisuje, ostatní hádajú), Chameleóna (jeden nevie
                       tajné slovo a partia ho musí odhaliť) a Čmáranicu (jeden kreslí,
-                      ostatní hádajú písaním v appke) a Hádaj kto (duel pre dvoch — uhádni tajnú postavu súpera). Vznikla v decembri 2026.
+                      ostatní hádajú písaním v appke) a Hádaj kto (duel pre dvoch — uhádni tajnú postavu súpera) a Slovné schody (sólo slovná hra pre jedného). Vznikla v decembri 2026.
                     </p>
                     <p className="muted small">blizko.win</p>
                   </div>

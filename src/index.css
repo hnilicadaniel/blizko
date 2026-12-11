@@ -2706,3 +2706,44 @@ input.code-input {
   align-items: center;
   gap: 8px;
 }
+
+/* ---------------------------------------------------------------------------
+   Režim 🪜 Slovné schody (od 11. 12. 2026, rozhodnutia z brožúry)
+   Oranžová téma podľa dlaždice, sólo hra beží lokálne v telefóne.
+   --------------------------------------------------------------------------- */
+.app.theme-schody {
+  background: linear-gradient(165deg, #fdba74 0%, #ea580c 100%);
+  --m-accent: #fff7ed;
+}
+.theme-schody .tagline { color: #431407; }
+.theme-schody .mode-note { color: #431407; }
+.theme-schody .home-cta.primary,
+.theme-schody .btn.primary {
+  background: #c2410c;
+  border-color: #c2410c;
+  color: #fff;
+}
+.theme-schody .pill.active {
+  background: #c2410c;
+  border-color: #c2410c;
+  color: #fff;
+}
+.theme-schody input:focus { border-color: #ea580c; }
+.theme-schody .rule-top { background: #ffedd5; border-color: #ea580c; }
+.theme-schody .rule-num {
+  background: transparent;
+  border-color: #ea580c;
+  color: #c2410c;
+}
+.theme-schody .more-screen h2 { color: #431407; }
+.theme-schody .carousel-hint { color: #431407; text-shadow: none; }
+.theme-schody .carousel-dot { border-color: rgba(0, 0, 0, 0.45); }
+.theme-schody .carousel-dot.active { background: #9a3412; }
+.schody-logo {
+  color: #fff;
+  text-shadow: 0 3px 0 #9a3412, 0 8px 24px rgba(67, 20, 7, 0.45);
+}
+.rules-banner-schody { background: linear-gradient(160deg, #fb923c, #c2410c); }
+.rules-banner-schody h2.rules-logo { font-size: 30px; }
+.rules-pill-schody { border-color: #ea580c; color: #9a3412; }
+.rules-pill-schody.active { background: #ea580c; border-color: #ea580c; color: #fff; }

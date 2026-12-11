@@ -4010,3 +4010,20 @@ input.code-input {
 .cm-intro .cm-title .ch{display:inline-block;opacity:0;will-change:transform,opacity}
 .cm-intro .cm-sub{margin-top:12px;font-size:20px;font-weight:800;color:#ccfbf1;text-shadow:0 3px 12px rgba(4,47,46,.65);opacity:0}
 .cm-intro .cm-skip{position:absolute;bottom:30px;left:0;right:0;text-align:center;font-size:14px;font-weight:600;color:#fff;opacity:0;text-shadow:0 2px 8px rgba(4,47,46,.65)}
+
+/* Copyright pätička na každej obrazovke (11. 12. 2026) */
+.copyright-footer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(84px + max(0px, env(safe-area-inset-bottom)));
+  z-index: 29;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  color: rgba(255, 255, 255, 0.55);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  user-select: none;
+}

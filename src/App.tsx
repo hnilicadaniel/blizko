@@ -6299,6 +6299,29 @@ export default function App() {
                   </div>
                 )}
 
+                <button
+                  type="button"
+                  className="more-row"
+                  onClick={() => setMoreOpen(moreOpen === 'ohre' ? null : 'ohre')}
+                >
+                  <span className="more-icon">ℹ️</span>
+                  <span className="more-text">
+                    <strong>O hre a podmienky</strong>
+                    <span>© 2026 tím BLIZKO</span>
+                  </span>
+                  <span className="more-chevron">›</span>
+                </button>
+                {moreOpen === 'ohre' && (
+                  <div className="more-body">
+                    <p className="muted">
+                      ?BLIZKO! je tajná párty hra pre partiu pri stole. Hra, jej názov, logo a
+                      obsah patria tímu BLIZKO a nesmú sa kopírovať, šíriť ani predávať bez
+                      predchádzajúceho povolenia.
+                    </p>
+                    <p className="muted">© 2026 tím BLIZKO · Všetky práva vyhradené</p>
+                  </div>
+                )}
+
                 <button type="button" className="more-row" onClick={openBugForm}>
                   <span className="more-icon">🐞</span>
                   <span className="more-text">

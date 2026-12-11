@@ -80,7 +80,16 @@ class ErrorBoundary extends Component<{ children: ReactNode }, BoundaryState> {
 
 createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>
-    <ErrorBoundary>{MAINTENANCE ? <MaintenanceScreen /> : <App />}</ErrorBoundary>
+    <ErrorBoundary>
+      {MAINTENANCE ? (
+        <MaintenanceScreen />
+      ) : (
+        <>
+          <App />
+          <footer className="copyright-footer">© 2026 tím BLIZKO · Všetky práva vyhradené</footer>
+        </>
+      )}
+    </ErrorBoundary>
   </StrictMode>,
 )
 

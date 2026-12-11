@@ -1164,3 +1164,72 @@ prebíjajú návrh v1 tam, kde sa líšia.
   chameleón tichý tón + vibrácia, cinknutie na rade, kliknutie pri
   hlase, dramatický tón keď odhlasujú všetci, fanfára pri odhalení,
   temnejší tón keď vyhrá chameleón, fanfára vo finále.
+
+## 21. Dávka 1 opráv z revízie (11. 12. 2026)
+
+Kritické opravy pred večerným testom (K1–K6, B1, B2, B4–B7, B9, B16,
+C2 len text, C6, C10, C11). Danielove rozhodnutia: všetko opraviť okrem
+E2 (návrat len kódom+menom ostáva, bez PINu) a E3 (odídený vo finále/
+archíve neostáva, história ostatných sa nemaže).
+
+- **K1 Chameleón hlasovanie:** pri odchode hráča sa zneplatnia aj hlasy
+  NA neho — dotknutí hlasujú znova, hlasovanie sa nezasekne. Hostiteľ má
+  „Anulovať kolo" vo všetkých fázach (nápovedy, hlasovanie, obvinenie).
+- **K2 história večera:** odchod/kick maže len aktívne/čakajúce misie;
+  dokončené/vzdané misie, reakcie aj vlastné slová ostávajú. Hráč sa
+  nemaže, len deaktivuje (`players.active=false`) — mená v histórii sa
+  zobrazujú z jeho záznamu, v poradiach/archíve odídený nie je (E3).
+  Žiadna migrácia nebola potrebná. Tým sa mení kap. 11.4 bod 1 a 6:
+  odchod je trvalý (návrat kódom+menom odídeného nenájde, v lobby sa
+  môže pripojiť ako nový hráč s rovnakým menom).
+- **K3 Hádaj slovo:** po odchode, ak nezostal aktívny hádajúci, slovo sa
+  uzavrie ako neuhádnuté s odhalením (stav `done`, auto-štart ďalšieho
+  slova po 10 s ako pri bežnom odhalení).
+- **K4 Chameleón:** odchod obvineného chameleóna pred hádaním = slovo
+  neuhádol, partia vyhráva kolo (body správnym hlasujúcim). Ak už
+  uhádol, výhra platí; ak neuhádol a zostal druhý chameleón, nasleduje
+  druhé hlasovanie ako po tlačidle Pokračovať.
+- **K5 návrat hráča:** `rejoinGame` vydá nový token (staré zariadenie
+  prestane fungovať); ostatným sa zmení odtlačok session hráča
+  (`returnStamp`, token sa neposiela) a appka ukáže toast
+  „X sa vrátil do hry". Žiadny PIN (rozhodnutie Daniela). Tým sa mení
+  kap. 11.5: nevracia sa existujúci token, ale nový.
+- **K6 QR/deep link/zdieľanie:** QR v lobby kóduje
+  `https://blizko.win/?code=XXXX`; appka parameter `code` predvyplní a
+  otvorí pripojenie (skener v appke rozumie URL aj starému QR len
+  s kódom). Zdieľaný text obsahuje odkaz aj správny názov tlačidla
+  „Pripojiť sa kódom"; FAQ aktualizované.
+- **B1 výmena slova (Hádaj slovo):** len na začiatku slova — pred prvým
+  posunom otázky a pred vypadnutím kohokoľvek (server aj UI); vypadnutých
+  tak výmena neoživí.
+- **B2 nastavenia režimov:** cieľové skóre sa drží zvlášť pre Hádaj slovo
+  a Chameleóna (UI) a normalizuje sa aj pri vytvorení hry (server):
+  „Bez cieľa" patrí len do Hádaj slovo, Chameleón bez platného cieľa
+  dostane 10, hodnota mimo ponuky režimu sa vráti na 10. Odveta nuluje
+  body vo všetkých režimoch (Hádaj slovo dovtedy body nenulovalo;
+  klasika nuluje body kola, celkové body večera ostávajú).
+- **B4 varovanie pri odchode:** potvrdenie znie „Naozaj odísť? Do tejto
+  hry sa už nebudeš môcť vrátiť." (návrat po odchode rieši až D1).
+- **B5 nedokončené úlohy:** finále klasiky ukazuje sekciu „Nedokončené
+  úlohy" — aktívne/čakajúce úlohy aktuálneho kola (kto lovil koho a čo).
+- **B6 skrytá úloha:** tajná úloha je predvolene rozmazaná, oko ju ukáže;
+  voľba sa pamätá pre konkrétnu misiu (localStorage
+  `blizko-mission-hidden`), takže skrytie prežije reload a nová misia
+  začína znova skrytá.
+- **B7 posledné kolo Chameleóna:** finálová karta ukazuje odhalenie
+  posledného kola (slovo, chameleón, výsledok, body).
+- **B9 ďalšie slovo:** spustiť ho vie opisujúci aj hostiteľ (auto-štart
+  aj tlačidlo).
+- **B16 potvrdenia:** výmena úlohy aj nárok („Podarilo sa mi to!") majú
+  potvrdenie — nárok prezradí úlohu cieľu, preto sa potvrdzuje tiež.
+- **C2:** na domove pri mriežke je text „Ťukni na hru" (nič iné na
+  dlaždiciach sa nemenilo — rozhodnutie Daniela).
+- **C6:** karta Upozornenia sa v Hádaj slovo a Chameleónovi nezobrazuje
+  (len klasika a Viac).
+- **C10/C11 texty:** gramatika štatistík/archívu/bodov, „+1 bod",
+  „párty", úvodzovky, placeholder mena „Napr. Ferko"; zmazané meta vety
+  (podnadpis Viac, pätička domova, „Nič netreba rozbaľovať na domove");
+  push návod odkazuje na Viac, O hre opisuje všetky režimy, lobby
+  „Režim: ?BLIZKO!", žargón „nárok" nahradený „Keď ťa niekto nachytá",
+  obtiažnosť slov vysvetlená jednou vetou. „Verzia 1.0.0" bola natvrdo
+  v kóde — odstránená.

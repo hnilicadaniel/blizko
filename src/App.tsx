@@ -307,7 +307,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'Pripojenie kódom',
-    a: 'Hostiteľ vytvorí hru a ukáže ostatným 4-písmenový kód. Každý si v appke ťukne na „Pripojiť sa“, zadá kód a svoje meno. Žiadne účty ani heslá netreba.',
+    a: 'Hostiteľ vytvorí hru a ukáže ostatným 4-písmenový kód. Každý otvorí https://blizko.win/, ťukne na „Pripojiť sa kódom“, zadá kód a svoje meno — alebo naskenuje QR kód z hostiteľovho telefónu a kód sa predvyplní sám. Žiadne účty ani heslá netreba.',
   },
   {
     q: 'Od 2 hráčov',
@@ -343,7 +343,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'Reakcie na nachytanie',
-    a: 'Na každý záznam vo feede môžeš dať jednu emoji reakciu. Ťuknutie na iné emoji reakciu vymení, ťuknutie na to isté ju zruší. Reagovať sa dá aj po skončení hry.',
+    a: 'Na každý záznam v zozname „Už sa stalo pri stole“ môžeš dať jednu emoji reakciu. Ťuknutie na iné emoji reakciu vymení, ťuknutie na to isté ju zruší. Reagovať sa dá aj po skončení hry.',
   },
   {
     q: 'Vlastné slová partie',
@@ -364,7 +364,7 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
     },
     {
       title: 'Cieľ musí splnenie potvrdiť',
-      text: 'Keď sa ti podarí, ťukni „Podarilo sa mi to!" — bod dostaneš až po potvrdení cieľa.',
+      text: 'Keď sa ti podarí, ťukni „Podarilo sa mi to!“ — bod dostaneš až po potvrdení cieľa.',
     },
     {
       title: 'Vzdanie sa dáva bod cieľu',
@@ -382,7 +382,7 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
   hadaj: [
     {
       title: 'Nič sa nepíše, všetko je ústne',
-      text: 'Opisujúci odpovedá len „áno" alebo „nie" (výnimočne „neviem").',
+      text: 'Opisujúci odpovedá len „áno“ alebo „nie“ (výnimočne „neviem“).',
     },
     {
       title: 'Každý má v kole jednu otázku',
@@ -390,7 +390,7 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
     },
     {
       title: 'Bod má len ten, kto uhádne',
-      text: 'Prihlás sa tlačidlom „Viem slovo!" — opisujúci potvrdí SPRÁVNE alebo NESPRÁVNE.',
+      text: 'Prihlás sa tlačidlom „Viem slovo!“ — opisujúci potvrdí SPRÁVNE alebo NESPRÁVNE.',
     },
     {
       title: 'Po uhádnutí ide nové slovo',
@@ -720,7 +720,7 @@ function PushCard({
         </p>
         <p className="muted small">
           Na iPhone fungujú upozornenia, až keď máš hru pridanú na plochu — návod
-          nájdeš na domovskej obrazovke.
+          nájdeš pod Viac → Pridať na plochu.
         </p>
         {pushState === 'denied' ? (
           <p className="error">
@@ -768,11 +768,11 @@ function InstallCard({
         </p>
         <p>
           <strong>iPhone:</strong> ťukni na Zdieľať (štvorec so šípkou hore) → „Pridať na
-          plochu".
+          plochu“.
         </p>
         <p>
-          <strong>Android:</strong> menu ⋮ → „Pridať na plochu" (alebo „Inštalovať
-          aplikáciu").
+          <strong>Android:</strong> menu ⋮ → „Pridať na plochu“ (alebo „Inštalovať
+          aplikáciu“).
         </p>
         {installPrompt && (
           <button type="button" className="btn primary" onClick={onInstall}>
@@ -1026,6 +1026,7 @@ function TiebreakPanel({
 function GuessModePanel({
   guess,
   acting,
+  isHost,
   onBuzz,
   onJudge,
   onNextWord,
@@ -1034,6 +1035,7 @@ function GuessModePanel({
 }: {
   guess: GuessView
   acting: boolean
+  isHost: boolean
   onBuzz: () => void
   onJudge: (correct: boolean) => void
   onNextWord: () => void
@@ -1052,9 +1054,9 @@ function GuessModePanel({
     setWordHeld(false)
   }, [guess.wordNo])
   // Po odhalení slova sa nové slovo spustí samo po 10 sekundách.
-  // Odpočítavanie vidia všetci; zavolať ho smie len opisujúci
-  // (server to aj tak kontroluje).
-  const canAdvance = guess.isDescriber
+  // Odpočítavanie vidia všetci; zavolať ho smie opisujúci alebo hostiteľ
+  // (B9 — keď opisujúcemu zamkne telefón, hra nestojí).
+  const canAdvance = guess.isDescriber || isHost
   const [countdown, setCountdown] = useState(10)
   const autoFiredRef = useRef(false)
   useEffect(() => {
@@ -1124,7 +1126,7 @@ function GuessModePanel({
           {guessed ? (
             <p>
               🎉 Slovo bolo: <strong className="guess-word">{guess.word?.toUpperCase()}</strong> —
-              uhádol ho {guess.buzzedByName}! +1 {guess.buzzedByName}
+              uhádol ho {guess.buzzedByName}! +1 bod pre {guess.buzzedByName}
             </p>
           ) : (
             <p>
@@ -1177,7 +1179,7 @@ function GuessModePanel({
           {guess.status === 'guessing' && (
             <div className="row">
               {nextQuestionBtn}
-              {!guess.swapped && (
+              {guess.swapAllowed && (
                 <button type="button" className="btn ghost small" disabled={acting} onClick={onSwap}>
                   🔄 Neviem toto slovo — vymeniť
                 </button>
@@ -1325,6 +1327,38 @@ function ChameleonPanel({
     setWordHeld(false)
   }, [chameleon.word])
 
+  // Anulovanie kola hostiteľom vo všetkých fázach vrátane hlasovania (K1).
+  const cancelRoundUi = isHost ? (
+    confirmCancel ? (
+      <div className="judge-box">
+        <p>
+          <strong>Naozaj anulovať kolo?</strong> Kolo sa zruší bez bodov a rozdá sa nové
+          slovo aj chameleón.
+        </p>
+        <div className="row">
+          <button
+            type="button"
+            className="btn danger small"
+            disabled={acting}
+            onClick={() => {
+              setConfirmCancel(false)
+              onCancelRound()
+            }}
+          >
+            Áno, anulovať
+          </button>
+          <button type="button" className="btn ghost small" onClick={() => setConfirmCancel(false)}>
+            Zrušiť
+          </button>
+        </div>
+      </div>
+    ) : (
+      <button type="button" className="link-btn danger-text" onClick={() => setConfirmCancel(true)}>
+        Anulovať kolo
+      </button>
+    )
+  ) : null
+
   const sorted = [...players].sort((a, b) => b.totalPoints - a.totalPoints)
   const maxPts = sorted.length > 0 ? sorted[0].totalPoints : 0
   const winners = sorted.filter((p) => p.totalPoints === maxPts && maxPts > 0)
@@ -1404,6 +1438,30 @@ function ChameleonPanel({
               ? `Remíza na vrchole: ${winners.map((w) => w.name).join(' a ')} — dvaja víťazi!`
               : 'Večer skončil'}
         </h2>
+        {chameleon.word && (
+          <div className="reveal-box chameleon-reveal">
+            <p>
+              Posledné kolo — slovo bolo:{' '}
+              <strong className="guess-word">{chameleon.word.toUpperCase()}</strong>
+            </p>
+            {chameleon.chameleonNames.length > 0 && (
+              <p>
+                Chameleón {chameleon.chameleonNames.length > 1 ? 'boli' : 'bol'}:{' '}
+                <strong>{chameleon.chameleonNames.join(', ')}</strong>
+                {chameleon.chameleonWon != null &&
+                  (chameleon.chameleonWon
+                    ? ' — chameleón vyhral kolo.'
+                    : ' — partia ho odhalila.')}
+              </p>
+            )}
+            {chameleon.lastPoints.length > 0 && (
+              <p className="muted">
+                Body z posledného kola:{' '}
+                {chameleon.lastPoints.map((p) => `${p.name} +${p.points}`).join(' · ')}
+              </p>
+            )}
+          </div>
+        )}
         {chameleon.bestSurvivorName && (
           <p className="muted">
             🦎 Najlepší chameleón večera: <strong>{chameleon.bestSurvivorName}</strong> — prežil
@@ -1522,35 +1580,7 @@ function ChameleonPanel({
               </button>
             )}
           </div>
-          {isHost &&
-            (confirmCancel ? (
-              <div className="judge-box">
-                <p>
-                  <strong>Naozaj anulovať kolo?</strong> Kolo sa zruší bez bodov a rozdá sa nové
-                  slovo aj chameleón.
-                </p>
-                <div className="row">
-                  <button
-                    type="button"
-                    className="btn danger small"
-                    disabled={acting}
-                    onClick={() => {
-                      setConfirmCancel(false)
-                      onCancelRound()
-                    }}
-                  >
-                    Áno, anulovať
-                  </button>
-                  <button type="button" className="btn ghost small" onClick={() => setConfirmCancel(false)}>
-                    Zrušiť
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <button type="button" className="link-btn danger-text" onClick={() => setConfirmCancel(true)}>
-                Anulovať kolo
-              </button>
-            ))}
+          {cancelRoundUi}
         </>
       )}
 
@@ -1593,6 +1623,7 @@ function ChameleonPanel({
               Už chytený: {chameleon.caughtNames.join(', ')} — hľadá sa druhý chameleón.
             </p>
           )}
+          {cancelRoundUi}
         </>
       )}
 
@@ -1660,6 +1691,8 @@ function ChameleonPanel({
           )}
         </>
       )}
+
+      {chameleon.phase === 'accused' && cancelRoundUi}
 
       {chameleon.phase === 'reveal' && (
         <>
@@ -1761,7 +1794,11 @@ export default function App() {
             const data = ctx.getImageData(0, 0, canvas.width, canvas.height)
             const found = jsQR(data.data, data.width, data.height)
             if (found?.data) {
-              const code = found.data.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4)
+              // QR kóduje https://blizko.win/?code=XXXX (K6); starý QR len kód.
+              const fromUrl = found.data.match(/[?&]code=([A-Za-z]{4})/)
+              const code = fromUrl
+                ? fromUrl[1].toUpperCase()
+                : found.data.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4)
               if (code.length === 4) {
                 setJoinCode(code)
                 stopScan()
@@ -1786,7 +1823,11 @@ export default function App() {
     }
   }, [scanOpen, stopScan])
   const [duration, setDuration] = useState<string>('none')
-  const [targetScore, setTargetScore] = useState<number | null>(10)
+  // Cieľové skóre zvlášť pre každý režim (B2) — „Bez cieľa" z Hádaj slovo
+  // nesmie prejsť do Chameleóna a 20 nesmie prejsť do Hádaj slovo.
+  const [targetScores, setTargetScores] = useState<{ hadaj: number | null; chameleon: number | null }>(
+    { hadaj: 10, chameleon: 10 },
+  )
   const [createOpen, setCreateOpen] = useState(false)
   const [joinOpen, setJoinOpen] = useState(false)
   const [homeTab, setHomeTab] = useState<'domov' | 'pravidla' | 'viac'>('domov')
@@ -1827,8 +1868,13 @@ export default function App() {
   const [isStandalone] = useState(() => isStandaloneMode())
 
   // Herná obrazovka
-  const [censored, setCensored] = useState(false)
+  // B6: tajná úloha je predvolene skrytá (rozmazaná), oko ju ukáže.
+  // Voľba sa pamätá pre konkrétnu misiu, takže skrytie prežije reload
+  // a nová misia začína znova skrytá.
+  const [censored, setCensored] = useState(true)
   const [giveUpConfirm, setGiveUpConfirm] = useState(false)
+  const [swapConfirm, setSwapConfirm] = useState(false)
+  const [claimConfirm, setClaimConfirm] = useState(false)
   const [leaveConfirm, setLeaveConfirm] = useState(false)
   const [endConfirm, setEndConfirm] = useState(false)
   const [kickId, setKickId] = useState<string | null>(null)
@@ -1854,6 +1900,8 @@ export default function App() {
   const archiveSavedRef = useRef('')
   const tbArchiveRef = useRef('')
   const lastGameRef = useRef<{ gameId: string; playerId: string } | null>(null)
+  // K5: odtlačky session hráčov — zmena u existujúceho hráča = návrat kódom+menom.
+  const returnStampsRef = useRef<{ gameId: string; stamps: Map<string, number> } | null>(null)
 
   const showToast = useCallback((msg: string) => {
     setToast(msg)
@@ -1893,6 +1941,29 @@ export default function App() {
         setLoading(false)
       }
     }
+  }, [])
+
+  // Deep link https://blizko.win/?code=XXXX (K6): predvyplní kód a otvorí
+  // pripojenie. Keď už beží session, parameter sa len vyčistí z adresy.
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search)
+      const raw = params.get('code')
+      if (!raw) return
+      const code = raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4)
+      params.delete('code')
+      const rest = params.toString()
+      window.history.replaceState(null, '', window.location.pathname + (rest ? `?${rest}` : ''))
+      if (code.length === 4 && !game.loadSession()) {
+        setJoinCode(code)
+        setJoinOpen(true)
+        setHomeTab('domov')
+        setHomeView('grid')
+      }
+    } catch {
+      /* deep link nesmie pokaziť načítanie */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // Obnova session pri otvorení appky + odomknutie zvuku prvým dotykom.
@@ -2204,6 +2275,26 @@ export default function App() {
     return () => window.clearInterval(t)
   }, [state?.chameleon?.phase, state?.chameleon?.round, state?.chameleon?.clueRound, state?.chameleon?.iVoted])
 
+  // K5: toast „X sa vrátil do hry" pre ostatných (bez PINu). Prvé načítanie
+  // hry odtlačky len zapíše; návrat sa pozná podľa zmeny odtlačku tokenu.
+  useEffect(() => {
+    if (!state) {
+      returnStampsRef.current = null
+      return
+    }
+    const prev = returnStampsRef.current
+    const stamps = new Map(state.players.map((pl) => [pl.id, pl.returnStamp]))
+    if (prev && prev.gameId === state.gameId) {
+      for (const pl of state.players) {
+        const before = prev.stamps.get(pl.id)
+        if (before !== undefined && before !== pl.returnStamp && !pl.isMe) {
+          showToast(`${pl.name} sa vrátil do hry`)
+        }
+      }
+    }
+    returnStampsRef.current = { gameId: state.gameId, stamps }
+  }, [state, showToast])
+
   // Lokálny archív: uložiť pri prvom zobrazení finished v danom kole.
   useEffect(() => {
     if (!state || state.status !== 'finished') return
@@ -2249,9 +2340,21 @@ export default function App() {
     setArchive(game.saveArchiveEntry(entry))
   }, [state])
 
-  // Potvrdenie vzdania sa sa resetuje pri zmene misie.
+  // Potvrdenia sa resetujú pri zmene misie; skrytie úlohy (B6) sa obnoví
+  // z localStorage pre tú istú misiu, nová misia je predvolene skrytá.
   useEffect(() => {
     setGiveUpConfirm(false)
+    setSwapConfirm(false)
+    setClaimConfirm(false)
+    const mid = state?.myMission?.id
+    if (!mid) return
+    try {
+      const raw = localStorage.getItem('blizko-mission-hidden')
+      const saved = raw ? (JSON.parse(raw) as { id: string; hidden: boolean }) : null
+      setCensored(saved && saved.id === mid ? saved.hidden : true)
+    } catch {
+      setCensored(true)
+    }
   }, [state?.myMission?.id])
 
   const enterGame = useCallback(
@@ -2312,7 +2415,12 @@ export default function App() {
     const seconds = homeMode === 'chameleon' ? null : duration === 'none' ? null : Number(duration)
     const mode: GameMode = homeMode === 'hadaj' ? 'guess' : homeMode === 'chameleon' ? 'chameleon' : 'classic'
     void runAction(async () => {
-      const res = await game.createGame(cleanName, seconds, mode, mode === 'guess' || mode === 'chameleon' ? targetScore : null)
+      const res = await game.createGame(
+        cleanName,
+        seconds,
+        mode,
+        mode === 'guess' ? targetScores.hadaj : mode === 'chameleon' ? targetScores.chameleon : null,
+      )
       rememberName(cleanName)
       enterGame({ code: res.code, token: res.token })
     })
@@ -2372,7 +2480,7 @@ export default function App() {
         setPushState(r.state)
         setPushFailStep(r.failStep)
         if (r.state === 'subscribed') {
-          showToast('Upozornenia zapnuté ✓ — nárok ťa zastihne aj pri zamknutej obrazovke.')
+          showToast('Upozornenia zapnuté ✓ — keď ťa niekto nachytá, zastihne ťa aj pri zamknutej obrazovke.')
         } else if (r.state === 'denied') {
           showToast('Upozornenia sú vypnuté v prehliadači.')
         } else if (r.state === 'error') {
@@ -2425,7 +2533,7 @@ export default function App() {
 
   const shareGame = async () => {
     if (!state) return
-    const text = `Pridaj sa k mojej hre ?BLIZKO! Otvor appku ?BLIZKO!, ťukni na „Pripojiť sa“ a zadaj kód ${state.code}.`
+    const text = `Pridaj sa k mojej hre ?BLIZKO! Otvor https://blizko.win/?code=${state.code} a zadaj svoje meno — kód ${state.code} sa predvyplní sám. Alebo na https://blizko.win/ ťukni na „Pripojiť sa kódom“ a zadaj kód ${state.code}.`
     if (navigator.share) {
       try {
         await navigator.share({ text })
@@ -2433,7 +2541,13 @@ export default function App() {
         /* zrušené zdieľanie */
       }
     } else {
-      await copyCode()
+      try {
+        await navigator.clipboard.writeText(text)
+        setCopied(true)
+        window.setTimeout(() => setCopied(false), 2500)
+      } catch {
+        await copyCode()
+      }
     }
   }
 
@@ -2815,7 +2929,7 @@ export default function App() {
                 )}
                 <p className="tagline">
                   {effMode === 'hadaj'
-                    ? 'Slovná party hra pre partiu.'
+                    ? 'Slovná párty hra pre partiu.'
                     : effMode === 'chameleon'
                       ? 'Impostor hra pre partiu pri stole.'
                       : 'Tajná párty hra pre partiu pri stole v krčme.'}
@@ -2861,7 +2975,7 @@ export default function App() {
                           <input
                             value={name}
                             onChange={(e) => setName(e.target.value)}
-                            placeholder="Napr. Daniel"
+                            placeholder="Napr. Ferko"
                             maxLength={20}
                           />
                         </label>
@@ -2900,15 +3014,16 @@ export default function App() {
                                 <button
                                   key={opt.label}
                                   type="button"
-                                  className={`pill ${targetScore === opt.v ? 'active' : ''}`}
-                                  onClick={() => setTargetScore(opt.v)}
+                                  className={`pill ${targetScores.chameleon === opt.v ? 'active' : ''}`}
+                                  onClick={() => setTargetScores((t) => ({ ...t, chameleon: opt.v }))}
                                 >
                                   {opt.label}
                                 </button>
                               ))}
                             </div>
                             <p className="muted small">
-                              Obtiažnosť slov a počet chameleónov si hostiteľ nastaví v lobby.
+                              Obtiažnosť slov (krátke slová / všetky / dlhé slová) a počet
+                              chameleónov si hostiteľ nastaví v lobby.
                             </p>
                           </>
                         )}
@@ -2925,8 +3040,8 @@ export default function App() {
                                 <button
                                   key={opt.label}
                                   type="button"
-                                  className={`pill ${targetScore === opt.v ? 'active' : ''}`}
-                                  onClick={() => setTargetScore(opt.v)}
+                                  className={`pill ${targetScores.hadaj === opt.v ? 'active' : ''}`}
+                                  onClick={() => setTargetScores((t) => ({ ...t, hadaj: opt.v }))}
                                 >
                                   {opt.label}
                                 </button>
@@ -2985,7 +3100,7 @@ export default function App() {
                           <input
                             value={joinName}
                             onChange={(e) => setJoinName(e.target.value)}
-                            placeholder="Napr. Daniel"
+                            placeholder="Napr. Ferko"
                             maxLength={20}
                           />
                         </label>
@@ -3003,19 +3118,19 @@ export default function App() {
                 </>
               )}
 
-              {homeView === 'grid' && gameGrid}
-
-              <p className="home-foot">Pravidlá a ostatné nájdeš dole — domov ostáva len na hranie.</p>
+              {homeView === 'grid' && (
+                <>
+                  <p className="mode-note">Ťukni na hru</p>
+                  {gameGrid}
+                </>
+              )}
             </>
           )}
 
           {homeTab === 'pravidla' && (
             <section className="card rules-screen">
               <h2>📖 Pravidlá — {modeTitle}</h2>
-              <p className="muted">
-                Tri najdôležitejšie sú zakrúžkované navrchu, zvyšok je pod nimi. Nič netreba
-                rozbaľovať na domove.
-              </p>
+              <p className="muted">Tri najdôležitejšie sú zakrúžkované navrchu, zvyšok je pod nimi.</p>
               <ol className="rules-list">
                 {RULES[homeMode].map((r, i) => (
                   <li key={r.title} className={i < 3 ? 'rule-top' : 'rule-rest'}>
@@ -3057,10 +3172,6 @@ export default function App() {
           {homeTab === 'viac' && (
             <section className="more-screen">
               <h2>Viac</h2>
-              <p className="muted">
-                Všetko, čo nepatrí na domov, žije tu — ako jednoduchý zoznam, nie ako
-                panely na hlavnej stránke.
-              </p>
               <div className="more-list">
                 <button
                   type="button"
@@ -3070,7 +3181,7 @@ export default function App() {
                   <span className="more-icon">🔔</span>
                   <span className="more-text">
                     <strong>Upozornenia</strong>
-                    <span>Nárok pri zamknutej obrazovke</span>
+                    <span>Keď ťa niekto nachytá — aj pri zamknutej obrazovke</span>
                   </span>
                   <span className="more-chevron">›</span>
                 </button>
@@ -3125,19 +3236,20 @@ export default function App() {
                     {todayStats ? (
                       todayStats.games > 0 ? (
                         <p className="muted">
-                          Dnes hrá <strong>{todayStats.players}</strong>{' '}
+                          Dnes už{' '}
+                          {todayStats.players === 1
+                            ? 'hral'
+                            : todayStats.players >= 2 && todayStats.players <= 4
+                              ? 'hrali'
+                              : 'hralo'}{' '}
+                          <strong>{todayStats.players}</strong>{' '}
                           {todayStats.players === 1
                             ? 'hráč'
                             : todayStats.players >= 2 && todayStats.players <= 4
                               ? 'hráči'
                               : 'hráčov'}{' '}
                           v <strong>{todayStats.games}</strong>{' '}
-                          {todayStats.games === 1
-                            ? 'partii'
-                            : todayStats.games >= 2 && todayStats.games <= 4
-                              ? 'partiách'
-                              : 'partiách'}
-                          .
+                          {todayStats.games === 1 ? 'partii' : 'partiách'}.
                         </p>
                       ) : (
                         <p className="muted">Dnes zatiaľ nikto nehral — buďte prví! 🎉</p>
@@ -3179,7 +3291,8 @@ export default function App() {
                               <div>
                                 <p>
                                   <strong>{entry.code}</strong> · {fmtArchiveDate(entry.at)}
-                                  {entry.round > 1 && ` · ${entry.round} hier za večer`}
+                                  {entry.round > 1 &&
+                                    ` · ${entry.round} ${entry.round <= 4 ? 'hry' : 'hier'} za večer`}
                                 </p>
                                 <p className="muted small">
                                   {entry.winners.length > 0
@@ -3189,8 +3302,10 @@ export default function App() {
                                 <p className="muted small">
                                   {entry.players
                                     .map(
-                                      (p) =>
-                                        `${p.name}: ${entry.round > 1 ? p.totalPoints : p.score} bodov`,
+                                      (p) => {
+                                        const pts = entry.round > 1 ? p.totalPoints : p.score
+                                        return `${p.name}: ${pts} ${pointsLabel(pts)}`
+                                      },
                                     )
                                     .join(' · ')}
                                 </p>
@@ -3228,7 +3343,7 @@ export default function App() {
                   <span className="more-icon">ℹ️</span>
                   <span className="more-text">
                     <strong>O hre</strong>
-                    <span>Verzia a ako hra vznikla</span>
+                    <span>Ako hra vznikla</span>
                   </span>
                   <span className="more-chevron">›</span>
                 </button>
@@ -3236,9 +3351,11 @@ export default function App() {
                   <div className="more-body">
                     <p className="muted">
                       ?BLIZKO! je tajná párty hra pre partiu pri stole — každý loví niekoho
-                      iného a nikto nevie, kto loví jeho. Vznikla v decembri 2026.
+                      iného a nikto nevie, kto loví jeho. Okrem klasiky si môžete zahrať aj
+                      Hádaj slovo (jeden opisuje, ostatní hádajú) a Chameleóna (jeden nevie
+                      tajné slovo a partia ho musí odhaliť). Vznikla v decembri 2026.
                     </p>
-                    <p className="muted small">Verzia 1.0.0 · blizko.win</p>
+                    <p className="muted small">blizko.win</p>
                   </div>
                 )}
               </div>
@@ -3315,6 +3432,9 @@ export default function App() {
             </button>
             {leaveConfirm ? (
               <>
+                <span className="leave-confirm-text">
+                  Naozaj odísť? Do tejto hry sa už nebudeš môcť vrátiť.
+                </span>
                 <button
                   type="button"
                   className="btn danger small"
@@ -3327,7 +3447,7 @@ export default function App() {
                     })
                   }}
                 >
-                  Naozaj odísť
+                  Odísť
                 </button>
                 <button type="button" className="btn ghost small" onClick={() => setLeaveConfirm(false)}>
                   Zostať
@@ -3368,9 +3488,16 @@ export default function App() {
               <p className="muted">Kód hry — ukáž ho partii</p>
               <p className="big-code">{state.code}</p>
               <div className="qr">
-                <QRCodeSVG value={state.code} size={132} fgColor="#171233" bgColor="#ffffff" />
+                <QRCodeSVG
+                  value={`https://blizko.win/?code=${state.code}`}
+                  size={132}
+                  fgColor="#171233"
+                  bgColor="#ffffff"
+                />
               </div>
-              <p className="muted small">QR kód ukazuje len kód hry — zadá sa v appke.</p>
+              <p className="muted small">
+                Naskenuj QR fotoaparátom — hra sa otvorí s predvyplneným kódom.
+              </p>
               <div className="row center-row">
                 <button type="button" className="btn" onClick={() => void copyCode()}>
                   {copied ? 'Skopírované ✓' : 'Kopírovať kód'}
@@ -3387,7 +3514,7 @@ export default function App() {
                   ? '🔍 Režim: Hádaj slovo'
                   : state.mode === 'chameleon'
                     ? '🦎 Režim: Chameleón'
-                    : '🎯 Režim: Klasika'}
+                    : '🎯 Režim: ?BLIZKO!'}
               </p>
             </section>
 
@@ -3467,6 +3594,9 @@ export default function App() {
                   {state.chameleon ? (
                     <div className="chameleon-settings">
                       <p className="label">Obtiažnosť slov</p>
+                      <p className="muted small">
+                        Ľahké = krátke slová, Mix = všetky slová, Ťažké = dlhé slová.
+                      </p>
                       <div className="pills">
                         {(
                           [
@@ -3533,7 +3663,9 @@ export default function App() {
               )}
             </section>
 
-            <PushCard pushState={pushState} failStep={pushFailStep} busy={pushBusy} onEnable={enablePush} />
+            {state.mode === 'classic' && (
+              <PushCard pushState={pushState} failStep={pushFailStep} busy={pushBusy} onEnable={enablePush} />
+            )}
 
             {state.mode === 'classic' && (
               <CustomWordsPanel words={state.customWords} canAdd onAdd={addCustomWord} />
@@ -3578,6 +3710,7 @@ export default function App() {
                 <GuessModePanel
                   guess={state.guess}
                   acting={acting}
+                  isHost={state.me.isHost}
                   onBuzz={buzzToGuess}
                   onJudge={judgeGuess}
                   onNextWord={nextGuessWord}
@@ -3665,7 +3798,20 @@ export default function App() {
                   type="button"
                   className="icon-btn"
                   title={censored ? 'Zobraziť úlohu' : 'Skryť úlohu'}
-                  onClick={() => setCensored((c) => !c)}
+                  onClick={() => {
+                    const next = !censored
+                    setCensored(next)
+                    try {
+                      if (state.myMission) {
+                        localStorage.setItem(
+                          'blizko-mission-hidden',
+                          JSON.stringify({ id: state.myMission.id, hidden: next }),
+                        )
+                      }
+                    } catch {
+                      /* ignore */
+                    }
+                  }}
                 >
                   {censored ? '🙈' : '👁️'}
                 </button>
@@ -3689,36 +3835,81 @@ export default function App() {
                   </p>
                   {state.myMission.status === 'active' ? (
                     <>
-                      <button
-                        type="button"
-                        className="btn primary big"
-                        disabled={acting}
-                        onClick={() => {
-                          if (!session) return
-                          const s = session
-                          void runAction(async () => {
-                            await game.claimMission(s.code, s.token)
-                          })
-                        }}
-                      >
-                        🎉 Podarilo sa mi to!
-                      </button>
-                      {state.canSwap && (
+                      {claimConfirm ? (
+                        <div className="judge-box">
+                          <p>
+                            <strong>Naozaj sa ti to podarilo?</strong> {state.myMission.targetName}{' '}
+                            dostane žiadosť o potvrdenie a uvidí tvoju úlohu.
+                          </p>
+                          <div className="row">
+                            <button
+                              type="button"
+                              className="btn primary"
+                              disabled={acting}
+                              onClick={() => {
+                                if (!session) return
+                                const s = session
+                                setClaimConfirm(false)
+                                void runAction(async () => {
+                                  await game.claimMission(s.code, s.token)
+                                })
+                              }}
+                            >
+                              Áno, podarilo
+                            </button>
+                            <button type="button" className="btn ghost" onClick={() => setClaimConfirm(false)}>
+                              Zrušiť
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
                         <button
                           type="button"
-                          className="btn ghost big"
+                          className="btn primary big"
                           disabled={acting}
-                          onClick={() => {
-                            if (!session) return
-                            const s = session
-                            void runAction(async () => {
-                              await game.swapMission(s.code, s.token)
-                            })
-                          }}
+                          onClick={() => setClaimConfirm(true)}
                         >
-                          🔄 Vymeniť úlohu (ostáva 1×)
+                          🎉 Podarilo sa mi to!
                         </button>
                       )}
+                      {state.canSwap &&
+                        (swapConfirm ? (
+                          <div className="judge-box">
+                            <p>
+                              <strong>Naozaj vymeniť úlohu?</strong> Výmena je len raz za večer —
+                              dostaneš novú úlohu a táto sa zruší.
+                            </p>
+                            <div className="row">
+                              <button
+                                type="button"
+                                className="btn primary"
+                                disabled={acting}
+                                onClick={() => {
+                                  if (!session) return
+                                  const s = session
+                                  setSwapConfirm(false)
+                                  void runAction(async () => {
+                                    await game.swapMission(s.code, s.token)
+                                  })
+                                }}
+                              >
+                                Áno, vymeniť
+                              </button>
+                              <button type="button" className="btn ghost" onClick={() => setSwapConfirm(false)}>
+                                Zrušiť
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn ghost big"
+                            disabled={acting}
+                            onClick={() => setSwapConfirm(true)}
+                          >
+                            🔄 Vymeniť úlohu (ostáva 1×)
+                          </button>
+                        ))}
                     </>
                   ) : (
                     <div className="pending-box">
@@ -3779,7 +3970,9 @@ export default function App() {
             </section>
             )}
 
-            <PushCard pushState={pushState} failStep={pushFailStep} busy={pushBusy} onEnable={enablePush} />
+            {state.mode === 'classic' && (
+              <PushCard pushState={pushState} failStep={pushFailStep} busy={pushBusy} onEnable={enablePush} />
+            )}
 
             {state.mode === 'classic' && (
               <CustomWordsPanel words={state.customWords} canAdd onAdd={addCustomWord} />
@@ -3902,6 +4095,24 @@ export default function App() {
             <Scoreboard players={state.players} title="🏆 Poradie kola" detailed hideStats={state.mode !== 'classic'} />
             {state.round > 1 && (
               <Scoreboard players={state.players} title="🌟 Celkové poradie večera" byTotal hideStats={state.mode !== 'classic'} />
+            )}
+
+            {state.mode === 'classic' && state.unfinished.length > 0 && (
+              <section className="card">
+                <h2>🕵️ Nedokončené úlohy</h2>
+                <p className="muted small">Tieto úlohy ostali na konci večera neodhalené — až doteraz.</p>
+                <ul className="feed">
+                  {state.unfinished.map((u) => (
+                    <li key={u.id} className="feed-item">
+                      <p className="feed-head">
+                        <strong>{u.hunterName}</strong> lovil hráča <strong>{u.targetName}</strong>
+                        {u.status === 'pending' && <span className="badge">čakalo na potvrdenie</span>}
+                      </p>
+                      <p className="feed-text">{u.text}</p>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             )}
 
             {state.mode === 'classic' && (

@@ -136,6 +136,9 @@ export interface PlayerView {
   totalGiveUps: number
   /** Séria 🔥 v režime Hádaj slovo (0 v klasike a bez migrácie 0011). */
   streak: number
+  /** Odtlačok session tokenu (K5): zmení sa pri návrate hráča kódom+menom,
+   *  aby ostatní videli toast „X sa vrátil do hry". Token samotný sa neposiela. */
+  returnStamp: number
 }
 
 export interface MyMissionView {
@@ -194,6 +197,9 @@ export interface GuessView {
   guessersLeft: number
   /** Opisujúci už raz vymenil toto slovo. */
   swapped: boolean
+  /** Výmena slova je povolená len na začiatku slova (B1): pred prvým
+   *  posunom otázky a pred vypadnutím kohokoľvek. */
+  swapAllowed: boolean
   /** Meno hráča, ktorý je na rade s otázkou (null pri 2 hráčoch alebo bez poradia). */
   questionTurnName: string | null
   /** Koľko otázok už v tomto slove padlo. */
@@ -217,6 +223,9 @@ export interface GameState {
   canSwap: boolean
   incoming: IncomingView[]
   feed: FeedItem[]
+  /** Nedokončené (aktívne/čakajúce) úlohy aktuálneho kola — len na finále
+   *  klasiky (B5), inak prázdne. */
+  unfinished: { id: string; hunterName: string; targetName: string; text: string; status: string }[]
   /** Rozstrel pri remíze — null, keď hra neskončila remízou. */
   tiebreak: TiebreakView | null
   guess: GuessView | null
@@ -354,6 +363,18 @@ async function fetchPlayers(gameId: string): Promise<Player[]> {
     .select('*')
     .eq('game_id', gameId)
     .eq('active', true)
+    .order('created_at', { ascending: true })
+  if (error) throw new Error('Hru sa nepodarilo načítať.')
+  return (data ?? []) as Player[]
+}
+
+/** Všetci hráči vrátane odídených (active=false) — len na zobrazenie mien
+ *  v histórii večera (K2). Do poradia ani hry odídení nepatria (E3). */
+async function fetchAllPlayers(gameId: string): Promise<Player[]> {
+  const { data, error } = await supabase
+    .from('players')
+    .select('*')
+    .eq('game_id', gameId)
     .order('created_at', { ascending: true })
   if (error) throw new Error('Hru sa nepodarilo načítať.')
   return (data ?? []) as Player[]
@@ -736,7 +757,19 @@ export async function createGame(
         ends_at: null,
         round: 1,
         // Cieľové skóre platí pre režim Hádaj slovo a Chameleón; klasika ho ignoruje.
-        target_score: mode === 'guess' || mode === 'chameleon' ? targetScore : null,
+        // Normalizácia (B2): „Bez cieľa" (null) patrí len do Hádaj slovo —
+        // Chameleón bez cieľa by nikdy neskončil finále, dostane predvolených 10.
+        // Hodnoty mimo ponuky režimu (napr. 20 v Hádaj slovo) sa tiež vrátia na 10.
+        target_score:
+          mode === 'chameleon'
+            ? targetScore != null && [5, 10, 15, 20].includes(targetScore)
+              ? targetScore
+              : 10
+            : mode === 'guess'
+              ? targetScore === null || [5, 10, 15].includes(targetScore)
+                ? targetScore
+                : 10
+              : null,
         // Chameleón: stav sa zapíše hneď pri vytvorení (fáza 'lobby'), aby
         // lobby zobrazila nastavenia (obtiažnosť, cieľ, počet chameleónov)
         // a nesvietilo falošné varovanie o chýbajúcej migrácii.
@@ -827,9 +860,16 @@ export async function rejoinGame(
   const players = await fetchPlayers(game.id)
   const found = players.find((p) => p.name.toLowerCase() === clean.toLowerCase())
   if (!found) throw new Error('Žiadny hráč s týmto menom v tejto hre nie je.')
+  // K5 (bez PINu, rozhodnutie Daniela): návrat kódom+menom vydá nový token.
+  // Ostatným sa tým zmení returnStamp hráča a appka im ukáže toast
+  // „X sa vrátil do hry" — prevzatie cudzieho miesta tak partia uvidí.
+  // Staré zariadenie s pôvodným tokenom prestane fungovať.
+  const token = generateToken()
+  const { error } = await supabase.from('players').update({ token }).eq('id', found.id)
+  if (error) throw new Error('Návrat do hry sa nepodaril — skús to znova.')
   const upper = normalizeCode(code)
-  saveSession({ code: upper, token: found.token })
-  return { code: upper, token: found.token, playerId: found.id }
+  saveSession({ code: upper, token })
+  return { code: upper, token, playerId: found.id }
 }
 
 // ---------------------------------------------------------------------------
@@ -894,8 +934,9 @@ export async function getState(code: string, token: string): Promise<GameState> 
   let game = await fetchGame(code)
   game = await expireIfNeeded(game)
   const me = await fetchMe(game.id, token)
-  const [players, missions, customWordsRaw, guessStateRaw] = await Promise.all([
+  const [players, allPlayers, missions, customWordsRaw, guessStateRaw] = await Promise.all([
     fetchPlayers(game.id),
+    fetchAllPlayers(game.id),
     fetchMissions(game.id),
     supabase.from('custom_words').select('*').eq('game_id', game.id).order('created_at'),
     supabase.from('guess_state').select('*').eq('game_id', game.id).maybeSingle(),
@@ -907,7 +948,8 @@ export async function getState(code: string, token: string): Promise<GameState> 
     added_by: string | null
     category?: string | null
   }[])
-  const playerById = new Map(players.map((p) => [p.id, p]))
+  // Mená sa berú aj od odídených hráčov (K2 história), poradie len aktívni.
+  const playerById = new Map(allPlayers.map((p) => [p.id, p]))
   const statsById = new Map(players.map((p) => [p.id, computeStats(p.id, missions, game.round)]))
   // Séria 🔥 (návrh č. 6) — len v režime Hádaj slovo, z guess_state.streaks.
   const streaks = (guessStateRow?.streaks ?? {}) as Record<string, number>
@@ -942,6 +984,7 @@ export async function getState(code: string, token: string): Promise<GameState> 
         totalCaught: s.totalCaught,
         totalGiveUps: s.totalGiveUps,
         streak: game.mode === 'guess' ? (streaks[p.id] ?? 0) : 0,
+        returnStamp: hashSeed(p.token),
       }
     })
     .sort((a, b) => {
@@ -1060,6 +1103,11 @@ export async function getState(code: string, token: string): Promise<GameState> 
         (p) => p.id !== guessStateRow.describer_id && !guessStateRow.eliminated.includes(p.id),
       ).length,
       swapped: guessStateRow.swapped ?? false,
+      swapAllowed:
+        !(guessStateRow.swapped ?? false) &&
+        guessStateRow.eliminated.length === 0 &&
+        guessStateRow.question_idx === 0 &&
+        guessStateRow.round === 1,
       questionTurnName: showOrder ? (playerById.get(orderIds[qIdx])?.name ?? null) : null,
       questionsAsked: (guessStateRow.round - 1) * orderIds.length + qIdx,
     }
@@ -1079,7 +1127,12 @@ export async function getState(code: string, token: string): Promise<GameState> 
   // (v 'reveal'/'finished' všetci), mená chameleónov až po odhalení.
   let chameleon: ChameleonView | null = null
   if (game.mode === 'chameleon') {
-    chameleon = chameleonView(parseChameleon(game.chameleon_state), me, players)
+    chameleon = chameleonView(
+      parseChameleon(game.chameleon_state),
+      me,
+      allPlayers,
+      new Set(players.map((p) => p.id)),
+    )
   }
   const meScore =
     game.mode === 'guess' || game.mode === 'chameleon'
@@ -1101,6 +1154,22 @@ export async function getState(code: string, token: string): Promise<GameState> 
     canSwap,
     incoming,
     feed,
+    unfinished:
+      game.mode === 'classic' && game.status === 'finished'
+        ? missions
+            .filter(
+              (m) =>
+                (m.status === 'active' || m.status === 'pending') && m.round === game.round,
+            )
+            .sort((a, b) => a.created_at.localeCompare(b.created_at))
+            .map((m) => ({
+              id: m.id,
+              hunterName: playerById.get(m.hunter_id)?.name ?? '???',
+              targetName: playerById.get(m.target_id)?.name ?? '???',
+              text: m.template,
+              status: m.status,
+            }))
+        : [],
     tiebreak: tiebreakView(tb, me.id),
     guess,
     chameleon,
@@ -1186,7 +1255,13 @@ export async function rematch(code: string, token: string): Promise<void> {
       chameleonCount: players.length >= 8 ? (prev?.chameleonCount ?? 1) : 1,
     })
   } else if (game.mode === 'guess') {
-    // Nový večer: starý stav aj rozdané hádacie slová preč, začína sa od slova č. 1.
+    // Nový večer: body na nulu (B2 — ako v Chameleónovi), starý stav aj
+    // rozdané hádacie slová preč, začína sa od slova č. 1.
+    try {
+      await supabase.from('players').update({ total_points: 0, score: 0 }).eq('game_id', game.id)
+    } catch {
+      /* stĺpce ešte nemusia existovať */
+    }
     await supabase.from('guess_state').delete().eq('game_id', game.id)
     await supabase.from('dealt_words').delete().eq('game_id', game.id).like('word', 'g:%')
     await startGuessWord(game.id, players)
@@ -1456,6 +1531,12 @@ export async function swapGuessWord(code: string, token: string): Promise<void> 
   if (state.describer_id !== me.id) throw new Error('Slovo môže vymeniť len opisujúci.')
   if (state.status !== 'guessing') throw new Error('Slovo sa dá vymeniť len počas hádania.')
   if (state.swapped) throw new Error('Slovo sa dá vymeniť len raz.')
+  // B1: výmena je len na začiatok slova — po prvom posune otázky alebo
+  // vypadnutí hráča už nie (vypadnutých by oživila a dala by sa použiť
+  // takticky uprostred hádania).
+  if (state.eliminated.length > 0 || state.question_idx > 0 || state.round > 1) {
+    throw new Error('Slovo sa dá vymeniť len na začiatku, kým ešte nepadla žiadna otázka.')
+  }
   const players = await fetchPlayers(game.id)
   const word = await pickGuessWord(game.id)
   const questionOrder = shuffle(players.filter((p) => p.id !== me.id).map((p) => p.id))
@@ -1647,12 +1728,16 @@ function chameleonView(
   state: ChameleonState | null,
   me: Player,
   players: Player[],
+  activeIds?: Set<string>,
 ): ChameleonView | null {
   if (!state) return null
   const byId = new Map(players.map((p) => [p.id, p]))
   const isCham = state.chameleonIds.includes(me.id)
   const revealed = state.phase === 'reveal' || state.phase === 'finished'
-  const voters = players.filter((p) => !state.caughtIds.includes(p.id))
+  // Hlasujú len aktívni hráči; mená (aj odídených) sa berú zo všetkých.
+  const voters = players.filter(
+    (p) => (!activeIds || activeIds.has(p.id)) && !state.caughtIds.includes(p.id),
+  )
   const best = Object.entries(state.survivedRounds).sort((a, b) => b[1] - a[1])[0]
   return {
     phase: state.phase,
@@ -1669,7 +1754,9 @@ function chameleonView(
     clueIdx: state.clueIdx,
     clueTurnName: byId.get(state.clueOrder[state.clueIdx])?.name ?? null,
     clueRound: state.clueRound,
-    votedCount: Object.keys(state.votes).filter((id) => byId.has(id)).length,
+    votedCount: Object.keys(state.votes).filter(
+      (id) => byId.has(id) && (!activeIds || activeIds.has(id)),
+    ).length,
     votersCount: voters.length,
     iVoted: state.votes[me.id] != null,
     iAmCaught: state.caughtIds.includes(me.id),
@@ -2124,12 +2211,12 @@ export async function cancelChameleonRound(code: string, token: string): Promise
 
 /** Odchod hráča v Chameleónovi (F9 C): chameleón odíde počas kola → kolo
  *  sa potichu zruší a začne nové (neprezradiť, že odídený bol chameleón);
- *  bežný hráč odíde → kolo sa dohrá bez neho; pod 3 hráčov → koniec hry. */
+ *  bežný hráč odíde → kolo sa dohrá bez neho; pod 3 hráčov → koniec hry.
+ *  Hráč sa nemaže, len deaktivuje (K2) — mená v odhalení/finále ostanú. */
 async function handleChameleonLeave(game: Game, player: Player): Promise<void> {
   const players = await fetchPlayers(game.id)
   const remaining = players.filter((p) => p.id !== player.id)
-  await supabase.from('custom_words').delete().eq('game_id', game.id).eq('added_by', player.id)
-  await supabase.from('players').delete().eq('id', player.id)
+  await supabase.from('players').update({ active: false, is_host: false }).eq('id', player.id)
   if (remaining.length === 0) {
     await supabase.from('games').delete().eq('id', game.id)
     return
@@ -2150,6 +2237,42 @@ async function handleChameleonLeave(game: Game, player: Player): Promise<void> {
     await supabase.from('games').update({ status: 'finished' }).eq('id', game.id)
     return
   }
+  // K4: obvinený chameleón odíde pred hádaním = slovo neuhádol, partia
+  // vyhráva kolo (predtým jeho tím vyhral vrátane bodov za oklamaných).
+  if (state.phase === 'accused' && state.accusedId === player.id) {
+    if (state.guessResult === 'guessed') {
+      // Slovo už uhádol, len nestihol ťuknúť Pokračovať — výhra platí.
+      await revealChameleonRound(game, true, 'guessed')
+      return
+    }
+    if (state.guessResult === 'missed') {
+      const uncaught = state.chameleonIds.filter((id) => !state.caughtIds.includes(id))
+      if (uncaught.length > 0) {
+        // Ako po ťuknutí Pokračovať: druhé hlasovanie na druhého chameleóna.
+        await updateChameleon(game.id, (s) => {
+          if (s.phase !== 'accused') return null
+          s.phase = 'voting'
+          s.votes = {}
+          s.accusedId = null
+          s.guessResult = null
+          s.clueOrder = s.clueOrder.filter((id) => id !== player.id)
+          return s
+        }).catch(() => null)
+        return
+      }
+      await revealChameleonRound(game, false, 'missed')
+      return
+    }
+    // Ešte nehádal: kolo pre partiu. Všetci chameleóni sa označia za
+    // chytených, aby sa nikomu nezapočítalo „prežité" kolo.
+    await updateChameleon(game.id, (s) => {
+      if (s.phase !== 'accused') return null
+      s.caughtIds = [...new Set([...s.caughtIds, ...s.chameleonIds])]
+      return s
+    }).catch(() => null)
+    await revealChameleonRound(game, false, 'missed')
+    return
+  }
   const isCham =
     state.chameleonIds.includes(player.id) && !state.caughtIds.includes(player.id)
   if (isCham && ['clues', 'voting', 'accused'].includes(state.phase)) {
@@ -2163,19 +2286,20 @@ async function handleChameleonLeave(game: Game, player: Player): Promise<void> {
     return
   }
   await updateChameleon(game.id, (s) => {
+    const removedIdx = s.clueOrder.indexOf(player.id)
     s.clueOrder = s.clueOrder.filter((id) => id !== player.id)
+    if (removedIdx >= 0 && removedIdx < s.clueIdx) s.clueIdx -= 1
     if (s.clueIdx >= s.clueOrder.length) s.clueIdx = Math.max(0, s.clueOrder.length - 1)
-    delete s.votes[player.id]
+    // K1: zneplatni aj hlasy NA odchádzajúceho — dotknutí hlasujú znova,
+    // inak hlasovanie navždy čaká na hlasy, ktoré sa nepočítajú.
+    for (const [voter, target] of Object.entries(s.votes)) {
+      if (voter === player.id || target === player.id) delete s.votes[voter]
+    }
     delete s.votedForChameleon[player.id]
     return s
   }).catch(() => null)
   const fresh = await fetchChameleonState(game.id)
   if (!fresh) return
-  if (fresh.phase === 'accused' && fresh.accusedId === player.id) {
-    // Obvinený odišiel počas hádania — kolo sa uzavrie ako výhra chameleónov.
-    await revealChameleonRound(game, true, null)
-    return
-  }
   if (fresh.phase === 'voting') {
     await resolveChameleonVoting(game)
   }
@@ -2994,13 +3118,24 @@ async function removePlayerFromGame(game: Game, player: Player): Promise<void> {
   )]
   const remaining = players.filter((p) => p.id !== player.id)
 
-  // Misie hráča (ako lovca aj cieľa) + reakcie na ne (kaskáda) + jeho reakcie
-  // + ním pridané vlastné slová sa mažú.
-  await supabase.from('missions').delete().eq('game_id', game.id).eq('hunter_id', player.id)
-  await supabase.from('missions').delete().eq('game_id', game.id).eq('target_id', player.id)
-  await supabase.from('reactions').delete().eq('player_id', player.id)
-  await supabase.from('custom_words').delete().eq('game_id', game.id).eq('added_by', player.id)
-  await supabase.from('players').delete().eq('id', player.id)
+  // K2: mažú sa len aktívne/čakajúce misie hráča (ako lovca aj cieľa).
+  // Dokončené/vzdané misie, reakcie aj vlastné slová ostávajú a hráč sa
+  // len deaktivuje (active=false), aby história večera vrátane mien
+  // prežila odchod. Odídený nie je v poradiach ani archíve (E3) a
+  // návrat kódom+menom ho nenájde (fetchPlayers berie len aktívnych).
+  await supabase
+    .from('missions')
+    .delete()
+    .eq('game_id', game.id)
+    .eq('hunter_id', player.id)
+    .in('status', ['active', 'pending'])
+  await supabase
+    .from('missions')
+    .delete()
+    .eq('game_id', game.id)
+    .eq('target_id', player.id)
+    .in('status', ['active', 'pending'])
+  await supabase.from('players').update({ active: false, is_host: false }).eq('id', player.id)
 
   if (remaining.length === 0) {
     // Nikto nezostal — hra sa úplne vymaže.
@@ -3021,13 +3156,13 @@ async function removePlayerFromGame(game: Game, player: Player): Promise<void> {
     }
     if (game.mode === 'guess') {
       const gs = await fetchGuessState(game.id)
-      if (!gs) {
-        // Opisujúci odišiel — jeho riadok zmazala kaskáda; nové slovo pre zvyšok.
+      if (!gs || gs.describer_id === player.id) {
+        // Opisujúci odišiel — nové slovo pre zvyšok partie.
         await startGuessWord(game.id, remaining)
         return
       }
       const updates: {
-        status?: 'guessing'
+        status?: 'guessing' | 'done'
         buzzed_by?: null
         eliminated?: string[]
         question_order?: string[]
@@ -3052,6 +3187,17 @@ async function removePlayerFromGame(game: Game, player: Player): Promise<void> {
         qIdx = filtered.length > 0 ? Math.max(0, Math.min(qIdx, filtered.length - 1)) : 0
         updates.question_order = filtered
         updates.question_idx = qIdx
+      }
+      // K3: ak po odchode nezostal aktívny hádajúci (ostatní vypadli),
+      // slovo sa uzavrie ako neuhádnuté s odhalením — ďalšie slovo sa
+      // spustí samo po 10 s ako pri bežnom odhalení (opisujúci/hostiteľ).
+      const eliminatedAfter = updates.eliminated ?? gs.eliminated
+      const guessersLeft = remaining.filter(
+        (p) => p.id !== gs.describer_id && !eliminatedAfter.includes(p.id),
+      )
+      if (gs.status !== 'done' && guessersLeft.length === 0) {
+        updates.status = 'done'
+        updates.buzzed_by = null
       }
       if (Object.keys(updates).length > 0) {
         await supabase.from('guess_state').update(updates).eq('id', gs.id)

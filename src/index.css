@@ -4022,7 +4022,12 @@ input.code-input {
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.2px;
-  color: rgba(255, 255, 255, 0.55);
+  color: rgba(255, 255, 255, 0.75);
+  background: rgba(13, 5, 24, 0.45);
+  width: fit-content;
+  margin: 0 auto;
+  padding: 2px 10px;
+  border-radius: 999px;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
   pointer-events: none;
   user-select: none;

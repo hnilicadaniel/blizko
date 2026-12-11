@@ -9,7 +9,7 @@ import './index.css'
  * Odblokovanie: nastav MAINTENANCE = false, build a nasaď.
  * Zapnuté 11. decembra 2026 večer na Danielov pokyn.
  */
-const MAINTENANCE = true
+const MAINTENANCE = false
 
 function MaintenanceScreen() {
   return (

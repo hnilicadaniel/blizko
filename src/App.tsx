@@ -1,3161 +1,980 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { QRCodeSVG } from 'qrcode.react'
-import jsQR from 'jsqr'
-import * as game from './lib/game'
-import type {
-  ArchiveEntry,
-  FeedItem,
-  GameMode,
-  GameState,
-  GuessView,
-  PlayerView,
-  Session,
-  TiebreakView,
-} from './lib/game'
-import { TIEBREAK_QUESTIONS } from './lib/tiebreakQuestions'
+// Slovné schody — sólo hra ?BLIZKO! (SKÚŠOBNÝ PREVIEW, nie naživo).
+// Postavené podľa rozhodnutí z brožúry (hra-slovne-schody, všetkých 20 nápadov).
+// Bez bodov (bodovanie odmietnuté), bez par (odmietnuté), bez titulov (odmietnuté).
+// Všetko beží lokálne v telefóne — hra funguje aj offline.
+
+import { useEffect, useMemo, useRef, useState } from 'react'
+import './slovne-schody.css'
 import {
-  ensurePushRow,
-  getPushState,
-  subscribePush,
-  type PushFailStep,
-  type PushState,
-} from './lib/push'
+  addHistoryEntry,
+  canonicalWord,
+  computeStats,
+  dailyLadder,
+  diffCount,
+  hintNext,
+  isReachable,
+  ladderKey,
+  loadDailyDone,
+  loadHistory,
+  loadSettings,
+  loadUsedLadders,
+  markDailyDone,
+  markLadderUsed,
+  neighborsOf,
+  pickLadder,
+  saveSettings,
+  shortestPath,
+  todayKey,
+  type DesignStyle,
+  type Ladder,
+  type Obtiaznost,
+  type Settings,
+  type TaskResult,
+  type TimeLimit,
+} from './lib/slovneSchody'
 import {
   playBuzzer,
   playDing,
   playFinale,
-  playGong,
-  playWinJingle,
   setSoundEnabled,
-  soundEnabled,
-  startHeartbeatLoop,
-  startTicking,
-  stopHeartbeatLoop,
-  stopTicking,
   unlockAudio,
 } from './lib/sounds'
 
-const DOODLE_CHARS = [
-  '❓', '⭐', '🍺', '🍷', '🎲', '🃏', '🎵', '🎸', '🍕', '🎉', '😂', '🔥', '👀', '🤫',
-  '🎯', '🍀', '🌙', '💡', '🎤', '🥳', '🍻', '🎭', '♠️', '♥️', '♣️', '♦️', '🎶',
-  '🍔', '🌮', '🍿', '🥂', '🎊', '✨', '💬', '🕵️', '🔍', '🎪', '🍩', '🧀', '🥜',
-]
+type Screen =
+  | 'home'
+  | 'setup'
+  | 'play'
+  | 'taskDone'
+  | 'sessionDone'
+  | 'freeSetup'
+  | 'history'
+  | 'stats'
 
-const HADAJ_DOODLE_CHARS = [
-  '💬', '❓', '🤔', '🗣️', '🔤', '💡', '🎤', '👀', '🎯', '⭐', '✨', '🧠', '💭',
-  '🎲', '📝', '❔',
-]
-
-const CHAMELEON_SVG_COUNT = 4 // 3 nakreslené SVG chameleóny + 1 🦎 emoji
-
-/** Režim domovskej obrazovky — téma celej stránky. Ukladá sa do localStorage. */
-export type HomeMode = 'blizko' | 'hadaj' | 'chameleon'
-
-const HOME_MODE_KEY = 'blizko-home-mode'
-
-function readHomeMode(): HomeMode {
-  try {
-    const v = localStorage.getItem(HOME_MODE_KEY)
-    if (v === 'hadaj' || v === 'chameleon') return v
-  } catch {
-    /* ignore */
-  }
-  return 'blizko'
+interface ActiveTask {
+  ladder: Ladder
+  mode: 'session' | 'daily' | 'free'
+  chain: string[]
+  hintsUsed: number
+  startedAt: number
+  hintShown: string | null
 }
 
-/** Originálne ploché SVG chameleóny, nakreslené pre ?BLIZKO! (nie kopírované
-    z obrázkov). V téme Chameleón lietajú len tieto — žiadne iné doodles. */
-function ChameleonSvg({ variant = 0, size = 40 }: { variant?: number; size?: number }) {
-  if (variant === 1) {
-    // Milý chameleón spredu — veľké oči na stopkách, zatočený chvost.
-    return (
-      <svg width={size} height={size} viewBox="0 0 120 100" aria-hidden="true">
-        <path d="M84 74 C 98 72, 102 84, 94 90 C 88 94, 80 90, 83 84" stroke="#15803d" strokeWidth="7" fill="none" strokeLinecap="round" />
-        <ellipse cx="58" cy="68" rx="30" ry="24" fill="#22c55e" />
-        <ellipse cx="58" cy="74" rx="18" ry="12" fill="#86efac" opacity="0.7" />
-        <circle cx="58" cy="38" r="26" fill="#4ade80" />
-        <circle cx="42" cy="20" r="10" fill="#22c55e" />
-        <circle cx="74" cy="20" r="10" fill="#22c55e" />
-        <circle cx="42" cy="20" r="5" fill="#fff" />
-        <circle cx="43" cy="20" r="2.5" fill="#14532d" />
-        <circle cx="74" cy="20" r="5" fill="#fff" />
-        <circle cx="73" cy="20" r="2.5" fill="#14532d" />
-        <circle cx="38" cy="44" r="4" fill="#86efac" />
-        <circle cx="78" cy="44" r="4" fill="#86efac" />
-        <path d="M48 46 q10 8 20 0" stroke="#15803d" strokeWidth="3" fill="none" strokeLinecap="round" />
-        <ellipse cx="40" cy="88" rx="9" ry="5" fill="#15803d" />
-        <ellipse cx="76" cy="88" rx="9" ry="5" fill="#15803d" />
-      </svg>
-    )
-  }
-  if (variant === 2) {
-    // Jednoduchý plochý profil doprava — telo s pruhmi, hrebeň, špirálový chvost.
-    return (
-      <svg width={size} height={size} viewBox="0 0 120 100" aria-hidden="true">
-        <path d="M22 56 C 10 52, 6 62, 12 68 C 17 73, 24 70, 22 64" stroke="#15803d" strokeWidth="7" fill="none" strokeLinecap="round" />
-        <path d="M22 60 C 18 44, 34 30, 56 30 C 78 30, 92 42, 90 56 C 88 68, 70 74, 50 72 C 34 70, 24 68, 22 60 Z" fill="#16a34a" />
-        <path d="M44 34 l5 26 M58 32 l5 30 M72 34 l5 28" stroke="#15803d" strokeWidth="4" opacity="0.6" />
-        <path d="M78 40 C 86 26, 82 14, 70 16 C 62 18, 62 30, 70 38 C 74 42, 80 44, 78 40 Z" fill="#15803d" />
-        <circle cx="74" cy="42" r="7" fill="#fff" />
-        <circle cx="72" cy="42" r="3.5" fill="#14532d" />
-        <path d="M44 70 L42 84 M66 70 L68 84" stroke="#15803d" strokeWidth="5" strokeLinecap="round" />
-      </svg>
-    )
-  }
-  // Profil doľava na konáriku — hrebeň na hlave, veľké oko, zatočený chvost.
-  return (
-    <svg width={size} height={size} viewBox="0 0 120 100" aria-hidden="true">
-      <path d="M4 86 C 40 80, 78 84, 116 78" stroke="#7c4a21" strokeWidth="6" fill="none" strokeLinecap="round" />
-      <path d="M104 80 q10 -10 18 -4 q-8 10 -18 4z" fill="#16a34a" />
-      <path d="M92 52 C 104 48, 110 58, 104 66 C 99 72, 90 69, 92 62 C 93 57, 99 56, 101 60" stroke="#15803d" strokeWidth="7" fill="none" strokeLinecap="round" />
-      <path d="M30 64 C 24 46, 42 32, 64 34 C 84 36, 96 46, 92 58 C 88 70, 68 74, 50 72 C 38 70, 32 70, 30 64 Z" fill="#22c55e" />
-      <path d="M32 42 C 26 28, 32 16, 44 18 C 52 20, 52 32, 44 40 C 40 44, 34 46, 32 42 Z" fill="#16a34a" />
-      <path d="M52 35 l5 -9 4 9 M66 34 l5 -9 4 9 M80 37 l5 -9 4 9" fill="#15803d" />
-      <circle cx="40" cy="40" r="8.5" fill="none" stroke="#16a34a" strokeWidth="2" />
-      <circle cx="40" cy="40" r="7" fill="#fff" />
-      <circle cx="42" cy="40" r="3.5" fill="#14532d" />
-      <path d="M28 52 q6 4 12 2" stroke="#15803d" strokeWidth="2.5" fill="none" strokeLinecap="round" />
-      <path d="M36 64 C 52 68, 72 67, 88 58" stroke="#86efac" strokeWidth="3" fill="none" strokeLinecap="round" opacity="0.8" />
-      <path d="M46 70 L44 84 M72 70 L74 84" stroke="#15803d" strokeWidth="5" strokeLinecap="round" />
-    </svg>
-  )
+const DIFF_LABEL: Record<Obtiaznost, string> = {
+  lahke: 'Ľahká',
+  stredne: 'Stredná',
+  tazke: 'Ťažká',
 }
 
-function Doodles({ variant = 'blizko' }: { variant?: HomeMode }) {
-  const chars =
-    variant === 'hadaj'
-      ? HADAJ_DOODLE_CHARS
-      : variant === 'chameleon'
-        ? null
-        : DOODLE_CHARS
-  const items = useMemo(
-    () =>
-      Array.from({ length: 90 }, (_, i) => ({
-        id: i,
-        char: chars ? chars[i % chars.length] : '🦎',
-        svg: variant === 'chameleon' ? i % CHAMELEON_SVG_COUNT : -1,
-        left: (i * 37.7 + 11) % 100,
-        top: (i * 53.3 + 7) % 100,
-        size: 18 + ((i * 13) % 26),
-        duration: 9 + ((i * 7) % 12),
-        delay: -((i * 3.1) % 14),
-        rotate: ((i * 47) % 60) - 30,
-      })),
-    [chars, variant],
+const DESIGN_LABEL: Record<DesignStyle, string> = {
+  list: 'Zoznam',
+  stairs: 'Schody',
+  path: 'Cesta',
+}
+
+function fmtTime(totalSeconds: number): string {
+  const s = Math.max(0, totalSeconds)
+  return `${Math.floor(s / 60)}:${`${s % 60}`.padStart(2, '0')}`
+}
+
+export default function App() {
+  const [settings, setSettings] = useState<Settings>(() => loadSettings())
+  const [screen, setScreen] = useState<Screen>('home')
+  const [history, setHistory] = useState<TaskResult[]>(() => loadHistory())
+  const [dailyDoneMap, setDailyDoneMap] = useState<Record<string, boolean>>(() =>
+    loadDailyDone(),
   )
+  const [sessionLadders, setSessionLadders] = useState<Ladder[]>([])
+  const [sessionIndex, setSessionIndex] = useState(0)
+  const [sessionResults, setSessionResults] = useState<TaskResult[]>([])
+  const [task, setTask] = useState<ActiveTask | null>(null)
+  const [lastResult, setLastResult] = useState<TaskResult | null>(null)
+  const [input, setInput] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [secondsLeft, setSecondsLeft] = useState<number | null>(null)
+  const [freeStart, setFreeStart] = useState('')
+  const [freeGoal, setFreeGoal] = useState('')
+  const [freeError, setFreeError] = useState<string | null>(null)
+  const [freeLength, setFreeLength] = useState<3 | 4 | 5>(4)
+  const [expandedHistory, setExpandedHistory] = useState<string | null>(null)
+  const [shareState, setShareState] = useState<string | null>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  const daily = useMemo(() => dailyLadder(), [])
+  const dailyDoneToday = dailyDoneMap[todayKey()] === true
+
+  useEffect(() => {
+    const unlock = () => unlockAudio()
+    window.addEventListener('pointerdown', unlock)
+    return () => window.removeEventListener('pointerdown', unlock)
+  }, [])
+
+  useEffect(() => {
+    setSoundEnabled(settings.sound)
+    saveSettings(settings)
+  }, [settings])
+
+  // Časomiera: odpočítava len počas hrania.
+  useEffect(() => {
+    if (screen !== 'play' || !task || settings.timeLimit === 'off') return
+    const id = window.setInterval(() => {
+      setSecondsLeft((prev) => (prev === null ? prev : Math.max(0, prev - 1)))
+    }, 1000)
+    return () => window.clearInterval(id)
+  }, [screen, task?.ladder.start, settings.timeLimit])
+
+  // Vypršanie limitu rieši samostatný efekt (nie v updateri setState).
+  useEffect(() => {
+    if (screen === 'play' && task && secondsLeft === 0) {
+      failTask('Čas vypršal.')
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [secondsLeft])
+
+  function updateSettings(patch: Partial<Settings>) {
+    setSettings((s) => ({ ...s, ...patch }))
+  }
+
+  function startTask(ladder: Ladder, mode: ActiveTask['mode']) {
+    setTask({
+      ladder,
+      mode,
+      chain: [ladder.start],
+      hintsUsed: 0,
+      startedAt: Date.now(),
+      hintShown: null,
+    })
+    setInput('')
+    setError(null)
+    setSecondsLeft(
+      settings.timeLimit === 'task5'
+        ? 300
+        : settings.timeLimit === 'step60'
+          ? 60
+          : null,
+    )
+    setScreen('play')
+    window.setTimeout(() => inputRef.current?.focus(), 50)
+  }
+
+  function startSession() {
+    const used = new Set(loadUsedLadders())
+    const ladders: Ladder[] = []
+    for (let i = 0; i < settings.sessionTasks; i++) {
+      const l = pickLadder(settings.length, settings.difficulty, used)
+      ladders.push(l)
+      used.add(ladderKey(l))
+    }
+    setSessionLadders(ladders)
+    setSessionIndex(0)
+    setSessionResults([])
+    startTask(ladders[0], 'session')
+  }
+
+  function startDaily() {
+    startTask(daily.ladder, 'daily')
+  }
+
+  function finishTask(completed: boolean, failReason?: string, chainOverride?: string[]) {
+    if (!task) return
+    const seconds = Math.round((Date.now() - task.startedAt) / 1000)
+    const playerPath = chainOverride ?? task.chain
+    const sp = shortestPath(task.ladder.start, task.ladder.goal)
+    const result: TaskResult = {
+      id: `${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      date: todayKey(),
+      mode: task.mode,
+      start: task.ladder.start,
+      goal: task.ladder.goal,
+      length: task.ladder.start.length,
+      difficulty: settings.difficulty,
+      stepsUsed: Math.max(0, playerPath.length - 1),
+      hintsUsed: task.hintsUsed,
+      seconds,
+      completed,
+      playerPath,
+      shortestPath: sp,
+    }
+    const h = addHistoryEntry(result)
+    setHistory(h)
+    markLadderUsed(task.ladder)
+    if (task.mode === 'daily' && completed) {
+      markDailyDone(todayKey())
+      setDailyDoneMap(loadDailyDone())
+    }
+    if (completed) playFinale()
+    setLastResult(result)
+    setTask(null)
+    setSecondsLeft(null)
+    if (failReason) setError(failReason)
+    setScreen('taskDone')
+  }
+
+  function failTask(reason: string) {
+    playBuzzer()
+    finishTask(false, reason)
+  }
+
+  function submitStep() {
+    if (!task) return
+    const prev = task.chain[task.chain.length - 1]
+    const word = canonicalWord(input)
+    const len = task.ladder.start.length
+    if (!word) {
+      playBuzzer()
+      setError('Toto slovo nepoznám — skús iné.')
+      return
+    }
+    if (word.length !== len) {
+      playBuzzer()
+      setError(`Slovo musí mať ${len} písmená.`)
+      return
+    }
+    if (word === prev) {
+      playBuzzer()
+      setError('To je to isté slovo — zmeň jedno písmeno.')
+      return
+    }
+    if (task.chain.includes(word)) {
+      playBuzzer()
+      setError('Toto slovo už v schodoch je.')
+      return
+    }
+    if (diffCount(prev, word) !== 1) {
+      playBuzzer()
+      setError('Zmeň práve jedno písmeno.')
+      return
+    }
+    const chain = [...task.chain, word]
+    playDing()
+    setError(null)
+    setInput('')
+    if (word === task.ladder.goal) {
+      setTask({ ...task, chain })
+      finishTask(true, undefined, chain)
+      return
+    }
+    setTask({ ...task, chain, hintShown: null })
+    if (settings.timeLimit === 'step60') setSecondsLeft(60)
+    window.setTimeout(() => inputRef.current?.focus(), 50)
+  }
+
+  function useHint() {
+    if (!task) return
+    const cur = task.chain[task.chain.length - 1]
+    const next = hintNext(cur, task.ladder.goal)
+    if (!next) return
+    setTask({ ...task, hintShown: next, hintsUsed: task.hintsUsed + 1 })
+  }
+
+  function nextAfterTask() {
+    if (!lastResult) return
+    if (lastResult.mode === 'session' && sessionIndex + 1 < sessionLadders.length) {
+      setSessionResults((r) => [...r, lastResult])
+      const ni = sessionIndex + 1
+      setSessionIndex(ni)
+      startTask(sessionLadders[ni], 'session')
+    } else if (lastResult.mode === 'session') {
+      setSessionResults((r) => [...r, lastResult])
+      setScreen('sessionDone')
+    } else {
+      setScreen('home')
+    }
+  }
+
+  function startFree() {
+    const start = canonicalWord(freeStart)
+    const goal = canonicalWord(freeGoal)
+    if (!start || !goal) {
+      setFreeError('Obidve slová musia byť skutočné slová.')
+      return
+    }
+    if (start.length !== freeLength || goal.length !== freeLength) {
+      setFreeError(`Obidve slová musia mať ${freeLength} písmená.`)
+      return
+    }
+    if (start === goal) {
+      setFreeError('Štart a cieľ sa musia líšiť.')
+      return
+    }
+    if (!isReachable(start, goal)) {
+      setFreeError(
+        'Z tohto štartu sa k tomuto cieľu nedá dostať — skús iný cieľ.',
+      )
+      return
+    }
+    setFreeError(null)
+    startTask({ start, goal, steps: 0, solution: [], libWords: 0 }, 'free')
+  }
+
+  function randomFreeStart() {
+    const base = pickLadder(freeLength, 'stredne', new Set()).start
+    const options = [base, ...neighborsOf(base)]
+    setFreeStart(options[Math.floor(Math.random() * options.length)])
+  }
+
+  async function shareResults() {
+    setShareState('Pripravujem obrázok…')
+    try {
+      const results =
+        sessionResults.length > 0 ? sessionResults : lastResult ? [lastResult] : []
+      const canvas = drawShareImage(results)
+      const blob = await new Promise<Blob | null>((res) =>
+        canvas.toBlob(res, 'image/png'),
+      )
+      if (!blob) throw new Error('Obrázok sa nevytvoril.')
+      const file = new File([blob], 'slovne-schody.png', { type: 'image/png' })
+      if (
+        typeof navigator.share === 'function' &&
+        (!navigator.canShare || navigator.canShare({ files: [file] }))
+      ) {
+        await navigator.share({
+          files: [file],
+          title: 'Slovné schody — ?BLIZKO!',
+        })
+        setShareState('Zdieľané ✓')
+      } else {
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = 'slovne-schody.png'
+        a.click()
+        window.setTimeout(() => URL.revokeObjectURL(url), 5000)
+        setShareState('Obrázok stiahnutý ✓')
+      }
+    } catch (e) {
+      setShareState(
+        e instanceof Error && e.name === 'AbortError'
+          ? null
+          : 'Zdieľanie sa nepodarilo — skús znova.',
+      )
+    }
+  }
+
+  const stats = useMemo(() => computeStats(history), [history])
+
   return (
-    <div className="doodles" aria-hidden="true">
-      {items.map((d) => (
-        <span
-          key={d.id}
-          className="doodle"
-          style={{
-            left: `${d.left}%`,
-            top: `${d.top}%`,
-            fontSize: d.size,
-            animationDuration: `${d.duration}s`,
-            animationDelay: `${d.delay}s`,
-            transform: `rotate(${d.rotate}deg)`,
-          }}
-        >
-          {d.svg >= 0 ? (
-            d.svg === CHAMELEON_SVG_COUNT - 1 ? (
-              '🦎'
+    <div className="app sc-app">
+      <div className="doodles" aria-hidden="true">
+        <span>?</span>
+        <span>!</span>
+        <span>?</span>
+        <span>!</span>
+        <span>?</span>
+      </div>
+      <header className="sc-header">
+        <div className="sc-logo">
+          <span className="sc-logo-q">?</span>
+          <span className="sc-logo-word">BLIZKO</span>
+          <span className="sc-logo-e">!</span>
+        </div>
+        <div className="sc-subtitle">Slovné schody</div>
+      </header>
+
+      <main className="sc-main">
+        {screen === 'home' && (
+          <div className="card sc-card">
+            <h1>Slovné schody</h1>
+            <p className="sc-lead">
+              Dostaň sa od štartového slova k cieľovému — v každom kroku zmeň
+              práve jedno písmeno a každé medzislovo musí byť skutočné slovo.
+            </p>
+            <p className="sc-example">
+              Napríklad: DOM → DAM → SAM → SEM → SEN
+            </p>
+            <div className="sc-buttons">
+              <button type="button" className="btn primary big" onClick={() => setScreen('setup')}>
+                ▶ Hrať
+              </button>
+              <button
+                type="button"
+                className="btn big"
+                onClick={dailyDoneToday ? () => setScreen('stats') : startDaily}
+              >
+                📅 Denná úloha{dailyDoneToday ? ' ✓ hotová' : ''}
+              </button>
+              <button type="button" className="btn big" onClick={() => setScreen('freeSetup')}>
+                🪜 Voľné schody
+              </button>
+              <button type="button" className="btn big" onClick={() => setScreen('history')}>
+                📜 História
+              </button>
+              <button type="button" className="btn big" onClick={() => setScreen('stats')}>
+                📊 Štatistiky
+              </button>
+            </div>
+            <p className="sc-foot">
+              Sólo hra ?BLIZKO! — ukážka (preview). Funguje aj offline.
+            </p>
+          </div>
+        )}
+
+        {screen === 'setup' && (
+          <div className="card sc-card">
+            <h1>Nová hra</h1>
+            <Picker
+              label="Dĺžka slov"
+              options={[
+                { value: 3, label: '3 písmená' },
+                { value: 4, label: '4 písmená' },
+                { value: 5, label: '5 písmen' },
+              ]}
+              value={settings.length}
+              onChange={(v) => updateSettings({ length: v as 3 | 4 | 5 })}
+            />
+            <Picker
+              label="Obtiažnosť"
+              options={[
+                { value: 'lahke', label: 'Ľahká (2–3 kroky)' },
+                { value: 'stredne', label: 'Stredná (4–5 krokov)' },
+                { value: 'tazke', label: 'Ťažká (6+ krokov)' },
+              ]}
+              value={settings.difficulty}
+              onChange={(v) => updateSettings({ difficulty: v as Obtiaznost })}
+            />
+            <Picker
+              label="Počet úloh v hre"
+              options={[
+                { value: 1, label: '1 úloha' },
+                { value: 3, label: '3 úlohy' },
+                { value: 5, label: '5 úloh' },
+              ]}
+              value={settings.sessionTasks}
+              onChange={(v) => updateSettings({ sessionTasks: v as 1 | 3 | 5 })}
+            />
+            <p className="sc-hint">Štandardná hra má 5 úloh (asi 15 minút).</p>
+            <Picker
+              label="Časový limit"
+              options={[
+                { value: 'off', label: 'Bez limitu' },
+                { value: 'task5', label: '5 minút na úlohu' },
+                { value: 'step60', label: '60 sekúnd na krok' },
+              ]}
+              value={settings.timeLimit}
+              onChange={(v) => updateSettings({ timeLimit: v as TimeLimit })}
+            />
+            <Picker
+              label="Vzhľad schodov"
+              options={[
+                { value: 'list', label: 'Zoznam' },
+                { value: 'stairs', label: 'Schody' },
+                { value: 'path', label: 'Cesta' },
+              ]}
+              value={settings.design}
+              onChange={(v) => updateSettings({ design: v as DesignStyle })}
+            />
+            <div className="sc-row">
+              <span>Zvuky</span>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => updateSettings({ sound: !settings.sound })}
+              >
+                {settings.sound ? '🔊 Zapnuté' : '🔇 Vypnuté'}
+              </button>
+            </div>
+            <div className="sc-buttons">
+              <button type="button" className="btn primary big" onClick={startSession}>
+                Začať hru
+              </button>
+              <button type="button" className="btn" onClick={() => setScreen('home')}>
+                Späť
+              </button>
+            </div>
+          </div>
+        )}
+
+        {screen === 'play' && task && (
+          <div className="card sc-card">
+            <div className="sc-playhead">
+              <span>
+                {task.mode === 'session'
+                  ? `Úloha ${sessionIndex + 1} z ${sessionLadders.length}`
+                  : task.mode === 'daily'
+                    ? '📅 Denná úloha'
+                    : '🪜 Voľné schody'}
+              </span>
+              {secondsLeft !== null && (
+                <span className={secondsLeft <= 30 ? 'sc-timer-low' : 'sc-timer'}>
+                  ⏱ {fmtTime(secondsLeft)}
+                </span>
+              )}
+            </div>
+            <div className="sc-endpoints">
+              <div className="sc-endpoint">
+                <span className="sc-endpoint-label">ŠTART</span>
+                <span className="sc-endpoint-word">{task.ladder.start}</span>
+              </div>
+              <div className="sc-arrow">→</div>
+              <div className="sc-endpoint">
+                <span className="sc-endpoint-label">CIEĽ</span>
+                <span className="sc-endpoint-word">{task.ladder.goal}</span>
+              </div>
+            </div>
+            <ChainView chain={task.chain} design={settings.design} />
+            <div className="sc-design-switch">
+              <span>Vzhľad:</span>
+              {(['list', 'stairs', 'path'] as DesignStyle[]).map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  className={`btn small ${settings.design === d ? 'primary' : ''}`}
+                  onClick={() => updateSettings({ design: d })}
+                >
+                  {DESIGN_LABEL[d]}
+                </button>
+              ))}
+            </div>
+            <form
+              className="sc-form"
+              onSubmit={(e) => {
+                e.preventDefault()
+                submitStep()
+              }}
+            >
+              <input
+                ref={inputRef}
+                className="sc-input"
+                value={input}
+                onChange={(e) => {
+                  setInput(e.target.value)
+                  setError(null)
+                }}
+                placeholder="Napíš ďalšie slovo…"
+                maxLength={task.ladder.start.length}
+                autoCapitalize="off"
+                autoComplete="off"
+                autoCorrect="off"
+              />
+              <button type="submit" className="btn primary big">
+                Pridať krok
+              </button>
+            </form>
+            {error && <p className="sc-error">{error}</p>}
+            <div className="sc-row">
+              <button type="button" className="btn" onClick={useHint}>
+                💡 Nápoveda
+              </button>
+              <span className="sc-muted">
+                Krokov: {task.chain.length - 1}
+                {task.hintsUsed > 0 ? ` · Nápovedy: ${task.hintsUsed}` : ''}
+              </span>
+            </div>
+            {task.hintShown && (
+              <button
+                type="button"
+                className="sc-hint-box"
+                onClick={() => setInput(task.hintShown ?? '')}
+              >
+                💡 Skús: <strong>{task.hintShown}</strong> (ťukni pre doplnenie)
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn sc-quit"
+              onClick={() => {
+                setTask(null)
+                setScreen('home')
+              }}
+            >
+              Ukončiť úlohu
+            </button>
+          </div>
+        )}
+
+        {screen === 'taskDone' && lastResult && (
+          <div className="card sc-card">
+            {lastResult.completed ? (
+              <>
+                <Confetti />
+                <h1>🎉 Hotovo!</h1>
+                <p className="sc-lead">
+                  {lastResult.start} → {lastResult.goal}
+                </p>
+                <p>
+                  Zvládol si to za <strong>{lastResult.stepsUsed} krokov</strong>
+                  {lastResult.hintsUsed > 0 &&
+                    ` s ${lastResult.hintsUsed} nápovedou${lastResult.hintsUsed > 1 ? 'ami' : ''}`}
+                  . Čas: {fmtTime(lastResult.seconds)}.
+                </p>
+              </>
             ) : (
-              <ChameleonSvg variant={d.svg} size={d.size} />
-            )
-          ) : (
-            d.char
-          )}
-        </span>
+              <>
+                <h1>Úloha sa nepodarila</h1>
+                <p className="sc-lead">
+                  {lastResult.start} → {lastResult.goal}
+                </p>
+                {error && <p className="sc-error">{error}</p>}
+              </>
+            )}
+            <div className="sc-solution">
+              <p className="sc-muted">Tvoje riešenie:</p>
+              <p className="sc-path">{lastResult.playerPath.join(' → ')}</p>
+              {lastResult.shortestPath &&
+                lastResult.shortestPath.join(' ') !== lastResult.playerPath.join(' ') && (
+                  <>
+                    <p className="sc-muted">Najkratšie riešenie:</p>
+                    <p className="sc-path">{lastResult.shortestPath.join(' → ')}</p>
+                  </>
+                )}
+            </div>
+            <div className="sc-buttons">
+              <button type="button" className="btn primary big" onClick={nextAfterTask}>
+                {lastResult.mode === 'session' &&
+                sessionIndex + 1 < sessionLadders.length
+                  ? 'Ďalšia úloha'
+                  : lastResult.mode === 'session'
+                    ? 'Zhrnutie hry'
+                    : 'Domov'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {screen === 'sessionDone' && (
+          <div className="card sc-card">
+            <h1>Zhrnutie hry</h1>
+            <p className="sc-lead">
+              Dokončené úlohy:{' '}
+              {sessionResults.filter((r) => r.completed).length} z{' '}
+              {sessionResults.length}
+            </p>
+            {sessionResults.map((r) => (
+              <p key={r.id} className="sc-summary-row">
+                {r.completed ? '✓' : '✗'} {r.start} → {r.goal} ·{' '}
+                {r.stepsUsed} krokov · {fmtTime(r.seconds)}
+              </p>
+            ))}
+            <div className="sc-buttons">
+              <button type="button" className="btn primary big" onClick={shareResults}>
+                📤 Zdieľať výsledok ako obrázok
+              </button>
+              {shareState && <p className="sc-muted">{shareState}</p>}
+              <button type="button" className="btn big" onClick={startSession}>
+                Hrať znova
+              </button>
+              <button type="button" className="btn" onClick={() => setScreen('home')}>
+                Domov
+              </button>
+            </div>
+          </div>
+        )}
+
+        {screen === 'freeSetup' && (
+          <div className="card sc-card">
+            <h1>Voľné schody</h1>
+            <p className="sc-lead">
+              Zvoľ si vlastný cieľ — appka skontroluje, či sa k nemu dá dostať.
+            </p>
+            <Picker
+              label="Dĺžka slov"
+              options={[
+                { value: 3, label: '3 písmená' },
+                { value: 4, label: '4 písmená' },
+                { value: 5, label: '5 písmen' },
+              ]}
+              value={freeLength}
+              onChange={(v) => setFreeLength(v as 3 | 4 | 5)}
+            />
+            <label className="sc-label">
+              Štartové slovo
+              <input
+                className="sc-input"
+                value={freeStart}
+                onChange={(e) => setFreeStart(e.target.value)}
+                placeholder="napr. pes"
+                maxLength={freeLength}
+                autoCapitalize="off"
+                autoComplete="off"
+              />
+            </label>
+            <button type="button" className="btn" onClick={randomFreeStart}>
+              🎲 Náhodný štart
+            </button>
+            <label className="sc-label">
+              Cieľové slovo (tvoj vlastný cieľ)
+              <input
+                className="sc-input"
+                value={freeGoal}
+                onChange={(e) => setFreeGoal(e.target.value)}
+                placeholder="napr. les"
+                maxLength={freeLength}
+                autoCapitalize="off"
+                autoComplete="off"
+              />
+            </label>
+            {freeError && <p className="sc-error">{freeError}</p>}
+            <div className="sc-buttons">
+              <button type="button" className="btn primary big" onClick={startFree}>
+                Začať voľné schody
+              </button>
+              <button type="button" className="btn" onClick={() => setScreen('home')}>
+                Späť
+              </button>
+            </div>
+          </div>
+        )}
+
+        {screen === 'history' && (
+          <div className="card sc-card">
+            <h1>História</h1>
+            {history.length === 0 ? (
+              <p className="sc-muted">Zatiaľ si nehral žiadne schody.</p>
+            ) : (
+              history.map((h) => (
+                <div key={h.id} className="sc-history-item">
+                  <button
+                    type="button"
+                    className="sc-history-head"
+                    onClick={() =>
+                      setExpandedHistory(expandedHistory === h.id ? null : h.id)
+                    }
+                  >
+                    <span>
+                      {h.completed ? '✓' : '✗'} {h.date} ·{' '}
+                      {h.mode === 'daily'
+                        ? 'Denná úloha'
+                        : h.mode === 'free'
+                          ? 'Voľné schody'
+                          : 'Hra'}{' '}
+                      · {h.start} → {h.goal}
+                    </span>
+                    <span className="sc-muted">
+                      {h.stepsUsed} kr. · {fmtTime(h.seconds)}
+                    </span>
+                  </button>
+                  {expandedHistory === h.id && (
+                    <div className="sc-solution">
+                      <p className="sc-muted">Tvoje riešenie:</p>
+                      <p className="sc-path">{h.playerPath.join(' → ')}</p>
+                      {h.shortestPath &&
+                        h.shortestPath.join(' ') !== h.playerPath.join(' ') && (
+                          <>
+                            <p className="sc-muted">Najkratšie riešenie:</p>
+                            <p className="sc-path">{h.shortestPath.join(' → ')}</p>
+                          </>
+                        )}
+                      <p className="sc-muted">
+                        Nápovedy: {h.hintsUsed} · Obtiažnosť:{' '}
+                        {DIFF_LABEL[h.difficulty]}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+            <button type="button" className="btn" onClick={() => setScreen('home')}>
+              Domov
+            </button>
+          </div>
+        )}
+
+        {screen === 'stats' && (
+          <div className="card sc-card">
+            <h1>Štatistiky</h1>
+            <div className="sc-stat-grid">
+              <div className="sc-stat">
+                <span className="sc-stat-num">{stats.completed}</span>
+                <span>dokončených úloh</span>
+              </div>
+              <div className="sc-stat">
+                <span className="sc-stat-num">
+                  {stats.avgSteps > 0 ? stats.avgSteps.toFixed(1) : '—'}
+                </span>
+                <span>priemer krokov na úlohu</span>
+              </div>
+              <div className="sc-stat">
+                <span className="sc-stat-num">{stats.totalHints}</span>
+                <span>použitých nápoved</span>
+              </div>
+              <div className="sc-stat">
+                <span className="sc-stat-num">
+                  {stats.dailyStreak > 0 ? `🔥 ${stats.dailyStreak}` : '—'}
+                </span>
+                <span>dní dennej úlohy po sebe</span>
+              </div>
+            </div>
+            <h2>Posledných 14 dní</h2>
+            <div className="sc-graph">
+              {stats.days.map((d) => (
+                <div key={d.date} className="sc-bar-col">
+                  <div
+                    className="sc-bar"
+                    style={{
+                      height: `${Math.min(100, d.count * 20 + (d.count > 0 ? 8 : 0))}px`,
+                    }}
+                    title={`${d.label} ${d.count}`}
+                  />
+                  <span className="sc-bar-label">{d.label}</span>
+                  <span className="sc-bar-count">{d.count > 0 ? d.count : ''}</span>
+                </div>
+              ))}
+            </div>
+            <p className="sc-muted">
+              Denná úloha dnes:{' '}
+              {dailyDoneToday ? '✓ hotová' : `čaká — ${daily.ladder.start} → ${daily.ladder.goal}`}
+            </p>
+            <button type="button" className="btn" onClick={() => setScreen('home')}>
+              Domov
+            </button>
+          </div>
+        )}
+      </main>
+    </div>
+  )
+}
+
+function Picker<T extends string | number>(props: {
+  label: string
+  options: { value: T; label: string }[]
+  value: T
+  onChange: (v: T) => void
+}) {
+  return (
+    <div className="sc-picker">
+      <span className="sc-label">{props.label}</span>
+      <div className="sc-picker-options">
+        {props.options.map((o) => (
+          <button
+            key={String(o.value)}
+            type="button"
+            className={`btn small ${props.value === o.value ? 'primary' : ''}`}
+            onClick={() => props.onChange(o.value)}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function ChainView(props: { chain: string[]; design: DesignStyle }) {
+  const { chain, design } = props
+  if (design === 'list') {
+    return (
+      <ol className="sc-chain-list">
+        {chain.map((w, i) => (
+          <li key={`${w}-${i}`} className={i === chain.length - 1 ? 'sc-current' : ''}>
+            {w}
+          </li>
+        ))}
+      </ol>
+    )
+  }
+  if (design === 'path') {
+    return (
+      <div className="sc-chain-path">
+        {chain.map((w, i) => (
+          <div
+            key={`${w}-${i}`}
+            className={`sc-path-step ${i % 2 === 0 ? 'left' : 'right'} ${
+              i === chain.length - 1 ? 'sc-current' : ''
+            }`}
+          >
+            <span className="sc-path-num">{i + 1}</span>
+            <span className="sc-path-word">{w}</span>
+          </div>
+        ))}
+      </div>
+    )
+  }
+  return (
+    <div className="sc-chain-stairs">
+      {chain.map((w, i) => (
+        <div
+          key={`${w}-${i}`}
+          className={`sc-stair ${i === chain.length - 1 ? 'sc-current' : ''}`}
+          style={{ marginLeft: `${Math.min(i, 8) * 22}px` }}
+        >
+          <span className="sc-stair-num">{i + 1}</span>
+          <span className="sc-stair-word">{w}</span>
+        </div>
       ))}
     </div>
   )
 }
 
-function errMsg(e: unknown): string {
-  if (e instanceof Error) return e.message
-  return 'Niečo sa nepodarilo. Skús to ešte raz.'
-}
-
-// Meno z poslednej hry — predvyplní sa vo formulároch „Nová hra" aj „Pripojiť sa".
-const LAST_NAME_KEY = 'blizko-last-name'
-
-function readLastName(): string {
-  try {
-    return localStorage.getItem(LAST_NAME_KEY) ?? ''
-  } catch {
-    return ''
-  }
-}
-
-function rememberName(n: string): void {
-  try {
-    localStorage.setItem(LAST_NAME_KEY, n)
-  } catch {
-    /* ignore */
-  }
-}
-
-/** Inštalačný prompt prehliadača (Chrome/Android) — v Safari neexistuje. */
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>
-}
-
-const INSTALL_DISMISSED_KEY = 'blizko-install-card-dismissed'
-
-/** Beží appka už nainštalovaná (na ploche / standalone), alebo v prehliadači? */
-function isStandaloneMode(): boolean {
-  try {
-    if (window.matchMedia('(display-mode: standalone)').matches) return true
-    return (navigator as unknown as { standalone?: boolean }).standalone === true
-  } catch {
-    return false
-  }
-}
-
-/** Krátka vibrácia pri nároku (vždy, aj pri vypnutom zvuku). */
-function buzzClaim(): void {
-  try {
-    if (typeof navigator.vibrate === 'function') navigator.vibrate([200, 100, 200])
-  } catch {
-    /* ignore */
-  }
-}
-
-function pointsLabel(n: number): string {
-  if (n === 1) return 'bod'
-  if (n >= 2 && n <= 4) return 'body'
-  return 'bodov'
-}
-
-/** Text na zdieľanie výsledkov večera (poradie + tituly + blizko.win). */
-function buildResultsText(s: GameState): string {
-  const useTotal = s.round > 1
-  const sorted = [...s.players].sort(
-    (a, b) =>
-      (useTotal ? b.totalPoints - a.totalPoints : b.score - a.score) ||
-      b.totalCatches - a.totalCatches,
+function Confetti() {
+  const pieces = useMemo(
+    () =>
+      Array.from({ length: 36 }, (_, i) => ({
+        left: (i * 37) % 100,
+        delay: ((i * 13) % 10) / 10,
+        color: ['#facc15', '#ec4899', '#16a34a', '#60a5fa', '#f97316'][i % 5],
+        size: 8 + ((i * 7) % 8),
+        round: i % 3 === 0,
+      })),
+    [],
   )
-  const pts = (p: PlayerView) => (useTotal ? p.totalPoints : p.score)
-  const lines = sorted.map((p, i) => `${i + 1}. ${p.name} — ${pts(p)} ${pointsLabel(pts(p))}`)
-  const titles: string[] = []
-  const bestCatcher = [...s.players].sort((a, b) => b.catches - a.catches)[0]
-  if (bestCatcher && bestCatcher.catches > 0) titles.push(`Najlepší lovec: ${bestCatcher.name}`)
-  const mostCaught = [...s.players].sort((a, b) => b.caught - a.caught)[0]
-  if (mostCaught && mostCaught.caught > 0) titles.push(`Najčastejšie nachytaný: ${mostCaught.name}`)
-  const mostGiveUps = [...s.players].sort((a, b) => b.giveUps - a.giveUps)[0]
-  if (mostGiveUps && mostGiveUps.giveUps > 0) titles.push(`Najviac vzdaní: ${mostGiveUps.name}`)
-  return [
-    '?BLIZKO! — výsledky večera 🏆',
-    '',
-    ...lines,
-    ...(titles.length > 0 ? ['', ...titles] : []),
-    '',
-    'Hrali sme na blizko.win',
-  ].join('\n')
-}
-
-function fmtClock(iso: string): string {
-  return new Date(iso).toLocaleTimeString('sk-SK', { hour: '2-digit', minute: '2-digit' })
-}
-
-function fmtCountdown(ms: number): string {
-  if (ms <= 0) return '0:00'
-  const total = Math.floor(ms / 1000)
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
-}
-
-function fmtArchiveDate(iso: string): string {
-  return new Date(iso).toLocaleString('sk-SK', {
-    day: 'numeric',
-    month: 'numeric',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
-}
-
-function difficultyLabel(d: 'lahka' | 'stredna' | 'tazka' | null): string | null {
-  if (d === 'lahka') return 'Ľahká'
-  if (d === 'stredna') return 'Stredná'
-  if (d === 'tazka') return 'Ťažká'
-  return null
-}
-
-function durationLabel(seconds: number | null): string {
-  if (seconds == null) return 'Bez časového limitu — hru ukončí hostiteľ.'
-  return `${Math.round(seconds / 60)} minút`
-}
-
-const FAQ: { q: string; a: string }[] = [
-  {
-    q: 'Ako sa hrá',
-    a: 'Každý hráč dostane tajnú úlohu na iného hráča pri stole — napríklad dostať ho k tomu, aby povedal slovo „sneh“. Úlohu plníš nenápadne počas večera. Keď sa ti podarí, nahlásiš to v appke a cieľ to musí na svojom telefóne potvrdiť.',
-  },
-  {
-    q: 'Pripojenie kódom',
-    a: 'Hostiteľ vytvorí hru a ukáže ostatným 4-písmenový kód. Každý si v appke ťukne na „Pripojiť sa“, zadá kód a svoje meno. Žiadne účty ani heslá netreba.',
-  },
-  {
-    q: 'Od 2 hráčov',
-    a: 'Hrať sa dá už vo dvojici — vtedy lovíte jeden druhého. Pri stole môže byť najviac 10 hráčov.',
-  },
-  {
-    q: 'Tajné úlohy',
-    a: 'Svoju misiu vidíš len ty na svojom telefóne. Cieľ ju uvidí až vo chvíli, keď má potvrdiť tvoje nahlásenie. Nikto iný ju nevidí nikdy — až do záverečného odhalenia.',
-  },
-  {
-    q: 'Potvrdzovanie',
-    a: 'Keď nahlásiš splnenie úlohy, cieľ dostane žiadosť „Nachytal ťa?“ a odpovie „Áno, je to pravda“ alebo „Nie, nestalo sa“. Potvrdenie znamená bod pre teba, odmietnutie znamená, že hráš ďalej s tou istou úlohou.',
-  },
-  {
-    q: 'Body',
-    a: 'Potvrdené nachytanie = 1 bod pre lovca. Keď sa lovec vzdá úlohy, 1 bod dostane cieľ. Vyhráva ten, kto má na konci najviac bodov. Pri remíze nasleduje rozstrel — piškvorky alebo vedomostná otázka — a ten rozhodne o víťazovi večera.',
-  },
-  {
-    q: 'Rozstrel pri remíze',
-    a: 'Keď majú dvaja alebo viacerí hráči na konci rovnaký najvyšší počet bodov, hostiteľ vyberie rozstrel: piškvorky 3×3 na 2 víťazné kolá (pri troch a viac remizujúcich pavúk) alebo vedomostnú otázku — kto prvý odpovie správne, vyhráva. Ak odídu všetci remizujúci okrem jedného, vyhráva ten, čo ostal.',
-  },
-  {
-    q: 'Vzdanie sa',
-    a: 'Ak sa ti úloha nedarí, môžeš sa jej vzdať — aj keď čakáš na potvrdenie. Cieľ vtedy dostane 1 bod a ty hneď dostaneš novú úlohu na náhodného hráča.',
-  },
-  {
-    q: 'Časomiera',
-    a: 'Pri vytvorení hry si partia môže zvoliť časový limit (15, 30 alebo 60 minút) alebo hrať bez limitu — vtedy hru ukončí hostiteľ. V poslednej minúte zaznie gong a tikajú hodiny.',
-  },
-  {
-    q: 'Rebríček večera',
-    a: 'Počas hry vidíš priebežné poradie kola. Po skončení sa ukáže aj celkové poradie večera, ak ste hrali viac kôl, a tituly ako Najlepší lovec či Najčastejšie nachytaný.',
-  },
-  {
-    q: 'Reakcie na nachytanie',
-    a: 'Na každý záznam vo feede môžeš dať jednu emoji reakciu. Ťuknutie na iné emoji reakciu vymení, ťuknutie na to isté ju zruší. Reagovať sa dá aj po skončení hry.',
-  },
-  {
-    q: 'Vlastné slová partie',
-    a: 'Partia si môže pridať vlastné slová (napríklad interné vtipy), ktoré sa potom objavujú ako slovné pasce. Slovo musí mať 2–24 znakov a nesmie byť už v knižnici. Maximum je 50 vlastných slov na večer.',
-  },
-]
-
-/**
- * Pravidlá na obrazovke „Pravidlá" — 5 na režim, prvé 3 sú zakrúžkované
- * navrchu (plná výplň), zvyšné 2 sú pod nimi s prerušovaným okrajom.
- * Texty podľa schváleného návrhu dizajnu (december 2026).
- */
-const RULES: Record<HomeMode, { title: string; text: string }[]> = {
-  blizko: [
-    {
-      title: 'Každý loví niekoho iného',
-      text: 'Dostaneš tajnú úlohu na iného hráča — a nikto nevie, kto loví jeho.',
-    },
-    {
-      title: 'Cieľ musí splnenie potvrdiť',
-      text: 'Keď sa ti podarí, ťukni „Podarilo sa mi to!" — bod dostaneš až po potvrdení cieľa.',
-    },
-    {
-      title: 'Vzdanie sa dáva bod cieľu',
-      text: 'Keď sa úlohy vzdáš, cieľ dostane 1 bod a ty hneď dostaneš novú úlohu.',
-    },
-    {
-      title: 'Pri remíze rozhodne rozstrel',
-      text: 'Vedomostná otázka alebo piškvorky — vyberá hostiteľ.',
-    },
-    {
-      title: 'Hrá najviac 10 hráčov',
-      text: 'Hra beží od 2 hráčov, najviac 10 pri stole.',
-    },
-  ],
-  hadaj: [
-    {
-      title: 'Nič sa nepíše, všetko je ústne',
-      text: 'Opisujúci odpovedá len „áno" alebo „nie" (výnimočne „neviem").',
-    },
-    {
-      title: 'Každý má v kole jednu otázku',
-      text: 'Poradie ukazuje appka — posunúť ho môže ktokoľvek, s potvrdením.',
-    },
-    {
-      title: 'Bod má len ten, kto uhádne',
-      text: 'Prihlás sa tlačidlom „Viem slovo!" — opisujúci potvrdí SPRÁVNE alebo NESPRÁVNE.',
-    },
-    {
-      title: 'Po uhádnutí ide nové slovo',
-      text: 'Nové kolo sa rozbehne samo za 10 sekúnd.',
-    },
-    {
-      title: 'Hrá sa do cieľového skóre',
-      text: 'Predvolene 10 bodov — kto prvý dosiahne cieľ, vyhráva večer.',
-    },
-  ],
-  chameleon: [
-    {
-      title: 'Slovo poznajú všetci okrem chameleóna',
-      text: 'Chameleón vidí len kategóriu slova.',
-    },
-    {
-      title: 'Každý povie jedno slovo-nápovedu',
-      text: 'Nápoveda sa hovorí nahlas, po rade.',
-    },
-    {
-      title: 'Partia hlasuje v appke',
-      text: 'Chytený chameleón má jeden pokus uhádnuť slovo.',
-    },
-    {
-      title: 'Chameleón sa losuje náhodne',
-      text: 'Každé kolo znova — aj dvakrát po sebe.',
-    },
-    {
-      title: 'Režim je zatiaľ v príprave',
-      text: 'Chameleón zatiaľ nie je hrateľný — „Už čoskoro".',
-    },
-  ],
-}
-
-function Scoreboard({
-  players,
-  title,
-  byTotal,
-  detailed,
-  hideStats,
-}: {
-  players: PlayerView[]
-  title: string
-  byTotal?: boolean
-  detailed?: boolean
-  hideStats?: boolean
-}) {
-  const sorted = useMemo(() => {
-    const arr = [...players]
-    if (byTotal) {
-      arr.sort((a, b) => b.totalPoints - a.totalPoints || b.totalCatches - a.totalCatches)
-    }
-    return arr
-  }, [players, byTotal])
-  const points = (p: PlayerView) => (byTotal ? p.totalPoints : p.score)
-  const medals = ['🥇', '🥈', '🥉']
-  const max = sorted.length > 0 ? points(sorted[0]) : 0
-  const titles: { label: string; name: string }[] = []
-  if (detailed) {
-    const bestCatcher = [...players].sort((a, b) => b.catches - a.catches)[0]
-    const mostCaught = [...players].sort((a, b) => b.caught - a.caught)[0]
-    const mostGiveUps = [...players].sort((a, b) => b.giveUps - a.giveUps)[0]
-    if (bestCatcher && bestCatcher.catches > 0)
-      titles.push({ label: 'Najlepší lovec', name: bestCatcher.name })
-    if (mostCaught && mostCaught.caught > 0)
-      titles.push({ label: 'Najčastejšie nachytaný', name: mostCaught.name })
-    if (mostGiveUps && mostGiveUps.giveUps > 0)
-      titles.push({ label: 'Najviac vzdaní', name: mostGiveUps.name })
-  }
   return (
-    <section className="card">
-      <h2>{title}</h2>
-      {sorted.length === 0 && <p className="muted">Zatiaľ nikto.</p>}
-      <ol className="scoreboard">
-        {sorted.map((p, i) => (
-          <li key={p.id} className={p.isMe ? 'me' : ''}>
-            <span className="rank">{i < 3 ? medals[i] : `${i + 1}.`}</span>
-            <span className="sb-name">
-              {p.name}
-              {max > 0 && points(p) === max && <span className="crown" title="Vedie"> 👑</span>}
-              {p.streak >= 2 && (
-                <span className="streak" title={`Séria: ${p.streak} uhádnuté slová po sebe`}>
-                  {' '}🔥{p.streak}
-                </span>
-              )}
-              {p.isHost && <span className="badge">Hostiteľ</span>}
-              {p.isMe && <span className="badge you">Ty</span>}
-            </span>
-            <span className="sb-stats">
-              {!hideStats && (
-                <>
-                  🎯 {byTotal ? p.totalCatches : p.catches} · 😳 {byTotal ? p.totalCaught : p.caught}
-                  {(byTotal ? p.totalGiveUps : p.giveUps) > 0 &&
-                    ` · 🏳️ ${byTotal ? p.totalGiveUps : p.giveUps}`}
-                </>
-              )}
-            </span>
-            <span className="sb-points">
-              {points(p)} {points(p) === 1 ? 'bod' : points(p) >= 2 && points(p) <= 4 ? 'body' : 'bodov'}
-            </span>
-          </li>
-        ))}
-      </ol>
-      {titles.length > 0 && (
-        <div className="titles">
-          {titles.map((t) => (
-            <p key={t.label}>
-              <strong>{t.label}:</strong> {t.name}
-            </p>
-          ))}
-        </div>
-      )}
-    </section>
-  )
-}
-
-function Feed({
-  feed,
-  showRound,
-  onReact,
-}: {
-  feed: FeedItem[]
-  showRound: boolean
-  onReact: (missionId: string, emoji: string) => void
-}) {
-  // Text úlohy je predvolene zbalený — rozbalí sa až na ťuknutie, pre každú položku zvlášť.
-  const [expanded, setExpanded] = useState<Set<string>>(new Set())
-  const toggle = (id: string) => {
-    setExpanded((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
-  }
-  if (feed.length === 0) {
-    return (
-      <section className="card">
-        <h2>Už sa stalo pri stole</h2>
-        <p className="muted">Zatiaľ sa nič nestalo… ale večer je ešte mladý. 🤫</p>
-      </section>
-    )
-  }
-  return (
-    <section className="card">
-      <h2>Už sa stalo pri stole</h2>
-      <ul className="feed">
-        {feed.map((item) => (
-          <li key={item.id} className="feed-item">
-            <p className="feed-head">
-              {item.kind === 'catch' ? (
-                <>
-                  <strong>{item.hunterName}</strong> nachytal hráča <strong>{item.targetName}</strong>
-                </>
-              ) : (
-                <>
-                  <strong>{item.hunterName}</strong> sa vzdal úlohy na hráča{' '}
-                  <strong>{item.targetName}</strong> — {item.targetName} získava 1 bod
-                </>
-              )}
-              {showRound && <span className="badge">Kolo {item.round}</span>}
-              <span className="feed-time">{fmtClock(item.at)}</span>
-            </p>
-            {expanded.has(item.id) && <p className="feed-text">{item.text}</p>}
-            <button type="button" className="link-btn feed-toggle" onClick={() => toggle(item.id)}>
-              {expanded.has(item.id) ? 'Skryť úlohu' : 'Zobraziť úlohu'}
-            </button>
-            <div className="reactions">
-              {item.reactions.map((r) => (
-                <button
-                  key={r.emoji}
-                  type="button"
-                  className={`reaction ${r.mine ? 'mine' : ''}`}
-                  title={r.names.length > 0 ? r.names.join(', ') : r.emoji}
-                  onClick={() => onReact(item.id, r.emoji)}
-                >
-                  {r.emoji} {r.count > 0 ? r.count : ''}
-                </button>
-              ))}
-            </div>
-            {item.reactions.some((r) => r.names.length > 0) && (
-              <p className="reaction-names">
-                {item.reactions
-                  .filter((r) => r.names.length > 0)
-                  .map((r) => `${r.emoji} ${r.names.join(', ')}`)
-                  .join(' · ')}
-              </p>
-            )}
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
-
-function CustomWordsPanel({
-  words,
-  canAdd,
-  onAdd,
-}: {
-  words: GameState['customWords']
-  canAdd: boolean
-  onAdd: (word: string) => Promise<void>
-}) {
-  const [open, setOpen] = useState(false)
-  const [input, setInput] = useState('')
-  const [busy, setBusy] = useState(false)
-  const submit = async () => {
-    if (!input.trim() || busy) return
-    setBusy(true)
-    try {
-      await onAdd(input)
-      setInput('')
-    } catch {
-      /* chyba sa ukáže ako toast v App */
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <section className="card">
-      <button type="button" className="card-toggle" onClick={() => setOpen((o) => !o)}>
-        <span>Vlastné slová partie ({words.length}/50)</span>
-        <span>{open ? '▲' : '▼'}</span>
-      </button>
-      {open && (
-        <div className="card-body">
-          <p className="muted">
-            Pridaj slovo, ktoré má partia dostať z niekoho von — napríklad interný vtip.
-            Objaví sa ako slovná pasca.
-          </p>
-          {canAdd && (
-            <div className="row">
-              <input
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder="Napr. kapustnica"
-                maxLength={24}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') void submit()
-                }}
-              />
-              <button type="button" className="btn small" disabled={busy} onClick={() => void submit()}>
-                Pridať
-              </button>
-            </div>
-          )}
-          {words.length === 0 ? (
-            <p className="muted">Zatiaľ žiadne vlastné slová.</p>
-          ) : (
-            <ul className="word-list">
-              {words.map((w) => (
-                <li key={w.id}>
-                  <strong>{w.mine ? w.word : '•••••'}</strong>
-                  <span className="muted">
-                    {' '}
-                    — {w.mine ? 'ty' : w.addedByName}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-    </section>
-  )
-}
-
-
-/**
- * Karta „Upozornenia" — zobrazí sa po vstupe do hry (lobby aj počas
- * hry), kým si ich hráč nezapne. Systémový prompt vyskočí len po ťuknutí
- * na tlačidlo, nikdy automaticky. Keď prehliadač push nepodporuje, karta
- * sa vôbec nezobrazí; keď sú zapnuté, tiež sa skryje.
- */
-function PushCard({
-  pushState,
-  failStep,
-  busy,
-  onEnable,
-}: {
-  pushState: PushState
-  failStep: PushFailStep | null
-  busy: boolean
-  onEnable: () => void
-}) {
-  if (pushState === 'unsupported' || pushState === 'subscribed') return null
-  const failText =
-    failStep === 'no-service-worker'
-      ? 'Nepodarilo sa nájsť service worker. Obnov stránku a skús to znova.'
-      : failStep === 'subscribe-failed'
-        ? 'Nepodarilo sa vytvoriť odber v prehliadači. Skús to znova.'
-        : failStep === 'save-failed'
-          ? 'Odber sa vytvoril, ale nepodarilo sa ho uložiť. Skús to znova.'
-          : 'Upozornenia sa nepodarilo zapnúť. Skús to znova.'
-  return (
-    <section className="card">
-      <h2>🔔 Upozornenia</h2>
-      <div className="card-body">
-        <p className="muted">
-          Keď ťa niekto nachytá, telefón ťa upozorní — aj keď máš zamknutú obrazovku
-          alebo si práve v inej aplikácii.
-        </p>
-        <p className="muted small">
-          Na iPhone fungujú upozornenia, až keď máš hru pridanú na plochu — návod
-          nájdeš na domovskej obrazovke.
-        </p>
-        {pushState === 'denied' ? (
-          <p className="error">
-            Upozornenia sú v tomto prehliadači vypnuté. Zapni ich v nastaveniach
-            prehliadača pre blizko.win a obnov stránku.
-          </p>
-        ) : (
-          <button type="button" className="btn primary" disabled={busy} onClick={onEnable}>
-            {busy ? 'Zapínam…' : 'Zapnúť upozornenia'}
-          </button>
-        )}
-        {pushState === 'error' && <p className="error">{failText}</p>}
-      </div>
-    </section>
-  )
-}
-
-/**
- * Karta „Pridaj si ?BLIZKO! na plochu" na domovskej obrazovke.
- * Zatvorenie sa pamätá (localStorage), v nainštalovanej appke sa nezobrazuje.
- * Na Androide/Chromu ponúkne aj natívne tlačidlo „Inštalovať" (beforeinstallprompt).
- */
-function InstallCard({
-  installPrompt,
-  onInstall,
-  onDismiss,
-}: {
-  installPrompt: BeforeInstallPromptEvent | null
-  onInstall: () => void
-  onDismiss: () => void
-}) {
-  return (
-    <section className="card">
-      <div className="dossier-head">
-        <h2>📱 Pridaj si ?BLIZKO! na plochu</h2>
-        <button type="button" className="icon-btn" title="Zavrieť" onClick={onDismiss}>
-          ✕
-        </button>
-      </div>
-      <div className="card-body">
-        <p className="muted">
-          Hra sa bude otvárať na celú obrazovku bez lišty prehliadača a načíta sa
-          rýchlejšie — a upozornenia fungujú až po pridaní na plochu.
-        </p>
-        <p>
-          <strong>iPhone:</strong> ťukni na Zdieľať (štvorec so šípkou hore) → „Pridať na
-          plochu".
-        </p>
-        <p>
-          <strong>Android:</strong> menu ⋮ → „Pridať na plochu" (alebo „Inštalovať
-          aplikáciu").
-        </p>
-        {installPrompt && (
-          <button type="button" className="btn primary" onClick={onInstall}>
-            Inštalovať
-          </button>
-        )}
-      </div>
-    </section>
-  )
-}
-
-/**
- * Rozstrel pri remíze — výber minihry hostiteľom, piškvorky (aj pavúk)
- * a vedomostná otázka. Diváci vidia všetko naživo, odpovedať/ťahať môžu
- * len remizujúci (pri piškvorkách len duelanti).
- */
-function BracketView({
-  bracket,
-  nameOf,
-}: {
-  bracket: NonNullable<TiebreakView['bracket']>
-  nameOf: (id: string) => string
-}) {
-  const round = bracket.rounds[bracket.currentRound]
-  const playersInRound = round.reduce((n, d) => n + (d.b ? 2 : 1), 0)
-  const label = playersInRound <= 2 ? 'Finále' : playersInRound <= 4 ? 'Semifinále' : 'Štvrťfinále'
-  return (
-    <div className="bracket">
-      <p className="center muted">
-        🎯 Pavúk — {label}
-      </p>
-      <ul className="bracket-list">
-        {round.map((d, i) => (
-          <li key={i}>
-            {nameOf(d.a)}
-            {d.b ? ` vs. ${nameOf(d.b)}` : ' — voľný žreb do ďalšieho kola'}
-            {d.winnerId
-              ? ` → postupuje ${nameOf(d.winnerId)}`
-              : i === bracket.currentDuel
-                ? ' (prebieha)'
-                : ''}
-          </li>
-        ))}
-      </ul>
+    <div className="sc-confetti" aria-hidden="true">
+      {pieces.map((p, i) => (
+        <span
+          key={i}
+          style={{
+            left: `${p.left}%`,
+            animationDelay: `${p.delay}s`,
+            background: p.color,
+            width: `${p.size}px`,
+            height: `${p.size * 0.6}px`,
+            borderRadius: p.round ? '50%' : '2px',
+          }}
+        />
+      ))}
     </div>
   )
 }
 
-function TiebreakPanel({
-  state,
-  now,
-  acting,
-  onChoose,
-  onMove,
-  onNextRound,
-  onAnswer,
-}: {
-  state: GameState
-  now: number
-  acting: boolean
-  onChoose: (kind: 'tictactoe' | 'quiz') => void
-  onMove: (cell: number) => void
-  onNextRound: () => void
-  onAnswer: (choice: number) => void
-}) {
-  const tb = state.tiebreak
-  if (!tb) return null
-  const nameOf = (id: string) => state.players.find((p) => p.id === id)?.name ?? '???'
-  const tiedNames = tb.tiedIds.map(nameOf)
-  const tiedLabel =
-    tiedNames.length === 2 ? tiedNames.join(' a ') : tiedNames.join(', ')
-
-  if (tb.phase === 'choose') {
-    return (
-      <section className="card center tiebreak-card">
-        <h2>🏆 Remíza na vrchole!</h2>
-        <p>
-          {tiedLabel} majú zhodne {tb.tiedScore}{' '}
-          {tb.tiedScore === 1 ? 'bod' : tb.tiedScore >= 2 && tb.tiedScore <= 4 ? 'body' : 'bodov'}.
-        </p>
-        <p>Rozstrel rozhodne o víťazovi večera. Vyber, ako sa bude hrať:</p>
-        {state.me.isHost ? (
-          <div className="row center-row">
-            <button
-              type="button"
-              className="btn primary big"
-              disabled={acting}
-              onClick={() => onChoose('tictactoe')}
-            >
-              🎯 Piškvorky
-            </button>
-            <button
-              type="button"
-              className="btn primary big"
-              disabled={acting}
-              onClick={() => onChoose('quiz')}
-            >
-              ❓ Vedomostná otázka
-            </button>
-          </div>
-        ) : (
-          <p className="muted">Čaká sa, kým hostiteľ vyberie rozstrel…</p>
-        )}
-      </section>
+/** Obrázok výsledku na zdieľanie (variant C nápadu g5-zdielanie). */
+function drawShareImage(results: TaskResult[]): HTMLCanvasElement {
+  const canvas = document.createElement('canvas')
+  canvas.width = 1080
+  canvas.height = 1350
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return canvas
+  const grad = ctx.createLinearGradient(0, 0, 0, 1350)
+  grad.addColorStop(0, '#1e1b4b')
+  grad.addColorStop(0.55, '#312e81')
+  grad.addColorStop(1, '#4c1d95')
+  ctx.fillStyle = grad
+  ctx.fillRect(0, 0, 1080, 1350)
+  ctx.fillStyle = '#facc15'
+  ctx.font = '900 64px system-ui, sans-serif'
+  ctx.textAlign = 'center'
+  ctx.fillText('?BLIZKO!', 540, 130)
+  ctx.fillStyle = '#ffffff'
+  ctx.font = '800 72px system-ui, sans-serif'
+  ctx.fillText('Slovné schody', 540, 220)
+  ctx.font = '400 36px system-ui, sans-serif'
+  ctx.fillStyle = '#e5e0f5'
+  const done = results.filter((r) => r.completed).length
+  ctx.fillText(`Dokončené úlohy: ${done} z ${results.length}`, 540, 300)
+  let y = 400
+  ctx.textAlign = 'left'
+  for (const r of results.slice(0, 5)) {
+    ctx.font = '700 44px system-ui, sans-serif'
+    ctx.fillStyle = '#ffffff'
+    ctx.fillText(`${r.completed ? '✓' : '✗'}  ${r.start.toUpperCase()} → ${r.goal.toUpperCase()}`, 90, y)
+    ctx.font = '400 34px system-ui, sans-serif'
+    ctx.fillStyle = '#c7c2e8'
+    ctx.fillText(
+      `${r.stepsUsed} krokov · ${fmtTime(r.seconds)}${r.hintsUsed > 0 ? ` · ${r.hintsUsed} nápoveda` : ''}`,
+      90,
+      y + 52,
     )
+    y += 130
   }
-
-  if (tb.phase === 'tictactoe' && tb.duel) {
-    const duel = tb.duel
-    const aName = nameOf(duel.a)
-    const bName = nameOf(duel.b)
-    const aSymbol = duel.xId === duel.a ? '✕' : '◯'
-    const bSymbol = duel.xId === duel.b ? '✕' : '◯'
-    const turnName = nameOf(duel.turnId)
-    const isDuelist = state.me.id === duel.a || state.me.id === duel.b
-    const myTurn = duel.turnId === state.me.id && !duel.roundOver
-    const wA = duel.roundsWon[duel.a] ?? 0
-    const wB = duel.roundsWon[duel.b] ?? 0
-    const canAdvance = isDuelist || state.me.isHost
-    return (
-      <section className="card tiebreak-card">
-        <h2 className="center">🎯 Rozstrel: Piškvorky</h2>
-        <p className="center">
-          {aName} ({aSymbol}) vs. {bName} ({bSymbol})
-        </p>
-        <p className="center">
-          Kolo {duel.roundNo} — {aName} {wA}:{wB} {bName}
-        </p>
-        {duel.roundOver ? (
-          <p className="center">
-            {duel.roundDraw
-              ? 'Remíza v kole — hrá sa znova.'
-              : `🎉 Kolo pre ${nameOf(duel.roundWinnerId ?? '')}!`}
-          </p>
-        ) : (
-          <p className="center">
-            <strong>Na rade: {turnName}</strong>
-            {myTurn ? ' — ťukni na políčko' : ''}
-          </p>
-        )}
-        <div className="ttt-board">
-          {duel.board.map((cell, i) => (
-            <button
-              key={i}
-              type="button"
-              className="ttt-cell"
-              disabled={!myTurn || cell !== '' || acting}
-              onClick={() => onMove(i)}
-            >
-              {cell}
-            </button>
-          ))}
-        </div>
-        {duel.roundOver && canAdvance && (
-          <div className="row center-row">
-            <button type="button" className="btn primary" disabled={acting} onClick={onNextRound}>
-              Ďalšie kolo
-            </button>
-          </div>
-        )}
-        {duel.roundOver && !canAdvance && (
-          <p className="center muted">Čaká sa na ďalšie kolo…</p>
-        )}
-        {!isDuelist && (
-          <p className="center muted">
-            Sleduješ rozstrel — {aName} vs. {bName}.
-          </p>
-        )}
-        {tb.bracket && tb.tiedIds.length > 2 && (
-          <BracketView bracket={tb.bracket} nameOf={nameOf} />
-        )}
-      </section>
-    )
+  const first = results[0]
+  if (first) {
+    ctx.font = '400 32px system-ui, sans-serif'
+    ctx.fillStyle = '#c7c2e8'
+    ctx.textAlign = 'center'
+    const path = first.playerPath.join(' → ').toUpperCase()
+    ctx.fillText(path.slice(0, 60), 540, y + 40)
   }
-
-  if (tb.phase === 'quiz' && tb.quiz) {
-    const q = tb.quiz
-    const question = TIEBREAK_QUESTIONS.find((qq) => qq.id === q.questionId)
-    const isTied = tb.tiedIds.includes(state.me.id)
-    const remainingMs = Date.parse(q.deadline) - now
-    const remainingS = Math.max(0, Math.ceil(remainingMs / 1000))
-    const correct = question?.correct ?? null
-    const myWrong = q.myChoice !== null && correct !== null && q.myChoice !== correct
-    const myRight = q.myChoice !== null && correct !== null && q.myChoice === correct
-    return (
-      <section className="card tiebreak-card">
-        <h2 className="center">❓ Rozstrel: Vedomostná otázka</h2>
-        <p className="center muted">Otázka {q.questionNo}</p>
-        {!q.closed && <p className="center countdown">⏳ {remainingS} s</p>}
-        {question ? (
-          <p className="quiz-question">{question.question}</p>
-        ) : (
-          <p className="center muted">Otázka sa nenačítala.</p>
-        )}
-        {question && (
-          <div className="quiz-options">
-            {question.options.map((opt, i) => {
-              const isMine = q.myChoice === i
-              let cls = 'quiz-option'
-              if (q.closed && correct === i) cls += ' correct'
-              if (q.closed && isMine && correct !== i) cls += ' wrong'
-              if (isMine) cls += ' mine'
-              return (
-                <button
-                  key={i}
-                  type="button"
-                  className={cls}
-                  disabled={
-                    !isTied || q.closed || q.myChoice !== null || acting || remainingMs <= 0
-                  }
-                  onClick={() => onAnswer(i)}
-                >
-                  <strong>{'ABCD'[i]}</strong> {opt}
-                </button>
-              )
-            })}
-          </div>
-        )}
-        {q.myChoice !== null && !q.closed && myWrong && (
-          <p className="center">😔 Zle — v tejto otázke si von. Počkaj na ďalšiu.</p>
-        )}
-        {q.myChoice !== null && !q.closed && myRight && (
-          <p className="center">🎉 Správne! Čaká sa na vyhodnotenie…</p>
-        )}
-        {q.myChoice !== null && !q.closed && !myWrong && !myRight && (
-          <p className="center">Odpovedal si — čaká sa na ostatných…</p>
-        )}
-        {!isTied && (
-          <p className="center muted">
-            Sleduješ rozstrel — odpovedať môžu len remizujúci hráči.
-          </p>
-        )}
-        {q.answeredIds.length > 0 && !q.closed && (
-          <p className="center muted small">
-            Už odpovedali: {q.answeredIds.map(nameOf).join(', ')}
-          </p>
-        )}
-        {q.closed && q.winnerId && (
-          <p className="center">🎉 Správne! {nameOf(q.winnerId)} odpovedal prvý.</p>
-        )}
-        {q.closed && !q.winnerId && (
-          <p className="center">Nikto neodpovedal správne — ďalšia otázka.</p>
-        )}
-      </section>
-    )
-  }
-
-  return null
-}
-
-function GuessModePanel({
-  guess,
-  acting,
-  onBuzz,
-  onJudge,
-  onNextWord,
-  onSwap,
-  onNextQuestion,
-}: {
-  guess: GuessView
-  acting: boolean
-  onBuzz: () => void
-  onJudge: (correct: boolean) => void
-  onNextWord: () => void
-  onSwap: () => void
-  onNextQuestion: () => void
-}) {
-  const guessed = guess.status === 'done' && guess.buzzedByName != null
-  // Slovo opisujúceho je predvolene rozmazané — ukáže sa len na podržanie (prvok K).
-  const [wordHeld, setWordHeld] = useState(false)
-  // Potvrdenie pred posunom otázky (návrh č. 3) — proti náhodným kliknutiam.
-  const [confirmNextQ, setConfirmNextQ] = useState(false)
-  useEffect(() => {
-    setConfirmNextQ(false)
-  }, [guess.wordNo, guess.questionsAsked, guess.status])
-  useEffect(() => {
-    setWordHeld(false)
-  }, [guess.wordNo])
-  // Po odhalení slova sa nové slovo spustí samo po 10 sekundách.
-  // Odpočítavanie vidia všetci; zavolať ho smie len opisujúci
-  // (server to aj tak kontroluje).
-  const canAdvance = guess.isDescriber
-  const [countdown, setCountdown] = useState(10)
-  const autoFiredRef = useRef(false)
-  useEffect(() => {
-    if (guess.status !== 'done') {
-      autoFiredRef.current = false
-      setCountdown(10)
-      return
-    }
-    setCountdown(10)
-    autoFiredRef.current = false
-    const id = window.setInterval(() => setCountdown((c) => Math.max(0, c - 1)), 1000)
-    return () => window.clearInterval(id)
-  }, [guess.status, guess.wordNo])
-  useEffect(() => {
-    if (guess.status === 'done' && countdown === 0 && canAdvance && !autoFiredRef.current) {
-      autoFiredRef.current = true
-      onNextWord()
-    }
-  }, [countdown, guess.status, canAdvance, onNextWord])
-  // Tlačidlo „Ďalšia otázka" (návrh č. 3) — pre všetkých hráčov, s potvrdením
-  // proti náhodným kliknutiam. Bez poradia otázok (2 hráči) sa nezobrazuje.
-  const nextQuestionBtn = guess.questionTurnName ? (
-    confirmNextQ ? (
-      <div className="judge-box">
-        <p>
-          <strong>Naozaj chcete ďalšiu otázku?</strong>
-        </p>
-        <div className="row">
-          <button
-            type="button"
-            className="btn primary small"
-            disabled={acting}
-            onClick={() => {
-              setConfirmNextQ(false)
-              onNextQuestion()
-            }}
-          >
-            Áno, ďalšia otázka
-          </button>
-          <button
-            type="button"
-            className="btn ghost small"
-            onClick={() => setConfirmNextQ(false)}
-          >
-            Zrušiť
-          </button>
-        </div>
-      </div>
-    ) : (
-      <button
-        type="button"
-        className="btn small"
-        disabled={acting}
-        onClick={() => setConfirmNextQ(true)}
-      >
-        Ďalšia otázka ➡️
-      </button>
-    )
-  ) : null
-  return (
-    <section className="card">
-      <h2>
-        🔍 Hádaj slovo · slovo {guess.wordNo} · {guess.round}. kolo
-      </h2>
-      {guess.status === 'done' ? (
-        <div className="reveal-box">
-          {guessed ? (
-            <p>
-              🎉 Slovo bolo: <strong className="guess-word">{guess.word?.toUpperCase()}</strong> —
-              uhádol ho {guess.buzzedByName}! +1 {guess.buzzedByName}
-            </p>
-          ) : (
-            <p>
-              😅 Slovo bolo: <strong className="guess-word">{guess.word?.toUpperCase()}</strong> —
-              nikto ho neuhádol.
-            </p>
-          )}
-          <p className="muted">⏳ Nové slovo o {countdown} s…</p>
-          {canAdvance ? (
-            <button type="button" className="btn primary big" disabled={acting} onClick={onNextWord}>
-              ➡️ Ďalšie slovo
-            </button>
-          ) : (
-            <p className="muted">Nové slovo sa spustí samo.</p>
-          )}
-        </div>
-      ) : guess.isDescriber ? (
-        <>
-          <p className="muted">Ty opisuješ slovo — ostatní ho hádajú.</p>
-          <p
-            className={`big-code guess-word guess-word-hold${wordHeld ? '' : ' blurred'}`}
-            onPointerDown={() => setWordHeld(true)}
-            onPointerUp={() => setWordHeld(false)}
-            onPointerLeave={() => setWordHeld(false)}
-            onPointerCancel={() => setWordHeld(false)}
-            onContextMenu={(e) => e.preventDefault()}
-          >
-            {guess.word}
-          </p>
-          {!wordHeld && (
-            <p className="muted small">
-              👆 Podrž slovo, aby si ho videl — inak je skryté pred zvedavými očami.
-            </p>
-          )}
-          {guess.status === 'guessing' && guess.guessersLeft === 1 && (
-            <p className="last-guesser-box">
-              ⚠️ Zostal už len jeden hádajúci! Všetko alebo nič — ak to neuhádne,
-              slovo končí bez bodu.
-            </p>
-          )}
-          <p className="muted">Na otázky odpovedaj len áno alebo nie.</p>
-          {guess.questionTurnName && (
-            <>
-              <p className="muted">
-                💬 Na rade s otázkou: <strong>{guess.questionTurnName}</strong>
-              </p>
-              <p className="muted small">Otázok v tomto slove: {guess.questionsAsked}</p>
-            </>
-          )}
-          {guess.status === 'guessing' && (
-            <div className="row">
-              {nextQuestionBtn}
-              {!guess.swapped && (
-                <button type="button" className="btn ghost small" disabled={acting} onClick={onSwap}>
-                  🔄 Neviem toto slovo — vymeniť
-                </button>
-              )}
-            </div>
-          )}
-          {guess.status === 'judging' && (
-            <div className="judge-box">
-              <p>
-                <strong>{guess.buzzedByName}</strong> sa prihlásil, že vie slovo!
-              </p>
-              <p className="muted small">Povedal ti slovo ústne — je správne?</p>
-              <div className="row">
-                <button
-                  type="button"
-                  className="btn primary"
-                  disabled={acting}
-                  onClick={() => onJudge(true)}
-                >
-                  ✅ SPRÁVNE
-                </button>
-                <button
-                  type="button"
-                  className="btn danger"
-                  disabled={acting}
-                  onClick={() => onJudge(false)}
-                >
-                  ❌ NESPRÁVNE
-                </button>
-              </div>
-            </div>
-          )}
-          {guess.status === 'guessing' && (
-            <p className="muted">Čaká sa, kým sa niekto prihlási, že vie slovo…</p>
-          )}
-        </>
-      ) : (
-        <>
-          <p className="muted">
-            Slovo opisuje <strong>{guess.describerName}</strong>. Každý má v kole jednu otázku
-            — pýtaj sa ústne, opisujúci odpovedá len áno alebo nie. Keď si myslíš, že slovo
-            vieš, prihlás sa tlačidlom.
-          </p>
-          {guess.questionTurnName && (
-            <>
-              <p className="muted">
-                💬 Na rade s otázkou: <strong>{guess.questionTurnName}</strong>
-              </p>
-              <p className="muted small">Otázok v tomto slove: {guess.questionsAsked}</p>
-            </>
-          )}
-          {guess.swapped && <p className="muted small">Opisujúci vymenil slovo.</p>}
-          {guess.isEliminated ? (
-            <p className="eliminated-box">
-              😔 Vypadol si z tohto slova — počkaj na ďalšie slovo.
-            </p>
-          ) : (
-            <>
-              {guess.status === 'guessing' && (
-                <>
-                  {guess.guessersLeft === 1 && (
-                    <p className="last-guesser-box">
-                      ⚠️ Zostal si sám! Všetko alebo nič — ak to neuhádneš, slovo
-                      končí bez bodu.
-                    </p>
-                  )}
-                  <button
-                    type="button"
-                    className="btn primary big"
-                    disabled={acting}
-                    onClick={onBuzz}
-                  >
-                    🙋 Viem slovo!
-                  </button>
-                  {nextQuestionBtn}
-                </>
-              )}
-              {guess.status === 'judging' && (
-                <p className="muted">
-                  <strong>{guess.buzzedByName}</strong> sa prihlásil, čaká sa na posúdenie.
-                </p>
-              )}
-            </>
-          )}
-        </>
-      )}
-      {guess.status === 'guessing' && (
-        <p className="muted small">
-          💡 Keď partia stojí, opisujúci môže raz za slovo dať extra ústnu nápovedu.
-        </p>
-      )}
-      <p className="muted small">
-        Ešte hádajú {guess.guessersLeft}{' '}
-        {guess.guessersLeft === 1 ? 'hráč' : guess.guessersLeft >= 2 && guess.guessersLeft <= 4 ? 'hráči' : 'hráčov'}.
-        Uhádnuté slovo = bod pre hádajúceho.
-      </p>
-    </section>
-  )
-}
-
-export default function App() {
-  const [session, setSession] = useState<Session | null>(null)
-  const [state, setState] = useState<GameState | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [loadError, setLoadError] = useState<string | null>(null)
-  const [acting, setActing] = useState(false)
-  const [toast, setToast] = useState<string | null>(null)
-  const [soundOn, setSoundOn] = useState(soundEnabled())
-
-  // Domovská obrazovka (meno sa predvyplní z poslednej hry)
-  const [name, setName] = useState(() => readLastName())
-  const [joinCode, setJoinCode] = useState('')
-  const [joinName, setJoinName] = useState(() => readLastName())
-  const [todayStats, setTodayStats] = useState<{ games: number; players: number } | null>(null)
-  const [bugOpen, setBugOpen] = useState(false)
-  const [bugText, setBugText] = useState('')
-  const [bugSent, setBugSent] = useState(false)
-  const [bugSending, setBugSending] = useState(false)
-  const [bugError, setBugError] = useState('')
-  const [scanOpen, setScanOpen] = useState(false)
-  const [scanError, setScanError] = useState('')
-  const scanVideoRef = useRef<HTMLVideoElement | null>(null)
-  const scanCanvasRef = useRef<HTMLCanvasElement | null>(null)
-  const scanStreamRef = useRef<MediaStream | null>(null)
-  const scanRafRef = useRef(0)
-
-  const stopScan = useCallback(() => {
-    cancelAnimationFrame(scanRafRef.current)
-    scanStreamRef.current?.getTracks().forEach((t) => t.stop())
-    scanStreamRef.current = null
-    setScanOpen(false)
-  }, [])
-
-  useEffect(() => {
-    if (!scanOpen) return
-    let cancelled = false
-    const start = async () => {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'environment' },
-          audio: false,
-        })
-        if (cancelled) {
-          stream.getTracks().forEach((t) => t.stop())
-          return
-        }
-        scanStreamRef.current = stream
-        const video = scanVideoRef.current
-        if (!video) return
-        video.srcObject = stream
-        await video.play()
-        const tick = () => {
-          const canvas = scanCanvasRef.current
-          if (!video || !canvas || video.readyState < 2) {
-            scanRafRef.current = requestAnimationFrame(tick)
-            return
-          }
-          canvas.width = video.videoWidth
-          canvas.height = video.videoHeight
-          const ctx = canvas.getContext('2d')
-          if (ctx) {
-            ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
-            const data = ctx.getImageData(0, 0, canvas.width, canvas.height)
-            const found = jsQR(data.data, data.width, data.height)
-            if (found?.data) {
-              const code = found.data.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4)
-              if (code.length === 4) {
-                setJoinCode(code)
-                stopScan()
-                return
-              }
-            }
-          }
-          scanRafRef.current = requestAnimationFrame(tick)
-        }
-        scanRafRef.current = requestAnimationFrame(tick)
-      } catch {
-        setScanError('Fotoaparát sa nepodarilo zapnúť. Skontroluj povolenie pre fotoaparát, alebo kód zadaj ručne.')
-        setScanOpen(false)
-      }
-    }
-    void start()
-    return () => {
-      cancelled = true
-      cancelAnimationFrame(scanRafRef.current)
-      scanStreamRef.current?.getTracks().forEach((t) => t.stop())
-      scanStreamRef.current = null
-    }
-  }, [scanOpen, stopScan])
-  const [duration, setDuration] = useState<string>('none')
-  const [targetScore, setTargetScore] = useState<number | null>(10)
-  const [createOpen, setCreateOpen] = useState(false)
-  const [joinOpen, setJoinOpen] = useState(false)
-  const [homeTab, setHomeTab] = useState<'domov' | 'pravidla' | 'viac'>('domov')
-  const [moreOpen, setMoreOpen] = useState<string | null>(null)
-  const [faqOpen, setFaqOpen] = useState<number | null>(null)
-  const [homeMode, setHomeModeState] = useState<HomeMode>(readHomeMode)
-  const [archive, setArchive] = useState<ArchiveEntry[]>(() => game.loadArchive())
-
-  // Push upozornenia + karta „Pridať na plochu"
-  const [pushState, setPushState] = useState<PushState>('unsupported')
-  const [pushFailStep, setPushFailStep] = useState<PushFailStep | null>(null)
-  const [pushBusy, setPushBusy] = useState(false)
-  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
-  const [isStandalone] = useState(() => isStandaloneMode())
-
-  // Herná obrazovka
-  const [censored, setCensored] = useState(false)
-  const [giveUpConfirm, setGiveUpConfirm] = useState(false)
-  const [leaveConfirm, setLeaveConfirm] = useState(false)
-  const [endConfirm, setEndConfirm] = useState(false)
-  const [kickId, setKickId] = useState<string | null>(null)
-  const [copied, setCopied] = useState(false)
-  const [shareCopied, setShareCopied] = useState(false)
-  const [now, setNow] = useState(Date.now())
-
-  const sessionRef = useRef<Session | null>(null)
-  const refreshSeq = useRef(0)
-  const firstLoadDone = useRef(false)
-  const seenIncomingRef = useRef<Set<string>>(new Set())
-  const incomingInitRef = useRef(false)
-  const incomingSeenAtRef = useRef<Map<string, number>>(new Map())
-  const incomingRemindedRef = useRef<Set<string>>(new Set())
-  const prevStatusRef = useRef<string | null>(null)
-  const prevGuessRef = useRef<{ status: string; wordNo: number; buzzedBy: string | null } | null>(
-    null,
-  )
-  const gongPlayedRef = useRef(false)
-  const tiebreakPhaseRef = useRef<string | null>(null)
-  const quizNoRef = useRef<string | null>(null)
-  const stateKeyRef = useRef('')
-  const archiveSavedRef = useRef('')
-  const tbArchiveRef = useRef('')
-  const lastGameRef = useRef<{ gameId: string; playerId: string } | null>(null)
-
-  const showToast = useCallback((msg: string) => {
-    setToast(msg)
-  }, [])
-
-  useEffect(() => {
-    if (!toast) return
-    const t = window.setTimeout(() => setToast(null), 5000)
-    return () => window.clearTimeout(t)
-  }, [toast])
-
-  // Prepnutie režimu domova (téma stránky) — zapamätá sa aj po obnovení.
-  const setHomeMode = (m: HomeMode) => {
-    try {
-      localStorage.setItem(HOME_MODE_KEY, m)
-    } catch {
-      /* ignore */
-    }
-    setHomeModeState(m)
-  }
-
-  const refresh = useCallback(async () => {
-    const s = sessionRef.current
-    if (!s) return
-    const seq = ++refreshSeq.current
-    try {
-      const next = await game.getState(s.code, s.token)
-      if (seq !== refreshSeq.current) return
-      setState(next)
-      setLoadError(null)
-    } catch (e) {
-      if (seq !== refreshSeq.current) return
-      setLoadError(errMsg(e))
-    } finally {
-      if (!firstLoadDone.current) {
-        firstLoadDone.current = true
-        setLoading(false)
-      }
-    }
-  }, [])
-
-  // Obnova session pri otvorení appky + odomknutie zvuku prvým dotykom.
-  useEffect(() => {
-    const onInteract = () => unlockAudio()
-    window.addEventListener('pointerdown', onInteract)
-    window.addEventListener('keydown', onInteract)
-    const s = game.loadSession()
-    if (s) {
-      sessionRef.current = s
-      setSession(s)
-      void refresh()
-    } else {
-      setLoading(false)
-    }
-    return () => {
-      window.removeEventListener('pointerdown', onInteract)
-      window.removeEventListener('keydown', onInteract)
-    }
-  }, [refresh])
-
-  // Dnešné štatistiky na domovskej obrazovke (len keď nie si v hre) — obnovujú sa každých 30 s.
-  useEffect(() => {
-    if (session) return
-    let alive = true
-    const load = () => {
-      void game.getTodayStats().then((s) => {
-        if (alive) setTodayStats(s)
-      })
-    }
-    load()
-    const timer = window.setInterval(load, 30000)
-    return () => {
-      alive = false
-      window.clearInterval(timer)
-    }
-  }, [session])
-
-  // Polling každé 3 s + Realtime.
-  useEffect(() => {
-    if (!session) return
-    const t = window.setInterval(() => void refresh(), 3000)
-    return () => window.clearInterval(t)
-  }, [session, refresh])
-
-  // Natívny inštalačný prompt (Chrome/Android) — zachytiť, aby ho karta
-  // „Pridať na plochu" mohla ukázať ako tlačidlo „Inštalovať".
-  useEffect(() => {
-    const onPrompt = (e: Event) => {
-      e.preventDefault()
-      setInstallPrompt(e as BeforeInstallPromptEvent)
-    }
-    window.addEventListener('beforeinstallprompt', onPrompt)
-    return () => window.removeEventListener('beforeinstallprompt', onPrompt)
-  }, [])
-
-  // Push: pri vstupe do hry zisti stav odberu; ak má prehliadač odber,
-  // ale záznam v DB chýba (napr. po obnovení stránky), ulož ho znova.
-  // Ak je povolenie udelené, ale odber v prehliadači chýba (napr. po
-  // odchode z predošlej hry), vytvor ho potichu — bez systémového promptu.
-  useEffect(() => {
-    if (!session || !state) return
-    lastGameRef.current = { gameId: state.gameId, playerId: state.me.id }
-    let alive = true
-    void (async () => {
-      const s = await getPushState()
-      if (!alive) return
-      if (s === 'default' && Notification.permission === 'granted') {
-        const r = await subscribePush(state.gameId, state.me.id)
-        if (!alive) return
-        setPushState(r.state)
-        setPushFailStep(r.failStep)
-        return
-      }
-      setPushState(s)
-      if (s === 'subscribed') {
-        await ensurePushRow(state.gameId, state.me.id)
-      }
-    })()
-    return () => {
-      alive = false
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session, state?.gameId])
-
-  useEffect(() => {
-    if (!session || !state?.gameId) return
-    const unsub = game.subscribeToGame(state.gameId, () => void refresh())
-    return unsub
-  }, [state?.gameId, session, refresh])
-
-  // Tikanie časomiery (lokálne odpočítavanie každú sekundu).
-  useEffect(() => {
-    if (!state || state.status !== 'playing' || !state.endsAt) return
-    const t = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(t)
-  }, [state?.status, state?.endsAt])
-
-  // Odpočítavanie vedomostnej otázky v rozstrele (každú sekundu).
-  useEffect(() => {
-    if (
-      !state?.tiebreak ||
-      state.tiebreak.phase !== 'quiz' ||
-      !state.tiebreak.quiz ||
-      state.tiebreak.quiz.closed
-    ) {
-      return
-    }
-    const t = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(t)
-  }, [state?.tiebreak?.phase, state?.tiebreak?.quiz?.questionNo, state?.tiebreak?.quiz?.closed])
-
-  // Zvuky podľa prechodov stavu (SPEC kap. 10).
-  useEffect(() => {
-    if (!state) return
-    const key = `${state.code}:${state.round}`
-    if (stateKeyRef.current !== key) {
-      stateKeyRef.current = key
-      seenIncomingRef.current = new Set()
-      incomingInitRef.current = false
-      incomingSeenAtRef.current = new Map()
-      incomingRemindedRef.current = new Set()
-      prevStatusRef.current = state.status
-      gongPlayedRef.current = false
-      quizNoRef.current = null
-    }
-    // Záverečná fanfára: len pri prechode playing → finished po vypršaní časomiery,
-    // alebo v režime Hádaj slovo po dosiahnutí cieľového skóre.
-    // Keď sa spustí rozstrel, fanfára sa nehrá — hra ešte nie je rozhodnutá.
-    const timerExpired = state.endsAt != null && Date.parse(state.endsAt) <= Date.now()
-    const target = state.targetScore
-    const targetReached =
-      state.mode === 'guess' &&
-      target != null &&
-      state.players.some((p) => p.score >= target)
-    if (
-      prevStatusRef.current === 'playing' &&
-      state.status === 'finished' &&
-      (timerExpired || targetReached) && !state.tiebreak
-    ) {
-      playFinale()
-    }
-    prevStatusRef.current = state.status
-
-    // Fanfára pri víťazovi rozstrelu (raz pri prechode z aktívnej fázy do 'done').
-    const tbPhase = state.tiebreak?.phase ?? null
-    if (
-      tbPhase === 'done' &&
-      (tiebreakPhaseRef.current === 'choose' ||
-        tiebreakPhaseRef.current === 'tictactoe' ||
-        tiebreakPhaseRef.current === 'quiz')
-    ) {
-      playFinale()
-    }
-    // Cinknutie pri novej otázke rozstrelu.
-    const tbQuiz = tbPhase === 'quiz' ? state.tiebreak?.quiz : null
-    if (tbQuiz && !tbQuiz.closed) {
-      const qKey = `${tbQuiz.questionNo}`
-      if (quizNoRef.current !== qKey) {
-        quizNoRef.current = qKey
-        playDing()
-      }
-    }
-    tiebreakPhaseRef.current = tbPhase
-
-    // Napínavá slučka: len pri NOVEJ žiadosti; tá z prvého načítania je tichá.
-    // Nová žiadosť navyše cinkne a zavibruje (vibrácia aj pri vypnutom zvuku).
-    const ids = new Set(state.incoming.map((i) => i.missionId))
-    const seenNow = Date.now()
-    if (!incomingInitRef.current) {
-      ids.forEach((id) => {
-        seenIncomingRef.current.add(id)
-        if (!incomingSeenAtRef.current.has(id)) incomingSeenAtRef.current.set(id, seenNow)
-      })
-      incomingInitRef.current = true
-    } else {
-      const fresh = [...ids].filter((id) => !seenIncomingRef.current.has(id))
-      if (fresh.length > 0) {
-        startHeartbeatLoop()
-        playDing()
-        buzzClaim()
-        fresh.forEach((id) => incomingSeenAtRef.current.set(id, seenNow))
-      }
-      ids.forEach((id) => seenIncomingRef.current.add(id))
-    }
-    // Zmiznuté nároky (odpoveď) vypadnú zo sledovania — aby opakovaný nárok
-    // tej istej misie znova cinkol a aby sa pripomenutie neopakovalo.
-    for (const id of [...incomingSeenAtRef.current.keys()]) {
-      if (!ids.has(id)) {
-        incomingSeenAtRef.current.delete(id)
-        incomingRemindedRef.current.delete(id)
-        seenIncomingRef.current.delete(id)
-      }
-    }
-    if (ids.size === 0) stopHeartbeatLoop()
-
-    // Gong + tikanie v poslednej minúte (aj pri pripojení do nej).
-    if (state.status === 'playing' && state.endsAt) {
-      const rem = Date.parse(state.endsAt) - Date.now()
-      if (rem <= 60000 && rem > 0 && !gongPlayedRef.current) {
-        gongPlayedRef.current = true
-        playGong()
-        startTicking()
-      }
-      if (rem <= 0) stopTicking()
-    } else {
-      stopTicking()
-    }
-  }, [state])
-
-  // Pripomenutie nároku po 60 s: vibrácia + cinknutie, najviac 1× za nárok.
-  // Prvé cinknutie pri príchode nároku (bod 4) je inde — toto je len opakovanie.
-  useEffect(() => {
-    if (!session) return
-    const t = window.setInterval(() => {
-      const now = Date.now()
-      for (const [id, firstSeen] of incomingSeenAtRef.current) {
-        if (now - firstSeen > 60000 && !incomingRemindedRef.current.has(id)) {
-          incomingRemindedRef.current.add(id)
-          buzzClaim()
-          playDing()
-        }
-      }
-    }, 10000)
-    return () => window.clearInterval(t)
-  }, [session])
-
-
-  // Zvuky režimu Hádaj slovo podľa prechodov stavu slova (len raz na prechod).
-  useEffect(() => {
-    const g = state?.guess
-    if (!state || state.mode !== 'guess' || !g) {
-      prevGuessRef.current = null
-      return
-    }
-    const prev = prevGuessRef.current
-    const cur = { status: g.status, wordNo: g.wordNo, buzzedBy: g.buzzedByName }
-    if (prev && prev.wordNo === g.wordNo) {
-      if (prev.status === 'guessing' && g.status === 'judging') {
-        // Niekto sa prihlásil — ding na všetkých telefónoch, opisujúcemu aj vibrácia.
-        playDing()
-        if (g.isDescriber && typeof navigator !== 'undefined' && navigator.vibrate) {
-          navigator.vibrate([120, 60, 120])
-        }
-      } else if (g.status === 'done' && (prev.status === 'judging' || prev.status === 'guessing')) {
-        // Slovo skončilo — uhádnuté = fanfára, neuhádnuté = buzzer.
-        if (g.buzzedByName) playWinJingle()
-        else playBuzzer()
-      }
-    }
-    prevGuessRef.current = cur
-  }, [state])
-
-  // Lokálny archív: uložiť pri prvom zobrazení finished v danom kole.
-  useEffect(() => {
-    if (!state || state.status !== 'finished') return
-    const key = `${state.code}:${state.round}`
-    if (archiveSavedRef.current === key) return
-    archiveSavedRef.current = key
-    const max = state.players.length > 0 ? Math.max(...state.players.map((p) => p.score)) : 0
-    const winners = max > 0 ? state.players.filter((p) => p.score === max).map((p) => p.name) : []
-    const entry: ArchiveEntry = {
-      id: `${state.code}:${state.round}:${state.players
-        .map((p) => `${p.id}.${p.score}.${p.totalPoints}`)
-        .join(',')}`,
-      code: state.code,
-      at: new Date().toISOString(),
-      round: state.round,
-      winners,
-      players: state.players.map((p) => ({ name: p.name, score: p.score, totalPoints: p.totalPoints })),
-    }
-    setArchive(game.saveArchiveEntry(entry))
-  }, [state])
-
-  // Lokálny archív: po rozhodnutí rozstrelu prepísať víťazov na jedného
-  // víťaza (rovnaké id záznamu → saveArchiveEntry starý záznam nahradí).
-  useEffect(() => {
-    if (!state || state.status !== 'finished' || !state.tiebreak) return
-    const tb = state.tiebreak
-    if (tb.phase !== 'done' || !tb.winnerId) return
-    const key = `${state.code}:${state.round}:tb`
-    if (tbArchiveRef.current === key) return
-    tbArchiveRef.current = key
-    const winner = state.players.find((p) => p.id === tb.winnerId)
-    if (!winner) return
-    const entry: ArchiveEntry = {
-      id: `${state.code}:${state.round}:${state.players
-        .map((p) => `${p.id}.${p.score}.${p.totalPoints}`)
-        .join(',')}`,
-      code: state.code,
-      at: new Date().toISOString(),
-      round: state.round,
-      winners: [winner.name],
-      players: state.players.map((p) => ({ name: p.name, score: p.score, totalPoints: p.totalPoints })),
-    }
-    setArchive(game.saveArchiveEntry(entry))
-  }, [state])
-
-  // Potvrdenie vzdania sa sa resetuje pri zmene misie.
-  useEffect(() => {
-    setGiveUpConfirm(false)
-  }, [state?.myMission?.id])
-
-  const enterGame = useCallback(
-    (s: Session) => {
-      sessionRef.current = s
-      firstLoadDone.current = false
-      setLoading(true)
-      setState(null)
-      setLoadError(null)
-      setSession(s)
-      void refresh()
-    },
-    [refresh],
-  )
-
-  const goHome = useCallback(() => {
-    // Odchod z hry odber push upozornení v telefóne NERUŠÍ — záznam v DB
-    // sa aj tak vymaže kaskádou s hráčom a odber sa prenesie do ďalšej hry.
-    lastGameRef.current = null
-    setPushState('unsupported')
-    setPushFailStep(null)
-    game.clearSession()
-    sessionRef.current = null
-    setSession(null)
-    setState(null)
-    setLoadError(null)
-    setLeaveConfirm(false)
-    setEndConfirm(false)
-    setKickId(null)
-    stopHeartbeatLoop()
-    stopTicking()
-  }, [])
-
-  async function runAction(fn: () => Promise<void>) {
-    if (acting) return
-    setActing(true)
-    try {
-      await fn()
-      await refresh()
-    } catch (e) {
-      showToast(errMsg(e))
-    } finally {
-      setActing(false)
-    }
-  }
-
-  const handleCreate = () => {
-    const cleanName = name.trim()
-    if (cleanName.length < 2) {
-      showToast('Meno musí mať aspoň 2 znaky, nech ťa kamaráti spoznajú.')
-      return
-    }
-    const seconds = duration === 'none' ? null : Number(duration)
-    const mode: GameMode = homeMode === 'hadaj' ? 'guess' : 'classic'
-    void runAction(async () => {
-      const res = await game.createGame(cleanName, seconds, mode, mode === 'guess' ? targetScore : null)
-      rememberName(cleanName)
-      enterGame({ code: res.code, token: res.token })
-    })
-  }
-
-  const handleJoin = () => {
-    const code = joinCode.trim().toUpperCase()
-    if (code.length !== 4) {
-      showToast('Kód hry má 4 písmená — nájdeš ho na telefóne hostiteľa.')
-      return
-    }
-    const cleanName = joinName.trim()
-    if (cleanName.length < 2) {
-      showToast('Meno musí mať aspoň 2 znaky, nech ťa kamaráti spoznajú.')
-      return
-    }
-    void runAction(async () => {
-      try {
-        // Najprv návrat podľa mena (existujúci hráč), inak nové pripojenie.
-        const res = await game.rejoinGame(code, cleanName)
-        rememberName(cleanName)
-        enterGame({ code: res.code, token: res.token })
-      } catch (e) {
-        if (e instanceof Error && e.message.includes('Žiadny hráč s týmto menom')) {
-          const res = await game.joinGame(code, cleanName)
-          rememberName(cleanName)
-          enterGame({ code: res.code, token: res.token })
-        } else {
-          throw e
-        }
-      }
-    })
-  }
-
-  const toggleSound = () => {
-    const next = !soundOn
-    setSoundEnabled(next)
-    setSoundOn(next)
-    if (!next) {
-      stopHeartbeatLoop()
-      stopTicking()
-    }
-  }
-
-  const enablePush = () => {
-    if (!session || !state || pushBusy) return
-    setPushBusy(true)
-    void (async () => {
-      try {
-        const r = await subscribePush(state.gameId, state.me.id)
-        setPushState(r.state)
-        setPushFailStep(r.failStep)
-        if (r.state === 'subscribed') {
-          showToast('Upozornenia zapnuté ✓ — nárok ťa zastihne aj pri zamknutej obrazovke.')
-        } else if (r.state === 'denied') {
-          showToast('Upozornenia sú vypnuté v prehliadači.')
-        } else if (r.state === 'error') {
-          showToast('Upozornenia sa nepodarilo zapnúť.')
-        }
-      } finally {
-        setPushBusy(false)
-      }
-    })()
-  }
-
-  const dismissInstallCard = () => {
-    try {
-      localStorage.setItem(INSTALL_DISMISSED_KEY, '1')
-    } catch {
-      /* ignore */
-    }
-  }
-
-  const installApp = () => {
-    if (!installPrompt) return
-    const evt = installPrompt
-    setInstallPrompt(null)
-    void evt
-      .prompt()
-      .then(() => evt.userChoice)
-      .then((choice) => {
-        if (choice?.outcome === 'accepted') dismissInstallCard()
-      })
-      .catch(() => {
-        /* ignore */
-      })
-  }
-
-  const copyCode = async () => {
-    if (!state) return
-    try {
-      await navigator.clipboard.writeText(state.code)
-    } catch {
-      const ta = document.createElement('textarea')
-      ta.value = state.code
-      document.body.appendChild(ta)
-      ta.select()
-      document.execCommand('copy')
-      document.body.removeChild(ta)
-    }
-    setCopied(true)
-    window.setTimeout(() => setCopied(false), 2500)
-  }
-
-  const shareGame = async () => {
-    if (!state) return
-    const text = `Pridaj sa k mojej hre ?BLIZKO! Otvor appku ?BLIZKO!, ťukni na „Pripojiť sa“ a zadaj kód ${state.code}.`
-    if (navigator.share) {
-      try {
-        await navigator.share({ text })
-      } catch {
-        /* zrušené zdieľanie */
-      }
-    } else {
-      await copyCode()
-    }
-  }
-
-  const shareResults = async () => {
-    if (!state) return
-    const text = buildResultsText(state)
-    if (typeof navigator.share === 'function') {
-      try {
-        await navigator.share({ title: '?BLIZKO! — výsledky večera', text })
-        return
-      } catch (e) {
-        if (e instanceof DOMException && e.name === 'AbortError') return
-        // Iná chyba zdieľania → skús schránku.
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(text)
-    } catch {
-      try {
-        const ta = document.createElement('textarea')
-        ta.value = text
-        document.body.appendChild(ta)
-        ta.select()
-        document.execCommand('copy')
-        document.body.removeChild(ta)
-      } catch {
-        showToast('Zdieľanie sa nepodarilo. Skús to znova.')
-        return
-      }
-    }
-    setShareCopied(true)
-    window.setTimeout(() => setShareCopied(false), 2000)
-  }
-
-  const respond = (missionId: string, confirm: boolean) => {
-    if (!session) return
-    void runAction(async () => {
-      await game.respondClaim(session.code, session.token, missionId, confirm)
-      stopHeartbeatLoop()
-      if (confirm) playBuzzer()
-      else playWinJingle()
-    })
-  }
-
-  const chooseTiebreak = (kind: 'tictactoe' | 'quiz') => {
-    if (!session) return
-    void runAction(async () => {
-      await game.chooseTiebreak(session.code, session.token, kind)
-    })
-  }
-
-  const playTicTacToe = (cell: number) => {
-    if (!session) return
-    void runAction(async () => {
-      await game.playTicTacToe(session.code, session.token, cell)
-    })
-  }
-
-  const nextTicTacToeRound = () => {
-    if (!session) return
-    void runAction(async () => {
-      await game.nextTicTacToeRound(session.code, session.token)
-    })
-  }
-
-  const answerQuiz = (choice: number) => {
-    if (!session) return
-    void runAction(async () => {
-      await game.answerQuiz(session.code, session.token, choice)
-    })
-  }
-
-  const submitBug = () => {
-    const msg = bugText.trim()
-    if (msg.length < 3) {
-      setBugError('Napíš prosím, čo sa stalo.')
-      return
-    }
-    setBugSending(true)
-    setBugError('')
-    void game
-      .reportBug(session?.code ?? null, (state?.me.name ?? joinName.trim()) || null, msg)
-      .then((ok) => {
-        setBugSending(false)
-        if (ok) {
-          setBugSent(true)
-          setBugText('')
-        } else {
-          setBugError('Hlásenie sa nepodarilo odoslať. Skús to znova.')
-        }
-      })
-  }
-
-  const openBugForm = () => {
-    setBugOpen(true)
-    setBugSent(false)
-    setBugError('')
-  }
-
-  const addCustomWord = async (word: string) => {
-    if (!session) return
-    try {
-      await game.addCustomWord(session.code, session.token, word)
-      await refresh()
-    } catch (e) {
-      showToast(errMsg(e))
-      throw e
-    }
-  }
-
-  const onReact = (missionId: string, emoji: string) => {
-    if (!session) return
-    void runAction(async () => {
-      await game.addReaction(session.code, session.token, missionId, emoji)
-    })
-  }
-
-  const buzzToGuess = () => {
-    if (!session) return
-    void runAction(async () => {
-      await game.buzzToGuess(session.code, session.token)
-    })
-  }
-
-  const judgeGuess = (correct: boolean) => {
-    if (!session) return
-    // Zvuk (fanfára/buzzer) hrá prechod stavu slova na 'done' — pozri efekt vyššie.
-    void runAction(async () => {
-      await game.judgeGuess(session.code, session.token, correct)
-    })
-  }
-
-  const nextGuessWord = () => {
-    if (!session) return
-    void runAction(async () => {
-      await game.nextGuessWord(session.code, session.token)
-    })
-  }
-
-  const swapGuessWord = () => {
-    if (!session) return
-    void runAction(async () => {
-      await game.swapGuessWord(session.code, session.token)
-    })
-  }
-
-  const nextQuestion = () => {
-    if (!session) return
-    void runAction(async () => {
-      await game.nextQuestion(session.code, session.token)
-    })
-  }
-
-  const winnersText = (s: GameState): string => {
-    const tb = s.tiebreak
-    if (tb?.phase === 'done' && tb.winnerId) {
-      const w = s.players.find((p) => p.id === tb.winnerId)
-      if (w) return `Večer vyhráva ${w.name}!`
-    }
-    const max = s.players.length > 0 ? Math.max(...s.players.map((p) => p.score)) : 0
-    if (max <= 0) return 'Nikto nikoho nenachytal'
-    const winners = s.players.filter((p) => p.score === max)
-    if (winners.length === 1) return `Večer vyhráva ${winners[0].name}!`
-    return `Remíza na vrchole: ${winners.map((w) => w.name).join(' a ')}`
-  }
-
-  const bodWord = (n: number) => (n === 1 ? 'bod' : n >= 2 && n <= 4 ? 'body' : 'bodov')
-
-  /** Víťazi režimu Hádaj slovo (body = total_points, v PlayerView.score). */
-  const guessWinners = (s: GameState): { names: string; points: number } | null => {
-    if (s.mode !== 'guess') return null
-    const max = s.players.length > 0 ? Math.max(...s.players.map((p) => p.score)) : 0
-    if (max <= 0) return null
-    const winners = s.players.filter((p) => p.score === max)
-    return { names: winners.map((w) => w.name).join(' a '), points: max }
-  }
-
-  const finishedGuessWinners = state && state.status === 'finished' ? guessWinners(state) : null
-
-  // -------------------------------------------------------------------------
-  // Domovská obrazovka
-  // -------------------------------------------------------------------------
-  const bugModal = bugOpen && (
-    <div className="bug-overlay" role="dialog" aria-label="Nahlásiť chybu">
-      <div className="card bug-modal">
-        <h2>🐞 Nahlásiť chybu alebo problém</h2>
-        {bugSent ? (
-          <>
-            <p>Ďakujeme! Hlásenie je odoslané, pozriem sa na to.</p>
-            <button type="button" className="btn primary big" onClick={() => setBugOpen(false)}>
-              Zavrieť
-            </button>
-          </>
-        ) : (
-          <>
-            <p className="muted small">Čo sa stalo? Napíš, čo nefungovalo, a kedy — čím presnejšie, tým lepšie.</p>
-            <textarea
-              value={bugText}
-              onChange={(e) => setBugText(e.target.value)}
-              placeholder="Napr. Po potvrdení sa mi nezobrazila nová úloha…"
-              rows={5}
-              maxLength={2000}
-            />
-            {bugError && <p className="error">{bugError}</p>}
-            <div className="row">
-              <button type="button" className="btn primary big" disabled={bugSending} onClick={submitBug}>
-                {bugSending ? 'Odosielam…' : 'Odoslať hlásenie'}
-              </button>
-              <button type="button" className="btn ghost" onClick={() => setBugOpen(false)}>
-                Zrušiť
-              </button>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
-  )
-
-  // Kompaktný prepínač režimov — jeden riadok troch dlaždíc (namiesto
-  // rozbaľovacieho panela „Režim hry"). Klik prepne tému domova.
-  const modeTiles = (
-    <div className="mode-tiles" role="group" aria-label="Režim hry">
-      <button
-        type="button"
-        className={`mode-tile mode-tile-blizko ${homeMode === 'blizko' ? 'active' : ''}`}
-        aria-pressed={homeMode === 'blizko'}
-        onClick={() => setHomeMode('blizko')}
-      >
-        <span className="mode-tile-icon">🎯</span>
-        <span className="mode-tile-name">
-          <span className="mini-logo-sm">
-            <span className="q-mark">?</span>BLIZKO<span className="q-excl">!</span>
-          </span>
-        </span>
-        <span className="mode-tile-status">{homeMode === 'blizko' ? '✓ Aktívny' : ''}</span>
-      </button>
-      <button
-        type="button"
-        className={`mode-tile ${homeMode === 'hadaj' ? 'active' : ''}`}
-        aria-pressed={homeMode === 'hadaj'}
-        onClick={() => setHomeMode('hadaj')}
-      >
-        <span className="mode-tile-icon">💬</span>
-        <span className="mode-tile-name">Hádaj slovo</span>
-        <span className="mode-tile-status">{homeMode === 'hadaj' ? '✓ Aktívny' : ''}</span>
-      </button>
-      <button
-        type="button"
-        className={`mode-tile ${homeMode === 'chameleon' ? 'active' : ''}`}
-        aria-pressed={homeMode === 'chameleon'}
-        onClick={() => setHomeMode('chameleon')}
-      >
-        <span className="mode-tile-icon">🦎</span>
-        <span className="mode-tile-name">Chameleón</span>
-        <span className="mode-tile-status">UŽ ČOSKORO</span>
-      </button>
-    </div>
-  )
-
-  // Jedna veta o aktuálnom režime pod dlaždicami.
-  const modeNote =
-    homeMode === 'blizko'
-      ? 'Tajná párty hra — každý loví niekoho iného.'
-      : homeMode === 'hadaj'
-        ? 'Jeden myslí slovo, ostatní sa pýtajú. Odpoveď je len áno alebo nie.'
-        : 'Jeden z vás je chameleón — nájdite ho skôr, ako uhádne slovo.'
-
-  const modeTitle =
-    homeMode === 'blizko' ? '?BLIZKO!' : homeMode === 'hadaj' ? 'Hádaj slovo' : 'Chameleón'
-
-  if (!session) {
-    const homeClass =
-      homeMode === 'hadaj'
-        ? 'app theme-hadaj'
-        : homeMode === 'chameleon'
-          ? 'app theme-chameleon'
-          : 'app'
-    return (
-      <div className={homeClass}>
-        <Doodles variant={homeMode} />
-        <main className="content home-content">
-          {homeTab === 'domov' && (
-            <>
-              <header className="hero home-hero">
-                {homeMode === 'hadaj' ? (
-                  <h1 className="guess-logo">
-                    <span className="guess-mark">💬</span>
-                    <span className="w-hadaj">Hádaj</span>{' '}
-                    <span className="w-slovo">slovo</span>
-                    <span className="guess-mark">❓</span>
-                  </h1>
-                ) : homeMode === 'chameleon' ? (
-                  <h1 className="chameleon-logo">Chameleón</h1>
-                ) : (
-                  <h1>
-                    <span className="q-mark">?</span>BLIZKO<span className="q-excl">!</span>
-                  </h1>
-                )}
-                <p className="tagline">
-                  {homeMode === 'hadaj'
-                    ? 'Slovná party hra pre partiu.'
-                    : homeMode === 'chameleon'
-                      ? 'Impostor hra pre partiu pri stole.'
-                      : 'Tajná párty hra pre partiu pri stole v krčme.'}
-                </p>
-              </header>
-
-              {modeTiles}
-              <p className="mode-note">{modeNote}</p>
-
-              {homeMode === 'chameleon' ? (
-                <div className="chameleon-soon">UŽ ČOSKORO</div>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    className="btn primary big home-cta"
-                    onClick={() => setCreateOpen((o) => !o)}
-                  >
-                    {createOpen ? '－ Nová hra' : '＋ Nová hra'}
-                  </button>
-                  {createOpen && (
-                    <section className="form-card">
-                      <div className="panel-body">
-                        <>
-                        <label>
-                          Tvoje meno
-                          <input
-                            value={name}
-                            onChange={(e) => setName(e.target.value)}
-                            placeholder="Napr. Daniel"
-                            maxLength={20}
-                          />
-                        </label>
-                        <p className="label">Dĺžka hry</p>
-                        <div className="pills">
-                          {[
-                            { v: 'none', label: 'Bez limitu' },
-                            { v: '900', label: '15 min' },
-                            { v: '1800', label: '30 min' },
-                            { v: '3600', label: '60 min' },
-                          ].map((opt) => (
-                            <button
-                              key={opt.v}
-                              type="button"
-                              className={`pill ${duration === opt.v ? 'active' : ''}`}
-                              onClick={() => setDuration(opt.v)}
-                            >
-                              {opt.label}
-                            </button>
-                          ))}
-                        </div>
-                        {homeMode === 'hadaj' && (
-                          <>
-                            <p className="label">Cieľové skóre — kto prvý dosiahne cieľ, vyhráva večer</p>
-                            <div className="pills">
-                              {[
-                                { v: 5 as number | null, label: '5 bodov' },
-                                { v: 10 as number | null, label: '10 bodov' },
-                                { v: 15 as number | null, label: '15 bodov' },
-                                { v: null as number | null, label: 'Bez cieľa' },
-                              ].map((opt) => (
-                                <button
-                                  key={opt.label}
-                                  type="button"
-                                  className={`pill ${targetScore === opt.v ? 'active' : ''}`}
-                                  onClick={() => setTargetScore(opt.v)}
-                                >
-                                  {opt.label}
-                                </button>
-                              ))}
-                            </div>
-                          </>
-                        )}
-                        <button type="button" className="btn primary big" disabled={acting} onClick={handleCreate}>
-                          Vytvoriť hru
-                        </button>
-                        </>
-                      </div>
-                    </section>
-                  )}
-                  <button
-                    type="button"
-                    className="btn ghost big home-cta"
-                    onClick={() => setJoinOpen((o) => !o)}
-                  >
-                    {joinOpen ? 'Zavrieť pripojenie' : 'Pripojiť sa kódom'}
-                  </button>
-                  {joinOpen && (
-                    <section className="form-card">
-                      <div className="panel-body">
-                        <>
-                        <label>
-                          Kód hry
-                          <input
-                            value={joinCode}
-                            onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
-                            placeholder="XXXX"
-                            maxLength={4}
-                            className="code-input"
-                          />
-                        </label>
-                        <button type="button" className="btn ghost big" onClick={() => { setScanError(''); setScanOpen(true) }}>
-                          📷 Naskenovať QR kód
-                        </button>
-                        {scanOpen && (
-                          <div className="scanner">
-                            <video ref={scanVideoRef} playsInline muted />
-                            <canvas ref={scanCanvasRef} hidden />
-                            <p className="muted small">Namier QR kód hry z hostiteľovho telefónu.</p>
-                            <button type="button" className="btn ghost" onClick={stopScan}>
-                              Zrušiť skenovanie
-                            </button>
-                          </div>
-                        )}
-                        {scanError && <p className="error">{scanError}</p>}
-                        <label>
-                          Tvoje meno
-                          <input
-                            value={joinName}
-                            onChange={(e) => setJoinName(e.target.value)}
-                            placeholder="Napr. Daniel"
-                            maxLength={20}
-                          />
-                        </label>
-                        <p className="muted small">
-                          Ak si v tejto hre už hral a vypadol si, zadaj rovnaké meno a kód — vrátiš
-                          sa presne tam, kde si skončil.
-                        </p>
-                        <button type="button" className="btn primary big" disabled={acting} onClick={handleJoin}>
-                          Pripojiť sa ku hre
-                        </button>
-                        </>
-                      </div>
-                    </section>
-                  )}
-                </>
-              )}
-
-              {todayStats && todayStats.games > 0 && (
-                <p className="stats-pill">
-                  Dnes: <strong>{todayStats.games}</strong>{' '}
-                  {todayStats.games === 1
-                    ? 'partia'
-                    : todayStats.games >= 2 && todayStats.games <= 4
-                      ? 'partie'
-                      : 'partií'}
-                  {' · '}
-                  <strong>{todayStats.players}</strong>{' '}
-                  {todayStats.players === 1
-                    ? 'hráč'
-                    : todayStats.players >= 2 && todayStats.players <= 4
-                      ? 'hráči'
-                      : 'hráčov'}
-                </p>
-              )}
-              {todayStats && todayStats.games === 0 && (
-                <p className="stats-pill">Dnes zatiaľ nikto nehral — buďte prví! 🎉</p>
-              )}
-
-              <p className="home-foot">Pravidlá a ostatné nájdeš dole — domov ostáva len na hranie.</p>
-            </>
-          )}
-
-          {homeTab === 'pravidla' && (
-            <section className="card rules-screen">
-              <h2>📖 Pravidlá — {modeTitle}</h2>
-              <p className="muted">
-                Tri najdôležitejšie sú zakrúžkované navrchu, zvyšok je pod nimi. Nič netreba
-                rozbaľovať na domove.
-              </p>
-              <ol className="rules-list">
-                {RULES[homeMode].map((r, i) => (
-                  <li key={r.title} className={i < 3 ? 'rule-top' : 'rule-rest'}>
-                    <span className="rule-num">{i + 1}</span>
-                    <span className="rule-text">
-                      <strong>{r.title}</strong>
-                      <span>{r.text}</span>
-                    </span>
-                  </li>
-                ))}
-              </ol>
-              {homeMode === 'blizko' && (
-                <ul className="faq">
-                  {FAQ.map((item, i) => (
-                    <li key={item.q}>
-                      <button
-                        type="button"
-                        className="faq-q"
-                        onClick={() => setFaqOpen(faqOpen === i ? null : i)}
-                      >
-                        <span>{item.q}</span>
-                        <span>{faqOpen === i ? '▲' : '▼'}</span>
-                      </button>
-                      {faqOpen === i && <p className="faq-a">{item.a}</p>}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {homeMode === 'hadaj' && (
-                <p className="muted small">
-                  Na začiatku slova opisujúci nahlas povie kategóriu (zviera, vec, jedlo,
-                  miesto alebo osoba). Slovo na jeho displeji je skryté — ukáže sa len
-                  na podržanie.
-                </p>
-              )}
-            </section>
-          )}
-
-          {homeTab === 'viac' && (
-            <section className="more-screen">
-              <h2>Viac</h2>
-              <p className="muted">
-                Všetko, čo nepatrí na domov, žije tu — ako jednoduchý zoznam, nie ako
-                panely na hlavnej stránke.
-              </p>
-              <div className="more-list">
-                <button
-                  type="button"
-                  className="more-row"
-                  onClick={() => setMoreOpen(moreOpen === 'upozornenia' ? null : 'upozornenia')}
-                >
-                  <span className="more-icon">🔔</span>
-                  <span className="more-text">
-                    <strong>Upozornenia</strong>
-                    <span>Nárok pri zamknutej obrazovke</span>
-                  </span>
-                  <span className="more-chevron">›</span>
-                </button>
-                {moreOpen === 'upozornenia' && (
-                  <div className="more-body">
-                    {pushState === 'subscribed' ? (
-                      <p className="muted">Upozornenia sú zapnuté ✓</p>
-                    ) : pushState === 'unsupported' ? (
-                      <p className="muted">Upozornenia v tomto prehliadači nie sú dostupné.</p>
-                    ) : (
-                      <PushCard pushState={pushState} failStep={pushFailStep} busy={pushBusy} onEnable={enablePush} />
-                    )}
-                  </div>
-                )}
-
-                <button
-                  type="button"
-                  className="more-row"
-                  onClick={() => setMoreOpen(moreOpen === 'plochu' ? null : 'plochu')}
-                >
-                  <span className="more-icon">📲</span>
-                  <span className="more-text">
-                    <strong>Pridať na plochu</strong>
-                    <span>Lepší zážitok, hra ako appka</span>
-                  </span>
-                  <span className="more-chevron">›</span>
-                </button>
-                {moreOpen === 'plochu' && (
-                  <div className="more-body">
-                    {isStandalone ? (
-                      <p className="muted">Hra je už pridaná na plochu ✓</p>
-                    ) : (
-                      <InstallCard installPrompt={installPrompt} onInstall={installApp} onDismiss={() => setMoreOpen(null)} />
-                    )}
-                  </div>
-                )}
-
-                <button
-                  type="button"
-                  className="more-row"
-                  onClick={() => setMoreOpen(moreOpen === 'statistiky' ? null : 'statistiky')}
-                >
-                  <span className="more-icon">📊</span>
-                  <span className="more-text">
-                    <strong>Štatistiky</strong>
-                    <span>Koľko partií a hráčov dnes</span>
-                  </span>
-                  <span className="more-chevron">›</span>
-                </button>
-                {moreOpen === 'statistiky' && (
-                  <div className="more-body">
-                    {todayStats ? (
-                      todayStats.games > 0 ? (
-                        <p className="muted">
-                          Dnes hrá <strong>{todayStats.players}</strong>{' '}
-                          {todayStats.players === 1
-                            ? 'hráč'
-                            : todayStats.players >= 2 && todayStats.players <= 4
-                              ? 'hráči'
-                              : 'hráčov'}{' '}
-                          v <strong>{todayStats.games}</strong>{' '}
-                          {todayStats.games === 1
-                            ? 'partii'
-                            : todayStats.games >= 2 && todayStats.games <= 4
-                              ? 'partiách'
-                              : 'partiách'}
-                          .
-                        </p>
-                      ) : (
-                        <p className="muted">Dnes zatiaľ nikto nehral — buďte prví! 🎉</p>
-                      )
-                    ) : (
-                      <p className="muted">Načítavam štatistiky…</p>
-                    )}
-                  </div>
-                )}
-
-                <button type="button" className="more-row" onClick={openBugForm}>
-                  <span className="more-icon">🐞</span>
-                  <span className="more-text">
-                    <strong>Nahlásiť chybu</strong>
-                    <span>Niečo nefunguje? Daj vedieť</span>
-                  </span>
-                  <span className="more-chevron">›</span>
-                </button>
-
-                <button
-                  type="button"
-                  className="more-row"
-                  onClick={() => setMoreOpen(moreOpen === 'archiv' ? null : 'archiv')}
-                >
-                  <span className="more-icon">🗄️</span>
-                  <span className="more-text">
-                    <strong>Archív hier</strong>
-                    <span>Len na tomto zariadení</span>
-                  </span>
-                  <span className="more-chevron">›</span>
-                </button>
-                {moreOpen === 'archiv' && (
-                  <div className="more-body">
-                    {archive.length > 0 ? (
-                      <>
-                        <ul className="archive">
-                          {archive.map((entry) => (
-                            <li key={entry.id} className="archive-item">
-                              <div>
-                                <p>
-                                  <strong>{entry.code}</strong> · {fmtArchiveDate(entry.at)}
-                                  {entry.round > 1 && ` · ${entry.round} hier za večer`}
-                                </p>
-                                <p className="muted small">
-                                  {entry.winners.length > 0
-                                    ? `🏆 ${entry.winners.join(', ')}`
-                                    : 'Nikto nikoho nenachytal'}
-                                </p>
-                                <p className="muted small">
-                                  {entry.players
-                                    .map(
-                                      (p) =>
-                                        `${p.name}: ${entry.round > 1 ? p.totalPoints : p.score} bodov`,
-                                    )
-                                    .join(' · ')}
-                                </p>
-                              </div>
-                              <button
-                                type="button"
-                                className="icon-btn"
-                                title="Vymazať záznam"
-                                onClick={() => setArchive(game.removeArchiveEntry(entry.id))}
-                              >
-                                🗑️
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                        <button
-                          type="button"
-                          className="btn ghost small"
-                          onClick={() => setArchive(game.clearArchive())}
-                        >
-                          Vymazať celý archív
-                        </button>
-                      </>
-                    ) : (
-                      <p className="muted">Zatiaľ tu nie je žiadna dohraná hra.</p>
-                    )}
-                  </div>
-                )}
-
-                <button
-                  type="button"
-                  className="more-row"
-                  onClick={() => setMoreOpen(moreOpen === 'ohre' ? null : 'ohre')}
-                >
-                  <span className="more-icon">ℹ️</span>
-                  <span className="more-text">
-                    <strong>O hre</strong>
-                    <span>Verzia a ako hra vznikla</span>
-                  </span>
-                  <span className="more-chevron">›</span>
-                </button>
-                {moreOpen === 'ohre' && (
-                  <div className="more-body">
-                    <p className="muted">
-                      ?BLIZKO! je tajná párty hra pre partiu pri stole — každý loví niekoho
-                      iného a nikto nevie, kto loví jeho. Vznikla v decembri 2026.
-                    </p>
-                    <p className="muted small">Verzia 1.0.0 · blizko.win</p>
-                  </div>
-                )}
-              </div>
-            </section>
-          )}
-        </main>
-        <nav className="bottom-nav" aria-label="Navigácia">
-          <button
-            type="button"
-            className={homeTab === 'domov' ? 'active' : ''}
-            aria-pressed={homeTab === 'domov'}
-            onClick={() => setHomeTab('domov')}
-          >
-            <span className="nav-icon">🏠</span>
-            <span>Domov</span>
-          </button>
-          <button
-            type="button"
-            className={homeTab === 'pravidla' ? 'active' : ''}
-            aria-pressed={homeTab === 'pravidla'}
-            onClick={() => setHomeTab('pravidla')}
-          >
-            <span className="nav-icon">📖</span>
-            <span>Pravidlá</span>
-          </button>
-          <button
-            type="button"
-            className={homeTab === 'viac' ? 'active' : ''}
-            aria-pressed={homeTab === 'viac'}
-            onClick={() => setHomeTab('viac')}
-          >
-            <span className="nav-icon">⋯</span>
-            <span>Viac</span>
-          </button>
-        </nav>
-        {toast && <div className="toast toast-above-nav">{toast}</div>}
-        {bugModal}
-      </div>
-    )
-  }
-
-  // -------------------------------------------------------------------------
-  // Herná obrazovka
-  // -------------------------------------------------------------------------
-  const remainingMs =
-    state?.status === 'playing' && state.endsAt ? Date.parse(state.endsAt) - now : null
-  const lastMinute = remainingMs != null && remainingMs <= 60000 && remainingMs > 0
-  const expired = remainingMs != null && remainingMs <= 0
-  // Aktívny rozstrel (výber / piškvorky / otázka) — vtedy sa namiesto
-  // odhalenia a odvety ukazuje panel rozstrelu.
-  const tbActive =
-    !!state?.tiebreak &&
-    (state.tiebreak.phase === 'choose' ||
-      state.tiebreak.phase === 'tictactoe' ||
-      state.tiebreak.phase === 'quiz')
-
-  return (
-    <div className={state?.mode === 'guess' ? 'app mode-guess' : 'app'}>
-      <Doodles />
-      <main className="content">
-        <header className="game-header">
-          <span className="game-code">🎲 {state?.code ?? session.code}</span>
-          <span className="header-actions">
-            <button
-              type="button"
-              className="icon-btn"
-              title={soundOn ? 'Vypnúť zvuky' : 'Zapnúť zvuky'}
-              onClick={toggleSound}
-            >
-              {soundOn ? '🔊' : '🔇'}
-            </button>
-            <button type="button" className="icon-btn" title="Nahlásiť chybu alebo problém" onClick={openBugForm}>
-              🐞
-            </button>
-            {leaveConfirm ? (
-              <>
-                <button
-                  type="button"
-                  className="btn danger small"
-                  onClick={() => {
-                    if (!session) return
-                    const s = session
-                    void runAction(async () => {
-                      await game.leaveGame(s.code, s.token)
-                      goHome()
-                    })
-                  }}
-                >
-                  Naozaj odísť
-                </button>
-                <button type="button" className="btn ghost small" onClick={() => setLeaveConfirm(false)}>
-                  Zostať
-                </button>
-              </>
-            ) : (
-              <button type="button" className="btn ghost small" onClick={() => setLeaveConfirm(true)}>
-                Odísť
-              </button>
-            )}
-          </span>
-        </header>
-
-        {loading && !state && !loadError && <p className="center muted">Načítavam hru…</p>}
-
-        {loadError && (
-          <section className="card center">
-            <h2>Niečo sa nepodarilo</h2>
-            <p>{loadError}</p>
-            <p className="muted small">
-              Ak ťa hostiteľ vyhodil, domovská obrazovka je správna cesta. Ak ti len vypadlo
-              pripojenie, zadaj rovnaké meno a kód a vrátiš sa do hry.
-            </p>
-            <div className="row center-row">
-              <button type="button" className="btn primary" onClick={() => void refresh()}>
-                Skúsiť znova
-              </button>
-              <button type="button" className="btn ghost" onClick={goHome}>
-                Späť na domovskú obrazovku
-              </button>
-            </div>
-          </section>
-        )}
-
-        {state && state.status === 'lobby' && (
-          <>
-            <section className="card center lobby-card">
-              <p className="muted">Kód hry — ukáž ho partii</p>
-              <p className="big-code">{state.code}</p>
-              <div className="qr">
-                <QRCodeSVG value={state.code} size={132} fgColor="#171233" bgColor="#ffffff" />
-              </div>
-              <p className="muted small">QR kód ukazuje len kód hry — zadá sa v appke.</p>
-              <div className="row center-row">
-                <button type="button" className="btn" onClick={() => void copyCode()}>
-                  {copied ? 'Skopírované ✓' : 'Kopírovať kód'}
-                </button>
-                {typeof navigator.share === 'function' && (
-                  <button type="button" className="btn ghost" onClick={() => void shareGame()}>
-                    Zdieľať
-                  </button>
-                )}
-              </div>
-              <p className="muted">⏱️ {durationLabel(state.durationSeconds)}</p>
-              <p className="muted">
-                {state.mode === 'guess' ? '🔍 Režim: Hádaj slovo' : '🎯 Režim: Klasika'}
-              </p>
-            </section>
-
-            <section className="card">
-              <h2>Pri stole ({state.players.length}/10)</h2>
-              <ul className="players">
-                {state.players.map((p) => (
-                  <li key={p.id}>
-                    <span>
-                      {p.name}
-                      {p.isHost && <span className="badge">Hostiteľ</span>}
-                      {p.isMe && <span className="badge you">Ty</span>}
-                    </span>
-                    {state.me.isHost && !p.isMe && (
-                      <>
-                        {kickId === p.id ? (
-                          <span className="row">
-                            <button
-                              type="button"
-                              className="btn danger small"
-                              onClick={() => {
-                                if (!session) return
-                                const s = session
-                                const pid = p.id
-                                setKickId(null)
-                                void runAction(async () => {
-                                  await game.kickPlayer(s.code, s.token, pid)
-                                })
-                              }}
-                            >
-                              Vyhodiť
-                            </button>
-                            <button type="button" className="btn ghost small" onClick={() => setKickId(null)}>
-                              Zrušiť
-                            </button>
-                          </span>
-                        ) : (
-                          <button type="button" className="btn ghost small" onClick={() => setKickId(p.id)}>
-                            Vyhodiť
-                          </button>
-                        )}
-                      </>
-                    )}
-                  </li>
-                ))}
-              </ul>
-              {state.players.length === 2 && state.mode === 'classic' && (
-                <p className="muted">
-                  Hráte vo dvojici: lovíte jeden druhého — ale tajnú úlohu toho druhého
-                  nepoznáte.
-                </p>
-              )}
-              {state.mode === 'guess' && (
-                <>
-                  <p className="muted">
-                    Režim Hádaj slovo: jeden z vás dostane slovo a ostatní ho budú hádať
-                    za pomoci ústnych nápovedí.
-                    {state.targetScore != null &&
-                      ` Cieľ: ${state.targetScore} bodov — kto prvý dosiahne cieľ, vyhráva večer.`}
-                  </p>
-                  <p className="muted small">
-                    <strong>Domáce pravidlá:</strong> opisujúci začne každé slovo tým,
-                    že nahlas povie kategóriu — zviera, vec, jedlo, miesto alebo osoba.
-                    Opisujúci smie výnimočne odpovedať „neviem", keď na otázku naozaj
-                    nevie odpoveď.
-                  </p>
-                </>
-              )}
-            </section>
-
-            <PushCard pushState={pushState} failStep={pushFailStep} busy={pushBusy} onEnable={enablePush} />
-
-            {state.mode === 'classic' && (
-              <CustomWordsPanel words={state.customWords} canAdd onAdd={addCustomWord} />
-            )}
-
-            {state.me.isHost ? (
-              <button
-                type="button"
-                className="btn primary big"
-                disabled={state.players.length < 2 || acting}
-                onClick={() => {
-                  if (!session) return
-                  const s = session
-                  void runAction(async () => {
-                    await game.startGame(s.code, s.token)
-                  })
-                }}
-              >
-                Spustiť hru
-              </button>
-            ) : (
-              <p className="center muted">Čaká sa, kým hostiteľ spustí hru…</p>
-            )}
-            {state.me.isHost && state.players.length < 2 && (
-              <p className="center muted small">Na hru treba aspoň 2 hráčov.</p>
-            )}
-          </>
-        )}
-
-        {state && state.status === 'playing' && (
-          <>
-
-            {state.mode === 'guess' &&
-              (state.guess ? (
-                <GuessModePanel
-                  guess={state.guess}
-                  acting={acting}
-                  onBuzz={buzzToGuess}
-                  onJudge={judgeGuess}
-                  onNextWord={nextGuessWord}
-                  onSwap={swapGuessWord}
-                  onNextQuestion={nextQuestion}
-                />
-              ) : (
-                <p className="center muted">Slovo sa práve rozdáva…</p>
-              ))}
-
-            {/* Pripnutý pásik ukazuje LEN časomieru. Bez časového limitu
-                sa pásik vôbec nezobrazí. Meno cieľa je len v karte úlohy. */}
-            {state.mode === 'classic' && state.endsAt && (
-              <div className={`sticky-mission timer-only ${lastMinute ? 'pulse' : ''}`}>
-                <div className="timer">
-                  {expired ? (
-                    <span>Čas vypršal — hra sa vyhodnocuje…</span>
-                  ) : (
-                    <span>⏱️ {fmtCountdown(remainingMs ?? 0)}</span>
-                  )}
-                </div>
-              </div>
-            )}
-
-
-            {state.mode === 'classic' &&
-              state.incoming.map((inc) => (
-              <section key={inc.missionId} className="card incoming-card">
-                <h2>😱 Nachytal ťa?</h2>
-                <p>
-                  Niekto tvrdí, že sa mu podarilo nachytať ťa.
-                </p>
-                <p className="mission-text">{inc.text}</p>
-                <div className="row">
-                  <button
-                    type="button"
-                    className="btn primary"
-                    disabled={acting}
-                    onClick={() => respond(inc.missionId, true)}
-                  >
-                    Áno, je to pravda
-                  </button>
-                  <button
-                    type="button"
-                    className="btn ghost"
-                    disabled={acting}
-                    onClick={() => respond(inc.missionId, false)}
-                  >
-                    Nie, nestalo sa
-                  </button>
-                </div>
-              </section>
-            ))}
-
-            {state.mode === 'classic' && (
-            <section className="card dossier">
-              <div className="dossier-head">
-                <h2>🕵️ Tvoja tajná úloha</h2>
-                <button
-                  type="button"
-                  className="icon-btn"
-                  title={censored ? 'Zobraziť úlohu' : 'Skryť úlohu'}
-                  onClick={() => setCensored((c) => !c)}
-                >
-                  {censored ? '🙈' : '👁️'}
-                </button>
-              </div>
-              {state.myMission ? (
-                <>
-                  <p className="dossier-target">
-                    Cieľ: <strong className={censored ? 'blurred' : ''}>{state.myMission.targetName}</strong>
-                    {difficultyLabel(state.myMission.difficulty) && (
-                      <span className="badge">{difficultyLabel(state.myMission.difficulty)}</span>
-                    )}
-                    {state.myMission.isCustom && (
-                      <span className="badge custom">Vlastné slovo partie</span>
-                    )}
-                  </p>
-                  <p className={`mission-text ${censored ? 'blurred' : ''}`}>{state.myMission.text}</p>
-                  <p className="muted small">
-                    {censored
-                      ? 'Úloha je skrytá — ťukni na oko, aby si ju znova videl.'
-                      : 'Nikomu ju neukazuj — ani cieľu!'}
-                  </p>
-                  {state.myMission.status === 'active' ? (
-                    <>
-                      <button
-                        type="button"
-                        className="btn primary big"
-                        disabled={acting}
-                        onClick={() => {
-                          if (!session) return
-                          const s = session
-                          void runAction(async () => {
-                            await game.claimMission(s.code, s.token)
-                          })
-                        }}
-                      >
-                        🎉 Podarilo sa mi to!
-                      </button>
-                      {state.canSwap && (
-                        <button
-                          type="button"
-                          className="btn ghost big"
-                          disabled={acting}
-                          onClick={() => {
-                            if (!session) return
-                            const s = session
-                            void runAction(async () => {
-                              await game.swapMission(s.code, s.token)
-                            })
-                          }}
-                        >
-                          🔄 Vymeniť úlohu (ostáva 1×)
-                        </button>
-                      )}
-                    </>
-                  ) : (
-                    <div className="pending-box">
-                      <p>
-                        ⏳ Čaká sa na potvrdenie hráča <strong>{state.myMission.targetName}</strong>.
-                      </p>
-                      <button
-                        type="button"
-                        className="link-btn"
-                        onClick={() => {
-                          if (!session) return
-                          const s = session
-                          void runAction(async () => {
-                            await game.withdrawClaim(s.code, s.token)
-                          })
-                        }}
-                      >
-                        Zrušiť žiadosť o potvrdenie
-                      </button>
-                    </div>
-                  )}
-                  {!giveUpConfirm ? (
-                    <button type="button" className="link-btn danger-text" onClick={() => setGiveUpConfirm(true)}>
-                      Vzdať sa úlohy — cieľ dostane 1 bod
-                    </button>
-                  ) : (
-                    <div className="giveup-box">
-                      <p>
-                        <strong>Naozaj sa vzdávaš?</strong> {state.myMission.targetName} dostane
-                        1 bod a ty dostaneš novú úlohu.
-                      </p>
-                      <div className="row">
-                        <button
-                          type="button"
-                          className="btn danger"
-                          disabled={acting}
-                          onClick={() => {
-                            if (!session) return
-                            const s = session
-                            setGiveUpConfirm(false)
-                            void runAction(async () => {
-                              await game.giveUpMission(s.code, s.token)
-                            })
-                          }}
-                        >
-                          Áno, vzdať sa
-                        </button>
-                        <button type="button" className="btn ghost" onClick={() => setGiveUpConfirm(false)}>
-                          Ešte to skúsim
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </>
-              ) : (
-                <p className="muted">Tvoja úloha sa práve rozdáva…</p>
-              )}
-            </section>
-            )}
-
-            <PushCard pushState={pushState} failStep={pushFailStep} busy={pushBusy} onEnable={enablePush} />
-
-            {state.mode === 'classic' && (
-              <CustomWordsPanel words={state.customWords} canAdd onAdd={addCustomWord} />
-            )}
-            <Scoreboard players={state.players} title="🏆 Rebríček večera" hideStats={state.mode === 'guess'} />
-            {state.mode === 'classic' && (
-              <Feed feed={state.feed} showRound={state.round > 1} onReact={onReact} />
-            )}
-
-            {state.me.isHost && (
-              <div className="card center">
-                {!endConfirm ? (
-                  <button type="button" className="btn danger" onClick={() => setEndConfirm(true)}>
-                    Ukončiť hru a odhaliť výsledky
-                  </button>
-                ) : (
-                  <div>
-                    <p>
-                      <strong>Naozaj ukončiť hru?</strong> Odhalia sa všetky úlohy a výsledky
-                      večera.
-                    </p>
-                    <div className="row center-row">
-                      <button
-                        type="button"
-                        className="btn danger"
-                        disabled={acting}
-                        onClick={() => {
-                          if (!session) return
-                          const s = session
-                          setEndConfirm(false)
-                          void runAction(async () => {
-                            await game.endGame(s.code, s.token)
-                          })
-                        }}
-                      >
-                        Áno, ukončiť
-                      </button>
-                      <button type="button" className="btn ghost" onClick={() => setEndConfirm(false)}>
-                        Ešte hrať
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-          </>
-        )}
-
-        {state && state.status === 'finished' && (
-          <>
-            {tbActive ? (
-              <TiebreakPanel
-                state={state}
-                now={now}
-                acting={acting}
-                onChoose={chooseTiebreak}
-                onMove={playTicTacToe}
-                onNextRound={nextTicTacToeRound}
-                onAnswer={answerQuiz}
-              />
-            ) : (
-              <section className="card center reveal-card">
-                <div className="stamp">ODHALENÉ</div>
-                <h2>🎉 {winnersText(state)}</h2>
-                {state.tiebreak?.phase === 'done' && state.tiebreak.winDetail && (
-                  <p className="muted">
-                    Rozstrel: {state.tiebreak.winDetail} — remíza bola{' '}
-                    {state.tiebreak.tiedScore}{' '}
-                    {state.tiebreak.tiedScore === 1
-                      ? 'bod'
-                      : state.tiebreak.tiedScore >= 2 && state.tiebreak.tiedScore <= 4
-                        ? 'body'
-                        : 'bodov'}
-                    .
-                  </p>
-                )}
-                {state.tiebreak?.phase === 'cancelled' && (
-                  <p className="muted">Rozstrel sa zrušil — všetci remizujúci odišli.</p>
-                )}
-                {state.round > 1 && <p className="muted">To bola {state.round}. hra tohto večera…</p>}
-              </section>
-            )}
-
-            {!tbActive && (
-              <button type="button" className="btn primary big" onClick={() => void shareResults()}>
-                {shareCopied ? 'Skopírované ✓' : '📤 Zdieľať výsledky večera'}
-              </button>
-            )}
-
-            {finishedGuessWinners && (
-              <section className="card center winner-banner">
-                <h2>
-                  🏆 Víťaz večera: {finishedGuessWinners.names} — {finishedGuessWinners.points}{' '}
-                  {bodWord(finishedGuessWinners.points)}!
-                </h2>
-                {state.targetScore != null && (
-                  <p className="muted">Cieľ bol {state.targetScore} bodov.</p>
-                )}
-              </section>
-            )}
-
-            <Scoreboard players={state.players} title="🏆 Poradie kola" detailed hideStats={state.mode === 'guess'} />
-            {state.round > 1 && (
-              <Scoreboard players={state.players} title="🌟 Celkové poradie večera" byTotal hideStats={state.mode === 'guess'} />
-            )}
-
-            {state.mode === 'classic' && (
-              <section className="card">
-                <h2>📜 Ako to celé bolo</h2>
-                <Feed feed={state.feed} showRound={state.round > 1} onReact={onReact} />
-              </section>
-            )}
-
-            {!tbActive &&
-              (state.me.isHost ? (
-                <button
-                  type="button"
-                  className="btn primary big"
-                  disabled={acting}
-                  onClick={() => {
-                    if (!session) return
-                    const s = session
-                    void runAction(async () => {
-                      await game.rematch(s.code, s.token)
-                    })
-                  }}
-                >
-                  🔄 Hrať znova s tou istou partiou
-                </button>
-              ) : (
-                <p className="center muted">
-                  Ak chcete hrať znova, hostiteľ môže rozdávať nové úlohy.
-                </p>
-              ))}
-          </>
-        )}
-
-        <p className="center">
-          <button type="button" className="link-btn bug-link" onClick={openBugForm}>
-            <span className="bug-emoji">🐞</span> Nahlásiť chybu alebo problém
-          </button>
-        </p>
-      </main>
-      {toast && <div className="toast">{toast}</div>}
-      {bugModal}
-    </div>
-  )
+  ctx.fillStyle = '#facc15'
+  ctx.font = '800 40px system-ui, sans-serif'
+  ctx.textAlign = 'center'
+  ctx.fillText('Hraj aj ty — blizko.win', 540, 1260)
+  return canvas
 }

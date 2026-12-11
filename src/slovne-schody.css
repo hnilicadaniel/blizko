@@ -1,0 +1,528 @@
+/* Slovné schody — štýly sólo hry (preview). Používa základ z index.css
+   (.app, .card, .btn, .doodles) a pridáva vlastné .sc-* triedy. */
+
+.sc-app {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.sc-header {
+  text-align: center;
+  padding: calc(20px + env(safe-area-inset-top)) 16px 8px;
+  position: relative;
+  z-index: 2;
+}
+
+.sc-logo {
+  font-size: 40px;
+  font-weight: 900;
+  letter-spacing: -1px;
+  line-height: 1;
+  text-shadow: 0 3px 0 rgba(236, 72, 153, 0.55);
+}
+
+.sc-logo-q {
+  color: #facc15;
+}
+
+.sc-logo-word {
+  color: #fff;
+}
+
+.sc-logo-e {
+  color: #ec4899;
+}
+
+.sc-subtitle {
+  color: #facc15;
+  font-weight: 800;
+  font-size: 20px;
+  margin-top: 4px;
+}
+
+.sc-main {
+  width: 100%;
+  max-width: 560px;
+  padding: 8px 16px calc(32px + env(safe-area-inset-bottom));
+  position: relative;
+  z-index: 2;
+}
+
+.sc-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.sc-card h1 {
+  font-size: 26px;
+  margin: 4px 0 10px;
+  color: var(--ink);
+}
+
+.sc-card h2 {
+  font-size: 19px;
+  margin: 18px 0 8px;
+}
+
+.sc-lead {
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+  margin: 0 0 10px;
+}
+
+.sc-example {
+  background: var(--surface-soft);
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-weight: 700;
+  text-align: center;
+  letter-spacing: 1px;
+  margin: 0 0 14px;
+}
+
+.sc-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.sc-foot {
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+  margin: 16px 0 0;
+}
+
+.sc-muted {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.sc-hint {
+  color: var(--muted);
+  font-size: 13px;
+  margin: -6px 0 10px;
+}
+
+.sc-error {
+  color: var(--red-dark);
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-weight: 600;
+  margin: 10px 0 0;
+}
+
+.sc-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.sc-picker {
+  margin-bottom: 12px;
+}
+
+.sc-label {
+  display: block;
+  font-weight: 700;
+  font-size: 14px;
+  margin-bottom: 6px;
+  color: var(--ink-soft);
+}
+
+.sc-picker-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sc-input {
+  width: 100%;
+  font-size: 20px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  padding: 12px 14px;
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.sc-input:focus {
+  border-color: var(--pink);
+}
+
+.sc-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.sc-playhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 800;
+  color: var(--ink-soft);
+  margin-bottom: 10px;
+}
+
+.sc-timer {
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 4px 12px;
+}
+
+.sc-timer-low {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: var(--red-dark);
+  border-radius: 999px;
+  padding: 4px 12px;
+}
+
+.sc-endpoints {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.sc-endpoint {
+  flex: 1;
+  text-align: center;
+  background: var(--surface-soft);
+  border: 2px solid var(--border);
+  border-radius: 14px;
+  padding: 10px 6px;
+}
+
+.sc-endpoint-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  color: var(--muted);
+}
+
+.sc-endpoint-word {
+  display: block;
+  font-size: 26px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+}
+
+.sc-arrow {
+  font-size: 26px;
+  color: var(--pink);
+  font-weight: 900;
+}
+
+/* Reťazec — variant Zoznam */
+.sc-chain-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sc-chain-list li {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 14px;
+  font-size: 20px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  animation: sc-pop 0.25s ease;
+}
+
+.sc-chain-list li.sc-current {
+  border-color: var(--pink);
+  background: #fdf2f8;
+}
+
+/* Reťazec — variant Schody (predvolený) */
+.sc-chain-stairs {
+  margin: 0 0 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sc-stair {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-bottom: 4px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 14px;
+  font-size: 20px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  max-width: 320px;
+  animation: sc-pop 0.25s ease;
+}
+
+.sc-stair.sc-current {
+  border-color: var(--pink);
+  border-bottom-color: var(--pink);
+  background: #fdf2f8;
+}
+
+.sc-stair-num {
+  font-size: 12px;
+  font-weight: 800;
+  color: #fff;
+  background: var(--pink);
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+/* Reťazec — variant Cesta */
+.sc-chain-path {
+  margin: 0 0 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sc-path-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 78%;
+  background: #fff;
+  border: 2px dashed var(--pink);
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-size: 20px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  animation: sc-pop 0.3s ease;
+}
+
+.sc-path-step.left {
+  align-self: flex-start;
+}
+
+.sc-path-step.right {
+  align-self: flex-end;
+}
+
+.sc-path-step.sc-current {
+  background: #fdf2f8;
+  border-style: solid;
+}
+
+.sc-path-num {
+  font-size: 12px;
+  font-weight: 800;
+  color: #fff;
+  background: var(--pink);
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+@keyframes sc-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.sc-design-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 2px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.sc-hint-box {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  padding: 12px;
+  border: 2px solid #facc15;
+  background: #fefce8;
+  border-radius: 12px;
+  font-size: 16px;
+  cursor: pointer;
+  text-align: left;
+  color: var(--ink);
+}
+
+.sc-quit {
+  margin-top: 14px;
+}
+
+.sc-solution {
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+  margin-top: 12px;
+}
+
+.sc-path {
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  word-break: break-word;
+}
+
+.sc-summary-row {
+  margin: 6px 0;
+  font-size: 15px;
+}
+
+.sc-history-item {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  margin-bottom: 8px;
+  overflow: hidden;
+}
+
+.sc-history-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  background: #fff;
+  border: 0;
+  padding: 10px 12px;
+  font-size: 14px;
+  cursor: pointer;
+  text-align: left;
+  color: var(--ink);
+}
+
+.sc-history-item .sc-solution {
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  margin-top: 0;
+}
+
+.sc-stat-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.sc-stat {
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.sc-stat-num {
+  font-size: 26px;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.sc-graph {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 140px;
+  padding: 8px 2px 0;
+  border-bottom: 2px solid var(--border);
+}
+
+.sc-bar-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sc-bar {
+  width: 100%;
+  max-width: 22px;
+  background: linear-gradient(180deg, #ec4899, #facc15);
+  border-radius: 4px 4px 0 0;
+}
+
+.sc-bar-label {
+  font-size: 9px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.sc-bar-count {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink-soft);
+  min-height: 14px;
+}
+
+/* Konfety pri dokončení (prvky variantu C v jemných animáciách B) */
+.sc-confetti {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sc-confetti span {
+  position: absolute;
+  top: -12px;
+  animation: sc-fall 2.6s ease-in forwards;
+}
+
+@keyframes sc-fall {
+  to {
+    transform: translateY(420px) rotate(540deg);
+    opacity: 0.2;
+  }
+}

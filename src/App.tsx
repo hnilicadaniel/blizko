@@ -60,6 +60,7 @@ import {
   OwlBeerSvg,
   readKvizSeen,
 } from './components/NewGames'
+import { KvizIntro } from './components/KvizIntro'
 
 const DOODLE_CHARS = [
   '❓', '⭐', '🍺', '🍷', '🎲', '🃏', '🎵', '🎸', '🍕', '🎉', '😂', '🔥', '👀', '🤫',
@@ -289,6 +290,8 @@ function GameIntro({ mode, onDone }: { mode: HomeMode; onDone: () => void }) {
     const t = setTimeout(onDone, 5000)
     return () => clearTimeout(t)
   }, [onDone])
+  // Krčmový kvíz má vlastné prerobené intro v2 (schválené Danielom).
+  if (mode === 'kviz') return <KvizIntro onDone={onDone} />
   const meta = INTRO_META[mode]
   const particles = Array.from({ length: 26 }, (_, i) => ({
     left: `${(i * 37 + 11) % 100}%`,
@@ -396,14 +399,6 @@ function GameIntro({ mode, onDone }: { mode: HomeMode; onDone: () => void }) {
             <LockEyesSvg size={140} />
             <span className="intro-shh">🤫</span>
           </div>
-        )}
-        {mode === 'kviz' && (
-          <>
-            <div className="intro-foam" />
-            <div className="intro-mascot intro-owl">
-              <OwlBeerSvg size={140} />
-            </div>
-          </>
         )}
       </div>
       <h2 className="intro-title">
@@ -4089,9 +4084,9 @@ export default function App() {
   const prevSchodyPlayingRef = useRef(false)
   const introShownRef = useRef<{ mode: HomeMode; at: number } | null>(null)
   const showIntro = useCallback((m: HomeMode) => {
-    // Daniel 11. 12. 2026: intrá Chameleóna a Krčmového kvízu sú
-    // vypnuté, kým neschváli prerobené verzie z videí.
-    if (m === 'chameleon' || m === 'kviz') return
+    // Daniel 11. 12. 2026: intro Chameleóna je vypnuté, kým neschváli
+    // prerobenú verziu. Krčmový kvíz schválil a je zapnutý.
+    if (m === 'chameleon') return
     try {
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     } catch {

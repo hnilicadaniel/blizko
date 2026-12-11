@@ -62,6 +62,7 @@ import {
 } from './components/NewGames'
 import { KvizIntro } from './components/KvizIntro'
 import { ChameleonIntro } from './components/ChameleonIntro'
+import { CmaranicaIntro } from './components/CmaranicaIntro'
 
 const DOODLE_CHARS = [
   '❓', '⭐', '🍺', '🍷', '🎲', '🃏', '🎵', '🎸', '🍕', '🎉', '😂', '🔥', '👀', '🤫',
@@ -288,13 +289,15 @@ const INTRO_META: Record<HomeMode, { title: string; sub: string }> = {
 
 function GameIntro({ mode, onDone }: { mode: HomeMode; onDone: () => void }) {
   useEffect(() => {
-    const t = setTimeout(onDone, 5000)
+    const t = setTimeout(onDone, mode === 'cmaranica' ? 7100 : 5000)
     return () => clearTimeout(t)
-  }, [onDone])
+  }, [onDone, mode])
   // Krčmový kvíz má vlastné prerobené intro v2 (schválené Danielom).
   if (mode === 'kviz') return <KvizIntro onDone={onDone} />
   // Chameleón má vlastné prerobené intro v3 (schválené Danielom).
   if (mode === 'chameleon') return <ChameleonIntro onDone={onDone} />
+  // Čmáranica má vlastné prerobené intro v3 (schválené Danielom).
+  if (mode === 'cmaranica') return <CmaranicaIntro onDone={onDone} />
   const meta = INTRO_META[mode]
   const particles = Array.from({ length: 26 }, (_, i) => ({
     left: `${(i * 37 + 11) % 100}%`,
@@ -341,19 +344,6 @@ function GameIntro({ mode, onDone }: { mode: HomeMode; onDone: () => void }) {
             <span className="intro-bubble intro-bubble-b">NIE!</span>
             <span className="intro-bubble intro-bubble-c">💬</span>
             <div className="intro-mascot intro-hop">🤔</div>
-          </>
-        )}
-        {mode === 'cmaranica' && (
-          <>
-            <svg className="intro-stroke" viewBox="0 0 300 90" aria-hidden="true">
-              <path d="M8 70 C 70 10, 130 95, 190 35 S 275 20, 292 45" />
-            </svg>
-            <span className="intro-splat intro-splat-a" />
-            <span className="intro-splat intro-splat-b" />
-            <span className="intro-splat intro-splat-c" />
-            <div className="intro-mascot intro-brush">
-              <BrushSvg size={120} />
-            </div>
           </>
         )}
         {mode === 'hadajkto' && (

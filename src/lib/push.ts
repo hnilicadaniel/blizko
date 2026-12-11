@@ -98,14 +98,17 @@ export async function getPushState(): Promise<PushState> {
 }
 
 /**
- * Prihlási na odber push upozornení pre danú hru a hráča.
+ * Prihlási prehliadač na odber push upozornení. Ak sú zadané gameId aj
+ * playerId, záznam sa hneď uloží aj do DB; bez nich (zapnutie z obrazovky
+ * Viac mimo hry) vznikne len odber v prehliadači a záznam do DB doplní
+ * ensurePushRow pri vstupe do hry.
  * Systémový prompt sa ukáže len po ťuknutí na tlačidlo (nikdy automaticky)
  * — výnimka je tiché obnovenie, keď je povolenie už udelené (vtedy sa
  * prompt vôbec neukazuje). Vráti aj krok, v ktorom to prípadne padlo.
  */
 export async function subscribePush(
-  gameId: string,
-  playerId: string,
+  gameId?: string,
+  playerId?: string,
 ): Promise<PushSubscribeResult> {
   if (!isPushSupported()) return { state: 'unsupported', failStep: null }
   if (Notification.permission === 'denied') return { state: 'denied', failStep: null }
@@ -133,6 +136,7 @@ export async function subscribePush(
   } catch {
     return { state: 'error', failStep: 'subscribe-failed' }
   }
+  if (!gameId || !playerId) return { state: 'subscribed', failStep: null }
   const ok = await saveSubscriptionRow(gameId, playerId, sub)
   return ok
     ? { state: 'subscribed', failStep: null }

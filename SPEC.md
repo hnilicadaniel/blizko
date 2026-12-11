@@ -981,19 +981,28 @@ appka nevie — najbližšie dosiahnuteľné je push upozornenie.
   Service worker NEMÁ token hráča, preto zo seba nikdy nič nezapisuje do DB —
   odpoveď na nárok hráč potvrdí až v appke na karte „Nachytal ťa?".
 - **Prihlásenie na odber:** karta „🔔 Upozornenia" po vstupe do hry
-  (lobby aj počas hry). Systémový prompt sa ukáže len po ťuknutí na „Zapnúť
-  upozornenia", nikdy automaticky. Po `granted`: `pushManager.subscribe`
-  (`userVisibleOnly: true`, `applicationServerKey: VAPID_PUBLIC_KEY`) →
-  upsert do `push_subscriptions` na `(game_id, player_id)`. Stav „zapnuté"
-  sa sleduje z `pushManager.getSubscription()`; pri vstupe do hry sa záznam
-  v DB prípadne opraví (`ensurePushRow`). Odber v telefóne prežije aj
-  odchod z hry: záznam v DB sa vymaže s hráčom (cascade), ale pri vstupe
-  do ďalšej hry sa záznam obnoví (`ensurePushRow`); ak je povolenie
-  udelené a odber v prehliadači chýba, vytvorí sa potichu bez promptu.
+  (lobby aj počas hry) a položka Upozornenia na obrazovke Viac aj mimo
+  hry. Stav sa zisťuje pri načítaní appky, pri otvorení Viac aj pri
+  vstupe do hry (`getPushState`); odchod z hry ho neresetuje na
+  „unsupported", len ho obnoví. Systémový prompt sa ukáže len po ťuknutí
+  na „Zapnúť upozornenia", nikdy automaticky. Po `granted`:
+  `pushManager.subscribe` (`userVisibleOnly: true`,
+  `applicationServerKey: VAPID_PUBLIC_KEY`). Vnútri hry nasleduje upsert
+  do `push_subscriptions` na `(game_id, player_id)`; zapnutie z Viac bez
+  hry vytvorí len odber v prehliadači a záznam do DB doplní
+  `ensurePushRow` pri vstupe do hry. Stav „zapnuté" sa sleduje
+  z `pushManager.getSubscription()`; pri vstupe do hry sa záznam v DB
+  prípadne opraví (`ensurePushRow`). Odber v telefóne prežije aj odchod
+  z hry: záznam v DB sa vymaže s hráčom (cascade), ale pri vstupe do
+  ďalšej hry sa záznam obnoví (`ensurePushRow`); ak je povolenie udelené
+  a odber v prehliadači chýba, vytvorí sa potichu bez promptu.
   Pri zlyhaní karta ukáže, v ktorom kroku to padlo (service worker /
-  vytvorenie odberu / uloženie záznamu).
+  vytvorenie odberu / uloženie záznamu). Pri `denied` karta ukáže návod
+  na zapnutie v nastaveniach telefónu/prehliadača.
   Na iPhone funguje push len v appke pridanej na plochu (kap. 19) — karta
-  to v texte pripomína. Keď prehliadač push nepodporuje, karta sa nezobrazí.
+  to v texte pripomína. „Nedostupné" sa ukáže len keď prehliadač push
+  naozaj nepodporuje (`isPushSupported` false); vnútri hry sa karta
+  vtedy nezobrazí vôbec.
 - **VAPID:** verejný kľúč je konštanta `VAPID_PUBLIC_KEY` v `src/lib/push.ts`.
   Súkromný kľúč je LEN secret Edge Function `VAPID_PRIVATE_KEY` — nikdy
   v repozitári, migrácii ani logoch. Verejný a súkromný kľúč musia byť

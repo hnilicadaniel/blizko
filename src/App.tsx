@@ -19,6 +19,7 @@ import { CHAMELEON_CATEGORY_LABELS } from './data/chameleonWords'
 import {
   ensurePushRow,
   getPushState,
+  isPushSupported,
   subscribePush,
   type PushFailStep,
   type PushState,
@@ -723,8 +724,9 @@ function PushCard({
         </p>
         {pushState === 'denied' ? (
           <p className="error">
-            Upozornenia sú v tomto prehliadači vypnuté. Zapni ich v nastaveniach
-            prehliadača pre blizko.win a obnov stránku.
+            Upozornenia sú vypnuté. Na iPhone ich zapni v Nastaveniach →
+            Upozornenia → ?BLIZKO!, v prehliadači v nastaveniach stránky
+            blizko.win. Potom obnov stránku.
           </p>
         ) : (
           <button type="button" className="btn primary" disabled={busy} onClick={onEnable}>
@@ -1796,9 +1798,31 @@ export default function App() {
   const [archive, setArchive] = useState<ArchiveEntry[]>(() => game.loadArchive())
 
   // Push upozornenia + karta „Pridať na plochu"
-  const [pushState, setPushState] = useState<PushState>('unsupported')
+  // Počiatočný stav nesmie tvrdiť „unsupported", kým sa skutočný stav
+  // nezistí — inak karta na Viac falošne hlási nedostupnosť aj v appke,
+  // kde push funguje. Presný stav doplní refreshPushState nižšie.
+  const [pushState, setPushState] = useState<PushState>(() =>
+    isPushSupported() ? 'default' : 'unsupported',
+  )
   const [pushFailStep, setPushFailStep] = useState<PushFailStep | null>(null)
   const [pushBusy, setPushBusy] = useState(false)
+  const refreshPushState = useCallback(async () => {
+    const s = await getPushState()
+    setPushState(s)
+    if (s !== 'error') setPushFailStep(null)
+    return s
+  }, [])
+
+  // Stav upozornení zisťuj aj mimo hry: pri načítaní appky a pri každom
+  // otvorení záložky Viac. Vnútri hry ho navyše rieši efekt nižšie
+  // (tiché obnovenie odberu + ensurePushRow).
+  useEffect(() => {
+    void refreshPushState()
+  }, [refreshPushState])
+
+  useEffect(() => {
+    if (homeTab === 'viac' && !session) void refreshPushState()
+  }, [homeTab, session, refreshPushState])
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
   const [isStandalone] = useState(() => isStandaloneMode())
 
@@ -2247,8 +2271,9 @@ export default function App() {
     // Odchod z hry odber push upozornení v telefóne NERUŠÍ — záznam v DB
     // sa aj tak vymaže kaskádou s hráčom a odber sa prenesie do ďalšej hry.
     lastGameRef.current = null
-    setPushState('unsupported')
-    setPushFailStep(null)
+    // Stav upozornení po odchode z hry obnov, neresetuj na „unsupported" —
+    // odber v telefóne prežíva a karta na Viac má ukazovať pravdu.
+    void refreshPushState()
     game.clearSession()
     sessionRef.current = null
     setSession(null)
@@ -2263,7 +2288,7 @@ export default function App() {
     setKickId(null)
     stopHeartbeatLoop()
     stopTicking()
-  }, [])
+  }, [refreshPushState])
 
   async function runAction(fn: () => Promise<void>) {
     if (acting) return
@@ -2333,11 +2358,17 @@ export default function App() {
   }
 
   const enablePush = () => {
-    if (!session || !state || pushBusy) return
+    if (pushBusy) return
     setPushBusy(true)
     void (async () => {
       try {
-        const r = await subscribePush(state.gameId, state.me.id)
+        // Vnútri hry sa záznam uloží hneď do DB; z Viac bez hry vznikne
+        // len odber v prehliadači a záznam doplní ensurePushRow pri
+        // vstupe do hry.
+        const r =
+          session && state
+            ? await subscribePush(state.gameId, state.me.id)
+            : await subscribePush()
         setPushState(r.state)
         setPushFailStep(r.failStep)
         if (r.state === 'subscribed') {

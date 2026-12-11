@@ -286,7 +286,7 @@ const INTRO_META: Record<HomeMode, { title: string; sub: string }> = {
 
 function GameIntro({ mode, onDone }: { mode: HomeMode; onDone: () => void }) {
   useEffect(() => {
-    const t = setTimeout(onDone, 3650)
+    const t = setTimeout(onDone, 5000)
     return () => clearTimeout(t)
   }, [onDone])
   const meta = INTRO_META[mode]
@@ -4089,6 +4089,9 @@ export default function App() {
   const prevSchodyPlayingRef = useRef(false)
   const introShownRef = useRef<{ mode: HomeMode; at: number } | null>(null)
   const showIntro = useCallback((m: HomeMode) => {
+    // Daniel 11. 12. 2026: intrá Chameleóna a Krčmového kvízu sú
+    // vypnuté, kým neschváli prerobené verzie z videí.
+    if (m === 'chameleon' || m === 'kviz') return
     try {
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     } catch {

@@ -36,6 +36,15 @@ export function setSoundEnabled(on: boolean): void {
 
 function ensureCtx(): AudioContext | null {
   try {
+    // iOS: bez tohto WebAudio stlmí prepínač tichého režimu na boku
+    // telefónu. Typ 'playback' povie systému, že zvuk je zámerný
+    // (ako video/hudba), takže hrá aj v tichom režime.
+    try {
+      const nav = navigator as unknown as { audioSession?: { type: string } }
+      if (nav.audioSession) nav.audioSession.type = 'playback'
+    } catch {
+      /* starší iOS audioSession nemá */
+    }
     if (!ctx) {
       const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
       ctx = new AC()
@@ -77,6 +86,18 @@ export function unlockAudio(): void {
   if (c.state !== 'running') void c.resume()
 }
 
+// Odblokovanie pri prvom dotyku kdekoľvek v appke — registruje sa hneď
+// pri načítaní modulu, nezávisle od obrazovky/roly (hostiteľ aj hráč).
+// iOS niekedy neuzná pointerdown ako gesto pre audio, preto aj
+// touchend a click.
+if (typeof window !== 'undefined') {
+  const unlock = () => unlockAudio()
+  window.addEventListener('pointerdown', unlock)
+  window.addEventListener('touchend', unlock)
+  window.addEventListener('click', unlock)
+  window.addEventListener('keydown', unlock)
+}
+
 function tone(
   freq: number,
   startAt: number,
@@ -85,6 +106,15 @@ function tone(
   gain = 0.3,
 ): void {
   if (!ctx || !master) return
+  if (ctx.state !== 'running') {
+    // Kontext ešte bežíť nezačal (iOS ho drží pozastavený) — naplánuj
+    // tón až po rozbehnutí, inak sa stratí.
+    const delay = Math.max(startAt - ctx.currentTime, 0.02)
+    void ctx.resume().then(() => {
+      if (ctx) tone(freq, ctx.currentTime + delay, duration, type, gain)
+    })
+    return
+  }
   const osc = ctx.createOscillator()
   const g = ctx.createGain()
   osc.type = type

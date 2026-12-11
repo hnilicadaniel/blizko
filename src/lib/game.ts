@@ -287,6 +287,8 @@ export interface ChameleonView {
   votedCount: number
   votersCount: number
   iVoted: boolean
+  /** Chytený chameleón — v druhom hlasovaní už nehlasuje (UI mu skryje tlačidlá). */
+  iAmCaught: boolean
   accusedName: string | null
   accusedIsMe: boolean
   guessResult: 'guessed' | 'missed' | null
@@ -735,6 +737,10 @@ export async function createGame(
         round: 1,
         // Cieľové skóre platí pre režim Hádaj slovo a Chameleón; klasika ho ignoruje.
         target_score: mode === 'guess' || mode === 'chameleon' ? targetScore : null,
+        // Chameleón: stav sa zapíše hneď pri vytvorení (fáza 'lobby'), aby
+        // lobby zobrazila nastavenia (obtiažnosť, cieľ, počet chameleónov)
+        // a nesvietilo falošné varovanie o chýbajúcej migrácii.
+        ...(mode === 'chameleon' ? { chameleon_state: emptyChameleonState() } : {}),
       })
       .select()
       .single()
@@ -745,8 +751,12 @@ export async function createGame(
     // Kolízia kódu (unique) → skús znova; iná chyba → koniec.
     if (error && (error as { code?: string }).code !== '23505') {
       // Chameleón bez migrácie 0012: CHECK na games.mode odmietne hodnotu
-      // 'chameleon' (23514) — zrozumiteľná hláška namiesto všeobecnej.
-      if (mode === 'chameleon' && (error as { code?: string }).code === '23514') {
+      // 'chameleon' (23514), alebo stĺpec chameleon_state neexistuje
+      // (42703 / PGRST204) — zrozumiteľná hláška namiesto všeobecnej.
+      if (
+        mode === 'chameleon' &&
+        ((error as { code?: string }).code === '23514' || isMissingChameleonColumn(error))
+      ) {
         throw new Error(CHAMELEON_MISSING_MIGRATION_MSG)
       }
       throw new Error('Hru sa nepodarilo vytvoriť.')
@@ -1662,6 +1672,7 @@ function chameleonView(
     votedCount: Object.keys(state.votes).filter((id) => byId.has(id)).length,
     votersCount: voters.length,
     iVoted: state.votes[me.id] != null,
+    iAmCaught: state.caughtIds.includes(me.id),
     accusedName: state.accusedId ? (byId.get(state.accusedId)?.name ?? '???') : null,
     accusedIsMe: state.accusedId === me.id,
     guessResult: state.guessResult,

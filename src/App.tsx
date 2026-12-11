@@ -1561,6 +1561,10 @@ function ChameleonPanel({
           </p>
           {chameleon.iVoted ? (
             <p className="muted">✓ Tvoj hlas je odovzdaný — čaká sa na ostatných…</p>
+          ) : chameleon.iAmCaught ? (
+            <p className="muted">
+              Už si chytený — v tomto hlasovaní nehlasuješ, čaká sa na ostatných…
+            </p>
           ) : (
             <ul className="vote-list">
               {players

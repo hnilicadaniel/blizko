@@ -1048,7 +1048,9 @@ prebíjajú návrh v1 tam, kde sa líšia.
   okrem seba; kliknutie pri hlase; pripomienka zvukom + vibráciou
   po 30 s nehlasujúcim (F5 A). Remíza → druhé kolo nápoved + nové
   hlasovanie (R5 A); druhá remíza po sebe → náhodný obvinený
-  spomedzi remizujúcich.
+  spomedzi remizujúcich. Chytený chameleón v druhom hlasovaní
+  nehlasuje — tlačidlá sa mu nezobrazia (server to odmietal už
+  predtým, UI to od 11. 12. 2026 aj skrýva).
 - **Obvinený je chameleón:** jeden pokus uhádnuť slovo — napíše ho
   do appky, tá ho sama skontroluje bez diakritiky a veľkých písmen
   (F8 A, R8 A). Po odpovedi tlačidlo „Pokračovať" na okamžitý prechod
@@ -1118,6 +1120,10 @@ prebíjajú návrh v1 tam, kde sa líšia.
   chameleonIds, word, category, clueOrder, clueIdx, clueRound, votes,
   votedForChameleon, round, chameleonCounts, survivedRounds, difficulty,
   chameleonCount, caughtIds, accusedId, guessResult, chameleonWon, lastPoints }`.
+  Stav sa zapíše už pri vytvorení hry (`emptyChameleonState()`,
+  fáza `'lobby'`) — lobby preto vidí nastavenia hneď a nesvieti
+  falošné varovanie o migrácii (oprava 11. 12. 2026: `createGame`
+  predtým stav neinicializoval a lobby nastavenia nezobrazila).
 - `custom_words.category` (text, migrácia 0012): pri pridávaní
   v chameleónovej hre povinný výber kategórie; vlastné slová bez
   kategórie sa v Chameleónovi nepoužijú.

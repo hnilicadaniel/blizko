@@ -1157,6 +1157,32 @@ export interface TodayStats {
   players: number
 }
 
+const VISITOR_ID_KEY = 'blizko.visitor.v1'
+
+/**
+ * Počítadlo návštevníkov (migrácia 0016): náhodné ID zariadenia
+ * v localStorage, žiadne osobné údaje. RPC zapíše návštevu raz za deň
+ * a vráti dnešný počet návštevníkov. Bez migrácie (alebo pri chybe)
+ * vráti null a počítadlo sa jednoducho nezobrazí.
+ */
+export async function registerVisit(): Promise<number | null> {
+  try {
+    let id = localStorage.getItem(VISITOR_ID_KEY)
+    if (!id) {
+      id =
+        typeof crypto !== 'undefined' && 'randomUUID' in crypto
+          ? crypto.randomUUID()
+          : `v-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`
+      localStorage.setItem(VISITOR_ID_KEY, id)
+    }
+    const { data, error } = await supabase.rpc('register_visit', { p_visitor_id: id })
+    if (error || typeof data !== 'number') return null
+    return data
+  } catch {
+    return null
+  }
+}
+
 /** Koľko partií a hráčov dnes už hralo — len súčty, bez mien a kódov. */
 export async function getTodayStats(): Promise<TodayStats | null> {
   try {

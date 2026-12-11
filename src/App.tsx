@@ -3700,6 +3700,7 @@ export default function App() {
   const [joinCode, setJoinCode] = useState('')
   const [joinName, setJoinName] = useState(() => readLastName())
   const [todayStats, setTodayStats] = useState<{ games: number; players: number } | null>(null)
+  const [todayVisitors, setTodayVisitors] = useState<number | null>(null)
   const [bugOpen, setBugOpen] = useState(false)
   const [bugText, setBugText] = useState('')
   const [bugSent, setBugSent] = useState(false)
@@ -3955,6 +3956,19 @@ export default function App() {
       window.removeEventListener('keydown', onInteract)
     }
   }, [refresh])
+
+  // Počítadlo návštevníkov (migrácia 0016): raz pri načítaní appky zapíše
+  // návštevu zariadenia a vráti dnešný počet. Bez migrácie ostane null
+  // a pod Viac sa nič navyše nezobrazí.
+  useEffect(() => {
+    let alive = true
+    void game.registerVisit().then((n) => {
+      if (alive && n !== null) setTodayVisitors(n)
+    })
+    return () => {
+      alive = false
+    }
+  }, [])
 
   // Dnešné štatistiky na domovskej obrazovke (len keď nie si v hre) — obnovujú sa každých 30 s.
   useEffect(() => {
@@ -5888,6 +5902,16 @@ export default function App() {
                       )
                     ) : (
                       <p className="muted">Načítavam štatistiky…</p>
+                    )}
+                    {todayVisitors !== null && (
+                      <p className="muted">
+                        Dnes: <strong>{todayVisitors}</strong>{' '}
+                        {todayVisitors === 1
+                          ? 'návštevník'
+                          : todayVisitors >= 2 && todayVisitors <= 4
+                            ? 'návštevníci'
+                            : 'návštevníkov'}
+                      </p>
                     )}
                   </div>
                 )}

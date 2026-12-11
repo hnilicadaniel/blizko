@@ -1640,3 +1640,17 @@ Všetky tri hry sú dlaždicami v mriežke domova 3×3 (už bez „Už čoskoro"
 dlaždíc) a sú zaradené do nekonečného karuselu stránok aj pravidiel.
 Bez migrácie 0015 nové hry pri vytvorení ukážu zrozumiteľnú hlášku a
 ostatné režimy bežia ďalej.
+
+## 28. Počítadlo návštevníkov (od 11. 12. 2026)
+
+- Jednoduché súkromné počítanie: unikátne zariadenie raz za deň.
+  Náhodné ID v `localStorage` (`blizko.visitor.v1`), žiadne osobné
+  údaje, žiadne cookies tretích strán.
+- Pri načítaní appky klient zavolá RPC `register_visit(p_visitor_id)`
+  (migrácia 0016, tabuľka `daily_visitors(day, visitor_id)`), ktorá
+  návštevu dňa (Europe/Bratislava) zapíše a vráti dnešný počet
+  návštevníkov. Tabuľku anon priamo nečíta ani nezapisuje (RLS bez
+  policy), prístup je len cez RPC (security definer).
+- Pod **Viac → Štatistiky** sa zobrazí „Dnes: X návštevníkov" popri
+  počte partií a hráčov. Bez migrácie 0016 appka beží normálne a
+  počítadlo sa jednoducho nezobrazí.

@@ -3892,3 +3892,67 @@ input.code-input {
 .kviz-intro .k-title{top:67%;font-size:52px;color:#fff7ed;text-shadow:0 4px 0 rgba(69,26,3,.85),0 0 34px rgba(245,158,11,.9);animation:k-titleIn .95s cubic-bezier(.2,1.7,.4,1) 3.7s both;padding:0 10px}
 .kviz-intro .k-sub{top:76%;font-size:20px;color:#fde68a;animation:k-subIn .6s ease-out 4.15s both}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-delay:0ms!important}}
+
+/* Intro Chameleóna v3 — Daniel schválil video 11. 12. 2026 */
+@keyframes c-introOut{to{opacity:0;transform:scale(1.14);visibility:hidden}}
+@keyframes c-fadeIn{to{opacity:.8}}
+@keyframes c-titleIn{0%{transform:translateY(64px) scale(.5) rotate(-4deg);opacity:0}55%{transform:translateY(-12px) scale(1.1) rotate(1.5deg);opacity:1}75%{transform:translateY(5px) scale(.97);opacity:1}100%{transform:translateY(0) scale(1);opacity:1}}
+@keyframes c-subIn{from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1}}
+.cham-intro .c-title{position:absolute;left:0;right:0;text-align:center;font-weight:900;letter-spacing:.5px;opacity:0}
+.cham-intro .c-sub{position:absolute;left:0;right:0;text-align:center;font-weight:700;opacity:0}
+.cham-intro .c-skip{position:absolute;bottom:30px;left:0;right:0;text-align:center;font-size:14px;font-weight:600;opacity:0;animation:c-fadeIn .6s ease 3.9s both;color:#052e16}
+.cham-intro .c-vignette{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 44%,transparent 50%,rgba(0,0,0,.42) 100%);pointer-events:none}
+.cham-intro .c-sweep{position:absolute;top:-20%;bottom:-20%;width:34%;left:-45%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);transform:skewX(-14deg);animation:c-sweep 2s cubic-bezier(.4,0,.2,1) 2.5s both;pointer-events:none}
+@keyframes c-sweep{from{left:-45%}to{left:118%}}
+.cham-intro{position:fixed;inset:0;z-index:90;overflow:hidden;cursor:pointer;animation:c-introOut .55s ease-in-out 4.65s both}
+.cham-intro .c-stage{position:relative;width:min(100vw,430px);height:100%;margin:0 auto;overflow:hidden}
+
+.cham-intro .c-stage{background:radial-gradient(circle at 50% 30%,#bbf7d0 0%,#4ade80 38%,#15803d 78%,#052e16 115%);color:#052e16}
+.cham-intro .rays{position:absolute;inset:-20%;background:repeating-conic-gradient(from 200deg at 50% -10%,rgba(255,255,210,.20) 0 6deg,transparent 6deg 14deg);animation:c-rays 5s ease-in-out both;pointer-events:none}
+@keyframes c-rays{from{opacity:0;transform:rotate(-3deg)}30%{opacity:1}to{opacity:.75;transform:rotate(2deg) scale(1.06)}}
+.cham-intro .leaf{position:absolute;pointer-events:none;filter:drop-shadow(0 10px 14px rgba(5,46,22,.35))}
+.cham-intro .leaf path{fill:#166534}
+.cham-intro .leaf.light path{fill:#22c55e}
+.cham-intro .leaf-a{left:-70px;top:-30px;width:230px;animation:c-sway 3.2s ease-in-out infinite alternate;transform-origin:20% 0}
+.cham-intro .leaf-b{right:-80px;top:60px;width:210px;transform:scaleX(-1);animation:c-swayB 3.8s ease-in-out infinite alternate;transform-origin:80% 0}
+.cham-intro .leaf-c{left:-60px;bottom:120px;width:200px;opacity:.85;animation:c-sway 4.2s ease-in-out infinite alternate-reverse;transform-origin:10% 100%}
+.cham-intro .leaf-d{right:-50px;bottom:40px;width:180px;opacity:.7;transform:scaleX(-1) rotate(24deg)}
+@keyframes c-sway{from{rotate:-3deg}to{rotate:3.5deg}}
+@keyframes c-swayB{from{rotate:3deg}to{rotate:-3deg}}
+.cham-intro .spores span{position:absolute;border-radius:50%;background:rgba(254,249,195,.85);box-shadow:0 0 12px 3px rgba(254,240,138,.7);animation:c-spore 4.6s ease-in both}
+@keyframes c-spore{0%{transform:translateY(30px);opacity:0}20%{opacity:.95}100%{transform:translateY(-560px) translateX(var(--d,20px));opacity:0}}
+.cham-intro .c-scene{position:absolute;left:0;right:0;top:14%;height:430px;animation:c-camera 4.6s cubic-bezier(.22,.61,.36,1) both}
+@keyframes c-camera{0%{transform:scale(.88) translateY(26px)}55%{transform:scale(1.05) translateY(-4px)}100%{transform:scale(.96) translateY(-20px)}}
+.cham-intro #chamSvg{width:100%;height:auto;overflow:visible;filter:drop-shadow(0 22px 22px rgba(5,46,22,.35))}
+.cham-intro .body-fill{animation:c-bodyColor 4.4s ease-in-out both}
+@keyframes c-bodyColor{0%,18%{fill:#22c55e}38%{fill:#2dd4bf}55%{fill:#a855f7}72%{fill:#f97316}88%,100%{fill:#22c55e}}
+.cham-intro .stripe-fill{animation:c-stripeColor 4.4s ease-in-out both}
+@keyframes c-stripeColor{0%,18%{fill:#15803d}38%{fill:#0f766e}55%{fill:#7e22ce}72%{fill:#c2410c}88%,100%{fill:#15803d}}
+.cham-intro .belly-fill{animation:c-bellyColor 4.4s ease-in-out both}
+@keyframes c-bellyColor{0%,18%{fill:#bbf7d0}38%{fill:#99f6e4}55%{fill:#e9d5ff}72%{fill:#fed7aa}88%,100%{fill:#bbf7d0}}
+.cham-intro #chamHero{transform-origin:190px 300px;animation:c-heroIn .85s cubic-bezier(.2,1.45,.4,1) both}
+@keyframes c-heroIn{0%{transform:translateX(-240px) translateY(30px) rotate(-7deg) scale(.8);opacity:0}60%{transform:translateX(14px) translateY(-8px) rotate(2deg) scale(1.04);opacity:1}80%{transform:translateX(-4px) scale(.98)}100%{transform:translateX(0) scale(1);opacity:1}}
+.cham-intro #chamBody{transform-origin:190px 280px;animation:c-breathe 1.5s ease-in-out .9s infinite alternate}
+@keyframes c-breathe{from{transform:scale(1,1)}to{transform:scale(1.015,.985) translateY(2px)}}
+.cham-intro #pupil{animation:c-track 4.4s ease-in-out both}
+@keyframes c-track{0%,14%{transform:translate(3px,-4px)}34%{transform:translate(7px,-6px)}52%,60%{transform:translate(8px,-4px)}72%,100%{transform:translate(2px,1px)}}
+.cham-intro #eyelid{opacity:0;animation:c-blink 4.4s ease-in-out both}
+@keyframes c-blink{0%,62%,70%,86%,94%,100%{opacity:0}66%,90%{opacity:1}}
+#c-tongue{stroke-dasharray:95;stroke-dashoffset:95;animation:c-tongue 1.15s cubic-bezier(.7,0,.2,1) 2s both}
+@keyframes c-tongue{0%{stroke-dashoffset:95}15%{stroke-dashoffset:0}58%{stroke-dashoffset:0}100%{stroke-dashoffset:95}}
+#tongueTip{opacity:0;animation:c-tip 1.15s ease-in-out 2s both}
+@keyframes c-tip{0%{transform:translate(0,0);opacity:0}15%{transform:translate(30px,-72px);opacity:1}58%{transform:translate(30px,-72px);opacity:1}100%{transform:translate(0,0);opacity:0}}
+.cham-intro #fly .wing{transform-origin:center;animation:c-flutter .09s linear infinite alternate}
+@keyframes c-flutter{from{transform:scaleY(.55) rotate(-14deg)}to{transform:scaleY(1.15) rotate(16deg)}}
+
+.cham-intro #tongueGroup{opacity:0}
+.cham-intro #fly{opacity:0;will-change:transform}
+.cham-intro #fly .wing{transform-origin:center;animation:c-flutter .07s linear infinite alternate}
+.cham-intro #fly.caught .wing{animation:none;transform:scaleY(.35) rotate(-20deg)}
+.cham-intro #sparkles{opacity:0}
+.cham-intro #mouthOpen{opacity:0}
+.cham-intro #throat{transform-box:fill-box;transform-origin:center;animation:c-gulp 1s ease-in-out 3.35s both}
+@keyframes c-gulp{0%{transform:scale(1)}35%{transform:scale(1.35,1.55)}70%,100%{transform:scale(1)}}
+.cham-intro .c-title{top:65%;font-size:64px;color:#052e16;text-shadow:0 4px 0 rgba(255,255,255,.55),0 0 34px rgba(255,255,255,.75);animation:titleIn .95s cubic-bezier(.2,1.7,.4,1) 3.05s both}
+.cham-intro .c-sub{top:74%;font-size:20px;color:#14532d;animation:subIn .6s ease-out 3.85s both}
+

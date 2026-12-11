@@ -61,6 +61,7 @@ import {
   readKvizSeen,
 } from './components/NewGames'
 import { KvizIntro } from './components/KvizIntro'
+import { ChameleonIntro } from './components/ChameleonIntro'
 
 const DOODLE_CHARS = [
   '❓', '⭐', '🍺', '🍷', '🎲', '🃏', '🎵', '🎸', '🍕', '🎉', '😂', '🔥', '👀', '🤫',
@@ -292,6 +293,8 @@ function GameIntro({ mode, onDone }: { mode: HomeMode; onDone: () => void }) {
   }, [onDone])
   // Krčmový kvíz má vlastné prerobené intro v2 (schválené Danielom).
   if (mode === 'kviz') return <KvizIntro onDone={onDone} />
+  // Chameleón má vlastné prerobené intro v3 (schválené Danielom).
+  if (mode === 'chameleon') return <ChameleonIntro onDone={onDone} />
   const meta = INTRO_META[mode]
   const particles = Array.from({ length: 26 }, (_, i) => ({
     left: `${(i * 37 + 11) % 100}%`,
@@ -339,15 +342,6 @@ function GameIntro({ mode, onDone }: { mode: HomeMode; onDone: () => void }) {
             <span className="intro-bubble intro-bubble-c">💬</span>
             <div className="intro-mascot intro-hop">🤔</div>
           </>
-        )}
-        {mode === 'chameleon' && (
-          <div className="intro-cham-wrap">
-            <div className="intro-mascot intro-cham">
-              <ChameleonSvg variant={1} size={150} />
-            </div>
-            <span className="intro-tongue" />
-            <span className="intro-fly">🪰</span>
-          </div>
         )}
         {mode === 'cmaranica' && (
           <>
@@ -4084,9 +4078,8 @@ export default function App() {
   const prevSchodyPlayingRef = useRef(false)
   const introShownRef = useRef<{ mode: HomeMode; at: number } | null>(null)
   const showIntro = useCallback((m: HomeMode) => {
-    // Daniel 11. 12. 2026: intro Chameleóna je vypnuté, kým neschváli
-    // prerobenú verziu. Krčmový kvíz schválil a je zapnutý.
-    if (m === 'chameleon') return
+    // Daniel 11. 12. 2026 schválil prerobené intrá Krčmového kvízu
+    // aj Chameleóna — obe sú zapnuté.
     try {
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     } catch {

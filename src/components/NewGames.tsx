@@ -401,6 +401,7 @@ export function NeprezradPanel({
 }) {
   const [sharing, setSharing] = useState(false)
   const [reactionShown, setReactionShown] = useState(false)
+  const [forbiddenFlash, setForbiddenFlash] = useState(false)
   const left = useCountdown(view.phase === 'turn' ? view.endsAt : null)
   const eventSeq = view.lastEvent?.seq ?? 0
   const prevEvent = useRef(eventSeq)
@@ -408,7 +409,11 @@ export function NeprezradPanel({
     if (eventSeq !== prevEvent.current) {
       prevEvent.current = eventSeq
       // ND3 A: bzučiak pri zakázanom slove, fanfára pri uhádnutí.
-      if (view.lastEvent?.kind === 'forbidden') playBuzzer()
+      if (view.lastEvent?.kind === 'forbidden') {
+        playBuzzer()
+        setForbiddenFlash(true)
+        window.setTimeout(() => setForbiddenFlash(false), 600)
+      }
       else if (view.lastEvent?.kind === 'guessed') playWinJingle()
       else if (view.lastEvent?.kind === 'turnEnd') playDing()
     }
@@ -503,7 +508,9 @@ export function NeprezradPanel({
   }
 
   return (
-    <section className="card center newgame-panel">
+    <section
+      className={`card center newgame-panel${forbiddenFlash ? ' neprezrad-forbidden-flash' : ''}`}
+    >
       <h2>🤐 Neprezraď!</h2>
       <p className="muted small">Cieľ: {view.targetScore} bodov · ťah {view.turnSeconds} s</p>
       {scoreLine}

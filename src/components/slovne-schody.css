@@ -530,3 +530,50 @@
 /* Vložené do stránky režimu hlavnej appky (nie samostatná obrazovka). */
 .sc-embed { width: 100%; }
 .sc-embed .sc-main { max-width: none; padding: 0; }
+
+/* Animácie Slovných schodov (11. 12. 2026): schod sa postaví,
+   postavička na aktuálnom schode poskakuje, cieľ svieti. */
+.sc-stair, .sc-path-step, .sc-chain-list li {
+  animation: sc-step-build 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+@keyframes sc-step-build {
+  0% { opacity: 0; transform: translateY(18px) scale(0.9); }
+  70% { opacity: 1; transform: translateY(-3px) scale(1.03); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.sc-stair.sc-current, .sc-path-step.sc-current, .sc-chain-list li.sc-current {
+  position: relative;
+}
+.sc-stair.sc-current::after,
+.sc-path-step.sc-current::after,
+.sc-chain-list li.sc-current::after {
+  content: '🧗';
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  font-size: 20px;
+  pointer-events: none;
+  animation: sc-climb-hop 0.9s ease-in-out infinite;
+}
+@keyframes sc-climb-hop {
+  0%, 100% { transform: translateY(-50%) rotate(-5deg); }
+  50% { transform: translateY(-85%) rotate(6deg); }
+}
+.sc-endpoint-word { display: inline-block; animation: sc-goal-glow 2.2s ease-in-out infinite; }
+@keyframes sc-goal-glow {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.07); }
+}
+.sc-arrow { display: inline-block; animation: sc-arrow-nudge 1.4s ease-in-out infinite; }
+@keyframes sc-arrow-nudge {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(5px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sc-stair, .sc-path-step, .sc-chain-list li,
+  .sc-stair.sc-current::after, .sc-path-step.sc-current::after,
+  .sc-chain-list li.sc-current::after, .sc-endpoint-word, .sc-arrow {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

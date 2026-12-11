@@ -333,6 +333,36 @@ function Doodles({ variant = 'blizko' }: { variant?: HomeMode }) {
   )
 }
 
+/** Padajúce konfety vo finále — čisto dekorácia, neblokuje ťukanie. */
+function ConfettiRain() {
+  const pieces = useMemo(
+    () =>
+      Array.from({ length: 36 }, (_, i) => ({
+        id: i,
+        left: (i * 29.7 + 4) % 100,
+        delay: ((i * 0.37) % 1.6).toFixed(2),
+        duration: (2.2 + ((i * 7) % 12) / 10).toFixed(2),
+        color: ['#facc15', '#ec4899', '#22c55e', '#38bdf8', '#a78bfa', '#fb923c'][i % 6],
+      })),
+    [],
+  )
+  return (
+    <div className="confetti-rain" aria-hidden="true">
+      {pieces.map((c) => (
+        <span
+          key={c.id}
+          style={{
+            left: `${c.left}%`,
+            background: c.color,
+            animationDelay: `${c.delay}s`,
+            animationDuration: `${c.duration}s`,
+          }}
+        />
+      ))}
+    </div>
+  )
+}
+
 function errMsg(e: unknown): string {
   if (e instanceof Error) return e.message
   return 'Niečo sa nepodarilo. Skús to ešte raz.'
@@ -3520,6 +3550,7 @@ function ChameleonPanel({
           {/* Rovnaká obrazovka pre všetkých (D11) — rozdiel je len v obsahu karty. */}
           <div className="tongue-anim" aria-hidden="true">
             <span className="tongue-cham">🦎</span>
+            <span className="tongue-line" />
             <span className="tongue-fly">🪰</span>
           </div>
           {chameleon.isChameleon ? (
@@ -7576,6 +7607,7 @@ export default function App() {
               />
             ) : (
               <section className="card center reveal-card">
+                <ConfettiRain />
                 <div className="stamp">ODHALENÉ</div>
                 <h2>🎉 {winnersText(state)}</h2>
                 {state.tiebreak?.phase === 'done' && state.tiebreak.winDetail && (
@@ -7605,6 +7637,7 @@ export default function App() {
 
             {finishedGuessWinners && (
               <section className="card center winner-banner">
+                <ConfettiRain />
                 <h2>
                   🏆 Víťaz večera: {finishedGuessWinners.names} — {finishedGuessWinners.points}{' '}
                   {bodWord(finishedGuessWinners.points)}!

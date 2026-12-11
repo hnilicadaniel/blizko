@@ -102,6 +102,7 @@ export default function SlovneSchody({
   const [expandedHistory, setExpandedHistory] = useState<string | null>(null)
   const [shareState, setShareState] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const prevSoundRef = useRef<boolean | null>(null)
 
   const daily = useMemo(() => dailyLadder(), [])
 
@@ -118,7 +119,11 @@ export default function SlovneSchody({
   }, [])
 
   useEffect(() => {
-    setSoundEnabled(settings.sound)
+    // Pri otvorení hry ticho — potvrdzovacie cinknutie len keď hráč
+    // zvuky ručne zapne prepínačom (zmena vypnuté → zapnuté).
+    const toggledOn = prevSoundRef.current === false && settings.sound
+    prevSoundRef.current = settings.sound
+    setSoundEnabled(settings.sound, { silent: !toggledOn })
     saveSettings(settings)
   }, [settings])
 

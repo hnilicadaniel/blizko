@@ -17,7 +17,7 @@ export function soundEnabled(): boolean {
   }
 }
 
-export function setSoundEnabled(on: boolean): void {
+export function setSoundEnabled(on: boolean, opts?: { silent?: boolean }): void {
   try {
     localStorage.setItem(SOUND_KEY, on ? 'on' : 'off')
   } catch {
@@ -26,7 +26,7 @@ export function setSoundEnabled(on: boolean): void {
   if (!on) {
     stopHeartbeatLoop()
     stopTicking()
-  } else {
+  } else if (!opts?.silent) {
     // Zapnutie prepínača je užívateľské gesto — odomkni audio a zahraj
     // krátke potvrdenie, nech hráč hneď počuje, že zvuky bežia.
     unlockAudio()

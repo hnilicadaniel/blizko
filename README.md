@@ -13,7 +13,7 @@ celá po slovensky.
 
 - Hra od 2 hráčov (max. 10), pripojenie 4-písmenovým kódom, QR kód, kopírovanie a zdieľanie kódu
 - Tajné úlohy vidí len ich lovec (cieľ až pri potvrdzovaní)
-- Knižnica 1500 slovných úloh + 150 akčných úloh, obtiažnosť, žiadne slovo sa za večer nezopakuje
+- Knižnica 3000 slovných úloh + 150 akčných úloh, obtiažnosť, žiadne slovo sa za večer nezopakuje
 - Vlastné slová partie (max. 50), rozdávajú sa prednostne
 - Potvrdzovanie, vzdanie sa (+1 bod pre cieľ), stiahnutie žiadosti
 - Voliteľná časomiera: bez limitu / 15 / 30 / 60 min + 10 s test; gong a tikanie v poslednej minúte, fanfáry na konci
@@ -85,7 +85,7 @@ src/
   App.tsx            celé UI (domov, lobby, hra, koniec, archív)
   main.tsx           vstupný bod
   index.css          indigovo-fialová téma, doodles
-  data/missions.ts   knižnica: 1500 slov + 150 akčných úloh
+  data/missions.ts   knižnica: 3000 slov + 150 akčných úloh
   lib/supabase.ts    Supabase klient, typy, generovanie kódu
   lib/game.ts        herná logika (19 akcií)
   lib/sounds.ts      syntetizované zvuky (WebAudio)

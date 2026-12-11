@@ -2,7 +2,7 @@
 // Odvodené z kategorizovanej knižnice Chameleóna (chameleonWords.ts):
 // kategórie zviera / vec / jedlo / miesto; kategória „osoba" sa vynecháva
 // (konkrétne povolania/postavy sa kreslia aj hádajú ťažko) a slová bez
-// kategórie tiež. Spolu 1046 slov (159 + 367 + 327 + 193).
+// kategórie tiež. Spolu 2255 slov (459 + 648 + 603 + 545).
 import { CHAMELEON_WORDS, type ChameleonCategory } from './chameleonWords'
 
 export type KresliCategory = Exclude<ChameleonCategory, 'osoba'>

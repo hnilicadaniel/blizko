@@ -372,14 +372,15 @@ nie len skrytie v UI):
 
 ### 7.1 Knižnica úloh
 
-- **1500 slovných pascí** (word traps): šablóna
+- **3000 slovných pascí** (word traps; 11. 12. 2026 rozšírené z 1500
+  na Danielovo zadanie, nových 1500 slov má všetky kategórie): šablóna
   `Dostaň hráča {target} do situácie, v ktorej povie slovo „X“. <rada ako na to>.`
   Prvých ~200 má ručne písané rady, zvyšok generické rady z malého súboru
   variantov. Všetky sú genderovo neutrálne (`musí` + infinitív).
 - **150 akčných pascí** (action traps): šablóna
   `Hráč {target} <musí urobiť niečo>…` (napr. zahrať si kameň–papier–nožnice,
   ťuknúť si pohárom, zaspievať kúsok piesne).
-- Spolu **1650 šablón** v serverovej knižnici. Pri prestavbe sa knižnica
+- Spolu **3150 šablón** v knižnici (3000 slovných + 150 akčných). Pri prestavbe sa knižnica
   prenesie ako dátový súbor (nie je súčasťou tejto špecifikácie; zdroj:
   pole `MISSIONS` v `server/src/actions.ts`).
 - `{target}` sa pri rozdaní nahradí **menom cieľa**.
@@ -983,7 +984,7 @@ Tri krátke obrazovky so spodnou lištou (`nav.bottom-nav`): **Domov** (🏠),
 4. **Dátová migrácia:** existujúce hry žijú v `app.db` (SQLite) v
    artifacte. Ak sa majú preniesť, migrovať tabuľky z kap. 5
    (vrátane `dealt_templates`, aby sa slová neopakovali).
-5. **Knižnica úloh:** 1650 šablón je súčasťou serverového kódu
+5. **Knižnica úloh:** 3150 šablón je súčasťou kódu
    (`MISSIONS`). Pri prestavbe ju preniesť ako dátový asset
    (JSON / seed); vlastné slová partie zostávajú v DB.
 6. **Doména:** cieľom je nasadenie na `blizko.win`, kde dnes beží
@@ -1086,8 +1087,8 @@ prebíjajú návrh v1 tam, kde sa líšia.
 
 - **Hráči:** 3–10, štart len hostiteľ.
 - **Slovo:** appka vyberie tajné slovo z kategorizovanej knižnice
-  (`src/data/chameleonWords.ts`, 1255 slov: zviera 159, jedlo 327,
-  miesto 193, osoba 209, vec 367; 245 slov bez jasnej kategórie sa
+  (`src/data/chameleonWords.ts`, 2765 slov: zviera 459, jedlo 603,
+  miesto 545, osoba 510, vec 648; 235 slov bez jasnej kategórie sa
   do Chameleóna nedostane). Chameleón vidí **len kategóriu**
   (zviera / vec / jedlo / miesto / osoba), nie slovo.
 - **Obtiažnosť (F11):** Ľahké (krátke slová) / Mix (celá knižnica) /
@@ -1337,8 +1338,8 @@ rozhodnutia z brožúry `brozurka-kresli-a-hadaj` návrh prebíjajú.
 
 `src/data/kresliWords.ts` odvodené z `chameleonWords.ts`: kategórie
 zviera/vec/jedlo/miesto, **bez kategórie osoba** a bez slov bez
-kategórie — spolu **1046 kresliteľných slov**. Náročnosť 1–3 z dĺžky
-slova, miesto o stupeň ťažšie (pooly 299/500/247). Slová sa v rámci
+kategórie — spolu **2255 kresliteľných slov**. Náročnosť 1–3 z dĺžky
+slova, miesto o stupeň ťažšie (pooly 541/1053/661). Slová sa v rámci
 večera neopakujú (prefix `k:` v `dealt_words`).
 
 ### 22.4 Technika a tajnosť
@@ -1500,7 +1501,8 @@ odhalení (D6 B), primárne tlačidlá **biele s ružovým textom**
 - Kontrola slov: slovník **sk_SK** (14 945 slov 3–5 písmen,
   schválený variant „všetky slovenské slová"); zadávanie je
   zhovievavé k diakritike („macka" → „mačka"). 360 vopred
-  vygenerovaných rebríkov, štart aj cieľ z 1500-slovnej knižnice.
+  vygenerovaných rebríkov, štart aj cieľ z pôvodnej 1500-slovnej časti
+  knižnice (knižnica má od 11. 12. 2026 spolu 3000 slov).
 - **Bez bodovania, bez páru, bez titulov** (Daniel odmietol).
   Nápoveda ukáže ďalší krok najkratšieho riešenia.
 - **Denná úloha** (rovnaká pre všetkých, dĺžka rotuje 3/4/5),

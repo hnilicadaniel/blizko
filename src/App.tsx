@@ -1853,12 +1853,20 @@ function KresliPanel({
   roundRef.current = kresli.roundSeq
   const isDrawerRef = useRef(kresli.isDrawer)
   isDrawerRef.current = kresli.isDrawer
+  const phaseRef = useRef(kresli.phase)
+  phaseRef.current = kresli.phase
 
   const storageKey = `blizko-kresli-strokes-${gameId}-${kresli.roundSeq}`
 
   const persistStrokes = useCallback(() => {
     try {
-      localStorage.setItem(storageKey, JSON.stringify(strokesRef.current.slice(-300)))
+      // Ukladá sa aj čas zápisu — pri obnove sa overí, že kópia patrí
+      // tomuto kolu, nie staršej hre s rovnakým roundSeq (odveta kedysi
+      // roundSeq resetovala a staré kresby sa vracali na plátno).
+      localStorage.setItem(
+        storageKey,
+        JSON.stringify({ at: Date.now(), strokes: strokesRef.current.slice(-300) }),
+      )
     } catch {
       /* lokálna kópia je len poistka po obnovení stránky */
     }
@@ -1880,8 +1888,39 @@ function KresliPanel({
     setConfirmCancel(false)
     setConfirmClear(false)
     try {
+      // Uprataj lokálne kópie starších kôl tejto hry, nech sa nemôžu
+      // vrátiť na plátno v ďalšej hre/odvete.
+      const prefix = `blizko-kresli-strokes-${gameId}-`
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const k = localStorage.key(i)
+        if (k && k.startsWith(prefix) && k !== storageKey) localStorage.removeItem(k)
+      }
       const raw = localStorage.getItem(storageKey)
-      if (raw) strokesRef.current = game.sanitizeKresliStrokes(JSON.parse(raw))
+      if (raw) {
+        const parsed: unknown = JSON.parse(raw)
+        // Starý formát (holé pole ťahov bez času) sa nedá overiť —
+        // zahodí sa, inak by sa po odvete obnovili cudzie kresby.
+        const rec =
+          parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+            ? (parsed as { at?: unknown; strokes?: unknown })
+            : null
+        const roundStart = kresli.startedAt
+          ? Date.parse(kresli.startedAt)
+          : kresli.pickEndsAt
+            ? Date.parse(kresli.pickEndsAt) - 15000
+            : null
+        if (
+          rec &&
+          typeof rec.at === 'number' &&
+          roundStart != null &&
+          rec.at >= roundStart - 10000 &&
+          Array.isArray(rec.strokes)
+        ) {
+          strokesRef.current = game.sanitizeKresliStrokes(rec.strokes as game.KresliStroke[])
+        } else {
+          localStorage.removeItem(storageKey)
+        }
+      }
     } catch {
       /* ignore */
     }
@@ -1912,7 +1951,13 @@ function KresliPanel({
     return game.onKresliBroadcast(gameId, (msg) => {
       if (msg.round !== roundRef.current) return
       if (msg.kind === 'snapshot-request') {
-        if (isDrawerRef.current && strokesRef.current.length > 0) {
+        // Snapshot len počas kreslenia/odhalenia — pri výbere slova má byť
+        // plátno prázdne, staré ťahy sa nesmú poslať hádajúcim.
+        if (
+          isDrawerRef.current &&
+          (phaseRef.current === 'drawing' || phaseRef.current === 'reveal') &&
+          strokesRef.current.length > 0
+        ) {
           game.sendKresliBroadcast(gameId, {
             kind: 'snapshot',
             round: msg.round,

@@ -1888,6 +1888,11 @@ export async function rematch(code: string, token: string): Promise<void> {
     fresh.hintLevel = prev.hintLevel
     fresh.teamsEnabled = prev.teamsEnabled
     fresh.version = prev.version
+    // roundSeq musí rásť monotónne aj cez odvetu: telefóny si podľa neho
+    // ukladajú lokálnu kópiu ťahov (blizko-kresli-strokes-<hra>-<roundSeq>).
+    // Reset na 0 by nové kolá zrazil so starými kľúčmi a na plátno by sa
+    // obnovili kresby z predchádzajúcej hry (hlásené 11. 12. 2026).
+    fresh.roundSeq = prev.roundSeq ?? 0
     await startKresliRound(game, players, fresh)
   } else if (game.mode === 'hadajkto') {
     // Odveta (F9 A): rovnaká dvojica, body aj štatistiky na nulu,

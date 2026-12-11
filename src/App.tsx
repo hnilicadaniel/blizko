@@ -4067,7 +4067,6 @@ export default function App() {
   const [censored, setCensored] = useState(true)
   const [giveUpConfirm, setGiveUpConfirm] = useState(false)
   const [swapConfirm, setSwapConfirm] = useState(false)
-  const [claimConfirm, setClaimConfirm] = useState(false)
   const [leaveConfirm, setLeaveConfirm] = useState(false)
   const [endConfirm, setEndConfirm] = useState(false)
   const [kickId, setKickId] = useState<string | null>(null)
@@ -4587,7 +4586,6 @@ export default function App() {
   useEffect(() => {
     setGiveUpConfirm(false)
     setSwapConfirm(false)
-    setClaimConfirm(false)
     const mid = state?.myMission?.id
     if (!mid) return
     try {
@@ -7469,43 +7467,20 @@ export default function App() {
                   </p>
                   {state.myMission.status === 'active' ? (
                     <>
-                      {claimConfirm ? (
-                        <div className="judge-box">
-                          <p>
-                            <strong>Naozaj sa ti to podarilo?</strong> {state.myMission.targetName}{' '}
-                            dostane žiadosť o potvrdenie a uvidí tvoju úlohu.
-                          </p>
-                          <div className="row">
-                            <button
-                              type="button"
-                              className="btn primary"
-                              disabled={acting}
-                              onClick={() => {
-                                if (!session) return
-                                const s = session
-                                setClaimConfirm(false)
-                                void runAction(async () => {
-                                  await game.claimMission(s.code, s.token)
-                                })
-                              }}
-                            >
-                              Áno, podarilo
-                            </button>
-                            <button type="button" className="btn ghost" onClick={() => setClaimConfirm(false)}>
-                              Zrušiť
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn primary big"
-                          disabled={acting}
-                          onClick={() => setClaimConfirm(true)}
-                        >
-                          🎉 Podarilo sa mi to!
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        className="btn primary big"
+                        disabled={acting}
+                        onClick={() => {
+                          if (!session) return
+                          const s = session
+                          void runAction(async () => {
+                            await game.claimMission(s.code, s.token)
+                          })
+                        }}
+                      >
+                        🎉 Podarilo sa mi to!
+                      </button>
                       {state.canSwap &&
                         (swapConfirm ? (
                           <div className="judge-box">

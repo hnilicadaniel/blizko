@@ -4,6 +4,8 @@ import jsQR from 'jsqr'
 import * as game from './lib/game'
 import type {
   ArchiveEntry,
+  ChameleonDifficulty,
+  ChameleonView,
   FeedItem,
   GameMode,
   GameState,
@@ -13,6 +15,7 @@ import type {
   TiebreakView,
 } from './lib/game'
 import { TIEBREAK_QUESTIONS } from './lib/tiebreakQuestions'
+import { CHAMELEON_CATEGORY_LABELS } from './data/chameleonWords'
 import {
   ensurePushRow,
   getPushState,
@@ -22,6 +25,13 @@ import {
 } from './lib/push'
 import {
   playBuzzer,
+  playChameleonChime,
+  playChameleonClick,
+  playChameleonDark,
+  playChameleonDeal,
+  playChameleonDrama,
+  playChameleonFanfare,
+  playChameleonQuiet,
   playDing,
   playFinale,
   playGong,
@@ -393,23 +403,23 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
   chameleon: [
     {
       title: 'Slovo poznajú všetci okrem chameleóna',
-      text: 'Chameleón vidí len kategóriu slova.',
+      text: 'Chameleón vidí len kategóriu slova — a musí sa tváriť, že slovo pozná.',
     },
     {
       title: 'Každý povie jedno slovo-nápovedu',
-      text: 'Nápoveda sa hovorí nahlas, po rade.',
+      text: 'Nápoveda sa hovorí nahlas, po rade — presne jedno slovo.',
     },
     {
       title: 'Partia hlasuje v appke',
-      text: 'Chytený chameleón má jeden pokus uhádnuť slovo.',
+      text: 'Chytený chameleón má jeden pokus uhádnuť slovo. Uhádne ho, vyhráva kolo.',
     },
     {
-      title: 'Chameleón sa losuje náhodne',
-      text: 'Každé kolo znova — aj dvakrát po sebe.',
+      title: 'Chameleón sa losuje spravodlivo',
+      text: 'Každý je chameleónom raz, kým sa neprejde celé kolo.',
     },
     {
-      title: 'Režim je zatiaľ v príprave',
-      text: 'Chameleón zatiaľ nie je hrateľný — „Už čoskoro".',
+      title: 'Hrá sa do cieľového skóre',
+      text: 'Predvolene 10 bodov — pri dvoch chameleónoch treba chytiť oboch.',
     },
   ],
 }
@@ -579,20 +589,26 @@ function CustomWordsPanel({
   words,
   canAdd,
   onAdd,
+  categoryMode,
 }: {
   words: GameState['customWords']
   canAdd: boolean
-  onAdd: (word: string) => Promise<void>
+  onAdd: (word: string, category?: string) => Promise<void>
+  /** V Chameleónovi je ku slovu povinný výber kategórie. */
+  categoryMode?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [input, setInput] = useState('')
+  const [category, setCategory] = useState('')
   const [busy, setBusy] = useState(false)
   const submit = async () => {
     if (!input.trim() || busy) return
+    if (categoryMode && !category) return
     setBusy(true)
     try {
-      await onAdd(input)
+      await onAdd(input, categoryMode ? category : undefined)
       setInput('')
+      setCategory('')
     } catch {
       /* chyba sa ukáže ako toast v App */
     } finally {
@@ -608,8 +624,9 @@ function CustomWordsPanel({
       {open && (
         <div className="card-body">
           <p className="muted">
-            Pridaj slovo, ktoré má partia dostať z niekoho von — napríklad interný vtip.
-            Objaví sa ako slovná pasca.
+            {categoryMode
+              ? 'Pridaj slovo aj s kategóriou — v Chameleónovi sa objaví ako tajné slovo a chameleón uvidí len jeho kategóriu.'
+              : 'Pridaj slovo, ktoré má partia dostať z niekoho von — napríklad interný vtip. Objaví sa ako slovná pasca.'}
           </p>
           {canAdd && (
             <div className="row">
@@ -622,9 +639,25 @@ function CustomWordsPanel({
                   if (e.key === 'Enter') void submit()
                 }}
               />
-              <button type="button" className="btn small" disabled={busy} onClick={() => void submit()}>
+              <button type="button" className="btn small" disabled={busy || (categoryMode && !category)} onClick={() => void submit()}>
                 Pridať
               </button>
+            </div>
+          )}
+          {canAdd && categoryMode && (
+            <div className="pills">
+              {(Object.keys(CHAMELEON_CATEGORY_LABELS) as (keyof typeof CHAMELEON_CATEGORY_LABELS)[]).map(
+                (c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    className={`pill ${category === c ? 'active' : ''}`}
+                    onClick={() => setCategory(c)}
+                  >
+                    {CHAMELEON_CATEGORY_LABELS[c]}
+                  </button>
+                ),
+              )}
             </div>
           )}
           {words.length === 0 ? (
@@ -637,6 +670,7 @@ function CustomWordsPanel({
                   <span className="muted">
                     {' '}
                     — {w.mine ? 'ty' : w.addedByName}
+                    {w.category ? ` · ${CHAMELEON_CATEGORY_LABELS[w.category as keyof typeof CHAMELEON_CATEGORY_LABELS] ?? w.category}` : ''}
                   </span>
                 </li>
               ))}
@@ -1242,6 +1276,420 @@ function GuessModePanel({
   )
 }
 
+/**
+ * Režim 🦎 Chameleón — rozdanie, nápovedy, hlasovanie, obvinenie, odhalenie, finále.
+ * Slovo vidia len ne-chameleóni (server ho chameleónovi vôbec nepošle);
+ * obrazovka chameleóna vyzerá zvonku rovnako ako ostatné (D11).
+ */
+function ChameleonPanel({
+  chameleon,
+  players,
+  acting,
+  isHost,
+  onNextClue,
+  onStartVoting,
+  onVote,
+  onGuess,
+  onContinue,
+  onNextRound,
+  onCancelRound,
+}: {
+  chameleon: ChameleonView
+  players: PlayerView[]
+  acting: boolean
+  isHost: boolean
+  onNextClue: () => void
+  onStartVoting: () => void
+  onVote: (playerId: string) => void
+  onGuess: (word: string) => void
+  onContinue: () => void
+  onNextRound: () => void
+  onCancelRound: () => void
+}) {
+  const [wordHeld, setWordHeld] = useState(false)
+  const [confirmNext, setConfirmNext] = useState(false)
+  const [confirmVote, setConfirmVote] = useState(false)
+  const [confirmCancel, setConfirmCancel] = useState(false)
+  const [guessInput, setGuessInput] = useState('')
+  const [sharing, setSharing] = useState(false)
+  useEffect(() => {
+    setWordHeld(false)
+    setConfirmNext(false)
+    setConfirmVote(false)
+    setConfirmCancel(false)
+    setGuessInput('')
+  }, [chameleon.round, chameleon.phase, chameleon.clueRound])
+  useEffect(() => {
+    setWordHeld(false)
+  }, [chameleon.word])
+
+  const sorted = [...players].sort((a, b) => b.totalPoints - a.totalPoints)
+  const maxPts = sorted.length > 0 ? sorted[0].totalPoints : 0
+  const winners = sorted.filter((p) => p.totalPoints === maxPts && maxPts > 0)
+
+  /** Zdieľanie výsledku večera ako obrázok (D12) — kresba na canvas. */
+  const shareAsImage = async () => {
+    if (sharing) return
+    setSharing(true)
+    try {
+      const canvas = document.createElement('canvas')
+      canvas.width = 800
+      canvas.height = 1000
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return
+      const grad = ctx.createLinearGradient(0, 0, 0, 1000)
+      grad.addColorStop(0, '#14532d')
+      grad.addColorStop(1, '#22c55e')
+      ctx.fillStyle = grad
+      ctx.fillRect(0, 0, 800, 1000)
+      ctx.fillStyle = '#fff'
+      ctx.textAlign = 'center'
+      ctx.font = 'bold 64px sans-serif'
+      ctx.fillText('🦎 Chameleón', 400, 110)
+      ctx.font = 'bold 44px sans-serif'
+      ctx.fillText(
+        winners.length === 1
+          ? `🏆 ${winners[0].name}`
+          : winners.length > 1
+            ? `🏆 ${winners.map((w) => w.name).join(' a ')}`
+            : '🏆 Večer skončil',
+        400,
+        190,
+      )
+      ctx.font = '32px sans-serif'
+      sorted.forEach((p, i) => {
+        ctx.fillText(`${i + 1}. ${p.name} — ${p.totalPoints} ${p.totalPoints === 1 ? 'bod' : p.totalPoints >= 2 && p.totalPoints <= 4 ? 'body' : 'bodov'}`, 400, 280 + i * 52)
+      })
+      if (chameleon.bestSurvivorName) {
+        ctx.fillText(`Najlepší chameleón večera: ${chameleon.bestSurvivorName}`, 400, 320 + sorted.length * 52)
+      }
+      ctx.font = 'bold 36px sans-serif'
+      ctx.fillText('Hrali sme na blizko.win', 400, 920)
+      const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/png'))
+      if (!blob) return
+      const file = new File([blob], 'chameleon-vysledky.png', { type: 'image/png' })
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: 'Chameleón — výsledky večera' })
+      } else {
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = 'chameleon-vysledky.png'
+        a.click()
+        URL.revokeObjectURL(url)
+      }
+    } catch {
+      /* zdieľanie je len doplnok */
+    } finally {
+      setSharing(false)
+    }
+  }
+
+  // Finále (D12): víťaz s veľkým chameleónom a korunou, poradie, najlepší chameleón, zdieľanie.
+  if (chameleon.phase === 'finished') {
+    return (
+      <section className="card chameleon-finale">
+        <div className="chameleon-mascots" aria-hidden="true">
+          <ChameleonSvg variant={0} size={64} />
+          <ChameleonSvg variant={1} size={64} />
+          <ChameleonSvg variant={2} size={64} />
+        </div>
+        <h2>
+          👑{' '}
+          {winners.length === 1
+            ? `Večer vyhráva ${winners[0].name}!`
+            : winners.length > 1
+              ? `Remíza na vrchole: ${winners.map((w) => w.name).join(' a ')} — dvaja víťazi!`
+              : 'Večer skončil'}
+        </h2>
+        {chameleon.bestSurvivorName && (
+          <p className="muted">
+            🦎 Najlepší chameleón večera: <strong>{chameleon.bestSurvivorName}</strong> — prežil
+            neodhalený {chameleon.bestSurvivorRounds}{' '}
+            {chameleon.bestSurvivorRounds === 1 ? 'kolo' : chameleon.bestSurvivorRounds >= 2 && chameleon.bestSurvivorRounds <= 4 ? 'kolá' : 'kôl'}.
+          </p>
+        )}
+        <button type="button" className="btn primary big" disabled={sharing} onClick={() => void shareAsImage()}>
+          {sharing ? 'Pripravujem…' : '📤 Zdieľať výsledok ako obrázok'}
+        </button>
+      </section>
+    )
+  }
+
+  return (
+    <section className="card chameleon-panel">
+      <h2>
+        🦎 Chameleón · {chameleon.round}. kolo
+        {chameleon.chameleonCount > 1 ? ' · 2 chameleóni' : ''}
+      </h2>
+
+      {chameleon.phase === 'clues' && (
+        <>
+          {/* Rovnaká obrazovka pre všetkých (D11) — rozdiel je len v obsahu karty. */}
+          <div className="tongue-anim" aria-hidden="true">
+            <span className="tongue-cham">🦎</span>
+            <span className="tongue-fly">🪰</span>
+          </div>
+          {chameleon.isChameleon ? (
+            <div className="chameleon-card-red">
+              <p className="chameleon-red-title">🦎 Si CHAMELEÓN!</p>
+              <p>
+                Slovo nevidíš — vidíš len kategóriu: <strong>{chameleon.categoryLabel}</strong>
+              </p>
+              <p className="muted small">
+                Tvár sa, že ho poznáš. Počúvaj nápovedy ostatných a vymysli takú, čo sedí, ale
+                nič neprezradí.
+              </p>
+            </div>
+          ) : (
+            <div className="chameleon-word-card">
+              <p className="muted">Kategória: {chameleon.categoryLabel}</p>
+              <p
+                className={`big-code guess-word guess-word-hold${wordHeld ? '' : ' blurred'}`}
+                onPointerDown={() => setWordHeld(true)}
+                onPointerUp={() => setWordHeld(false)}
+                onPointerLeave={() => setWordHeld(false)}
+                onPointerCancel={() => setWordHeld(false)}
+                onContextMenu={(e) => e.preventDefault()}
+              >
+                {chameleon.word}
+              </p>
+              {!wordHeld && (
+                <p className="muted small">👆 Podrž slovo, aby si ho videl — nikomu ho neukazuj.</p>
+              )}
+            </div>
+          )}
+          <h3>
+            Povedz jedno slovo, ktoré ti napadne k tajnému slovu
+            {chameleon.clueRound === 2 ? ' (2. kolo nápoved po remíze)' : ''}
+          </h3>
+          <ul className="clue-order">
+            {chameleon.clueOrderNames.map((n, i) => (
+              <li key={`${n}-${i}`} className={i === chameleon.clueIdx ? 'clue-turn' : i < chameleon.clueIdx ? 'clue-done' : ''}>
+                <span>
+                  {i < chameleon.clueIdx ? '✓ ' : ''}
+                  {n}
+                </span>
+                {i === chameleon.clueIdx && <span className="badge">na rade</span>}
+              </li>
+            ))}
+          </ul>
+          <div className="row">
+            {confirmNext ? (
+              <>
+                <button
+                  type="button"
+                  className="btn primary small"
+                  disabled={acting}
+                  onClick={() => {
+                    setConfirmNext(false)
+                    onNextClue()
+                  }}
+                >
+                  Áno, ďalšia nápoveda
+                </button>
+                <button type="button" className="btn ghost small" onClick={() => setConfirmNext(false)}>
+                  Zrušiť
+                </button>
+              </>
+            ) : (
+              <button type="button" className="btn small" disabled={acting} onClick={() => setConfirmNext(true)}>
+                Ďalšia nápoveda ➡️
+              </button>
+            )}
+            {confirmVote ? (
+              <>
+                <button
+                  type="button"
+                  className="btn primary small"
+                  disabled={acting}
+                  onClick={() => {
+                    setConfirmVote(false)
+                    onStartVoting()
+                  }}
+                >
+                  Áno, hlasovať
+                </button>
+                <button type="button" className="btn ghost small" onClick={() => setConfirmVote(false)}>
+                  Zrušiť
+                </button>
+              </>
+            ) : (
+              <button type="button" className="btn small" disabled={acting} onClick={() => setConfirmVote(true)}>
+                🗳️ Hlasovať
+              </button>
+            )}
+          </div>
+          {isHost &&
+            (confirmCancel ? (
+              <div className="judge-box">
+                <p>
+                  <strong>Naozaj anulovať kolo?</strong> Kolo sa zruší bez bodov a rozdá sa nové
+                  slovo aj chameleón.
+                </p>
+                <div className="row">
+                  <button
+                    type="button"
+                    className="btn danger small"
+                    disabled={acting}
+                    onClick={() => {
+                      setConfirmCancel(false)
+                      onCancelRound()
+                    }}
+                  >
+                    Áno, anulovať
+                  </button>
+                  <button type="button" className="btn ghost small" onClick={() => setConfirmCancel(false)}>
+                    Zrušiť
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button type="button" className="link-btn danger-text" onClick={() => setConfirmCancel(true)}>
+                Anulovať kolo
+              </button>
+            ))}
+        </>
+      )}
+
+      {chameleon.phase === 'voting' && (
+        <>
+          <h3>Kto je chameleón?</h3>
+          <p className="muted">
+            Hlasy sú tajné do konca. Odhlasovalo {chameleon.votedCount} z {chameleon.votersCount}{' '}
+            hráčov.
+          </p>
+          {chameleon.iVoted ? (
+            <p className="muted">✓ Tvoj hlas je odovzdaný — čaká sa na ostatných…</p>
+          ) : (
+            <ul className="vote-list">
+              {players
+                .filter((p) => !p.isMe && !chameleon.caughtNames.includes(p.name))
+                .map((p) => (
+                  <li key={p.id}>
+                    <button
+                      type="button"
+                      className="btn big vote-btn"
+                      disabled={acting}
+                      onClick={() => {
+                        playChameleonClick()
+                        onVote(p.id)
+                      }}
+                    >
+                      {p.name}
+                    </button>
+                  </li>
+                ))}
+            </ul>
+          )}
+          {chameleon.caughtNames.length > 0 && (
+            <p className="muted small">
+              Už chytený: {chameleon.caughtNames.join(', ')} — hľadá sa druhý chameleón.
+            </p>
+          )}
+        </>
+      )}
+
+      {chameleon.phase === 'accused' && (
+        <>
+          {chameleon.accusedIsMe ? (
+            chameleon.guessResult === null ? (
+              <>
+                <h3>😱 Stôl si myslí, že si chameleón!</h3>
+                <p className="muted">
+                  Máš jeden pokus uhádnuť tajné slovo. Napíš ho do appky — tá ho sama skontroluje.
+                </p>
+                <div className="row">
+                  <input
+                    value={guessInput}
+                    onChange={(e) => setGuessInput(e.target.value)}
+                    placeholder="Tajné slovo…"
+                    maxLength={24}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && guessInput.trim()) onGuess(guessInput)
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="btn primary"
+                    disabled={acting || !guessInput.trim()}
+                    onClick={() => onGuess(guessInput)}
+                  >
+                    Uhádnuť
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="reveal-box">
+                <p>
+                  {chameleon.guessResult === 'guessed'
+                    ? '🎉 Uhádol si slovo! Chameleón vyhráva kolo.'
+                    : '😅 Slovo si neuhádol.'}
+                </p>
+                <button type="button" className="btn primary big" disabled={acting} onClick={onContinue}>
+                  ➡️ Pokračovať
+                </button>
+              </div>
+            )
+          ) : (
+            <>
+              <h3>
+                Stôl si myslí, že chameleón je <strong>{chameleon.accusedName}</strong>!
+              </h3>
+              {chameleon.guessResult === null ? (
+                <p className="muted">Čakáme, či obvinený uhádne tajné slovo…</p>
+              ) : (
+                <div className="reveal-box">
+                  <p>
+                    {chameleon.guessResult === 'guessed'
+                      ? '🎉 Obvinený uhádol slovo! Chameleón vyhráva kolo.'
+                      : '😅 Obvinený slovo neuhádol.'}
+                  </p>
+                  <button type="button" className="btn primary big" disabled={acting} onClick={onContinue}>
+                    ➡️ Pokračovať
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </>
+      )}
+
+      {chameleon.phase === 'reveal' && (
+        <>
+          <div className="reveal-box chameleon-reveal">
+            <p className="confetti">🎉 🦎 🎉</p>
+            <p>
+              Slovo bolo: <strong className="guess-word">{chameleon.word?.toUpperCase()}</strong>
+            </p>
+            <p>
+              Chameleón {chameleon.chameleonCount > 1 ? 'boli' : 'bol'}:{' '}
+              <strong>{chameleon.chameleonNames.join(', ')}</strong>
+            </p>
+            <p>
+              {chameleon.chameleonWon
+                ? '🦎 Chameleón vyhráva kolo!'
+                : '🎯 Chameleón odhalený! Vyhrávajú hlasujúci.'}
+            </p>
+            {chameleon.lastPoints.length > 0 && (
+              <p className="muted">
+                Body: {chameleon.lastPoints.map((p) => `${p.name} +${p.points}`).join(' · ')}
+              </p>
+            )}
+          </div>
+          {isHost ? (
+            <button type="button" className="btn primary big" disabled={acting} onClick={onNextRound}>
+              ➡️ Ďalšie kolo
+            </button>
+          ) : (
+            <p className="muted">Čaká sa, kým hostiteľ spustí ďalšie kolo…</p>
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
   const [state, setState] = useState<GameState | null>(null)
@@ -1668,6 +2116,64 @@ export default function App() {
     prevGuessRef.current = cur
   }, [state])
 
+  // Zvuky režimu Chameleón podľa prechodov stavu kola (len raz na prechod).
+  const prevChamRef = useRef<{ phase: string; round: number; clueTurn: string | null; voted: number } | null>(null)
+  useEffect(() => {
+    const c = state?.chameleon
+    if (!state || state.mode !== 'chameleon' || !c) {
+      prevChamRef.current = null
+      return
+    }
+    const prev = prevChamRef.current
+    const cur = { phase: c.phase, round: c.round, clueTurn: c.clueTurnName, voted: c.votedCount }
+    if (prev && prev.round === c.round) {
+      if (prev.phase === 'clues' && c.phase === 'voting') playChameleonDrama()
+      else if (c.phase === 'reveal' && prev.phase !== 'reveal') {
+        if (c.chameleonWon) playChameleonDark()
+        else playChameleonFanfare()
+      } else if (c.phase === 'clues' && prev.clueTurn !== c.clueTurnName && c.clueTurnName) {
+        // Nový hovoriaci v poradí nápoved — cinknutie len tomu, kto je na rade.
+        const me = state.players.find((p) => p.isMe)
+        if (me && c.clueTurnName === me.name) {
+          playChameleonChime()
+          if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(120)
+        }
+      }
+    } else if (c.phase === 'clues' && (!prev || prev.round !== c.round)) {
+      // Nové kolo — rozdanie: šuchnutie, chameleón tichý tón + vibrácia.
+      if (c.isChameleon) {
+        playChameleonQuiet()
+        if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate([200, 100, 200])
+      } else {
+        playChameleonDeal()
+      }
+    }
+    if (prev && prev.phase !== 'finished' && c.phase === 'finished') playFinale()
+    prevChamRef.current = cur
+  }, [state])
+
+  // Pripomienka nehlasujúcim po 30 s (F5 A): zvuk + vibrácia, najviac 1× za hlasovanie.
+  const chamVoteRemindRef = useRef<{ key: string; since: number } | null>(null)
+  useEffect(() => {
+    const c = state?.chameleon
+    if (!state || state.mode !== 'chameleon' || !c || c.phase !== 'voting' || c.iVoted) {
+      if (!c || c.phase !== 'voting') chamVoteRemindRef.current = null
+      return
+    }
+    if (!chamVoteRemindRef.current || chamVoteRemindRef.current.key !== `${c.round}:${c.clueRound}`) {
+      chamVoteRemindRef.current = { key: `${c.round}:${c.clueRound}`, since: Date.now() }
+    }
+    const t = window.setInterval(() => {
+      const r = chamVoteRemindRef.current
+      if (r && Date.now() - r.since > 30000) {
+        playDing()
+        if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate([150, 80, 150])
+        chamVoteRemindRef.current = null
+      }
+    }, 5000)
+    return () => window.clearInterval(t)
+  }, [state?.chameleon?.phase, state?.chameleon?.round, state?.chameleon?.clueRound, state?.chameleon?.iVoted])
+
   // Lokálny archív: uložiť pri prvom zobrazení finished v danom kole.
   useEffect(() => {
     if (!state || state.status !== 'finished') return
@@ -1768,10 +2274,10 @@ export default function App() {
       showToast('Meno musí mať aspoň 2 znaky, nech ťa kamaráti spoznajú.')
       return
     }
-    const seconds = duration === 'none' ? null : Number(duration)
-    const mode: GameMode = homeMode === 'hadaj' ? 'guess' : 'classic'
+    const seconds = homeMode === 'chameleon' ? null : duration === 'none' ? null : Number(duration)
+    const mode: GameMode = homeMode === 'hadaj' ? 'guess' : homeMode === 'chameleon' ? 'chameleon' : 'classic'
     void runAction(async () => {
-      const res = await game.createGame(cleanName, seconds, mode, mode === 'guess' ? targetScore : null)
+      const res = await game.createGame(cleanName, seconds, mode, mode === 'guess' || mode === 'chameleon' ? targetScore : null)
       rememberName(cleanName)
       enterGame({ code: res.code, token: res.token })
     })
@@ -1986,15 +2492,75 @@ export default function App() {
     setBugError('')
   }
 
-  const addCustomWord = async (word: string) => {
+  const addCustomWord = async (word: string, category?: string) => {
     if (!session) return
     try {
-      await game.addCustomWord(session.code, session.token, word)
+      await game.addCustomWord(session.code, session.token, word, category ?? null)
       await refresh()
     } catch (e) {
       showToast(errMsg(e))
       throw e
     }
+  }
+
+  const nextChameleonClue = () => {
+    if (!session) return
+    void runAction(async () => {
+      await game.nextChameleonClue(session.code, session.token)
+    })
+  }
+
+  const startChameleonVoting = () => {
+    if (!session) return
+    void runAction(async () => {
+      await game.startChameleonVoting(session.code, session.token)
+    })
+  }
+
+  const voteChameleon = (playerId: string) => {
+    if (!session) return
+    void runAction(async () => {
+      await game.voteChameleon(session.code, session.token, playerId)
+    })
+  }
+
+  const guessChameleonWord = (word: string) => {
+    if (!session) return
+    void runAction(async () => {
+      await game.guessChameleonWord(session.code, session.token, word)
+    })
+  }
+
+  const continueAfterChameleonGuess = () => {
+    if (!session) return
+    void runAction(async () => {
+      await game.continueAfterChameleonGuess(session.code, session.token)
+    })
+  }
+
+  const nextChameleonRound = () => {
+    if (!session) return
+    void runAction(async () => {
+      await game.nextChameleonRound(session.code, session.token)
+    })
+  }
+
+  const cancelChameleonRound = () => {
+    if (!session) return
+    void runAction(async () => {
+      await game.cancelChameleonRound(session.code, session.token)
+    })
+  }
+
+  const updateChameleonSettings = (opts: {
+    targetScore?: number | null
+    difficulty?: ChameleonDifficulty
+    chameleonCount?: number
+  }) => {
+    if (!session) return
+    void runAction(async () => {
+      await game.updateChameleonSettings(session.code, session.token, opts)
+    })
   }
 
   const onReact = (missionId: string, emoji: string) => {
@@ -2141,7 +2707,7 @@ export default function App() {
       >
         <span className="mode-tile-icon">🦎</span>
         <span className="mode-tile-name">Chameleón</span>
-        <span className="mode-tile-status">UŽ ČOSKORO</span>
+        <span className="mode-tile-status">{homeMode === 'chameleon' ? '✓ Aktívny' : ''}</span>
       </button>
     </div>
   )
@@ -2179,7 +2745,7 @@ export default function App() {
                     <span className="guess-mark">❓</span>
                   </h1>
                 ) : homeMode === 'chameleon' ? (
-                  <h1 className="chameleon-logo">Chameleón</h1>
+                  <h1 className="chameleon-logo">🦎 Chameleón</h1>
                 ) : (
                   <h1>
                     <span className="q-mark">?</span>BLIZKO<span className="q-excl">!</span>
@@ -2197,9 +2763,15 @@ export default function App() {
               {modeTiles}
               <p className="mode-note">{modeNote}</p>
 
-              {homeMode === 'chameleon' ? (
-                <div className="chameleon-soon">UŽ ČOSKORO</div>
-              ) : (
+              {homeMode === 'chameleon' && (
+                <div className="chameleon-mascots" aria-hidden="true">
+                  <ChameleonSvg variant={0} size={56} />
+                  <ChameleonSvg variant={1} size={56} />
+                  <ChameleonSvg variant={2} size={56} />
+                </div>
+              )}
+
+              {(
                 <>
                   <button
                     type="button"
@@ -2221,24 +2793,53 @@ export default function App() {
                             maxLength={20}
                           />
                         </label>
-                        <p className="label">Dĺžka hry</p>
-                        <div className="pills">
-                          {[
-                            { v: 'none', label: 'Bez limitu' },
-                            { v: '900', label: '15 min' },
-                            { v: '1800', label: '30 min' },
-                            { v: '3600', label: '60 min' },
-                          ].map((opt) => (
-                            <button
-                              key={opt.v}
-                              type="button"
-                              className={`pill ${duration === opt.v ? 'active' : ''}`}
-                              onClick={() => setDuration(opt.v)}
-                            >
-                              {opt.label}
-                            </button>
-                          ))}
-                        </div>
+                        {homeMode !== 'chameleon' && (
+                          <>
+                            <p className="label">Dĺžka hry</p>
+                            <div className="pills">
+                              {[
+                                { v: 'none', label: 'Bez limitu' },
+                                { v: '900', label: '15 min' },
+                                { v: '1800', label: '30 min' },
+                                { v: '3600', label: '60 min' },
+                              ].map((opt) => (
+                                <button
+                                  key={opt.v}
+                                  type="button"
+                                  className={`pill ${duration === opt.v ? 'active' : ''}`}
+                                  onClick={() => setDuration(opt.v)}
+                                >
+                                  {opt.label}
+                                </button>
+                              ))}
+                            </div>
+                          </>
+                        )}
+                        {homeMode === 'chameleon' && (
+                          <>
+                            <p className="label">Cieľové skóre — kto prvý dosiahne cieľ, vyhráva večer</p>
+                            <div className="pills">
+                              {[
+                                { v: 5 as number | null, label: '5 bodov' },
+                                { v: 10 as number | null, label: '10 bodov' },
+                                { v: 15 as number | null, label: '15 bodov' },
+                                { v: 20 as number | null, label: '20 bodov' },
+                              ].map((opt) => (
+                                <button
+                                  key={opt.label}
+                                  type="button"
+                                  className={`pill ${targetScore === opt.v ? 'active' : ''}`}
+                                  onClick={() => setTargetScore(opt.v)}
+                                >
+                                  {opt.label}
+                                </button>
+                              ))}
+                            </div>
+                            <p className="muted small">
+                              Obtiažnosť slov a počet chameleónov si hostiteľ nastaví v lobby.
+                            </p>
+                          </>
+                        )}
                         {homeMode === 'hadaj' && (
                           <>
                             <p className="label">Cieľové skóre — kto prvý dosiahne cieľ, vyhráva večer</p>
@@ -2638,7 +3239,7 @@ export default function App() {
       state.tiebreak.phase === 'quiz')
 
   return (
-    <div className={state?.mode === 'guess' ? 'app mode-guess' : 'app'}>
+    <div className={state?.mode === 'guess' ? 'app mode-guess' : state?.mode === 'chameleon' ? 'app mode-chameleon' : 'app'}>
       <Doodles />
       <main className="content">
         <header className="game-header">
@@ -2725,7 +3326,11 @@ export default function App() {
               </div>
               <p className="muted">⏱️ {durationLabel(state.durationSeconds)}</p>
               <p className="muted">
-                {state.mode === 'guess' ? '🔍 Režim: Hádaj slovo' : '🎯 Režim: Klasika'}
+                {state.mode === 'guess'
+                  ? '🔍 Režim: Hádaj slovo'
+                  : state.mode === 'chameleon'
+                    ? '🦎 Režim: Chameleón'
+                    : '🎯 Režim: Klasika'}
               </p>
             </section>
 
@@ -2794,6 +3399,81 @@ export default function App() {
                   </p>
                 </>
               )}
+              {state.mode === 'chameleon' && (
+                <>
+                  <p className="muted">
+                    Jeden z vás je chameleón a ako jediný nevie tajné slovo. Ostatní ho musia
+                    odhaliť skôr, ako slovo uhádne.
+                    {state.targetScore != null &&
+                      ` Cieľ: ${state.targetScore} bodov — kto prvý dosiahne cieľ, vyhráva večer.`}
+                  </p>
+                  {state.chameleon ? (
+                    <div className="chameleon-settings">
+                      <p className="label">Obtiažnosť slov</p>
+                      <div className="pills">
+                        {(
+                          [
+                            { v: 'lahke' as ChameleonDifficulty, label: 'Ľahké' },
+                            { v: 'mix' as ChameleonDifficulty, label: 'Mix' },
+                            { v: 'tazke' as ChameleonDifficulty, label: 'Ťažké' },
+                          ]
+                        ).map((opt) => (
+                          <button
+                            key={opt.v}
+                            type="button"
+                            className={`pill ${state.chameleon?.difficulty === opt.v ? 'active' : ''}`}
+                            disabled={!state.me.isHost || acting}
+                            onClick={() => updateChameleonSettings({ difficulty: opt.v })}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                      <p className="label">Cieľové skóre</p>
+                      <div className="pills">
+                        {[5, 10, 15, 20].map((v) => (
+                          <button
+                            key={v}
+                            type="button"
+                            className={`pill ${state.targetScore === v ? 'active' : ''}`}
+                            disabled={!state.me.isHost || acting}
+                            onClick={() => updateChameleonSettings({ targetScore: v })}
+                          >
+                            {v} bodov
+                          </button>
+                        ))}
+                      </div>
+                      {state.players.length >= 8 && (
+                        <>
+                          <p className="label">Počet chameleónov</p>
+                          <div className="pills">
+                            {[1, 2].map((v) => (
+                              <button
+                                key={v}
+                                type="button"
+                                className={`pill ${state.chameleon?.chameleonCount === v ? 'active' : ''}`}
+                                disabled={!state.me.isHost || acting}
+                                onClick={() => updateChameleonSettings({ chameleonCount: v })}
+                              >
+                                {v === 1 ? '1 chameleón' : '2 chameleóni'}
+                              </button>
+                            ))}
+                          </div>
+                          <p className="muted small">Pri dvoch chameleónoch treba chytiť oboch.</p>
+                        </>
+                      )}
+                      {!state.me.isHost && (
+                        <p className="muted small">Nastavenia mení hostiteľ.</p>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="muted small">
+                      Chameleón ešte nie je pripravený — v Supabase treba spustiť migráciu 0012
+                      (pozri SPEC). Hra sa nedá spustiť, kým migrácia nie je aplikovaná.
+                    </p>
+                  )}
+                </>
+              )}
             </section>
 
             <PushCard pushState={pushState} failStep={pushFailStep} busy={pushBusy} onEnable={enablePush} />
@@ -2802,11 +3482,15 @@ export default function App() {
               <CustomWordsPanel words={state.customWords} canAdd onAdd={addCustomWord} />
             )}
 
+            {state.mode === 'chameleon' && (
+              <CustomWordsPanel words={state.customWords} canAdd onAdd={addCustomWord} categoryMode />
+            )}
+
             {state.me.isHost ? (
               <button
                 type="button"
                 className="btn primary big"
-                disabled={state.players.length < 2 || acting}
+                disabled={(state.mode === 'chameleon' ? state.players.length < 3 : state.players.length < 2) || acting}
                 onClick={() => {
                   if (!session) return
                   const s = session
@@ -2820,7 +3504,10 @@ export default function App() {
             ) : (
               <p className="center muted">Čaká sa, kým hostiteľ spustí hru…</p>
             )}
-            {state.me.isHost && state.players.length < 2 && (
+            {state.me.isHost && state.mode === 'chameleon' && state.players.length < 3 && (
+              <p className="center muted small">Na Chameleóna treba aspoň 3 hráčov.</p>
+            )}
+            {state.me.isHost && state.mode !== 'chameleon' && state.players.length < 2 && (
               <p className="center muted small">Na hru treba aspoň 2 hráčov.</p>
             )}
           </>
@@ -2842,6 +3529,31 @@ export default function App() {
                 />
               ) : (
                 <p className="center muted">Slovo sa práve rozdáva…</p>
+              ))}
+
+            {state.mode === 'chameleon' &&
+              (state.chameleon ? (
+                <ChameleonPanel
+                  chameleon={state.chameleon}
+                  players={state.players}
+                  acting={acting}
+                  isHost={state.me.isHost}
+                  onNextClue={nextChameleonClue}
+                  onStartVoting={startChameleonVoting}
+                  onVote={voteChameleon}
+                  onGuess={guessChameleonWord}
+                  onContinue={continueAfterChameleonGuess}
+                  onNextRound={nextChameleonRound}
+                  onCancelRound={cancelChameleonRound}
+                />
+              ) : (
+                <section className="card center">
+                  <h2>🦎 Chameleón ešte nie je pripravený</h2>
+                  <p className="muted">
+                    V Supabase chýba migrácia 0012 — Daniel ju musí spustiť v dashboarde
+                    (SQL Editor → súbor supabase/migrations/0012_chameleon_state.sql → Run).
+                  </p>
+                </section>
               ))}
 
             {/* Pripnutý pásik ukazuje LEN časomieru. Bez časového limitu
@@ -3015,7 +3727,10 @@ export default function App() {
             {state.mode === 'classic' && (
               <CustomWordsPanel words={state.customWords} canAdd onAdd={addCustomWord} />
             )}
-            <Scoreboard players={state.players} title="🏆 Rebríček večera" hideStats={state.mode === 'guess'} />
+            {state.mode === 'chameleon' && (
+              <CustomWordsPanel words={state.customWords} canAdd onAdd={addCustomWord} categoryMode />
+            )}
+            <Scoreboard players={state.players} title="🏆 Rebríček večera" hideStats={state.mode !== 'classic'} />
             {state.mode === 'classic' && (
               <Feed feed={state.feed} showRound={state.round > 1} onReact={onReact} />
             )}
@@ -3061,6 +3776,21 @@ export default function App() {
 
         {state && state.status === 'finished' && (
           <>
+            {state.mode === 'chameleon' && state.chameleon?.phase === 'finished' && (
+              <ChameleonPanel
+                chameleon={state.chameleon}
+                players={state.players}
+                acting={acting}
+                isHost={state.me.isHost}
+                onNextClue={nextChameleonClue}
+                onStartVoting={startChameleonVoting}
+                onVote={voteChameleon}
+                onGuess={guessChameleonWord}
+                onContinue={continueAfterChameleonGuess}
+                onNextRound={nextChameleonRound}
+                onCancelRound={cancelChameleonRound}
+              />
+            )}
             {tbActive ? (
               <TiebreakPanel
                 state={state}
@@ -3112,9 +3842,9 @@ export default function App() {
               </section>
             )}
 
-            <Scoreboard players={state.players} title="🏆 Poradie kola" detailed hideStats={state.mode === 'guess'} />
+            <Scoreboard players={state.players} title="🏆 Poradie kola" detailed hideStats={state.mode !== 'classic'} />
             {state.round > 1 && (
-              <Scoreboard players={state.players} title="🌟 Celkové poradie večera" byTotal hideStats={state.mode === 'guess'} />
+              <Scoreboard players={state.players} title="🌟 Celkové poradie večera" byTotal hideStats={state.mode !== 'classic'} />
             )}
 
             {state.mode === 'classic' && (

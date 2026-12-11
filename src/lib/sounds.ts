@@ -165,3 +165,72 @@ export function playFinale(): void {
   tone(1046.5, t + 1.0, 1.4, 'triangle', 0.3)
   tone(1318.5, t + 1.0, 1.4, 'sine', 0.15)
 }
+
+// ---------------------------------------------------------------------------
+// 🦎 Chameleón (Web Audio, žiadne súbory)
+// ---------------------------------------------------------------------------
+
+/** Jemné „šuchnutie" pri rozdaní slova. */
+export function playChameleonDeal(): void {
+  const c = ensureCtx()
+  if (!c || !soundEnabled()) return
+  const t = c.currentTime + 0.05
+  tone(660, t, 0.12, 'triangle', 0.2)
+  tone(880, t + 0.1, 0.16, 'triangle', 0.2)
+  tone(1174.66, t + 0.22, 0.22, 'triangle', 0.18)
+}
+
+/** Tichý tón pre chameleóna pri rozdaní (+ vibrácia na klientovi). */
+export function playChameleonQuiet(): void {
+  const c = ensureCtx()
+  if (!c || !soundEnabled()) return
+  const t = c.currentTime + 0.05
+  tone(220, t, 0.5, 'sine', 0.16)
+  tone(164.81, t + 0.35, 0.6, 'sine', 0.14)
+}
+
+/** Krátke cinknutie — si na rade s nápovedou. */
+export function playChameleonChime(): void {
+  const c = ensureCtx()
+  if (!c || !soundEnabled()) return
+  const t = c.currentTime + 0.05
+  tone(1046.5, t, 0.22, 'sine', 0.3)
+  tone(1318.5, t + 0.14, 0.3, 'sine', 0.25)
+}
+
+/** Krátke kliknutie pri odovzdaní hlasu. */
+export function playChameleonClick(): void {
+  const c = ensureCtx()
+  if (!c || !soundEnabled()) return
+  const t = c.currentTime + 0.02
+  tone(1500, t, 0.06, 'square', 0.12)
+}
+
+/** Dramatický tón, keď odhlasujú všetci. */
+export function playChameleonDrama(): void {
+  const c = ensureCtx()
+  if (!c || !soundEnabled()) return
+  const t = c.currentTime + 0.05
+  tone(98, t, 1.2, 'sawtooth', 0.25)
+  tone(146.83, t + 0.15, 1.1, 'sawtooth', 0.18)
+  tone(196, t + 0.3, 1.0, 'triangle', 0.2)
+}
+
+/** Fanfára pri odhalení chameleóna. */
+export function playChameleonFanfare(): void {
+  const c = ensureCtx()
+  if (!c || !soundEnabled()) return
+  const t = c.currentTime + 0.05
+  ;[523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, t + i * 0.13, 0.35, 'triangle', 0.3))
+  tone(1318.5, t + 0.55, 0.9, 'triangle', 0.28)
+}
+
+/** Temnejší tón, keď kolo vyhrá chameleón. */
+export function playChameleonDark(): void {
+  const c = ensureCtx()
+  if (!c || !soundEnabled()) return
+  const t = c.currentTime + 0.05
+  tone(110, t, 1.0, 'sawtooth', 0.22)
+  tone(103.83, t + 0.4, 1.2, 'sawtooth', 0.2)
+  tone(55, t, 1.6, 'sine', 0.3)
+}

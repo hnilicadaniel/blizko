@@ -1756,3 +1756,142 @@ input.code-input {
   color: #fff;
 }
 
+
+/* ---------------------------------------------------------------------------
+   Režim 🦎 Chameleón (od 11. 12. 2026, rozhodnutia z brožúry)
+   Zelená téma D1 A (tmavozelená → svetlozelená), tlačidlá #166534 (D9 A).
+   --------------------------------------------------------------------------- */
+.app.mode-chameleon {
+  background: linear-gradient(165deg, #14532d 0%, #166534 45%, #22c55e 100%);
+}
+
+.mode-chameleon .btn.primary {
+  background: #166534;
+  border-color: #166534;
+  color: #fff;
+}
+
+.mode-chameleon .card {
+  border-color: #166534;
+}
+
+/* Trojica malých chameleónov — maskot na domove (D2 B) a vo finále (D12) */
+.chameleon-mascots {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 10px;
+  margin: 6px 0 2px;
+}
+
+/* Animácia pri rozdaní (D3 A): chameleón vystrelí jazyk a chytí muchu */
+.tongue-anim {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  font-size: 34px;
+  margin: 4px 0 8px;
+}
+.tongue-cham {
+  display: inline-block;
+  animation: cham-bob 2.4s ease-in-out infinite;
+}
+.tongue-fly {
+  display: inline-block;
+  animation: fly-caught 2.4s ease-in-out infinite;
+}
+@keyframes cham-bob {
+  0%, 100% { transform: translateX(0); }
+  40% { transform: translateX(8px) rotate(-6deg); }
+  60% { transform: translateX(8px) rotate(-6deg); }
+}
+@keyframes fly-caught {
+  0%, 30% { transform: translate(0, -6px); opacity: 1; }
+  55%, 100% { transform: translate(-26px, 2px) scale(0.7); opacity: 0.6; }
+}
+
+/* Karta slova + červená výstražná karta chameleóna (D5 B) */
+.chameleon-word-card {
+  background: #f0fdf4;
+  border: 2px solid #16a34a;
+  border-radius: 16px;
+  padding: 16px;
+  margin: 10px 0;
+  text-align: center;
+}
+.chameleon-card-red {
+  background: linear-gradient(150deg, #dc2626, #991b1b);
+  color: #fff;
+  border-radius: 16px;
+  padding: 16px;
+  margin: 10px 0;
+  text-align: center;
+}
+.chameleon-card-red .chameleon-red-title {
+  font-size: 24px;
+  font-weight: 900;
+  margin: 0 0 6px;
+}
+.chameleon-card-red .muted {
+  color: #fecaca;
+}
+
+/* Poradie nápoved (F6 A) */
+.clue-order {
+  list-style: none;
+  margin: 10px 0;
+  padding: 0;
+}
+.clue-order li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: 10px;
+  margin-bottom: 4px;
+  background: rgba(255, 255, 255, 0.55);
+}
+.clue-order li.clue-turn {
+  background: #dcfce7;
+  border: 2px solid #16a34a;
+  font-weight: 800;
+}
+.clue-order li.clue-done {
+  opacity: 0.65;
+}
+
+/* Hlasovanie */
+.vote-list {
+  list-style: none;
+  margin: 10px 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.vote-list .vote-btn {
+  width: 100%;
+  justify-content: center;
+}
+
+/* Odhalenie (D8 A): veľké slovo s konfetami */
+.chameleon-reveal .confetti {
+  font-size: 34px;
+  margin: 0 0 6px;
+  animation: confetti-bounce 1.2s ease-in-out infinite;
+}
+@keyframes confetti-bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+/* Finále (D12) */
+.chameleon-finale {
+  text-align: center;
+  border: 2px solid #facc15;
+}
+
+/* Nastavenia v lobby */
+.chameleon-settings .label {
+  margin-top: 12px;
+}

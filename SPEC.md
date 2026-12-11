@@ -795,7 +795,7 @@ Tri krátke obrazovky so spodnou lištou (`nav.bottom-nav`): **Domov** (🏠),
 
 - **Domov:** logo podľa režimu (?BLIZKO! / 💬 Hádaj slovo ❓ / Chameleón)
   + slogan; kompaktný prepínač režimov — jeden riadok troch dlaždíc
-  (?BLIZKO! 🎯, 💬 Hádaj slovo, 🦎 Chameleón s odznakom „UŽ ČOSKORO");
+  (?BLIZKO! 🎯, 💬 Hádaj slovo, 🦎 Chameleón);
   pod dlaždicami jedna veta o aktuálnom režime; dve veľké tlačidlá
   **＋ Nová hra** a **Pripojiť sa kódom** (každé rozbalí svoj formulár);
   malý pásik štatistík „Dnes: … partií · … hráčov"; poznámka „Pravidlá
@@ -803,11 +803,9 @@ Tri krátke obrazovky so spodnou lištou (`nav.bottom-nav`): **Domov** (🏠),
 - Klik na dlaždicu prepne tému celého domova (klasická fialová /
   svetlomodrá Hádaj slovo / zelená Chameleón) aj pravidlá aktuálneho
   režimu; výber sa pamätá v `localStorage` (`blizko-home-mode`).
-  V téme Chameleón nie sú tlačidlá Nová hra / Pripojiť sa — namiesto
-  nich veľké červené „UŽ ČOSKORO". Témy sa týkajú len domovskej
-  obrazovky, hrateľnosť sa nemení.
 - **Nová hra** (formulár): meno + dĺžka hry (Bez limitu / 15 / 30 /
-  60 min) + v režime Hádaj slovo cieľové skóre (5 / 10 / 15 / Bez cieľa,
+  60 min; v Chameleónovi bez časomiery) + v režime Hádaj slovo cieľové skóre (5 / 10 / 15 / Bez cieľa,
+  predvolené 10) + v Chameleónovi cieľové skóre (5 / 10 / 15 / 20,
   predvolené 10) + `Vytvoriť hru`.
 - **Pripojiť sa kódom** (formulár): kód hry (4 znaky) + meno +
   `Pripojiť sa ku hre`; aj tlačidlo na skenovanie QR kódu.
@@ -1020,3 +1018,125 @@ appka nevie — najbližšie dosiahnuteľné je push upozornenie.
   (`blizko-install-card-dismissed`); v nainštalovanej appke
   (`display-mode: standalone` alebo iOS `navigator.standalone`) sa karta
   nezobrazuje vôbec.
+
+---
+
+## 20. Režim 🦎 Chameleón (od 11. 12. 2026)
+
+Impostor hra: jeden hráč je chameleón a ako jediný **nevie tajné slovo**.
+Ostatní ho musia odhaliť — a chameleón sa musí tváriť, že slovo pozná.
+Rozhodnutia z brožúry „Brožúrka – Chameleón" (11. 12. 2026, 35× áno, 1× nie)
+prebíjajú návrh v1 tam, kde sa líšia.
+
+### 20.1 Pravidlá
+
+- **Hráči:** 3–10, štart len hostiteľ.
+- **Slovo:** appka vyberie tajné slovo z kategorizovanej knižnice
+  (`src/data/chameleonWords.ts`, 1255 slov: zviera 159, jedlo 327,
+  miesto 193, osoba 209, vec 367; 245 slov bez jasnej kategórie sa
+  do Chameleóna nedostane). Chameleón vidí **len kategóriu**
+  (zviera / vec / jedlo / miesto / osoba), nie slovo.
+- **Obtiažnosť (F11):** Ľahké (krátke slová) / Mix (celá knižnica) /
+  Ťažké (dlhé slová) — dĺžka podľa `difficultyForWord` z `game.ts`;
+  predvolená Mix. Nastavuje hostiteľ v lobby.
+- **Nápovedy:** každý po rade povie nahlas **presne jedno slovo**
+  (R6 A). Poradie ukáže appka (zoznam, aktuálny hovoriaci zvýraznený,
+  F6 A). Posun „Ďalšia nápoveda" môže ťuknúť ktokoľvek, s potvrdením
+  (F2 A). Tlačidlo „Hlasovať" ukončí diskusiu skôr (R7 poznámka),
+  tiež s potvrdením. Žiadne časomiery (F3 A, F4 A).
+- **Hlasovanie:** tajné do konca (F1 A), hlasuje sa za kohokoľvek
+  okrem seba; kliknutie pri hlase; pripomienka zvukom + vibráciou
+  po 30 s nehlasujúcim (F5 A). Remíza → druhé kolo nápoved + nové
+  hlasovanie (R5 A); druhá remíza po sebe → náhodný obvinený
+  spomedzi remizujúcich.
+- **Obvinený je chameleón:** jeden pokus uhádnuť slovo — napíše ho
+  do appky, tá ho sama skontroluje bez diakritiky a veľkých písmen
+  (F8 A, R8 A). Po odpovedi tlačidlo „Pokračovať" na okamžitý prechod
+  (R1 poznámka). Uhádne → chameleóni vyhrávajú kolo. Neuhádne →
+  vyhrávajú hlasujúci (alebo, pri dvoch chameleónoch, ide sa rovno
+  do druhého hlasovania spomedzi zostávajúcich).
+- **Obvinený nie je chameleón:** chameleóni vyhrávajú kolo hneď,
+  slovo sa odhalí.
+- **Dvaja chameleóni (R4 A):** len pri 8+ hráčoch, voľba partie
+  v lobby (predvolené 1). Treba chytiť oboch; po chytení prvého
+  (neuhádol) sa odhalí ako chytený a ide sa rovno do druhého
+  hlasovania bez nového kola nápoved; ak ktorýkoľvek chytený uhádne
+  slovo, chameleóni vyhrávajú.
+- **Výber chameleóna (R7 B):** spravodlivá rotácia — každý raz, kým
+  sa neprejde celé kolo; sledujú sa počty v `chameleon_state`,
+  vyberá sa spomedzi hráčov s najmenším počtom, pri remíze náhodne
+  (vzor: `pickDescriber` v `game.ts`).
+- **Cieľové skóre (R3 B, R11):** 5 / 10 / 15 / 20, predvolené 10,
+  na výber pred hrou. Remíza na konci = zdieľaná výhra dvoch
+  víťazov (R12 zamietnuté — žiadny rozstrel).
+
+### 20.2 Bodovanie (jednotný vzorec)
+
+- Hlasy sa zaznamenávajú za každé hlasovanie v kole.
+- Chameleón(i) dostanú **+1 za každého hráča**, ktorý v žiadnom
+  hlasovaní kola nehlasoval za chameleóna (oklamaní) — R1 C + R2 C.
+- Hráči, ktorí hlasovali za chameleóna, dostanú **+1 LEN vtedy**,
+  keď kolo vyhrajú hlasujúci (všetci chameleóni chytení a žiaden
+  neuhádol slovo); keď vyhrajú chameleóni, správni hlasujúci
+  nedostanú nič.
+- Po každom kole kontrola cieľového skóre (`total_points`, ako
+  v Hádaj slovo) — pri dosiahnutí finále.
+
+### 20.3 Priebeh kola
+
+1. Rozdanie: ostatní kategória + slovo (blur, podržať na odhalenie);
+   chameleón len kategória + červená výstražná karta (D5 B).
+   Obrazovka chameleóna vyzerá zvonku rovnako ako ostatné (D11).
+   Animácia: chameleón vystrelí jazyk a chytí muchu (D3 A).
+2. Nápovedy po rade, potom hlasovanie.
+3. Obvinenie a prípadné uhádnutie slova.
+4. Odhalenie: veľké slovo s konfetami (D8 A), kto bol chameleón,
+   kto hlasoval správne, body; fanfára (D6 B). Tlačidlo
+   „Ďalšie kolo" (hostiteľ).
+5. Finále (D12): víťaz s veľkým chameleónom a korunou, poradie
+   všetkých hráčov, „najlepší chameleón večera" (kto najviac kôl
+   prežil neodhalený), zdieľanie výsledku ako obrázok, rematch
+   (hostiteľ, rovnaká partia, nový chameleón a slovo, F10 A).
+
+### 20.4 Odchody (F9 C)
+
+- Chameleón odíde počas kola → kolo sa zruší bez bodov a začne nové
+  s novým chameleónom (neprezradiť, že odídený bol chameleón).
+- Bežný hráč odíde → kolo sa dohrá bez neho (nápoveda preskočená,
+  hlas prepadne).
+- Hostiteľ odíde → hostiteľom najskôr pripojený zostávajúci.
+- Počet klesne pod 3 počas hry → hra sa ukončí, víťaz = najviac
+  bodov spomedzi zostávajúcich (remíza = zdieľaná výhra).
+- Odídu všetci → hra sa vymaže (existujúce správanie).
+
+### 20.5 Dátový model
+
+- `games.mode = 'chameleon'`; `games.target_score` (5/10/15/20);
+  `games.duration_seconds = null` (bez časomiery).
+- `games.chameleon_state` (jsonb, migrácia 0012):
+  `{ version, phase: 'lobby'|'clues'|'voting'|'accused'|'reveal'|'finished',
+  chameleonIds, word, category, clueOrder, clueIdx, clueRound, votes,
+  votedForChameleon, round, chameleonCounts, survivedRounds, difficulty,
+  chameleonCount, caughtIds, accusedId, guessResult, chameleonWon, lastPoints }`.
+- `custom_words.category` (text, migrácia 0012): pri pridávaní
+  v chameleónovej hre povinný výber kategórie; vlastné slová bez
+  kategórie sa v Chameleónovi nepoužijú.
+- Body: `players.total_points` (ako v Hádaj slovo); slová bez
+  opakovania v hre, prefix `c:` v `dealt_words`.
+- Tajnosť je serverová: `getState` vráti slovo len ne-chameleónom
+  (v 'reveal'/'finished' všetkým) a mená chameleónov len po odhalení.
+- Bez migrácie 0012: `getState` vráti `chameleon: null` a štart
+  chameleónovej hry ukáže zrozumiteľnú slovenskú hlášku
+  (`CHAMELEON_MISSING_MIGRATION_MSG`), nie pád.
+
+### 20.6 Dizajn a zvuky
+
+- Zelená téma D1 A (tmavozelená `#14532d` → svetlozelená `#22c55e`),
+  tlačidlá tmavozelené `#166534` (D9 A), logo „🦎 Chameleón"
+  farebné písmená s tieňom ako ?BLIZKO! (D10 A).
+- Maskot: trojica malých chameleónov na domove (D2 B); doodles len
+  chameleónie (v2 §4: malí chameleóni, listy/konáriky, muchy, oči).
+- Zvuky (Web Audio, `src/lib/sounds.ts`): rozdanie šuchnutie,
+  chameleón tichý tón + vibrácia, cinknutie na rade, kliknutie pri
+  hlase, dramatický tón keď odhlasujú všetci, fanfára pri odhalení,
+  temnejší tón keď vyhrá chameleón, fanfára vo finále.

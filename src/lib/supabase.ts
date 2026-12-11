@@ -13,8 +13,8 @@ export const supabase = createClient(url ?? '', anonKey ?? '')
 
 export type GameStatus = 'lobby' | 'playing' | 'finished'
 
-/** Herný režim: 'classic' = tajné úlohy, 'guess' = Hádaj slovo. */
-export type GameMode = 'classic' | 'guess'
+/** Herný režim: 'classic' = tajné úlohy, 'guess' = Hádaj slovo, 'chameleon' = Chameleón. */
+export type GameMode = 'classic' | 'guess' | 'chameleon'
 
 export interface Game {
   id: string
@@ -32,6 +32,10 @@ export interface Game {
    *  Tvar: TiebreakState z game.ts. Pred migráciou stĺpec v DB neexistuje
    *  a select('*') ho nevráti — kód s tým počíta (undefined → null). */
   tiebreak_state: unknown
+  /** Stav chameleónovej hry (JSONB, migrácia 0012). null = žiadny chameleón.
+   *  Tvar: ChameleonState z game.ts. Pred migráciou stĺpec v DB neexistuje
+   *  a select('*') ho nevráti — kód s tým počíta (undefined → null). */
+  chameleon_state: unknown
 }
 
 export interface Player {
@@ -80,6 +84,8 @@ export interface CustomWord {
   game_id: string
   word: string
   added_by: string | null
+  /** Kategória slova (migrácia 0012) — povinná pri pridávaní v Chameleónovi. */
+  category?: string | null
   created_at: string
 }
 

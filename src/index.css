@@ -3426,7 +3426,7 @@ input.code-input {
   gap: 10px;
   overflow: hidden;
   cursor: pointer;
-  animation: intro-in 0.25s ease-out both, intro-out 0.35s ease-in 1.95s both;
+  animation: intro-in 0.25s ease-out both, intro-out 0.5s ease-in-out 2.55s both;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
 }
@@ -3435,7 +3435,7 @@ input.code-input {
   to { opacity: 1; }
 }
 @keyframes intro-out {
-  to { opacity: 0; visibility: hidden; }
+  to { opacity: 0; visibility: hidden; transform: scale(1.12); }
 }
 .intro-blizko { background: radial-gradient(circle at 50% 32%, #7c3aed, #3b1470 72%); color: #fff; }
 .intro-hadaj { background: linear-gradient(180deg, #bfdbfe, #60a5fa); color: #12315e; }
@@ -3467,6 +3467,7 @@ input.code-input {
 }
 
 .intro-scene {
+  animation: intro-scene-settle 0.8s ease-in-out 1.25s both;
   position: relative;
   width: min(86vw, 340px);
   height: 210px;
@@ -3490,7 +3491,10 @@ input.code-input {
   letter-spacing: 0.5px;
   text-align: center;
   text-shadow: 0 4px 0 rgba(0, 0, 0, 0.16);
-  animation: intro-title-in 0.85s cubic-bezier(0.2, 1.7, 0.4, 1) 0.25s both;
+  animation: intro-title-in 0.9s cubic-bezier(0.2, 1.7, 0.4, 1) 1.15s both;
+}
+@keyframes intro-scene-settle {
+  to { transform: scale(0.82) translateY(-14px); opacity: 0.92; }
 }
 @keyframes intro-title-in {
   0% { transform: translateY(56px) scale(0.55) rotate(-4deg); opacity: 0; }
@@ -3505,7 +3509,7 @@ input.code-input {
   font-size: 19px;
   font-weight: 700;
   text-align: center;
-  animation: intro-sub-in 0.6s ease-out 0.75s both;
+  animation: intro-sub-in 0.6s ease-out 1.8s both;
 }
 @keyframes intro-sub-in {
   from { transform: translateY(18px); opacity: 0; }
@@ -3518,7 +3522,7 @@ input.code-input {
   font-size: 14px;
   font-weight: 600;
   opacity: 0.75;
-  animation: intro-sub-in 0.6s ease-out 1s both;
+  animation: intro-sub-in 0.6s ease-out 2.05s both;
 }
 
 /* ?BLIZKO!: veľké otázniky a výkričník poskakujú okolo maskota */

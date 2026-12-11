@@ -270,7 +270,7 @@ function ChameleonSvg({ variant = 0, size = 40 }: { variant?: number; size?: num
 }
 
 /** Úvodná animácia pri spustení hry (Daniel 11. 12. 2026): celá obrazovka
- *  v téme hry, maskot v pohybe, nápis s odrazom, asi 2,3 s, ťuknutím sa
+ *  v téme hry, maskot v pohybe, nápis s odrazom, asi 3 s, ťuknutím sa
  *  preskočí. Len vizuálna vrstva nad hrou — hra pod ňou už beží. */
 const INTRO_META: Record<HomeMode, { title: string; sub: string }> = {
   blizko: { title: '?BLIZKO!', sub: 'Tajné misie začínajú…' },
@@ -286,7 +286,7 @@ const INTRO_META: Record<HomeMode, { title: string; sub: string }> = {
 
 function GameIntro({ mode, onDone }: { mode: HomeMode; onDone: () => void }) {
   useEffect(() => {
-    const t = setTimeout(onDone, 2300)
+    const t = setTimeout(onDone, 3050)
     return () => clearTimeout(t)
   }, [onDone])
   const meta = INTRO_META[mode]

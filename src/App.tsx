@@ -3906,8 +3906,9 @@ export default function App() {
                 ? fromUrl[1].toUpperCase()
                 : found.data.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4)
               if (code.length === 4) {
-                setJoinCode(code)
                 stopScan()
+                // Po naskenovaní rovno do hry, bez potvrdzovania.
+                autoJoinRef.current(code)
                 return
               }
             }
@@ -3939,6 +3940,10 @@ export default function App() {
   }>({ hadaj: 10, chameleon: 10, cmaranica: 10, hadajkto: 10 })
   const [createOpen, setCreateOpen] = useState(false)
   const [joinOpen, setJoinOpen] = useState(false)
+  // Pripojenie cez QR/deep link: bez uloženého mena sa pýtame len na meno.
+  const [qrJoin, setQrJoin] = useState(false)
+  // Automatické pripojenie po naskenovaní QR (definované nižšie pri handleJoin).
+  const autoJoinRef = useRef<(code: string) => void>(() => {})
   const [homeTab, setHomeTab] = useState<'domov' | 'pravidla' | 'viac'>('domov')
   // Domov: 'grid' = mriežka hier (vždy po načítaní), 'game' = farebná stránka vybranej hry.
   const [homeView, setHomeView] = useState<'grid' | 'game'>('grid')
@@ -4135,8 +4140,9 @@ export default function App() {
     }
   }, [])
 
-  // Deep link https://blizko.win/?code=XXXX (K6): predvyplní kód a otvorí
-  // pripojenie. Keď už beží session, parameter sa len vyčistí z adresy.
+  // Deep link https://blizko.win/?code=XXXX (QR kód): rovno pripojí do hry
+  // bez potvrdzovania — s uloženým menom automaticky, bez mena sa opýta
+  // len na meno. Keď už beží session, parameter sa len vyčistí z adresy.
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search)
@@ -4147,10 +4153,7 @@ export default function App() {
       const rest = params.toString()
       window.history.replaceState(null, '', window.location.pathname + (rest ? `?${rest}` : ''))
       if (code.length === 4 && !game.loadSession()) {
-        setJoinCode(code)
-        setJoinOpen(true)
-        setHomeTab('domov')
-        setHomeView('grid')
+        autoJoinRef.current(code)
       }
     } catch {
       /* deep link nesmie pokaziť načítanie */
@@ -4699,6 +4702,51 @@ export default function App() {
     })
   }
 
+  const performJoin = (code: string, cleanName: string, fromQr = false) => {
+    void runAction(async () => {
+      try {
+        try {
+          // Najprv návrat podľa mena (existujúci hráč), inak nové pripojenie.
+          const res = await game.rejoinGame(code, cleanName)
+          rememberName(cleanName)
+          enterGame({ code: res.code, token: res.token })
+        } catch (e) {
+          if (e instanceof Error && e.message.includes('Žiadny hráč s týmto menom')) {
+            const res = await game.joinGame(code, cleanName)
+            rememberName(cleanName)
+            enterGame({ code: res.code, token: res.token })
+          } else {
+            throw e
+          }
+        }
+      } catch (e) {
+        // Automatické pripojenie zlyhalo (plná hra, zlý kód…) — ukáž
+        // formulár, nech hráč vidí chybu a môže údaje opraviť.
+        if (fromQr) {
+          setQrJoin(false)
+          setJoinOpen(true)
+        }
+        throw e
+      }
+    })
+  }
+
+  // Po naskenovaní QR kódu rovno do hry, bez potvrdzovania: s uloženým
+  // menom automaticky, bez mena sa opýtame len na meno.
+  autoJoinRef.current = (code: string) => {
+    const saved = readLastName().trim()
+    setJoinCode(code)
+    setHomeTab('domov')
+    setHomeView('grid')
+    if (saved.length >= 2) {
+      setJoinName(saved)
+      performJoin(code, saved, true)
+    } else {
+      setQrJoin(true)
+      setJoinOpen(true)
+    }
+  }
+
   const handleJoin = () => {
     const code = joinCode.trim().toUpperCase()
     if (code.length !== 4) {
@@ -4710,22 +4758,7 @@ export default function App() {
       showToast('Meno musí mať aspoň 2 znaky, nech ťa kamaráti spoznajú.')
       return
     }
-    void runAction(async () => {
-      try {
-        // Najprv návrat podľa mena (existujúci hráč), inak nové pripojenie.
-        const res = await game.rejoinGame(code, cleanName)
-        rememberName(cleanName)
-        enterGame({ code: res.code, token: res.token })
-      } catch (e) {
-        if (e instanceof Error && e.message.includes('Žiadny hráč s týmto menom')) {
-          const res = await game.joinGame(code, cleanName)
-          rememberName(cleanName)
-          enterGame({ code: res.code, token: res.token })
-        } else {
-          throw e
-        }
-      }
-    })
+    performJoin(code, cleanName, qrJoin)
   }
 
   const toggleSound = () => {
@@ -5858,13 +5891,16 @@ export default function App() {
                   <button
                     type="button"
                     className="btn primary big home-cta"
-                    onClick={() => setJoinOpen((o) => !o)}
+                    onClick={() => { setQrJoin(false); setJoinOpen((o) => !o) }}
                   >
                     {joinOpen ? 'Zavrieť pripojenie' : 'Pripojiť sa kódom'}
                   </button>
                   {joinOpen && (
                     <section className="form-card">
                       <div className="panel-body">
+                        <>
+                        {/* Cez QR kód sa pýtame len na meno — kód už poznáme. */}
+                        {!qrJoin && (
                         <>
                         <label>
                           Kód hry
@@ -5890,19 +5926,25 @@ export default function App() {
                           </div>
                         )}
                         {scanError && <p className="error">{scanError}</p>}
+                        </>
+                        )}
                         <label>
                           Tvoje meno
                           <input
                             value={joinName}
                             onChange={(e) => setJoinName(e.target.value)}
+                            onKeyDown={(e) => { if (e.key === 'Enter') handleJoin() }}
                             placeholder="Napr. Ferko"
                             maxLength={20}
+                            autoFocus={qrJoin}
                           />
                         </label>
+                        {!qrJoin && (
                         <p className="muted small">
                           Ak si v tejto hre už hral a vypadol si, zadaj rovnaké meno a kód — vrátiš
                           sa presne tam, kde si skončil.
                         </p>
+                        )}
                         <button type="button" className="btn primary big" disabled={acting} onClick={handleJoin}>
                           Pripojiť sa ku hre
                         </button>

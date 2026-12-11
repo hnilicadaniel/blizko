@@ -303,6 +303,7 @@ function GameIntro({ mode, onDone }: { mode: HomeMode; onDone: () => void }) {
       aria-hidden="true"
       onPointerDown={onDone}
     >
+      <div className="intro-glow" />
       <div className="intro-particles">
         {particles.map((p, i) => (
           <span
@@ -415,6 +416,8 @@ function GameIntro({ mode, onDone }: { mode: HomeMode; onDone: () => void }) {
         )}
       </h2>
       <p className="intro-sub">{meta.sub}</p>
+      <div className="intro-sweep" />
+      <div className="intro-vignette" />
       <p className="intro-skip">Ťukni pre preskočenie</p>
     </div>
   )

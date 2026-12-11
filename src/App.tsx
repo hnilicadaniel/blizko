@@ -270,7 +270,7 @@ function ChameleonSvg({ variant = 0, size = 40 }: { variant?: number; size?: num
 }
 
 /** Úvodná animácia pri spustení hry (Daniel 11. 12. 2026): celá obrazovka
- *  v téme hry, maskot v pohybe, nápis s odrazom, asi 3 s, ťuknutím sa
+ *  v téme hry, maskot v pohybe, nápis s odrazom, asi 3,6 s, ťuknutím sa
  *  preskočí. Len vizuálna vrstva nad hrou — hra pod ňou už beží. */
 const INTRO_META: Record<HomeMode, { title: string; sub: string }> = {
   blizko: { title: '?BLIZKO!', sub: 'Tajné misie začínajú…' },
@@ -286,7 +286,7 @@ const INTRO_META: Record<HomeMode, { title: string; sub: string }> = {
 
 function GameIntro({ mode, onDone }: { mode: HomeMode; onDone: () => void }) {
   useEffect(() => {
-    const t = setTimeout(onDone, 3050)
+    const t = setTimeout(onDone, 3650)
     return () => clearTimeout(t)
   }, [onDone])
   const meta = INTRO_META[mode]
@@ -4076,14 +4076,36 @@ export default function App() {
   const [introMode, setIntroMode] = useState<HomeMode | null>(null)
   const prevGameStatusRef = useRef<{ code: string; status: string } | null>(null)
   const prevSchodyPlayingRef = useRef(false)
+  const introShownRef = useRef<{ mode: HomeMode; at: number } | null>(null)
   const showIntro = useCallback((m: HomeMode) => {
     try {
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     } catch {
       /* ignore */
     }
+    // Deduplikácia: hostiteľovi sa intro spustí priamo pri štarte hry
+    // aj efektom zo zmeny stavu — ukáže sa len raz.
+    const last = introShownRef.current
+    if (last && last.mode === m && Date.now() - last.at < 5000) return
+    introShownRef.current = { mode: m, at: Date.now() }
     setIntroMode(m)
   }, [])
+  const introModeForGame = (mode: string): HomeMode =>
+    mode === 'guess'
+      ? 'hadaj'
+      : mode === 'chameleon'
+        ? 'chameleon'
+        : mode === 'kresli'
+          ? 'cmaranica'
+          : mode === 'hadajkto'
+            ? 'hadajkto'
+            : mode === 'asociacie'
+              ? 'asociacie'
+              : mode === 'neprezrad'
+                ? 'neprezrad'
+                : mode === 'kviz'
+                  ? 'kviz'
+                  : 'blizko'
   const closeIntro = useCallback(() => setIntroMode(null), [])
   useEffect(() => {
     if (!state) return
@@ -4091,17 +4113,7 @@ export default function App() {
     prevGameStatusRef.current = { code: state.code, status: state.status }
     if (!prev || prev.code !== state.code) return
     if (prev.status !== 'playing' && state.status === 'playing') {
-      const map: Record<string, HomeMode> = {
-        classic: 'blizko',
-        guess: 'hadaj',
-        chameleon: 'chameleon',
-        kresli: 'cmaranica',
-        hadajkto: 'hadajkto',
-        asociacie: 'asociacie',
-        neprezrad: 'neprezrad',
-        kviz: 'kviz',
-      }
-      showIntro(map[state.mode] ?? 'blizko')
+      showIntro(introModeForGame(state.mode))
     }
   }, [state, showIntro])
   useEffect(() => {
@@ -5292,6 +5304,7 @@ export default function App() {
     const s = session
     void runAction(async () => {
       await game.rematch(s.code, s.token)
+      if (state) showIntro(introModeForGame(state.mode))
     })
   }
 
@@ -7234,6 +7247,7 @@ export default function App() {
                   const s = session
                   void runAction(async () => {
                     await game.startGame(s.code, s.token)
+                    showIntro(introModeForGame(state.mode))
                   })
                 }}
               >
@@ -7895,6 +7909,7 @@ export default function App() {
                     const s = session
                     void runAction(async () => {
                       await game.rematch(s.code, s.token)
+                      showIntro('blizko')
                     })
                   }}
                 >

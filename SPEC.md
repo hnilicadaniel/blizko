@@ -1667,7 +1667,7 @@ ostatné režimy bežia ďalej.
 - Pri spustení každej z 9 hier (prechod lobby → playing všetkým
   hráčom, vrátane odvety; pri Slovných schodoch pri štarte úlohy)
   sa ukáže krátke intro na celú obrazovku v téme hry: maskot
-  v pohybe, efekty pozadia, nápis hry s odrazom, asi 3 s: animácia scény, potom sa zjaví názov hry a plynulým fade/zoom prechodom sa prejde do hry.
+  v pohybe, efekty pozadia, nápis hry s odrazom, asi 3,6 s: animácia scény, potom sa zjaví názov hry a plynulým fade/zoom prechodom sa prejde do hry.
 - Ťuknutím sa preskočí; pri `prefers-reduced-motion` sa nezobrazí.
   Intro je len vizuálna vrstva nad už bežiacou hrou — nič neblokuje
   okrem vlastného ťuknutia na preskočenie.

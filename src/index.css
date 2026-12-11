@@ -2852,16 +2852,50 @@ input.code-input {
 .rules-pill-neprezrad { border-color: #dc2626; color: #991b1b; }
 .rules-pill-neprezrad.active { background: #dc2626; border-color: #dc2626; color: #fff; }
 
-/* Krčmový kvíz: pivná pena hore, farba piva, stúpajúce bublinky. */
-.app.theme-kviz {
+/* Krčmový kvíz: pozadie ako pivo v pohári — jantárová farba,
+   hrubá pena hore (BeerBackground), husté stúpajúce bublinky, bez doodles. */
+.app.theme-kviz,
+.app.mode-kviz {
   background:
-    radial-gradient(circle at 12% 88%, rgba(255, 255, 255, 0.35) 0 5px, transparent 6px),
-    radial-gradient(circle at 82% 76%, rgba(255, 255, 255, 0.3) 0 4px, transparent 5px),
-    radial-gradient(circle at 64% 92%, rgba(255, 255, 255, 0.4) 0 6px, transparent 7px),
-    radial-gradient(circle at 30% 68%, rgba(255, 255, 255, 0.25) 0 3px, transparent 4px),
-    radial-gradient(circle at 92% 55%, rgba(255, 255, 255, 0.3) 0 4px, transparent 5px),
-    linear-gradient(180deg, #fff7ed 0, #ffedd5 34px, #fbbf24 90px, #f59e0b 45%, #b45309 100%);
+    linear-gradient(90deg, rgba(255, 255, 255, 0.14) 0, transparent 18%, transparent 82%, rgba(69, 26, 3, 0.18) 100%),
+    linear-gradient(180deg, #fcd34d 0, #fbbf24 22%, #f59e0b 48%, #d97706 74%, #92400e 100%);
   --m-accent: #451a03;
+}
+.beer-bg {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+.beer-foam {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 190px;
+  filter: drop-shadow(0 6px 10px rgba(146, 64, 14, 0.35));
+}
+.beer-bubble {
+  position: absolute;
+  bottom: -24px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 30%, rgba(255, 255, 255, 0.95) 0 18%, rgba(255, 255, 255, 0.35) 42%, rgba(255, 255, 255, 0.08) 72%);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  animation-name: beer-rise;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+@keyframes beer-rise {
+  0% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(var(--sway, 8px), -55vh, 0); }
+  100% { transform: translate3d(0, -112vh, 0); }
+}
+.theme-kviz .card,
+.mode-kviz .card {
+  background: rgba(255, 253, 245, 0.94);
 }
 .theme-kviz .tagline { color: #451a03; }
 .theme-kviz .mode-note { color: #451a03; }
@@ -2889,12 +2923,6 @@ input.code-input {
   text-shadow: 0 2px 0 #fde68a, 0 8px 24px rgba(69, 26, 3, 0.35);
 }
 .game-tile-kviz { background: linear-gradient(180deg, #fff7ed 0, #fde68a 22%, #f59e0b 55%, #b45309 100%); color: #451a03; }
-.app.mode-kviz {
-  background:
-    radial-gradient(circle at 15% 85%, rgba(255, 255, 255, 0.3) 0 5px, transparent 6px),
-    radial-gradient(circle at 85% 70%, rgba(255, 255, 255, 0.28) 0 4px, transparent 5px),
-    linear-gradient(180deg, #fff7ed 0, #ffedd5 30px, #fbbf24 80px, #d97706 55%, #92400e 100%);
-}
 .mode-kviz .card { border-color: #d97706; }
 .rules-banner-kviz { background: linear-gradient(180deg, #fff7ed 0, #fde68a 26%, #f59e0b 60%, #b45309 100%); }
 .rules-banner-kviz .rules-eyebrow,

@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import jsQR from 'jsqr'
 import * as game from './lib/game'
@@ -97,10 +97,85 @@ const NEPREZRAD_DOODLE_CHARS = [
   '🤐', '🔒', '🚫', '⚠️', '🗣️', '👀', '❗', '🔇', '🎭', '⭐', '🛡️', '🤫',
 ]
 
-// Krčmový kvíz (KD2 + poznámka Daniela): farba piva, stúpajúce bublinky.
-const KVIZ_DOODLE_CHARS = [
-  '🍺', '🫧', '🦉', '❓', '💡', '🧠', '🏆', '⭐', '🍻', '📚', '🎯', '✨',
-]
+// Krčmový kvíz (KD2 + poznámky Daniela 11. 12. 2026): pozadie ako pivo
+// v pohári — hrubá pena hore, husté stúpajúce bublinky, žiadne doodles.
+function BeerBackground() {
+  const bubbles = useMemo(
+    () =>
+      Array.from({ length: 80 }, (_, i) => ({
+        id: i,
+        left: (i * 37.7 + 3) % 100,
+        size: 4 + ((i * 13) % 16),
+        duration: 6 + ((i * 7) % 9),
+        delay: -((i * 2.9) % 15),
+        sway: ((i * 29) % 24) - 12,
+        opacity: 0.35 + ((i * 11) % 45) / 100,
+      })),
+    [],
+  )
+  return (
+    <div className="beer-bg" aria-hidden="true">
+      <svg
+        className="beer-foam"
+        viewBox="0 0 400 190"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <path
+          d="M0 0 H400 V70
+             C 385 105, 365 78, 350 108
+             C 338 132, 322 96, 305 118
+             C 290 138, 276 92, 258 112
+             C 242 130, 228 84, 210 106
+             C 194 126, 180 80, 162 104
+             C 146 126, 132 86, 114 110
+             C 98 132, 84 90, 66 112
+             C 50 132, 36 92, 20 110
+             C 10 122, 4 104, 0 96 Z"
+          fill="#fffdf4"
+        />
+        {/* stekajúce kvapky peny */}
+        <g fill="#fffdf4">
+          <rect x="52" y="88" width="15" height="62" rx="7.5" />
+          <rect x="150" y="84" width="13" height="46" rx="6.5" />
+          <rect x="243" y="90" width="16" height="74" rx="8" />
+          <rect x="332" y="86" width="13" height="52" rx="6.5" />
+        </g>
+        {/* bublinky v pene */}
+        <g fill="#fde9c8">
+          <circle cx="34" cy="34" r="13" />
+          <circle cx="88" cy="58" r="9" />
+          <circle cx="130" cy="28" r="15" />
+          <circle cx="186" cy="52" r="10" />
+          <circle cx="228" cy="30" r="13" />
+          <circle cx="282" cy="56" r="9" />
+          <circle cx="322" cy="30" r="14" />
+          <circle cx="372" cy="52" r="10" />
+          <circle cx="62" cy="78" r="7" />
+          <circle cx="206" cy="76" r="7" />
+          <circle cx="300" cy="80" r="7" />
+        </g>
+      </svg>
+      {bubbles.map((b) => (
+        <span
+          key={b.id}
+          className="beer-bubble"
+          style={
+            {
+              left: `${b.left}%`,
+              width: b.size,
+              height: b.size,
+              animationDuration: `${b.duration}s`,
+              animationDelay: `${b.delay}s`,
+              opacity: b.opacity,
+              '--sway': `${b.sway}px`,
+            } as CSSProperties
+          }
+        />
+      ))}
+    </div>
+  )
+}
 
 /** Režim domovskej obrazovky — téma celej stránky. Ukladá sa do localStorage. */
 export type HomeMode =
@@ -210,9 +285,7 @@ function Doodles({ variant = 'blizko' }: { variant?: HomeMode }) {
                 ? ASOCIACIE_DOODLE_CHARS
                 : variant === 'neprezrad'
                   ? NEPREZRAD_DOODLE_CHARS
-                  : variant === 'kviz'
-                    ? KVIZ_DOODLE_CHARS
-                    : DOODLE_CHARS
+                  : DOODLE_CHARS
   const items = useMemo(
     () =>
       Array.from({ length: 90 }, (_, i) => ({
@@ -228,6 +301,8 @@ function Doodles({ variant = 'blizko' }: { variant?: HomeMode }) {
       })),
     [chars, variant],
   )
+  // Kvíz nemá doodles — len pivo: pena a bublinky.
+  if (variant === 'kviz') return <BeerBackground />
   return (
     <div className="doodles" aria-hidden="true">
       {items.map((d) => (

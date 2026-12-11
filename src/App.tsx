@@ -59,15 +59,19 @@ const HADAJ_DOODLE_CHARS = [
 
 const CHAMELEON_SVG_COUNT = 4 // 3 nakreslené SVG chameleóny + 1 🦎 emoji
 
+const CMARANICA_DOODLE_CHARS = [
+  '🎨', '🖌️', '🖍️', '✏️', '🌀', '⭐', '💧', '🎭', '🖼️', '✨', '🌈', '❓',
+]
+
 /** Režim domovskej obrazovky — téma celej stránky. Ukladá sa do localStorage. */
-export type HomeMode = 'blizko' | 'hadaj' | 'chameleon'
+export type HomeMode = 'blizko' | 'hadaj' | 'chameleon' | 'cmaranica'
 
 const HOME_MODE_KEY = 'blizko-home-mode'
 
 function readHomeMode(): HomeMode {
   try {
     const v = localStorage.getItem(HOME_MODE_KEY)
-    if (v === 'hadaj' || v === 'chameleon') return v
+    if (v === 'hadaj' || v === 'chameleon' || v === 'cmaranica') return v
   } catch {
     /* ignore */
   }
@@ -138,7 +142,9 @@ function Doodles({ variant = 'blizko' }: { variant?: HomeMode }) {
       ? HADAJ_DOODLE_CHARS
       : variant === 'chameleon'
         ? null
-        : DOODLE_CHARS
+        : variant === 'cmaranica'
+          ? CMARANICA_DOODLE_CHARS
+          : DOODLE_CHARS
   const items = useMemo(
     () =>
       Array.from({ length: 90 }, (_, i) => ({
@@ -401,6 +407,28 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
       text: 'Predvolene 10 bodov — kto prvý dosiahne cieľ, vyhráva večer.',
     },
   ],
+  cmaranica: [
+    {
+      title: 'Žiadne písmená ani čísla',
+      text: 'Kresliaci nesmie napísať názov ani prvé písmeno — len kresba.',
+    },
+    {
+      title: 'Kresliaci nerozpráva',
+      text: 'Žiadne ústne nápovedy, len kresba na plátne.',
+    },
+    {
+      title: 'Tip platí len po odoslaní v appke',
+      text: 'Tip napíš a odošli v appke — appka ho porovná so slovom. Nesprávny tip = 5 sekúnd zákaz.',
+    },
+    {
+      title: 'Kresliaci si vyberá z troch slov',
+      text: 'Slová za 1, 2 alebo 3 body — kto uhádne, získa body slova, kresliaci +1.',
+    },
+    {
+      title: 'Hrá sa do cieľového skóre',
+      text: 'Predvolene 10 bodov — pri remíze na cieli rozhodne rozhodujúce kolo kreslenia.',
+    },
+  ],
   chameleon: [
     {
       title: 'Slovo poznajú všetci okrem chameleóna',
@@ -591,12 +619,15 @@ function CustomWordsPanel({
   canAdd,
   onAdd,
   categoryMode,
+  excludeOsoba,
 }: {
   words: GameState['customWords']
   canAdd: boolean
   onAdd: (word: string, category?: string) => Promise<void>
-  /** V Chameleónovi je ku slovu povinný výber kategórie. */
+  /** V Chameleónovi a Čmáranici je ku slovu povinný výber kategórie. */
   categoryMode?: boolean
+  /** V Čmáranici sa kategória Osoba nekreslí. */
+  excludeOsoba?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [input, setInput] = useState('')
@@ -625,9 +656,11 @@ function CustomWordsPanel({
       {open && (
         <div className="card-body">
           <p className="muted">
-            {categoryMode
-              ? 'Pridaj slovo aj s kategóriou — v Chameleónovi sa objaví ako tajné slovo a chameleón uvidí len jeho kategóriu.'
-              : 'Pridaj slovo, ktoré má partia dostať z niekoho von — napríklad interný vtip. Objaví sa ako slovná pasca.'}
+            {excludeOsoba
+              ? 'Pridaj slovo aj s kategóriou — objaví sa v ponuke na kreslenie. Svoje vlastné slovo na kreslenie nedostaneš.'
+              : categoryMode
+                ? 'Pridaj slovo aj s kategóriou — v Chameleónovi sa objaví ako tajné slovo a chameleón uvidí len jeho kategóriu.'
+                : 'Pridaj slovo, ktoré má partia dostať z niekoho von — napríklad interný vtip. Objaví sa ako slovná pasca.'}
           </p>
           {canAdd && (
             <div className="row">
@@ -647,7 +680,9 @@ function CustomWordsPanel({
           )}
           {canAdd && categoryMode && (
             <div className="pills">
-              {(Object.keys(CHAMELEON_CATEGORY_LABELS) as (keyof typeof CHAMELEON_CATEGORY_LABELS)[]).map(
+              {(Object.keys(CHAMELEON_CATEGORY_LABELS) as (keyof typeof CHAMELEON_CATEGORY_LABELS)[])
+                .filter((c) => !excludeOsoba || c !== 'osoba')
+                .map(
                 (c) => (
                   <button
                     key={c}
@@ -1280,6 +1315,805 @@ function GuessModePanel({
   )
 }
 
+
+/** Maskot Čmáranice (D2 A): štetec s tvárou a kvapkou farby — vlastné SVG. */
+function BrushSvg({ size = 56 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 120 120" aria-hidden="true">
+      <path d="M78 6 L96 24 L62 58 L44 40 Z" fill="#f59e0b" />
+      <path d="M78 6 L96 24 L88 32 L70 14 Z" fill="#fbbf24" />
+      <path d="M44 40 L62 58 L52 68 L34 50 Z" fill="#94a3b8" />
+      <path d="M34 50 L52 68 C 44 84, 30 96, 14 102 C 18 84, 24 64, 34 50 Z" fill="#0d9488" />
+      <path d="M30 62 C 26 76, 20 90, 14 102 C 24 92, 34 80, 40 68 Z" fill="#2dd4bf" />
+      <circle cx="82" cy="26" r="4" fill="#042f2e" />
+      <circle cx="70" cy="38" r="4" fill="#042f2e" />
+      <path d="M72 30 q6 6 12 2" stroke="#042f2e" strokeWidth="3" fill="none" strokeLinecap="round" />
+      <circle cx="66" cy="46" r="5" fill="#f9a8d4" opacity="0.8" />
+      <path d="M22 108 q6 -10 12 0 q-6 8 -12 0" fill="#ec4899" />
+    </svg>
+  )
+}
+
+const KRESLI_COLORS = [
+  '#111827', '#dc2626', '#2563eb', '#16a34a',
+  '#eab308', '#92400e', '#ec4899', '#7c3aed',
+]
+
+/** Prekreslí ťahy na canvas (súradnice 0–1000, plátno ako list papiera D6). */
+function drawKresliStrokes(canvas: HTMLCanvasElement, strokes: game.KresliStroke[]) {
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  ctx.fillStyle = '#ffffff'
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  const scale = canvas.width / 1000
+  for (const st of strokes) {
+    ctx.strokeStyle = st.c
+    ctx.lineWidth = Math.max(1, st.w * scale)
+    ctx.beginPath()
+    for (let i = 0; i + 1 < st.p.length; i += 2) {
+      const x = st.p[i] * scale
+      const y = st.p[i + 1] * scale
+      if (i === 0) ctx.moveTo(x, y)
+      else ctx.lineTo(x, y)
+    }
+    if (st.p.length === 2) ctx.lineTo(st.p[0] * scale + 0.1, st.p[1] * scale + 0.1)
+    ctx.stroke()
+  }
+}
+
+/** Malé plátno galérie/archívu (len na pozeranie). */
+function StrokeCanvas({
+  strokes,
+  className,
+}: {
+  strokes: game.KresliStroke[] | null
+  className?: string
+}) {
+  const ref = useRef<HTMLCanvasElement | null>(null)
+  useEffect(() => {
+    if (ref.current) drawKresliStrokes(ref.current, strokes ?? [])
+  }, [strokes])
+  return <canvas ref={ref} width={500} height={500} className={className ?? 'kresli-mini'} />
+}
+
+/**
+ * Režim 🎨 Čmáranica — výber slova, živé kreslenie (Broadcast), tipovanie
+ * písaním, odhalenie, finále s galériou. Žiadne zvuky (D8 NIE).
+ */
+function KresliPanel({
+  kresli,
+  players,
+  gameId,
+  myId,
+  acting,
+  isHost,
+  onPick,
+  onGuess,
+  onNext,
+  onCancel,
+  onSaveStrokes,
+}: {
+  kresli: game.KresliView
+  players: PlayerView[]
+  gameId: string
+  myId: string
+  acting: boolean
+  isHost: boolean
+  onPick: (index: number) => void
+  onGuess: (text: string) => Promise<'correct' | 'wrong'>
+  onNext: (auto: boolean) => void
+  onCancel: () => void
+  onSaveStrokes: (round: number, strokes: game.KresliStroke[]) => void
+}) {
+  const [nowMs, setNowMs] = useState(Date.now())
+  const [guessInput, setGuessInput] = useState('')
+  const [guessBusy, setGuessBusy] = useState(false)
+  const [guessFeedback, setGuessFeedback] = useState<string | null>(null)
+  const [wordHeld, setWordHeld] = useState(false)
+  const [confirmCancel, setConfirmCancel] = useState(false)
+  const [confirmClear, setConfirmClear] = useState(false)
+  const [color, setColor] = useState(KRESLI_COLORS[0])
+  const [width, setWidth] = useState(9)
+  const [eraser, setEraser] = useState(false)
+  const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const strokesRef = useRef<game.KresliStroke[]>([])
+  const [, setStrokeTick] = useState(0)
+  const drawingRef = useRef<game.KresliStroke | null>(null)
+  const sentPointsRef = useRef(0)
+  const lastSentRef = useRef(0)
+  const roundRef = useRef(kresli.roundSeq)
+  roundRef.current = kresli.roundSeq
+  const isDrawerRef = useRef(kresli.isDrawer)
+  isDrawerRef.current = kresli.isDrawer
+
+  const storageKey = `blizko-kresli-strokes-${gameId}-${kresli.roundSeq}`
+
+  const persistStrokes = useCallback(() => {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(strokesRef.current.slice(-300)))
+    } catch {
+      /* lokálna kópia je len poistka po obnovení stránky */
+    }
+  }, [storageKey])
+
+  const redraw = useCallback(() => {
+    if (canvasRef.current) drawKresliStrokes(canvasRef.current, strokesRef.current)
+    setStrokeTick((t) => t + 1)
+  }, [])
+
+  // Nové kolo: vyčisti plátno; po obnovení stránky obnov lokálnu kópiu
+  // a (ako hádajúci) vyžiadaj snapshot od kresliaceho (F1 A).
+  useEffect(() => {
+    strokesRef.current = []
+    drawingRef.current = null
+    setGuessInput('')
+    setGuessFeedback(null)
+    setWordHeld(false)
+    setConfirmCancel(false)
+    setConfirmClear(false)
+    try {
+      const raw = localStorage.getItem(storageKey)
+      if (raw) strokesRef.current = game.sanitizeKresliStrokes(JSON.parse(raw))
+    } catch {
+      /* ignore */
+    }
+    redraw()
+    // Snapshot si vyžiadaj s oneskorením (kanál sa ešte len pripája)
+    // a zopakuj, kým plátno ostáva prázdne.
+    const timers: number[] = []
+    if (!isDrawerRef.current) {
+      const ask = () =>
+        game.sendKresliBroadcast(gameId, {
+          kind: 'snapshot-request',
+          round: kresli.roundSeq,
+          from: myId,
+        })
+      timers.push(window.setTimeout(ask, 600))
+      timers.push(
+        window.setTimeout(() => {
+          if (strokesRef.current.length === 0) ask()
+        }, 2500),
+      )
+    }
+    return () => timers.forEach((t) => window.clearTimeout(t))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kresli.roundSeq, gameId])
+
+  // Príjem živých ťahov / snapshotov.
+  useEffect(() => {
+    return game.onKresliBroadcast(gameId, (msg) => {
+      if (msg.round !== roundRef.current) return
+      if (msg.kind === 'snapshot-request') {
+        if (isDrawerRef.current && strokesRef.current.length > 0) {
+          game.sendKresliBroadcast(gameId, {
+            kind: 'snapshot',
+            round: msg.round,
+            from: myId,
+            strokes: game.sanitizeKresliStrokes(strokesRef.current),
+          })
+        }
+        return
+      }
+      if (isDrawerRef.current) return
+      if (msg.kind === 'clear') {
+        strokesRef.current = []
+        persistStrokes()
+        redraw()
+      } else if (msg.kind === 'snapshot' && msg.strokes) {
+        strokesRef.current = game.sanitizeKresliStrokes(msg.strokes)
+        persistStrokes()
+        redraw()
+      } else if (msg.kind === 'strokes' && msg.strokes) {
+        strokesRef.current = [...strokesRef.current, ...game.sanitizeKresliStrokes(msg.strokes)]
+        persistStrokes()
+        redraw()
+      }
+    })
+  }, [gameId, myId, persistStrokes, redraw])
+
+  // Odpočet (výber slova aj kreslenie) — lokálne, každých 250 ms.
+  useEffect(() => {
+    if (kresli.phase !== 'picking' && kresli.phase !== 'drawing' && kresli.phase !== 'reveal') return
+    const t = window.setInterval(() => setNowMs(Date.now()), 250)
+    return () => window.clearInterval(t)
+  }, [kresli.phase, kresli.roundSeq])
+
+  // Kresliaci po kole nahrá ťahy do galérie (F3).
+  useEffect(() => {
+    if (kresli.strokesMissing) {
+      onSaveStrokes(kresli.round, game.sanitizeKresliStrokes(strokesRef.current))
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kresli.strokesMissing, kresli.roundSeq])
+
+  // Automatický posun na ďalšie kolo po 10 s od odhalenia
+  // (kresliaci alebo hostiteľ; tichý — druhý z nich už len uvidí nové kolo).
+  const revealAtRef = useRef<number | null>(null)
+  useEffect(() => {
+    if (kresli.phase !== 'reveal') {
+      revealAtRef.current = null
+      return
+    }
+    if (revealAtRef.current === null) revealAtRef.current = Date.now()
+    if (!kresli.isDrawer && !isHost) return
+    const t = window.setTimeout(() => onNext(true), 10000)
+    return () => window.clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kresli.phase, kresli.roundSeq, kresli.isDrawer, isHost])
+
+  const pickLeft =
+    kresli.phase === 'picking' && kresli.pickEndsAt
+      ? Math.max(0, Math.ceil((Date.parse(kresli.pickEndsAt) - nowMs) / 1000))
+      : null
+  const drawLeft =
+    kresli.phase === 'drawing' && kresli.endsAt
+      ? Math.max(0, Math.ceil((Date.parse(kresli.endsAt) - nowMs) / 1000))
+      : null
+  const lockLeft = kresli.lockoutUntil
+    ? Math.max(0, Math.ceil((Date.parse(kresli.lockoutUntil) - nowMs) / 1000))
+    : 0
+  const revealLeft =
+    kresli.phase === 'reveal' && revealAtRef.current
+      ? Math.max(0, 10 - Math.floor((nowMs - revealAtRef.current) / 1000))
+      : null
+
+  const mask = kresli.wordLength
+    ? Array.from({ length: kresli.wordLength }, (_, i) =>
+        i === 0 && kresli.firstLetter ? kresli.firstLetter.toUpperCase() : '_',
+      ).join(' ')
+    : null
+
+  const sendSegment = useCallback(
+    (force = false) => {
+      const cur = drawingRef.current
+      if (!cur) return
+      const now = Date.now()
+      if (!force && now - lastSentRef.current < 70) return
+      const from = Math.max(0, sentPointsRef.current - 2)
+      const segment = cur.p.slice(from)
+      if (segment.length < 2) return
+      sentPointsRef.current = cur.p.length
+      lastSentRef.current = now
+      game.sendKresliBroadcast(gameId, {
+        kind: 'strokes',
+        round: roundRef.current,
+        from: myId,
+        strokes: [{ c: cur.c, w: cur.w, p: segment }],
+      })
+    },
+    [gameId, myId],
+  )
+
+  const pointerPos = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect()
+    return {
+      x: Math.round(Math.min(1000, Math.max(0, ((e.clientX - rect.left) / rect.width) * 1000))),
+      y: Math.round(Math.min(1000, Math.max(0, ((e.clientY - rect.top) / rect.height) * 1000))),
+    }
+  }
+
+  const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!kresli.isDrawer || kresli.phase !== 'drawing') return
+    e.preventDefault()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    const pos = pointerPos(e)
+    const stroke: game.KresliStroke = {
+      c: eraser ? '#ffffff' : color,
+      w: eraser ? 34 : width,
+      p: [pos.x, pos.y],
+    }
+    drawingRef.current = stroke
+    sentPointsRef.current = 0
+    strokesRef.current = [...strokesRef.current, stroke]
+    redraw()
+    sendSegment(true)
+  }
+
+  const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const cur = drawingRef.current
+    if (!cur) return
+    e.preventDefault()
+    const pos = pointerPos(e)
+    const lastX = cur.p[cur.p.length - 2]
+    const lastY = cur.p[cur.p.length - 1]
+    if (Math.hypot(pos.x - lastX, pos.y - lastY) < 4) return
+    cur.p.push(pos.x, pos.y)
+    redraw()
+    sendSegment()
+  }
+
+  const onPointerUp = () => {
+    if (!drawingRef.current) return
+    sendSegment(true)
+    drawingRef.current = null
+    persistStrokes()
+  }
+
+  const clearAll = () => {
+    strokesRef.current = []
+    drawingRef.current = null
+    persistStrokes()
+    redraw()
+    game.sendKresliBroadcast(gameId, { kind: 'clear', round: kresli.roundSeq, from: myId })
+    setConfirmClear(false)
+  }
+
+  const submitGuess = async () => {
+    const text = guessInput.trim()
+    if (!text || guessBusy || lockLeft > 0) return
+    setGuessBusy(true)
+    setGuessFeedback(null)
+    try {
+      const result = await onGuess(text)
+      if (result === 'correct') {
+        setGuessInput('')
+        setGuessFeedback('🎉 Správne!')
+      } else {
+        setGuessFeedback(`„${text}" to nie je — počkaj 5 sekúnd.`)
+        setGuessInput('')
+      }
+    } catch (e) {
+      setGuessFeedback(errMsg(e))
+    } finally {
+      setGuessBusy(false)
+    }
+  }
+
+  const shareDrawing = async (item: game.KresliGalleryView) => {
+    try {
+      const canvas = document.createElement('canvas')
+      canvas.width = 800
+      canvas.height = 960
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return
+      const grad = ctx.createLinearGradient(0, 0, 0, 960)
+      grad.addColorStop(0, '#0f766e')
+      grad.addColorStop(1, '#2dd4bf')
+      ctx.fillStyle = grad
+      ctx.fillRect(0, 0, 800, 960)
+      ctx.fillStyle = '#fff'
+      ctx.textAlign = 'center'
+      ctx.font = 'bold 54px sans-serif'
+      ctx.fillText('🎨 Čmáranica', 400, 84)
+      ctx.font = 'bold 40px sans-serif'
+      ctx.fillText(item.word.toUpperCase(), 400, 148)
+      const paper = document.createElement('canvas')
+      paper.width = 640
+      paper.height = 640
+      drawKresliStrokes(paper, item.strokes ?? [])
+      ctx.drawImage(paper, 80, 180)
+      ctx.font = '30px sans-serif'
+      ctx.fillText(
+        `Kreslil/a ${item.drawerName}${item.winnerName ? ` · uhádol/la ${item.winnerName}` : ' · nikto neuhádol'}`,
+        400,
+        880,
+      )
+      ctx.font = 'bold 30px sans-serif'
+      ctx.fillText('Hrali sme na blizko.win', 400, 928)
+      const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/png'))
+      if (!blob) return
+      const file = new File([blob], 'cmaranica-kresba.png', { type: 'image/png' })
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: 'Čmáranica — kresba' })
+      } else {
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = 'cmaranica-kresba.png'
+        a.click()
+        URL.revokeObjectURL(url)
+      }
+    } catch {
+      /* zdieľanie je len doplnok */
+    }
+  }
+
+  const sorted = [...players].sort((a, b) => b.totalPoints - a.totalPoints)
+  const maxPts = sorted.length > 0 ? sorted[0].totalPoints : 0
+  const winners = sorted.filter((p) => p.totalPoints === maxPts && maxPts > 0)
+  const lastGallery = kresli.gallery[kresli.gallery.length - 1]
+  const funniest = [...kresli.gallery].reverse().find((g) => !g.winnerName && g.strokes)
+  const opposingTeam =
+    kresli.teamsEnabled &&
+    !kresli.isDrawer &&
+    kresli.myTeam != null &&
+    kresli.drawerTeam != null &&
+    kresli.myTeam !== kresli.drawerTeam
+
+  const teamsBar = kresli.teamsEnabled && (
+    <div className="kresli-teams">
+      {[0, 1].map((t) => (
+        <div key={t} className={`kresli-team ${kresli.myTeam === t ? 'mine' : ''}`}>
+          <strong>
+            {t === 0 ? '🟢 Tím 1' : '🟣 Tím 2'} · {kresli.teamScores[t]} b
+            {kresli.myTeam === t ? ' (ty)' : ''}
+          </strong>
+          <span>{kresli.teamMembers[t].join(', ')}</span>
+        </div>
+      ))}
+    </div>
+  )
+
+  const cancelUi = isHost && (kresli.phase === 'picking' || kresli.phase === 'drawing') && (
+    confirmCancel ? (
+      <div className="judge-box">
+        <p>
+          <strong>Naozaj anulovať kolo?</strong> Kolo sa zruší bez bodov a rozdá sa nové
+          slovo aj kresliaci.
+        </p>
+        <div className="row">
+          <button
+            type="button"
+            className="btn danger small"
+            disabled={acting}
+            onClick={() => {
+              setConfirmCancel(false)
+              onCancel()
+            }}
+          >
+            Áno, anulovať
+          </button>
+          <button type="button" className="btn ghost small" onClick={() => setConfirmCancel(false)}>
+            Zrušiť
+          </button>
+        </div>
+      </div>
+    ) : (
+      <button type="button" className="link-btn danger-text" onClick={() => setConfirmCancel(true)}>
+        Anulovať kolo
+      </button>
+    )
+  )
+
+  const galleryUi = kresli.gallery.length > 0 && (
+    <div className="kresli-gallery">
+      <h3>🖼️ Galéria kresieb večera</h3>
+      <div className="kresli-gallery-grid">
+        {kresli.gallery.map((g) => (
+          <figure key={g.round} className="kresli-gallery-item">
+            <StrokeCanvas strokes={g.strokes} />
+            <figcaption>
+              <strong>{g.word}</strong>
+              <span>
+                kreslil/a {g.drawerName}
+                {g.winnerName ? ` · uhádol/la ${g.winnerName}` : ' · nikto neuhádol'}
+              </span>
+              <button type="button" className="link-btn" onClick={() => void shareDrawing(g)}>
+                📤 Zdieľať obrázok
+              </button>
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+    </div>
+  )
+
+  if (kresli.phase === 'finished') {
+    const teamWinner =
+      kresli.teamsEnabled && kresli.teamScores[0] !== kresli.teamScores[1]
+        ? kresli.teamScores[0] > kresli.teamScores[1]
+          ? 0
+          : 1
+        : null
+    return (
+      <section className="card kresli-finale">
+        <div className="kresli-mascot" aria-hidden="true">
+          <BrushSvg size={72} />
+        </div>
+        <h2>
+          👑{' '}
+          {teamWinner != null
+            ? `Večer vyhráva ${teamWinner === 0 ? '🟢 Tím 1' : '🟣 Tím 2'}!`
+            : winners.length === 1
+              ? `Večer vyhráva ${winners[0].name}!`
+              : winners.length > 1
+                ? `Remíza na vrchole: ${winners.map((w) => w.name).join(' a ')}`
+                : 'Večer skončil'}
+        </h2>
+        {teamsBar}
+        {lastGallery && (
+          <div className="reveal-box kresli-reveal">
+            <p className="muted">Posledné kolo — slovo bolo:</p>
+            <p>
+              <strong className="guess-word">{lastGallery.word.toUpperCase()}</strong>
+            </p>
+            <StrokeCanvas strokes={lastGallery.strokes ?? strokesRef.current} className="kresli-paper kresli-paper-small" />
+            <p className="muted">
+              Kreslil/a {lastGallery.drawerName}
+              {lastGallery.winnerName
+                ? `, uhádol/la ${lastGallery.winnerName}${lastGallery.seconds != null ? ` za ${lastGallery.seconds} s` : ''}.`
+                : ', nikto neuhádol.'}
+            </p>
+          </div>
+        )}
+        {(kresli.fastest || kresli.bestDrawer || funniest) && (
+          <div className="kresli-stats">
+            <h3>📊 Štatistiky večera</h3>
+            {kresli.fastest && (
+              <p>
+                ⚡ Najrýchlejšie uhádnutie: <strong>{kresli.fastest.name}</strong> — „
+                {kresli.fastest.word}" za {kresli.fastest.seconds} s
+              </p>
+            )}
+            {kresli.bestDrawer && (
+              <p>
+                🖌️ Najlepší kresliaci: <strong>{kresli.bestDrawer.name}</strong> —{' '}
+                {kresli.bestDrawer.count}{' '}
+                {kresli.bestDrawer.count === 1 ? 'uhádnutá kresba' : 'uhádnutých kresieb'}
+              </p>
+            )}
+            {funniest && (
+              <>
+                <p>
+                  😂 Najvtipnejšia neuhádnutá kresba: „{funniest.word}" od {funniest.drawerName}
+                </p>
+                <StrokeCanvas strokes={funniest.strokes} className="kresli-paper kresli-paper-small" />
+              </>
+            )}
+          </div>
+        )}
+        {galleryUi}
+      </section>
+    )
+  }
+
+  return (
+    <section className="card kresli-panel">
+      <h2 className="kresli-title">
+        🎨 Čmáranica · {kresli.round}. kolo
+        {kresli.decisive ? ' · ⚔️ rozhodujúce kolo' : ''}
+      </h2>
+      {teamsBar}
+      {kresli.decisive && kresli.phase !== 'reveal' && (
+        <p className="kresli-decisive">
+          Remíza na cieli! Rozhodujúce kolo kreslenia
+          {kresli.tiedNames.length > 0 ? ` medzi: ${kresli.tiedNames.join(', ')}` : ''} — kto
+          získa body, vyhráva večer.
+        </p>
+      )}
+
+      {kresli.phase === 'picking' && (
+        <>
+          {kresli.isDrawer && kresli.choices ? (
+            <>
+              <p className="center">
+                <strong>Vyber si slovo na kreslenie</strong>
+                {pickLeft != null && <> — ostáva {pickLeft} s, potom sa vezme stredné</>}
+              </p>
+              <div className="kresli-choices">
+                {kresli.choices.map((c, i) => (
+                  <button
+                    key={`${c.word}-${i}`}
+                    type="button"
+                    className="kresli-choice"
+                    disabled={acting}
+                    onClick={() => onPick(i)}
+                  >
+                    <span className="kresli-choice-word">{c.word}</span>
+                    <span className="muted small">
+                      {CHAMELEON_CATEGORY_LABELS[c.category as keyof typeof CHAMELEON_CATEGORY_LABELS] ?? c.category}
+                    </span>
+                    <span className="badge">
+                      {c.points} {c.points === 1 ? 'bod' : 'body'}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <div className="center">
+              <div className="kresli-mascot" aria-hidden="true">
+                <BrushSvg size={64} />
+              </div>
+              <p>
+                <strong>{kresli.drawerName}</strong> si vyberá slovo…
+                {pickLeft != null && <> ({pickLeft} s)</>}
+              </p>
+            </div>
+          )}
+          {cancelUi}
+        </>
+      )}
+
+      {kresli.phase === 'drawing' && (
+        <>
+          <div className={`kresli-timer ${drawLeft != null && drawLeft <= 10 ? 'pulse' : ''}`}>
+            ⏱️ {drawLeft ?? kresli.roundSeconds} s · za {kresli.points}{' '}
+            {kresli.points === 1 ? 'bod' : 'body'}
+          </div>
+          {kresli.isDrawer ? (
+            <>
+              <p className="center muted small">Kreslíš ty! Slovo je skryté — podrž ho, aby si ho videl/a.</p>
+              <button
+                type="button"
+                className="kresli-secret-word"
+                onPointerDown={() => setWordHeld(true)}
+                onPointerUp={() => setWordHeld(false)}
+                onPointerLeave={() => setWordHeld(false)}
+              >
+                <span className={wordHeld ? '' : 'blurred'}>{kresli.word?.toUpperCase()}</span>
+                <span className="muted small"> {kresli.categoryLabel}</span>
+              </button>
+            </>
+          ) : opposingTeam ? (
+            <p className="center">
+              Kreslí <strong>{kresli.drawerName}</strong> pre svoj tím — toto kolo háda len
+              jeho tím. Ďalšie kolo kreslíte vy!
+            </p>
+          ) : (
+            <p className="center">
+              Kreslí <strong>{kresli.drawerName}</strong>
+              {kresli.categoryLabel && <> · {kresli.categoryLabel}</>}
+              {mask && (
+                <>
+                  {' '}· <span className="kresli-mask">{mask}</span>
+                </>
+              )}
+            </p>
+          )}
+
+          {!opposingTeam && (
+            <canvas
+              ref={canvasRef}
+              width={1000}
+              height={1000}
+              className={`kresli-paper ${kresli.isDrawer ? 'drawable' : ''}`}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerCancel={onPointerUp}
+            />
+          )}
+
+          {kresli.isDrawer && (
+            <div className="kresli-tools">
+              <div className="kresli-palette" role="group" aria-label="Farby">
+                {KRESLI_COLORS.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    aria-label={`Farba ${c}`}
+                    className={`kresli-color ${!eraser && color === c ? 'active' : ''}`}
+                    style={{ background: c }}
+                    onClick={() => {
+                      setColor(c)
+                      setEraser(false)
+                    }}
+                  />
+                ))}
+                <button
+                  type="button"
+                  className={`btn small ${eraser ? 'primary' : 'ghost'}`}
+                  onClick={() => setEraser((v) => !v)}
+                >
+                  🧽 Guma
+                </button>
+              </div>
+              <div className="row center-row">
+                {[5, 12].map((w) => (
+                  <button
+                    key={w}
+                    type="button"
+                    className={`pill ${width === w ? 'active' : ''}`}
+                    onClick={() => setWidth(w)}
+                  >
+                    {w === 5 ? 'Tenká čiara' : 'Hrubá čiara'}
+                  </button>
+                ))}
+                {confirmClear ? (
+                  <>
+                    <button type="button" className="btn danger small" onClick={clearAll}>
+                      Naozaj vymazať všetko
+                    </button>
+                    <button type="button" className="btn ghost small" onClick={() => setConfirmClear(false)}>
+                      Zrušiť
+                    </button>
+                  </>
+                ) : (
+                  <button type="button" className="btn ghost small" onClick={() => setConfirmClear(true)}>
+                    🗑️ Vymazať všetko
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {!kresli.isDrawer && kresli.canGuess && (
+            <div className="kresli-guess">
+              <div className="row">
+                <input
+                  value={guessInput}
+                  onChange={(e) => setGuessInput(e.target.value)}
+                  placeholder="Napíš svoj tip…"
+                  maxLength={40}
+                  disabled={lockLeft > 0 || guessBusy}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') void submitGuess()
+                  }}
+                />
+                <button
+                  type="button"
+                  className="btn primary"
+                  disabled={lockLeft > 0 || guessBusy || !guessInput.trim()}
+                  onClick={() => void submitGuess()}
+                >
+                  {lockLeft > 0 ? `Počkaj ${lockLeft} s` : 'Tipnúť'}
+                </button>
+              </div>
+              {guessFeedback && <p className="muted small">{guessFeedback}</p>}
+            </div>
+          )}
+          {!kresli.isDrawer && !kresli.canGuess && !opposingTeam && (
+            <p className="center muted small">Toto kolo len sleduješ.</p>
+          )}
+          {kresli.guesses.length > 0 && (
+            <p className="muted small kresli-guesses">
+              Tipy: {kresli.guesses.slice(-8).map((g) => `${g.name}: „${g.text}"`).join(' · ')}
+            </p>
+          )}
+          {kresli.lockedNames.length > 0 && (
+            <p className="muted small">⏳ Zákaz tipovania: {kresli.lockedNames.join(', ')}</p>
+          )}
+          {cancelUi}
+        </>
+      )}
+
+      {kresli.phase === 'reveal' && (
+        <div className="reveal-box kresli-reveal kresli-flip">
+          {kresli.winnerName && <p className="confetti" aria-hidden="true">🎉 ✨ 🎊</p>}
+          <p className="muted">Slovo bolo:</p>
+          <p>
+            <strong className="guess-word kresli-reveal-word">{kresli.word?.toUpperCase()}</strong>
+          </p>
+          <StrokeCanvas
+            strokes={lastGallery?.strokes ?? strokesRef.current}
+            className="kresli-paper kresli-paper-small"
+          />
+          <p>
+            {kresli.winnerName ? (
+              <>
+                🎉 <strong>{kresli.winnerName}</strong> uhádol/la
+                {kresli.lastSeconds != null ? ` za ${kresli.lastSeconds} s` : ''}! Kreslil/a{' '}
+                {kresli.drawerName}.
+              </>
+            ) : (
+              <>😂 Nikto neuhádol — kreslil/a {kresli.drawerName}.</>
+            )}
+          </p>
+          {kresli.lastPoints.length > 0 && (
+            <p className="muted">
+              Body: {kresli.lastPoints.map((p) => `${p.name} +${p.points}`).join(' · ')}
+            </p>
+          )}
+          {kresli.decisive && (
+            <p className="kresli-decisive">
+              ⚔️ Remíza na cieli — nasleduje rozhodujúce kolo kreslenia
+              {kresli.tiedNames.length > 0 ? ` medzi: ${kresli.tiedNames.join(', ')}` : ''}.
+            </p>
+          )}
+          {(kresli.isDrawer || isHost) && (
+            <button
+              type="button"
+              className="btn primary big"
+              disabled={acting}
+              onClick={() => onNext(false)}
+            >
+              Ďalšie kolo{revealLeft != null ? ` (${revealLeft} s)` : ''}
+            </button>
+          )}
+          {!kresli.isDrawer && !isHost && (
+            <p className="muted small">
+              Ďalšie kolo sa spustí samo{revealLeft != null ? ` o ${revealLeft} s` : ''}…
+            </p>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
+
 /**
  * Režim 🦎 Chameleón — rozdanie, nápovedy, hlasovanie, obvinenie, odhalenie, finále.
  * Slovo vidia len ne-chameleóni (server ho chameleónovi vôbec nepošle);
@@ -1825,9 +2659,11 @@ export default function App() {
   const [duration, setDuration] = useState<string>('none')
   // Cieľové skóre zvlášť pre každý režim (B2) — „Bez cieľa" z Hádaj slovo
   // nesmie prejsť do Chameleóna a 20 nesmie prejsť do Hádaj slovo.
-  const [targetScores, setTargetScores] = useState<{ hadaj: number | null; chameleon: number | null }>(
-    { hadaj: 10, chameleon: 10 },
-  )
+  const [targetScores, setTargetScores] = useState<{
+    hadaj: number | null
+    chameleon: number | null
+    cmaranica: number | null
+  }>({ hadaj: 10, chameleon: 10, cmaranica: 10 })
   const [createOpen, setCreateOpen] = useState(false)
   const [joinOpen, setJoinOpen] = useState(false)
   const [homeTab, setHomeTab] = useState<'domov' | 'pravidla' | 'viac'>('domov')
@@ -2302,7 +3138,30 @@ export default function App() {
     if (archiveSavedRef.current === key) return
     archiveSavedRef.current = key
     const max = state.players.length > 0 ? Math.max(...state.players.map((p) => p.score)) : 0
-    const winners = max > 0 ? state.players.filter((p) => p.score === max).map((p) => p.name) : []
+    let winners = max > 0 ? state.players.filter((p) => p.score === max).map((p) => p.name) : []
+    // Čmáranica v tímoch: víťazom archívu je víťazný tím (F3/F8).
+    if (state.mode === 'kresli' && state.kresli?.teamsEnabled) {
+      const [a, b] = state.kresli.teamScores
+      if (a !== b) winners = state.kresli.teamMembers[a > b ? 0 : 1]
+    }
+    // Galéria kresieb do archívu (F3) — len posledných 12, ťahy zriedené,
+    // aby sa archív zmestil do localStorage.
+    const gallery =
+      state.mode === 'kresli' && state.kresli
+        ? state.kresli.gallery.slice(-12).map((g) => ({
+            word: g.word,
+            drawerName: g.drawerName,
+            winnerName: g.winnerName,
+            strokes: g.strokes
+              ? g.strokes.map((st) => {
+                  const step = Math.max(1, Math.floor(st.p.length / 400))
+                  const p: number[] = []
+                  for (let i = 0; i + 1 < st.p.length; i += 2 * step) p.push(st.p[i], st.p[i + 1])
+                  return { c: st.c, w: st.w, p }
+                })
+              : null,
+          }))
+        : undefined
     const entry: ArchiveEntry = {
       id: `${state.code}:${state.round}:${state.players
         .map((p) => `${p.id}.${p.score}.${p.totalPoints}`)
@@ -2312,6 +3171,7 @@ export default function App() {
       round: state.round,
       winners,
       players: state.players.map((p) => ({ name: p.name, score: p.score, totalPoints: p.totalPoints })),
+      gallery,
     }
     setArchive(game.saveArchiveEntry(entry))
   }, [state])
@@ -2412,14 +3272,32 @@ export default function App() {
       showToast('Meno musí mať aspoň 2 znaky, nech ťa kamaráti spoznajú.')
       return
     }
-    const seconds = homeMode === 'chameleon' ? null : duration === 'none' ? null : Number(duration)
-    const mode: GameMode = homeMode === 'hadaj' ? 'guess' : homeMode === 'chameleon' ? 'chameleon' : 'classic'
+    const seconds =
+      homeMode === 'chameleon' || homeMode === 'cmaranica'
+        ? null
+        : duration === 'none'
+          ? null
+          : Number(duration)
+    const mode: GameMode =
+      homeMode === 'hadaj'
+        ? 'guess'
+        : homeMode === 'chameleon'
+          ? 'chameleon'
+          : homeMode === 'cmaranica'
+            ? 'kresli'
+            : 'classic'
     void runAction(async () => {
       const res = await game.createGame(
         cleanName,
         seconds,
         mode,
-        mode === 'guess' ? targetScores.hadaj : mode === 'chameleon' ? targetScores.chameleon : null,
+        mode === 'guess'
+          ? targetScores.hadaj
+          : mode === 'chameleon'
+            ? targetScores.chameleon
+            : mode === 'kresli'
+              ? targetScores.cmaranica
+              : null,
       )
       rememberName(cleanName)
       enterGame({ code: res.code, token: res.token })
@@ -2718,6 +3596,64 @@ export default function App() {
     })
   }
 
+  const pickKresliWord = (index: number) => {
+    if (!session) return
+    void runAction(async () => {
+      await game.pickKresliWord(session.code, session.token, index)
+    })
+  }
+
+  const submitKresliGuess = async (text: string): Promise<'correct' | 'wrong'> => {
+    if (!session) throw new Error('Nie si v hre.')
+    const result = await game.submitKresliGuess(session.code, session.token, text)
+    await refresh()
+    return result
+  }
+
+  const nextKresliRound = (auto: boolean) => {
+    if (!session) return
+    if (auto) {
+      // Automatický posun: tichý — keď kolo medzitým posunul druhý
+      // (kresliaci/hostiteľ), chyba sa neukazuje.
+      void game
+        .nextKresliRound(session.code, session.token)
+        .then(() => refresh())
+        .catch(() => undefined)
+      return
+    }
+    void runAction(async () => {
+      await game.nextKresliRound(session.code, session.token)
+    })
+  }
+
+  const cancelKresliRound = () => {
+    if (!session) return
+    void runAction(async () => {
+      await game.cancelKresliRound(session.code, session.token)
+    })
+  }
+
+  const saveKresliStrokes = (round: number, strokes: game.KresliStroke[]) => {
+    if (!session) return
+    void game
+      .saveKresliStrokes(session.code, session.token, round, strokes)
+      .then(() => refresh())
+      .catch(() => undefined)
+  }
+
+  const updateKresliSettings = (opts: {
+    targetScore?: number
+    roundSeconds?: number
+    difficulty?: ChameleonDifficulty
+    hintLevel?: game.KresliHintLevel
+    teamsEnabled?: boolean
+  }) => {
+    if (!session) return
+    void runAction(async () => {
+      await game.updateKresliSettings(session.code, session.token, opts)
+    })
+  }
+
   const onReact = (missionId: string, emoji: string) => {
     if (!session) return
     void runAction(async () => {
@@ -2762,6 +3698,11 @@ export default function App() {
   }
 
   const winnersText = (s: GameState): string => {
+    if (s.mode === 'kresli' && s.kresli?.teamsEnabled) {
+      const [a, b] = s.kresli.teamScores
+      if (a !== b) return `Večer vyhráva ${a > b ? '🟢 Tím 1' : '🟣 Tím 2'}!`
+      return 'Remíza tímov na vrchole'
+    }
     const tb = s.tiebreak
     if (tb?.phase === 'done' && tb.winnerId) {
       const w = s.players.find((p) => p.id === tb.winnerId)
@@ -2853,7 +3794,7 @@ export default function App() {
     { key: 'chameleon', icon: '🦎', name: 'Chameleón', players: '3–10 hráčov', cls: 'game-tile-chameleon', mode: 'chameleon' },
     { key: 'schody', icon: '🪜', name: 'Slovné schody', players: '1 hráč', cls: 'game-tile-schody', soon: true },
     { key: 'dvaja', icon: '👥', name: 'Hra pre dvoch', players: '2 hráči', cls: 'game-tile-dvaja', soon: true },
-    { key: 'nova1', icon: '❔', name: 'Nová hra', players: 'Už čoskoro', cls: 'game-tile-soon', soon: true },
+    { key: 'cmaranica', icon: '🎨', name: 'Čmáranica', players: '2–10 hráčov', cls: 'game-tile-cmaranica', mode: 'cmaranica' },
     { key: 'nova2', icon: '❔', name: 'Nová hra', players: 'Už čoskoro', cls: 'game-tile-soon', soon: true },
     { key: 'nova3', icon: '❔', name: 'Nová hra', players: 'Už čoskoro', cls: 'game-tile-soon', soon: true },
     { key: 'nova4', icon: '❔', name: 'Nová hra', players: 'Už čoskoro', cls: 'game-tile-soon', soon: true },
@@ -2891,10 +3832,18 @@ export default function App() {
       ? 'Tajná párty hra — každý loví niekoho iného.'
       : homeMode === 'hadaj'
         ? 'Jeden myslí slovo, ostatní sa pýtajú. Odpoveď je len áno alebo nie.'
-        : 'Jeden z vás je chameleón — nájdite ho skôr, ako uhádne slovo.'
+        : homeMode === 'cmaranica'
+          ? 'Jeden kreslí, ostatní hádajú písaním v appke. Čím horšia kresba, tým lepšia zábava.'
+          : 'Jeden z vás je chameleón — nájdite ho skôr, ako uhádne slovo.'
 
   const modeTitle =
-    homeMode === 'blizko' ? '?BLIZKO!' : homeMode === 'hadaj' ? 'Hádaj slovo' : 'Chameleón'
+    homeMode === 'blizko'
+      ? '?BLIZKO!'
+      : homeMode === 'hadaj'
+        ? 'Hádaj slovo'
+        : homeMode === 'cmaranica'
+          ? 'Čmáranica'
+          : 'Chameleón'
 
   if (!session) {
     // Mriežka hier má vždy fialovú tému ?BLIZKO!; farebná téma režimu patrí
@@ -2905,7 +3854,9 @@ export default function App() {
         ? 'app theme-hadaj'
         : effMode === 'chameleon'
           ? 'app theme-chameleon'
-          : 'app'
+          : effMode === 'cmaranica'
+            ? 'app theme-cmaranica'
+            : 'app'
     return (
       <div className={homeClass}>
         <Doodles variant={effMode} />
@@ -2922,6 +3873,10 @@ export default function App() {
                   </h1>
                 ) : effMode === 'chameleon' ? (
                   <h1 className="chameleon-logo">🦎 Chameleón</h1>
+                ) : effMode === 'cmaranica' ? (
+                  <h1 className="cmaranica-logo">
+                    🎨 Čmáranica<span className="paint-dot dot-pink" /><span className="paint-dot dot-yellow" /><span className="paint-dot dot-blue" />
+                  </h1>
                 ) : (
                   <h1>
                     <span className="q-mark">?</span>BLIZKO<span className="q-excl">!</span>
@@ -2932,7 +3887,9 @@ export default function App() {
                     ? 'Slovná párty hra pre partiu.'
                     : effMode === 'chameleon'
                       ? 'Impostor hra pre partiu pri stole.'
-                      : 'Tajná párty hra pre partiu pri stole v krčme.'}
+                      : effMode === 'cmaranica'
+                        ? 'Kresliaca párty hra pre partiu pri stole.'
+                        : 'Tajná párty hra pre partiu pri stole v krčme.'}
                 </p>
               </header>
 
@@ -2954,6 +3911,12 @@ export default function App() {
                   <ChameleonSvg variant={0} size={56} />
                   <ChameleonSvg variant={1} size={56} />
                   <ChameleonSvg variant={2} size={56} />
+                </div>
+              )}
+
+              {homeView === 'game' && homeMode === 'cmaranica' && (
+                <div className="kresli-mascot" aria-hidden="true">
+                  <BrushSvg size={72} />
                 </div>
               )}
 
@@ -2979,7 +3942,7 @@ export default function App() {
                             maxLength={20}
                           />
                         </label>
-                        {homeMode !== 'chameleon' && (
+                        {homeMode !== 'chameleon' && homeMode !== 'cmaranica' && (
                           <>
                             <p className="label">Dĺžka hry</p>
                             <div className="pills">
@@ -3024,6 +3987,30 @@ export default function App() {
                             <p className="muted small">
                               Obtiažnosť slov (krátke slová / všetky / dlhé slová) a počet
                               chameleónov si hostiteľ nastaví v lobby.
+                            </p>
+                          </>
+                        )}
+                        {homeMode === 'cmaranica' && (
+                          <>
+                            <p className="label">Cieľové skóre — kto prvý dosiahne cieľ, vyhráva večer</p>
+                            <div className="pills">
+                              {[
+                                { v: 5 as number | null, label: '5 bodov' },
+                                { v: 10 as number | null, label: '10 bodov' },
+                                { v: 15 as number | null, label: '15 bodov' },
+                              ].map((opt) => (
+                                <button
+                                  key={opt.label}
+                                  type="button"
+                                  className={`pill ${targetScores.cmaranica === opt.v ? 'active' : ''}`}
+                                  onClick={() => setTargetScores((t) => ({ ...t, cmaranica: opt.v }))}
+                                >
+                                  {opt.label}
+                                </button>
+                              ))}
+                            </div>
+                            <p className="muted small">
+                              Čas na kolo, obtiažnosť, nápovedu a tímy si hostiteľ nastaví v lobby.
                             </p>
                           </>
                         )}
@@ -3309,6 +4296,22 @@ export default function App() {
                                     )
                                     .join(' · ')}
                                 </p>
+                                {entry.gallery && entry.gallery.length > 0 && (
+                                  <div className="kresli-gallery-grid archive-gallery">
+                                    {entry.gallery.map((g, gi) => (
+                                      <figure key={gi} className="kresli-gallery-item">
+                                        <StrokeCanvas strokes={g.strokes} />
+                                        <figcaption>
+                                          <strong>{g.word}</strong>
+                                          <span>
+                                            kreslil/a {g.drawerName}
+                                            {g.winnerName ? ` · uhádol/la ${g.winnerName}` : ' · nikto neuhádol'}
+                                          </span>
+                                        </figcaption>
+                                      </figure>
+                                    ))}
+                                  </div>
+                                )}
                               </div>
                               <button
                                 type="button"
@@ -3352,8 +4355,9 @@ export default function App() {
                     <p className="muted">
                       ?BLIZKO! je tajná párty hra pre partiu pri stole — každý loví niekoho
                       iného a nikto nevie, kto loví jeho. Okrem klasiky si môžete zahrať aj
-                      Hádaj slovo (jeden opisuje, ostatní hádajú) a Chameleóna (jeden nevie
-                      tajné slovo a partia ho musí odhaliť). Vznikla v decembri 2026.
+                      Hádaj slovo (jeden opisuje, ostatní hádajú), Chameleóna (jeden nevie
+                      tajné slovo a partia ho musí odhaliť) a Čmáranicu (jeden kreslí,
+                      ostatní hádajú písaním v appke). Vznikla v decembri 2026.
                     </p>
                     <p className="muted small">blizko.win</p>
                   </div>
@@ -3413,8 +4417,28 @@ export default function App() {
       state.tiebreak.phase === 'quiz')
 
   return (
-    <div className={state?.mode === 'guess' ? 'app mode-guess' : state?.mode === 'chameleon' ? 'app mode-chameleon' : 'app'}>
-      <Doodles />
+    <div
+      className={
+        state?.mode === 'guess'
+          ? 'app mode-guess'
+          : state?.mode === 'chameleon'
+            ? 'app mode-chameleon'
+            : state?.mode === 'kresli'
+              ? 'app mode-cmaranica'
+              : 'app'
+      }
+    >
+      <Doodles
+        variant={
+          state?.mode === 'guess'
+            ? 'hadaj'
+            : state?.mode === 'chameleon'
+              ? 'chameleon'
+              : state?.mode === 'kresli'
+                ? 'cmaranica'
+                : 'blizko'
+        }
+      />
       <main className="content">
         <header className="game-header">
           <span className="game-code">🎲 {state?.code ?? session.code}</span>
@@ -3508,13 +4532,17 @@ export default function App() {
                   </button>
                 )}
               </div>
-              <p className="muted">⏱️ {durationLabel(state.durationSeconds)}</p>
+              {state.mode !== 'chameleon' && state.mode !== 'kresli' && (
+                <p className="muted">⏱️ {durationLabel(state.durationSeconds)}</p>
+              )}
               <p className="muted">
                 {state.mode === 'guess'
                   ? '🔍 Režim: Hádaj slovo'
                   : state.mode === 'chameleon'
                     ? '🦎 Režim: Chameleón'
-                    : '🎯 Režim: ?BLIZKO!'}
+                    : state.mode === 'kresli'
+                      ? '🎨 Režim: Čmáranica'
+                      : '🎯 Režim: ?BLIZKO!'}
               </p>
             </section>
 
@@ -3663,6 +4691,123 @@ export default function App() {
               )}
             </section>
 
+            {state.mode === 'kresli' && (
+              <section className="card">
+                <p className="muted">
+                  Jeden kreslí tajné slovo prstom na telefóne, kresba sa naživo ukazuje
+                  ostatným a tí hádajú písaním v appke.
+                  {state.targetScore != null &&
+                    ` Cieľ: ${state.targetScore} bodov — kto prvý dosiahne cieľ, vyhráva večer.`}
+                </p>
+                {state.kresli ? (
+                  <div className="chameleon-settings">
+                    <p className="label">Čas na kolo</p>
+                    <div className="pills">
+                      {[45, 60, 90].map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          className={`pill ${state.kresli?.roundSeconds === v ? 'active' : ''}`}
+                          disabled={!state.me.isHost || acting}
+                          onClick={() => updateKresliSettings({ roundSeconds: v })}
+                        >
+                          {v} s
+                        </button>
+                      ))}
+                    </div>
+                    <p className="label">Cieľové skóre</p>
+                    <div className="pills">
+                      {[5, 10, 15].map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          className={`pill ${state.targetScore === v ? 'active' : ''}`}
+                          disabled={!state.me.isHost || acting}
+                          onClick={() => updateKresliSettings({ targetScore: v })}
+                        >
+                          {v} bodov
+                        </button>
+                      ))}
+                    </div>
+                    <p className="label">Obtiažnosť slov</p>
+                    <div className="pills">
+                      {(
+                        [
+                          { v: 'lahke' as ChameleonDifficulty, label: 'Ľahké' },
+                          { v: 'mix' as ChameleonDifficulty, label: 'Mix' },
+                          { v: 'tazke' as ChameleonDifficulty, label: 'Ťažké' },
+                        ]
+                      ).map((opt) => (
+                        <button
+                          key={opt.v}
+                          type="button"
+                          className={`pill ${state.kresli?.difficulty === opt.v ? 'active' : ''}`}
+                          disabled={!state.me.isHost || acting}
+                          onClick={() => updateKresliSettings({ difficulty: opt.v })}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="label">Nápoveda pre hádajúcich</p>
+                    <div className="pills">
+                      {(
+                        [
+                          { v: 'none' as game.KresliHintLevel, label: 'Žiadna' },
+                          { v: 'category' as game.KresliHintLevel, label: 'Kategória + písmená' },
+                          { v: 'letters' as game.KresliHintLevel, label: '+ prvé písmeno' },
+                        ]
+                      ).map((opt) => (
+                        <button
+                          key={opt.v}
+                          type="button"
+                          className={`pill ${state.kresli?.hintLevel === opt.v ? 'active' : ''}`}
+                          disabled={!state.me.isHost || acting}
+                          onClick={() => updateKresliSettings({ hintLevel: opt.v })}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="muted small">
+                      „+ prvé písmeno" odhalí prvé písmeno slova v polovici času kola.
+                    </p>
+                    <p className="label">Tímy (od 6 hráčov)</p>
+                    <div className="pills">
+                      {[
+                        { v: false, label: 'Každý za seba' },
+                        { v: true, label: 'Dva tímy' },
+                      ].map((opt) => (
+                        <button
+                          key={opt.label}
+                          type="button"
+                          className={`pill ${state.kresli?.teamsEnabled === opt.v ? 'active' : ''}`}
+                          disabled={!state.me.isHost || acting}
+                          onClick={() => updateKresliSettings({ teamsEnabled: opt.v })}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="muted small">
+                      V tímoch kreslí každý len pre svoj tím a tímy sa striedajú.
+                      {state.kresli.teamsEnabled && state.players.length < 6
+                        ? ' Zatiaľ vás je málo — hra pôjde bez tímov, kým vás nebude aspoň 6.'
+                        : ''}
+                    </p>
+                    {!state.me.isHost && (
+                      <p className="muted small">Nastavenia mení hostiteľ.</p>
+                    )}
+                  </div>
+                ) : (
+                  <p className="muted small">
+                    Čmáranica ešte nie je pripravená — v Supabase treba spustiť migráciu 0013
+                    (pozri SPEC). Hra sa nedá spustiť, kým migrácia nie je aplikovaná.
+                  </p>
+                )}
+              </section>
+            )}
+
             {state.mode === 'classic' && (
               <PushCard pushState={pushState} failStep={pushFailStep} busy={pushBusy} onEnable={enablePush} />
             )}
@@ -3673,6 +4818,10 @@ export default function App() {
 
             {state.mode === 'chameleon' && (
               <CustomWordsPanel words={state.customWords} canAdd onAdd={addCustomWord} categoryMode />
+            )}
+
+            {state.mode === 'kresli' && (
+              <CustomWordsPanel words={state.customWords} canAdd onAdd={addCustomWord} categoryMode excludeOsoba />
             )}
 
             {state.me.isHost ? (
@@ -3742,6 +4891,31 @@ export default function App() {
                   <p className="muted">
                     V Supabase chýba migrácia 0012 — Daniel ju musí spustiť v dashboarde
                     (SQL Editor → súbor supabase/migrations/0012_chameleon_state.sql → Run).
+                  </p>
+                </section>
+              ))}
+
+            {state.mode === 'kresli' &&
+              (state.kresli ? (
+                <KresliPanel
+                  kresli={state.kresli}
+                  players={state.players}
+                  gameId={state.gameId}
+                  myId={state.me.id}
+                  acting={acting}
+                  isHost={state.me.isHost}
+                  onPick={pickKresliWord}
+                  onGuess={submitKresliGuess}
+                  onNext={nextKresliRound}
+                  onCancel={cancelKresliRound}
+                  onSaveStrokes={saveKresliStrokes}
+                />
+              ) : (
+                <section className="card center">
+                  <h2>🎨 Čmáranica ešte nie je pripravená</h2>
+                  <p className="muted">
+                    V Supabase chýba migrácia 0013 — Daniel ju musí spustiť v dashboarde
+                    (SQL Editor → súbor supabase/migrations/0013_kresli_state.sql → Run).
                   </p>
                 </section>
               ))}
@@ -3980,6 +5154,9 @@ export default function App() {
             {state.mode === 'chameleon' && (
               <CustomWordsPanel words={state.customWords} canAdd onAdd={addCustomWord} categoryMode />
             )}
+            {state.mode === 'kresli' && (
+              <CustomWordsPanel words={state.customWords} canAdd onAdd={addCustomWord} categoryMode excludeOsoba />
+            )}
             <Scoreboard players={state.players} title="🏆 Rebríček večera" hideStats={state.mode !== 'classic'} />
             {state.mode === 'classic' && (
               <Feed feed={state.feed} showRound={state.round > 1} onReact={onReact} />
@@ -4039,6 +5216,21 @@ export default function App() {
                 onContinue={continueAfterChameleonGuess}
                 onNextRound={nextChameleonRound}
                 onCancelRound={cancelChameleonRound}
+              />
+            )}
+            {state.mode === 'kresli' && state.kresli?.phase === 'finished' && (
+              <KresliPanel
+                kresli={state.kresli}
+                players={state.players}
+                gameId={state.gameId}
+                myId={state.me.id}
+                acting={acting}
+                isHost={state.me.isHost}
+                onPick={pickKresliWord}
+                onGuess={submitKresliGuess}
+                onNext={nextKresliRound}
+                onCancel={cancelKresliRound}
+                onSaveStrokes={saveKresliStrokes}
               />
             )}
             {tbActive ? (

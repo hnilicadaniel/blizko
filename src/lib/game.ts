@@ -12,6 +12,7 @@ import {
 import { WORD_TRAPS, ACTION_TRAPS } from '../data/missions'
 import { CHAMELEON_WORDS, CHAMELEON_CATEGORY_LABELS, type ChameleonCategory } from '../data/chameleonWords'
 import { TIEBREAK_QUESTIONS } from './tiebreakQuestions'
+import { KRESLI_WORDS, kresliWordDifficulty, type KresliCategory } from '../data/kresliWords'
 
 export { REACTION_EMOJIS }
 export type { GameMode } from './supabase'
@@ -70,6 +71,13 @@ export interface ArchivePlayer {
   totalPoints: number
 }
 
+export interface ArchiveGalleryItem {
+  word: string
+  drawerName: string
+  winnerName: string | null
+  strokes: KresliStroke[] | null
+}
+
 export interface ArchiveEntry {
   id: string
   code: string
@@ -77,6 +85,8 @@ export interface ArchiveEntry {
   round: number
   winners: string[]
   players: ArchivePlayer[]
+  /** Galéria kresieb Čmáranice (F3) — len lokálne, môže chýbať. */
+  gallery?: ArchiveGalleryItem[]
 }
 
 export function loadArchive(): ArchiveEntry[] {
@@ -94,7 +104,14 @@ function storeArchive(entries: ArchiveEntry[]): void {
   try {
     localStorage.setItem(ARCHIVE_KEY, JSON.stringify(entries.slice(0, 20)))
   } catch {
-    /* archív sa potichu preskočí */
+    // Galéria kresieb môže prekročiť kvótu localStorage — ulož aspoň
+    // výsledky bez kresieb, archív nesmie pokaziť hru.
+    try {
+      const slim = entries.slice(0, 20).map((e) => ({ ...e, gallery: undefined }))
+      localStorage.setItem(ARCHIVE_KEY, JSON.stringify(slim))
+    } catch {
+      /* archív sa potichu preskočí */
+    }
   }
 }
 
@@ -231,6 +248,8 @@ export interface GameState {
   guess: GuessView | null
   /** Pohľad na režim Chameleón — null mimo chameleónovej hry. */
   chameleon: ChameleonView | null
+  /** Pohľad na režim Čmáranica — null mimo kresliacej hry / bez migrácie 0013. */
+  kresli: KresliView | null
 }
 
 /** Fázy chameleónového kola. */
@@ -310,6 +329,147 @@ export interface ChameleonView {
   /** Najlepší chameleón večera (D12) — najviac prežitých kôl. */
   bestSurvivorName: string | null
   bestSurvivorRounds: number
+}
+
+
+/** Fázy kola Čmáranice. */
+export type KresliPhase = 'lobby' | 'picking' | 'drawing' | 'reveal' | 'finished'
+
+/** Úroveň nápovedy (R7 + poznámka Daniela): žiadna / kategória + počet
+ *  písmen (predvolená podľa návrhu) / navyše prvé písmeno v polovici času. */
+export type KresliHintLevel = 'none' | 'category' | 'letters'
+
+/** Ťah kresby: farba (hex), hrúbka (normalizovaná na šírku plátna 0–1000)
+ *  a body [x0,y0,x1,y1,…] v súradniciach 0–1000. Guma = ťah bielou. */
+export interface KresliStroke {
+  c: string
+  w: number
+  p: number[]
+}
+
+export interface KresliChoice {
+  word: string
+  category: string
+  points: number
+}
+
+export interface KresliGalleryEntry {
+  round: number
+  word: string
+  category: string
+  drawerId: string
+  winnerId: string | null
+  points: number
+  /** Za koľko sekúnd sa uhádlo (null = neuhádnuté). */
+  seconds: number | null
+  /** Ťahy po skončení kola (galéria F3); null, kým ich kresliaci nenahrá. */
+  strokes: KresliStroke[] | null
+}
+
+/** Stav hry Čmáranica v games.kresli_state (JSONB, migrácia 0013). */
+export interface KresliState {
+  version: number
+  phase: KresliPhase
+  round: number
+  /** Poradové číslo rozdania kola — mení sa aj pri anulovaní kola
+   *  s rovnakým číslom, aby klienti vyčistili plátno. */
+  roundSeq: number
+  drawerId: string | null
+  /** Spravodlivá rotácia (R9 A): koľkokrát hráč kreslil. */
+  drawerCounts: Record<string, number>
+  prevDrawerId: string | null
+  // Nastavenia z lobby (hostiteľ):
+  roundSeconds: number
+  difficulty: ChameleonDifficulty
+  hintLevel: KresliHintLevel
+  teamsEnabled: boolean
+  /** Tímy (F8): playerId -> 0 | 1; prázdne bez tímov. */
+  teamOf: Record<string, number>
+  teamScores: [number, number]
+  lastDrawerTeam: number | null
+  /** Ponuka troch slov — TAJNÁ, vidí ju len kresliaci. */
+  choices: KresliChoice[] | null
+  /** Tajné slovo — len kresliaci (v reveal/finished všetci). */
+  word: string | null
+  category: string | null
+  points: number
+  pickEndsAt: string | null
+  startedAt: string | null
+  endsAt: string | null
+  /** Zákaz tipovania po nesprávnom tipe (R5 A): playerId -> ISO čas konca. */
+  lockouts: Record<string, string>
+  /** Nesprávne tipy aktuálneho kola (zobrazujú sa partii). */
+  guesses: { playerId: string; text: string; at: string }[]
+  winnerId: string | null
+  lastPoints: Record<string, number>
+  lastSeconds: number | null
+  /** Rozhodujúce kolo pri remíze na cieli (F9 C) — kreslia/hádajú len remizujúci. */
+  decisive: boolean
+  tiedIds: string[]
+  gallery: KresliGalleryEntry[]
+  /** Štatistiky finále (F6). */
+  fastest: { playerId: string; seconds: number; word: string } | null
+  drawerWins: Record<string, number>
+}
+
+export interface KresliGalleryView {
+  round: number
+  word: string
+  drawerName: string
+  winnerName: string | null
+  points: number
+  seconds: number | null
+  strokes: KresliStroke[] | null
+}
+
+/** Klientsky pohľad na Čmáranicu — slovo aj ponuku vidí len kresliaci
+ *  (v reveal/finished všetci); hádajúci dostanú len nápovedu podľa
+ *  nastavenej úrovne. */
+export interface KresliView {
+  phase: KresliPhase
+  round: number
+  roundSeq: number
+  drawerName: string | null
+  isDrawer: boolean
+  /** Smiem v tomto kole hádať? (nie kresliaci; v tímoch len tím kresliaceho;
+   *  v rozhodujúcom kole len remizujúci) */
+  canGuess: boolean
+  roundSeconds: number
+  difficulty: ChameleonDifficulty
+  hintLevel: KresliHintLevel
+  teamsEnabled: boolean
+  /** Môj tím 0/1 (null bez tímov). */
+  myTeam: number | null
+  drawerTeam: number | null
+  teamScores: [number, number]
+  teamMembers: [string[], string[]]
+  /** Ponuka troch slov — len kresliaci vo fáze picking. */
+  choices: KresliChoice[] | null
+  /** Tajné slovo — len kresliaci, v reveal/finished všetci. */
+  word: string | null
+  categoryLabel: string | null
+  /** Počet písmen ako podčiarknutia (podľa úrovne nápovedy), inak null. */
+  wordLength: number | null
+  /** Prvé písmeno — len úroveň 'letters' a až v polovici času. */
+  firstLetter: string | null
+  points: number
+  pickEndsAt: string | null
+  startedAt: string | null
+  endsAt: string | null
+  /** Kedy mi skončí zákaz tipovania (null = môžem tipovať). */
+  lockoutUntil: string | null
+  lockedNames: string[]
+  guesses: { name: string; text: string }[]
+  winnerName: string | null
+  lastPoints: { name: string; points: number }[]
+  lastSeconds: number | null
+  decisive: boolean
+  tiedNames: string[]
+  gallery: KresliGalleryView[]
+  /** Kresliaci má po kole nahrať ťahy do galérie (chýbajú). */
+  strokesMissing: boolean
+  fastest: { name: string; seconds: number; word: string } | null
+  bestDrawer: { name: string; count: number } | null
 }
 
 // ---------------------------------------------------------------------------
@@ -769,11 +929,18 @@ export async function createGame(
               ? targetScore === null || [5, 10, 15].includes(targetScore)
                 ? targetScore
                 : 10
-              : null,
+              : mode === 'kresli'
+                ? targetScore != null && [5, 10, 15].includes(targetScore)
+                  ? targetScore
+                  : 10
+                : null,
         // Chameleón: stav sa zapíše hneď pri vytvorení (fáza 'lobby'), aby
         // lobby zobrazila nastavenia (obtiažnosť, cieľ, počet chameleónov)
         // a nesvietilo falošné varovanie o chýbajúcej migrácii.
         ...(mode === 'chameleon' ? { chameleon_state: emptyChameleonState() } : {}),
+        // Čmáranica: stav sa zapíše hneď pri vytvorení (fáza 'lobby'),
+        // aby lobby zobrazila nastavenia — poučenie z Chameleóna.
+        ...(mode === 'kresli' ? { kresli_state: emptyKresliState() } : {}),
       })
       .select()
       .single()
@@ -791,6 +958,15 @@ export async function createGame(
         ((error as { code?: string }).code === '23514' || isMissingChameleonColumn(error))
       ) {
         throw new Error(CHAMELEON_MISSING_MIGRATION_MSG)
+      }
+      // Čmáranica bez migrácie 0013: CHECK na games.mode odmietne hodnotu
+      // 'kresli' (23514), alebo stĺpec kresli_state neexistuje
+      // (42703 / PGRST204) — zrozumiteľná hláška, ostatné režimy bežia ďalej.
+      if (
+        mode === 'kresli' &&
+        ((error as { code?: string }).code === '23514' || isMissingKresliColumn(error))
+      ) {
+        throw new Error(KRESLI_MISSING_MIGRATION_MSG)
       }
       throw new Error('Hru sa nepodarilo vytvoriť.')
     }
@@ -933,6 +1109,13 @@ function computeStats(playerId: string, missions: Mission[], round: number): Pla
 export async function getState(code: string, token: string): Promise<GameState> {
   let game = await fetchGame(code)
   game = await expireIfNeeded(game)
+  // Čmáranica: lenivé uzavretie výberu slova / kola po vypršaní času
+  // (polling všetkých hráčov) — potom čerstvý stav hry.
+  if (game.mode === 'kresli' && game.status === 'playing') {
+    if (await expireKresliIfNeeded(game)) {
+      game = await fetchGame(code)
+    }
+  }
   const me = await fetchMe(game.id, token)
   const [players, allPlayers, missions, customWordsRaw, guessStateRaw] = await Promise.all([
     fetchPlayers(game.id),
@@ -963,11 +1146,11 @@ export async function getState(code: string, token: string): Promise<GameState> 
       // poistka pre hry rozohrané pred migráciou 0010 — ich stĺpce sú 0
       // a body sa dovtedy počítajú z misií ako doteraz.
       const score =
-        game.mode === 'guess' || game.mode === 'chameleon'
+        game.mode === 'guess' || game.mode === 'chameleon' || game.mode === 'kresli'
           ? p.total_points
           : Math.max(p.score ?? 0, s.score)
       const totalPoints =
-        game.mode === 'guess' || game.mode === 'chameleon'
+        game.mode === 'guess' || game.mode === 'chameleon' || game.mode === 'kresli'
           ? p.total_points
           : Math.max(p.total_points ?? 0, s.totalPoints)
       return {
@@ -1135,9 +1318,14 @@ export async function getState(code: string, token: string): Promise<GameState> 
     )
   }
   const meScore =
-    game.mode === 'guess' || game.mode === 'chameleon'
+    game.mode === 'guess' || game.mode === 'chameleon' || game.mode === 'kresli'
       ? me.total_points
       : Math.max(me.score ?? 0, meStats.score)
+  // Režim Čmáranica: slovo aj ponuku vidí len kresliaci (kresliView).
+  let kresli: KresliView | null = null
+  if (game.mode === 'kresli') {
+    kresli = kresliView(parseKresli(game.kresli_state), me, allPlayers)
+  }
   return {
     gameId: game.id,
     code: game.code,
@@ -1173,6 +1361,7 @@ export async function getState(code: string, token: string): Promise<GameState> 
     tiebreak: tiebreakView(tb, me.id),
     guess,
     chameleon,
+    kresli,
   }
 }
 
@@ -1213,6 +1402,10 @@ export async function startGame(code: string, token: string): Promise<void> {
       difficulty: prev?.difficulty ?? 'mix',
       chameleonCount: players.length >= 8 ? (prev?.chameleonCount ?? 1) : 1,
     })
+  } else if (game.mode === 'kresli') {
+    const prev = parseKresli(game.kresli_state)
+    if (!prev) throw new Error(KRESLI_MISSING_MIGRATION_MSG)
+    await startKresliRound(game, players, prev)
   } else if (game.mode === 'guess') {
     await startGuessWord(game.id, players)
   } else {
@@ -1254,6 +1447,24 @@ export async function rematch(code: string, token: string): Promise<void> {
       difficulty: prev?.difficulty ?? 'mix',
       chameleonCount: players.length >= 8 ? (prev?.chameleonCount ?? 1) : 1,
     })
+  } else if (game.mode === 'kresli') {
+    // Odveta (F7): body aj galéria na nulu, nastavenia z lobby ostávajú,
+    // rozdané kresliace slová preč, kreslí sa od kola č. 1.
+    const prev = parseKresli(game.kresli_state)
+    if (!prev) throw new Error(KRESLI_MISSING_MIGRATION_MSG)
+    try {
+      await supabase.from('players').update({ total_points: 0, score: 0 }).eq('game_id', game.id)
+    } catch {
+      /* stĺpce ešte nemusia existovať */
+    }
+    await supabase.from('dealt_words').delete().eq('game_id', game.id).like('word', 'k:%')
+    const fresh = emptyKresliState()
+    fresh.roundSeconds = prev.roundSeconds
+    fresh.difficulty = prev.difficulty
+    fresh.hintLevel = prev.hintLevel
+    fresh.teamsEnabled = prev.teamsEnabled
+    fresh.version = prev.version
+    await startKresliRound(game, players, fresh)
   } else if (game.mode === 'guess') {
     // Nový večer: body na nulu (B2 — ako v Chameleónovi), starý stav aj
     // rozdané hádacie slová preč, začína sa od slova č. 1.
@@ -2306,6 +2517,805 @@ async function handleChameleonLeave(game: Game, player: Player): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
+// Režim 🎨 Čmáranica — kreslenie a hádanie (11. 12. 2026)
+// Rozhodnutia z brožúry brozurka-kresli-a-hadaj prebíjajú návrh v1:
+// 2–10 hráčov, výber z troch slov 1/2/3 body (15 s, potom stredné),
+// čas kola 45/60/90 s (predvolené 60), hádanie písaním v appke,
+// nesprávny tip = 5 s zákaz, body bez bonusu + kresliaci +1,
+// úroveň nápovedy voliteľná v lobby, cieľ 5/10/15 (predvolené 10),
+// spravodlivá rotácia kresliaceho, živá kresba cez Realtime Broadcast,
+// nástroje, galéria + zdieľanie + archív, vlastné slová s kategóriou
+// (autor ich nekreslí), obtiažnosť Ľahké/Mix/Ťažké, štatistiky finále,
+// odveta, tímy pri 6+ (voliteľné), remíza na cieli = rozhodujúce
+// kolo kreslenia medzi remizujúcimi. Žiadne zvuky pre tento režim (D8 NIE).
+// ---------------------------------------------------------------------------
+
+export const KRESLI_MISSING_MIGRATION_MSG =
+  'Čmáranica ešte nie je pripravená — v Supabase treba spustiť migráciu 0013: v dashboarde Supabase otvor SQL Editor, vlož obsah súboru supabase/migrations/0013_kresli_state.sql a stlač Run. Ostatné hry fungujú ďalej.'
+
+/** Porovnanie tipu so slovom: bez diakritiky, veľkých písmen a medzier. */
+export function normalizeKresliGuess(w: string): string {
+  return w
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/\s+/g, '')
+    .trim()
+}
+
+function isMissingKresliColumn(e: unknown): boolean {
+  const msg = e instanceof Error ? e.message : String(e ?? '')
+  const code = (e as { code?: string })?.code ?? ''
+  return code === 'PGRST204' || code === '42703' || msg.includes('kresli_state')
+}
+
+function parseKresli(raw: unknown): KresliState | null {
+  if (!raw || typeof raw !== 'object') return null
+  const s = raw as Partial<KresliState>
+  if (typeof s.version !== 'number' || typeof s.phase !== 'string') return null
+  return s as KresliState
+}
+
+function cloneKresli(s: KresliState): KresliState {
+  return JSON.parse(JSON.stringify(s)) as KresliState
+}
+
+async function fetchKresliState(gameId: string): Promise<KresliState | null> {
+  try {
+    const { data, error } = await supabase
+      .from('games')
+      .select('kresli_state')
+      .eq('id', gameId)
+      .maybeSingle()
+    if (error) return null
+    return parseKresli((data as { kresli_state: unknown } | null)?.kresli_state)
+  } catch {
+    return null
+  }
+}
+
+/** Verziou strážený zápis stavu Čmáranice (vzor: updateChameleon).
+ *  Vráti { state, changed } — changed=false, keď mutate vrátil null
+ *  (akcia už nie je platná, napr. kolo medzitým skončilo) alebo stav
+ *  chýba. Chyba z mutate sa prepošle volajúcemu. */
+async function updateKresli(
+  gameId: string,
+  mutate: (s: KresliState) => KresliState | null,
+  tries = 5,
+): Promise<{ state: KresliState | null; changed: boolean }> {
+  for (let attempt = 0; attempt < tries; attempt++) {
+    const current = await fetchKresliState(gameId)
+    if (!current) return { state: null, changed: false }
+    const next = mutate(cloneKresli(current))
+    if (!next) return { state: current, changed: false }
+    next.version = current.version + 1
+    const { data: updated, error: upErr } = await supabase
+      .from('games')
+      .update({ kresli_state: next })
+      .eq('id', gameId)
+      .eq('kresli_state->>version', String(current.version))
+      .select('kresli_state')
+      .maybeSingle()
+    if (upErr) {
+      if (isMissingKresliColumn(upErr)) return { state: null, changed: false }
+      throw upErr
+    }
+    if (updated) {
+      return {
+        state: parseKresli((updated as { kresli_state: unknown }).kresli_state),
+        changed: true,
+      }
+    }
+    // 0 riadkov = verzia sa medzitým zmenila → znova s čerstvým stavom.
+  }
+  throw new Error('Stav Čmáranice sa nepodarilo aktualizovať — skús to znova.')
+}
+
+function emptyKresliState(): KresliState {
+  return {
+    version: 1,
+    phase: 'lobby',
+    round: 0,
+    roundSeq: 0,
+    drawerId: null,
+    drawerCounts: {},
+    prevDrawerId: null,
+    roundSeconds: 60,
+    difficulty: 'mix',
+    hintLevel: 'category',
+    teamsEnabled: false,
+    teamOf: {},
+    teamScores: [0, 0],
+    lastDrawerTeam: null,
+    choices: null,
+    word: null,
+    category: null,
+    points: 0,
+    pickEndsAt: null,
+    startedAt: null,
+    endsAt: null,
+    lockouts: {},
+    guesses: [],
+    winnerId: null,
+    lastPoints: {},
+    lastSeconds: null,
+    decisive: false,
+    tiedIds: [],
+    gallery: [],
+    fastest: null,
+    drawerWins: {},
+  }
+}
+
+/** Smiem hádať? Kresliaci nie; v tímoch len tím kresliaceho (F8);
+ *  v rozhodujúcom kole len remizujúci (F9 C). */
+function kresliCanGuess(state: KresliState, playerId: string): boolean {
+  if (!state.drawerId || playerId === state.drawerId) return false
+  if (state.decisive && state.tiedIds.length > 0 && !state.tiedIds.includes(playerId)) {
+    return false
+  }
+  if (state.teamsEnabled && Object.keys(state.teamOf).length > 0) {
+    return state.teamOf[playerId] != null && state.teamOf[playerId] === state.teamOf[state.drawerId]
+  }
+  return true
+}
+
+/** Klientsky pohľad na Čmáranicu (tajnosť slova aj ponuky). */
+function kresliView(
+  state: KresliState | null,
+  me: Player,
+  players: Player[],
+): KresliView | null {
+  if (!state) return null
+  const byId = new Map(players.map((p) => [p.id, p]))
+  const isDrawer = state.drawerId === me.id
+  const revealed = state.phase === 'reveal' || state.phase === 'finished'
+  const hintOn = state.hintLevel !== 'none'
+  let firstLetter: string | null = null
+  if (
+    state.hintLevel === 'letters' &&
+    state.phase === 'drawing' &&
+    state.word &&
+    state.startedAt &&
+    state.endsAt
+  ) {
+    const half = (Date.parse(state.startedAt) + Date.parse(state.endsAt)) / 2
+    if (Date.now() >= half) firstLetter = [...state.word][0] ?? null
+  }
+  const now = Date.now()
+  const lockedNames = Object.entries(state.lockouts)
+    .filter(([, until]) => Date.parse(until) > now)
+    .map(([id]) => byId.get(id)?.name ?? '???')
+  const bestDrawerEntry = Object.entries(state.drawerWins).sort((a, b) => b[1] - a[1])[0]
+  const lastGallery = state.gallery[state.gallery.length - 1]
+  return {
+    phase: state.phase,
+    round: state.round,
+    roundSeq: state.roundSeq ?? 0,
+    drawerName: state.drawerId ? (byId.get(state.drawerId)?.name ?? '???') : null,
+    isDrawer,
+    canGuess: state.phase === 'drawing' && kresliCanGuess(state, me.id),
+    roundSeconds: state.roundSeconds,
+    difficulty: state.difficulty,
+    hintLevel: state.hintLevel,
+    teamsEnabled: state.teamsEnabled,
+    myTeam: state.teamOf[me.id] ?? null,
+    drawerTeam: state.drawerId ? (state.teamOf[state.drawerId] ?? null) : null,
+    teamScores: state.teamScores,
+    teamMembers: [
+      Object.entries(state.teamOf).filter(([, t]) => t === 0).map(([id]) => byId.get(id)?.name ?? '???'),
+      Object.entries(state.teamOf).filter(([, t]) => t === 1).map(([id]) => byId.get(id)?.name ?? '???'),
+    ],
+    choices: isDrawer && state.phase === 'picking' ? state.choices : null,
+    word: isDrawer || revealed ? state.word : null,
+    categoryLabel:
+      state.category && (isDrawer || revealed || hintOn)
+        ? (CHAMELEON_CATEGORY_LABELS[state.category as ChameleonCategory] ?? state.category)
+        : null,
+    wordLength:
+      state.word && (isDrawer || revealed || hintOn) ? [...state.word.replace(/\s/g, '')].length : null,
+    firstLetter: isDrawer ? null : firstLetter,
+    points: state.points,
+    pickEndsAt: state.pickEndsAt,
+    startedAt: state.startedAt,
+    endsAt: state.endsAt,
+    lockoutUntil:
+      state.lockouts[me.id] && Date.parse(state.lockouts[me.id]) > now
+        ? state.lockouts[me.id]
+        : null,
+    lockedNames,
+    guesses: state.guesses.map((g) => ({
+      name: byId.get(g.playerId)?.name ?? '???',
+      text: g.text,
+    })),
+    winnerName: state.winnerId ? (byId.get(state.winnerId)?.name ?? '???') : null,
+    lastPoints: Object.entries(state.lastPoints)
+      .map(([id, points]) => ({ name: byId.get(id)?.name ?? '???', points }))
+      .filter((p) => p.points > 0)
+      .sort((a, b) => b.points - a.points),
+    lastSeconds: state.lastSeconds,
+    decisive: state.decisive,
+    tiedNames: state.tiedIds.map((id) => byId.get(id)?.name ?? '???'),
+    // Ťahy galérie sa posielajú len pre posledné kolo a vo finále —
+    // inak by každý polling (3 s) ťahal celú galériu večera.
+    gallery: state.gallery.map((g, i) => ({
+      round: g.round,
+      word: g.word,
+      drawerName: byId.get(g.drawerId)?.name ?? '???',
+      winnerName: g.winnerId ? (byId.get(g.winnerId)?.name ?? '???') : null,
+      points: g.points,
+      seconds: g.seconds,
+      strokes:
+        state.phase === 'finished' || i === state.gallery.length - 1 ? g.strokes : null,
+    })),
+    strokesMissing: !!(
+      (isDrawer || me.is_host) &&
+      revealed &&
+      lastGallery &&
+      lastGallery.round === state.round &&
+      lastGallery.strokes === null
+    ),
+    fastest: state.fastest
+      ? {
+          name: byId.get(state.fastest.playerId)?.name ?? '???',
+          seconds: state.fastest.seconds,
+          word: state.fastest.word,
+        }
+      : null,
+    bestDrawer:
+      bestDrawerEntry && bestDrawerEntry[1] > 0
+        ? { name: byId.get(bestDrawerEntry[0])?.name ?? '???', count: bestDrawerEntry[1] }
+        : null,
+  }
+}
+
+/** Ponuka troch slov 1/2/3 body (R2 A) podľa obtiažnosti hry (F5):
+ *  Ľahké posúva ponuku k ľahším slovám, Ťažké k ťažším; body ostávajú
+ *  1/2/3 podľa pozície. Vlastné slovo partie s kategóriou (F4) sa môže
+ *  objaviť v ponuke — nikdy pre svojho autora a nikdy kategória osoba.
+ *  Slová sa v rámci večera neopakujú (prefix `k:` v dealt_words). */
+async function generateKresliChoices(
+  gameId: string,
+  drawerId: string,
+  difficulty: ChameleonDifficulty,
+): Promise<KresliChoice[]> {
+  const dealt = await fetchDealtSet(gameId)
+  const shift = difficulty === 'lahke' ? -1 : difficulty === 'tazke' ? 1 : 0
+  const used = new Set<string>()
+  const choices: KresliChoice[] = []
+
+  // Vlastné slová partie (max. jedno v ponuke, na pozícii podľa náročnosti).
+  let customChoice: KresliChoice | null = null
+  try {
+    const { data } = await supabase
+      .from('custom_words')
+      .select('word, category, added_by')
+      .eq('game_id', gameId)
+    const customs = ((data ?? []) as { word: string; category?: string | null; added_by: string | null }[]).filter(
+      (r) =>
+        r.category &&
+        r.category !== 'osoba' &&
+        r.added_by !== drawerId &&
+        !dealt.has(`k:${r.word.toLowerCase()}`),
+    )
+    if (customs.length > 0) {
+      const c = pickRandom(customs)
+      const word = c.word.toLowerCase()
+      const d = kresliWordDifficulty({ word, category: c.category as KresliCategory })
+      customChoice = { word, category: c.category as string, points: d }
+    }
+  } catch {
+    // Stĺpec category ešte neexistuje — vlastné slová sa preskočia.
+  }
+
+  for (const points of [1, 2, 3]) {
+    if (customChoice && customChoice.points === points) {
+      choices.push(customChoice)
+      used.add(customChoice.word)
+      customChoice = null
+      continue
+    }
+    const want = Math.min(3, Math.max(1, points + shift)) as 1 | 2 | 3
+    let pool = KRESLI_WORDS.filter(
+      (w) => kresliWordDifficulty(w) === want && !dealt.has(`k:${w.word}`) && !used.has(w.word),
+    )
+    if (pool.length === 0) {
+      pool = KRESLI_WORDS.filter(
+        (w) => kresliWordDifficulty(w) === want && !used.has(w.word),
+      )
+    }
+    if (pool.length === 0) pool = KRESLI_WORDS.filter((w) => !used.has(w.word))
+    const picked = pickRandom(pool)
+    used.add(picked.word)
+    choices.push({ word: picked.word, category: picked.category, points })
+  }
+  return choices
+}
+
+/** Výber kresliaceho: spravodlivá rotácia (R9 A), v tímoch striedanie
+ *  tímov (F8), v rozhodujúcom kole len remizujúci (F9 C). */
+function pickKresliDrawer(
+  players: Player[],
+  state: KresliState,
+  decisive: boolean,
+  tiedIds: string[],
+): Player {
+  let pool = players
+  if (state.teamsEnabled && Object.keys(state.teamOf).length > 0) {
+    // Tímy sa striedajú aj v rozhodujúcom kole (remíza tímov).
+    const nextTeam = state.lastDrawerTeam === 0 ? 1 : 0
+    const teamPool = players.filter((p) => state.teamOf[p.id] === nextTeam)
+    if (teamPool.length > 0) pool = teamPool
+  } else if (decisive && tiedIds.length > 0) {
+    const tied = players.filter((p) => tiedIds.includes(p.id))
+    if (tied.length > 0) pool = tied
+  }
+  return pickDescriber(pool, state.drawerCounts, state.prevDrawerId)
+}
+
+/** Rozdá nové kolo Čmáranice: kresliaci rotáciou + ponuka troch slov.
+ *  prev = predchádzajúci stav (nastavenia, galéria, štatistiky);
+ *  sameRound pri anulovaní/odchode kresliaceho číslo kola nemení. */
+async function startKresliRound(
+  game: Game,
+  players: Player[],
+  prev: KresliState,
+  opts: { decisive?: boolean; tiedIds?: string[]; sameRound?: boolean } = {},
+): Promise<KresliState> {
+  const state = cloneKresli(prev)
+  // Tímy (F8): len pri 6+ hráčoch; rozdelenie striedavo podľa poradia
+  // pripojenia, vyvážené. Pri ďalších kolách sa tímy nemenia, len sa
+  // doplnia noví hráči do menšieho tímu.
+  if (state.teamsEnabled && players.length >= 6) {
+    const counts: [number, number] = [0, 0]
+    for (const p of players) {
+      const t = state.teamOf[p.id]
+      if (t === 0 || t === 1) counts[t]++
+    }
+    for (const p of players) {
+      if (state.teamOf[p.id] !== 0 && state.teamOf[p.id] !== 1) {
+        const t = counts[0] <= counts[1] ? 0 : 1
+        state.teamOf[p.id] = t
+        counts[t]++
+      }
+    }
+  } else if (state.round === 0) {
+    // Tímy zapnuté, ale partia je malá — hra beží bez tímov.
+    state.teamsEnabled = false
+    state.teamOf = {}
+  }
+  const decisive = opts.decisive ?? false
+  const tiedIds = opts.tiedIds ?? []
+  const drawer = pickKresliDrawer(players, state, decisive, tiedIds)
+  state.drawerCounts = {
+    ...state.drawerCounts,
+    [drawer.id]: (state.drawerCounts[drawer.id] ?? 0) + 1,
+  }
+  state.prevDrawerId = drawer.id
+  if (state.teamsEnabled && state.teamOf[drawer.id] != null) {
+    state.lastDrawerTeam = state.teamOf[drawer.id]
+  }
+  state.phase = 'picking'
+  state.roundSeq = (state.roundSeq ?? 0) + 1
+  state.round = opts.sameRound ? Math.max(1, state.round) : state.round + 1
+  state.drawerId = drawer.id
+  state.choices = await generateKresliChoices(game.id, drawer.id, state.difficulty)
+  state.word = null
+  state.category = null
+  state.points = 0
+  state.pickEndsAt = new Date(Date.now() + 15000).toISOString()
+  state.startedAt = null
+  state.endsAt = null
+  state.lockouts = {}
+  state.guesses = []
+  state.winnerId = null
+  state.lastPoints = {}
+  state.lastSeconds = null
+  state.decisive = decisive
+  state.tiedIds = tiedIds
+  state.version = prev.version + 1
+  const { error } = await supabase
+    .from('games')
+    .update({ kresli_state: state })
+    .eq('id', game.id)
+  if (error) {
+    if (isMissingKresliColumn(error)) throw new Error(KRESLI_MISSING_MIGRATION_MSG)
+    throw new Error('Kolo sa nepodarilo rozdať.')
+  }
+  return state
+}
+
+/** Nastavenia Čmáranice v lobby (hostiteľ): čas kola, cieľové skóre,
+ *  obtiažnosť, úroveň nápovedy, tímy. */
+export async function updateKresliSettings(
+  code: string,
+  token: string,
+  opts: {
+    targetScore?: number
+    roundSeconds?: number
+    difficulty?: ChameleonDifficulty
+    hintLevel?: KresliHintLevel
+    teamsEnabled?: boolean
+  },
+): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (!me.is_host) throw new Error('Nastavenia mení len hostiteľ.')
+  if (game.status !== 'lobby') throw new Error('Nastavenia sa dajú meniť len pred štartom.')
+  if (game.mode !== 'kresli') throw new Error('Toto nie je režim Čmáranica.')
+  if (opts.targetScore !== undefined) {
+    if (![5, 10, 15].includes(opts.targetScore)) throw new Error('Cieľové skóre je 5, 10 alebo 15.')
+    const { error } = await supabase
+      .from('games')
+      .update({ target_score: opts.targetScore })
+      .eq('id', game.id)
+    if (error) throw new Error('Nastavenia sa nepodarilo uložiť.')
+  }
+  const next = parseKresli(game.kresli_state) ?? emptyKresliState()
+  if (opts.roundSeconds !== undefined) {
+    if (![45, 60, 90].includes(opts.roundSeconds)) throw new Error('Čas kola je 45, 60 alebo 90 sekúnd.')
+    next.roundSeconds = opts.roundSeconds
+  }
+  if (opts.difficulty !== undefined) next.difficulty = opts.difficulty
+  if (opts.hintLevel !== undefined) next.hintLevel = opts.hintLevel
+  if (opts.teamsEnabled !== undefined) next.teamsEnabled = opts.teamsEnabled
+  next.version = (parseKresli(game.kresli_state)?.version ?? 0) + 1
+  const { error } = await supabase
+    .from('games')
+    .update({ kresli_state: next })
+    .eq('id', game.id)
+  if (error) {
+    if (isMissingKresliColumn(error)) throw new Error(KRESLI_MISSING_MIGRATION_MSG)
+    throw new Error('Nastavenia sa nepodarilo uložiť.')
+  }
+}
+
+/** Výber slova kresliacim (index 0–2); po 15 s sa vezme stredné (R2 A) —
+ *  auto-výber vie spustiť ktokoľvek cez expireKresliIfNeeded. */
+async function applyKresliPick(game: Game, index: number): Promise<boolean> {
+  const state = await fetchKresliState(game.id)
+  if (!state || state.phase !== 'picking' || !state.choices) return false
+  const choice = state.choices[Math.min(2, Math.max(0, index))]
+  if (!choice) return false
+  const now = Date.now()
+  const { changed } = await updateKresli(game.id, (s) => {
+    if (s.phase !== 'picking' || !s.choices) return null
+    s.word = choice.word
+    s.category = choice.category
+    s.points = choice.points
+    s.choices = null
+    s.phase = 'drawing'
+    s.startedAt = new Date(now).toISOString()
+    s.endsAt = new Date(now + s.roundSeconds * 1000).toISOString()
+    s.pickEndsAt = null
+    return s
+  })
+  if (changed) {
+    await supabase
+      .from('dealt_words')
+      .upsert(
+        { game_id: game.id, word: `k:${choice.word.toLowerCase()}`, round: 1 },
+        { onConflict: 'game_id,word' },
+      )
+  }
+  return changed
+}
+
+export async function pickKresliWord(
+  code: string,
+  token: string,
+  index: number,
+): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
+  if (game.mode !== 'kresli') throw new Error('Toto nie je režim Čmáranica.')
+  const state = await fetchKresliState(game.id)
+  if (!state || state.phase !== 'picking') throw new Error('Slovo sa práve nevyberá.')
+  if (state.drawerId !== me.id) throw new Error('Slovo vyberá kresliaci.')
+  const ok = await applyKresliPick(game, index)
+  if (!ok) throw new Error('Výber slova sa nepodaril — skús to znova.')
+}
+
+/** Uzavretie kola: body (R6 B), galéria, štatistiky, finále pri cieli
+ *  alebo rozhodujúce kolo pri remíze (F9 C). Boduje len prvé volanie —
+ *  prechod fázy je verziou strážený. */
+async function endKresliRound(game: Game, winnerId: string | null): Promise<boolean> {
+  const before = await fetchKresliState(game.id)
+  if (!before || before.phase !== 'drawing' || !before.word || !before.drawerId) return false
+  const seconds =
+    winnerId && before.startedAt
+      ? Math.max(0, Math.round((Date.now() - Date.parse(before.startedAt)) / 1000))
+      : null
+  const points: Record<string, number> = {}
+  if (winnerId) {
+    points[winnerId] = before.points
+    points[before.drawerId] = (points[before.drawerId] ?? 0) + 1
+  }
+  const { state: after, changed } = await updateKresli(game.id, (s) => {
+    if (s.phase !== 'drawing' || !s.word || !s.drawerId) return null
+    s.phase = 'reveal'
+    s.winnerId = winnerId
+    s.lastPoints = points
+    s.lastSeconds = seconds
+    s.gallery = [
+      ...s.gallery,
+      {
+        round: s.round,
+        word: s.word,
+        category: s.category ?? '',
+        drawerId: s.drawerId,
+        winnerId,
+        points: s.points,
+        seconds,
+        strokes: null,
+      },
+    ].slice(-24)
+    if (winnerId && seconds != null) {
+      if (!s.fastest || seconds < s.fastest.seconds) {
+        s.fastest = { playerId: winnerId, seconds, word: s.word }
+      }
+      s.drawerWins = { ...s.drawerWins, [s.drawerId]: (s.drawerWins[s.drawerId] ?? 0) + 1 }
+    }
+    if (winnerId && s.teamsEnabled && s.teamOf[s.drawerId] != null) {
+      const t = s.teamOf[s.drawerId]
+      const scores: [number, number] = [...s.teamScores]
+      scores[t] += s.points + 1
+      s.teamScores = scores
+    }
+    return s
+  })
+  if (!changed || !after) return false
+  for (const [id, pts] of Object.entries(points)) {
+    if (pts > 0) await addGuessPoints(id, pts)
+  }
+  // Finále / rozhodujúce kolo.
+  const target = game.target_score ?? 10
+  if (after.teamsEnabled && Object.keys(after.teamOf).length > 0) {
+    const [a, b] = after.teamScores
+    if (Math.max(a, b) >= target) {
+      if (a === b) {
+        // Remíza tímov na cieli: rozhodujúce kolo, kreslí druhý tím
+        // a háda len on — prvý uhádnutý tím vyhráva večer.
+        const players = await fetchPlayers(game.id)
+        const tied = players.map((p) => p.id)
+        await updateKresli(game.id, (s) => {
+          s.decisive = true
+          s.tiedIds = tied
+          return s
+        }).catch(() => null)
+      } else {
+        await finishKresliGame(game)
+      }
+    }
+    return true
+  }
+  const players = await fetchPlayers(game.id)
+  const max = players.length > 0 ? Math.max(...players.map((p) => p.total_points)) : 0
+  if (max >= target) {
+    const tied = players.filter((p) => p.total_points === max)
+    if (tied.length > 1) {
+      await updateKresli(game.id, (s) => {
+        s.decisive = true
+        s.tiedIds = tied.map((p) => p.id)
+        return s
+      }).catch(() => null)
+    } else {
+      await finishKresliGame(game)
+    }
+  }
+  return true
+}
+
+async function finishKresliGame(game: Game): Promise<void> {
+  await updateKresli(game.id, (s) => {
+    s.phase = 'finished'
+    s.decisive = false
+    return s
+  }).catch(() => null)
+  await supabase.from('games').update({ status: 'finished' }).eq('id', game.id)
+}
+
+/** Tip písaním v appke (R4 B): appka porovná bez diakritiky, veľkých
+ *  písmen a medzier. Nesprávny tip = 5 s zákaz ďalšieho (R5 A). */
+export async function submitKresliGuess(
+  code: string,
+  token: string,
+  guess: string,
+): Promise<'correct' | 'wrong'> {
+  const { game, me } = await loadGame(code, token)
+  if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
+  if (game.mode !== 'kresli') throw new Error('Toto nie je režim Čmáranica.')
+  await expireKresliIfNeeded(game)
+  const state = await fetchKresliState(game.id)
+  if (!state || state.phase !== 'drawing' || !state.word) {
+    throw new Error('Kolo práve nebeží.')
+  }
+  if (state.drawerId === me.id) throw new Error('Kresliaci neháda — kresli!')
+  if (!kresliCanGuess(state, me.id)) {
+    throw new Error(
+      state.decisive
+        ? 'Rozhodujúce kolo hádajú len remizujúci.'
+        : 'Toto kolo háda len tím kresliaceho.',
+    )
+  }
+  const clean = guess.trim().replace(/\s+/g, ' ')
+  if (clean.length < 2) throw new Error('Napíš svoj tip.')
+  if (clean.length > 40) throw new Error('Tip je príliš dlhý.')
+  const lockUntil = state.lockouts[me.id]
+  if (lockUntil && Date.parse(lockUntil) > Date.now()) {
+    const left = Math.ceil((Date.parse(lockUntil) - Date.now()) / 1000)
+    throw new Error(`Po nesprávnom tipe počkaj ešte ${left} s.`)
+  }
+  if (normalizeKresliGuess(clean) === normalizeKresliGuess(state.word)) {
+    const ended = await endKresliRound(game, me.id)
+    if (!ended) throw new Error('Kolo medzitým skončilo.')
+    return 'correct'
+  }
+  await updateKresli(game.id, (s) => {
+    if (s.phase !== 'drawing') return null
+    s.lockouts = { ...s.lockouts, [me.id]: new Date(Date.now() + 5000).toISOString() }
+    s.guesses = [...s.guesses, { playerId: me.id, text: clean, at: new Date().toISOString() }].slice(-30)
+    return s
+  })
+  return 'wrong'
+}
+
+/** Lenivé uzavretie: výber slova po 15 s → stredné; kolo po čase →
+ *  odhalenie bez bodov. Volá sa z getState (polling) aj z akcií. */
+async function expireKresliIfNeeded(game: Game): Promise<boolean> {
+  const state = await fetchKresliState(game.id)
+  if (!state) return false
+  const now = Date.now()
+  if (state.phase === 'picking' && state.pickEndsAt && now >= Date.parse(state.pickEndsAt)) {
+    return applyKresliPick(game, 1)
+  }
+  if (state.phase === 'drawing' && state.endsAt && now >= Date.parse(state.endsAt)) {
+    return endKresliRound(game, null)
+  }
+  return false
+}
+
+/** Ďalšie kolo z odhalenia (kresliaci alebo hostiteľ; UI pridáva
+ *  automatický posun po 10 s ako v Hádaj slovo). */
+export async function nextKresliRound(code: string, token: string): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
+  if (game.mode !== 'kresli') throw new Error('Toto nie je režim Čmáranica.')
+  const state = await fetchKresliState(game.id)
+  if (!state || state.phase !== 'reveal') throw new Error('Kolo ešte neskončilo.')
+  if (!me.is_host && state.drawerId !== me.id) {
+    throw new Error('Ďalšie kolo spúšťa kresliaci alebo hostiteľ.')
+  }
+  const players = await fetchPlayers(game.id)
+  if (players.length < 2) throw new Error('Na Čmáranicu treba aspoň 2 hráčov.')
+  await startKresliRound(game, players, state, {
+    decisive: state.decisive,
+    tiedIds: state.tiedIds,
+  })
+}
+
+/** Anulovanie kola hostiteľom — bez bodov, nové slovo aj kresliaci. */
+export async function cancelKresliRound(code: string, token: string): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (!me.is_host) throw new Error('Kolo môže anulovať len hostiteľ.')
+  if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
+  if (game.mode !== 'kresli') throw new Error('Toto nie je režim Čmáranica.')
+  const state = await fetchKresliState(game.id)
+  if (!state || (state.phase !== 'picking' && state.phase !== 'drawing')) {
+    throw new Error('Kolo sa teraz nedá anulovať.')
+  }
+  const players = await fetchPlayers(game.id)
+  if (players.length < 2) throw new Error('Na Čmáranicu treba aspoň 2 hráčov.')
+  await startKresliRound(game, players, state, {
+    decisive: state.decisive,
+    tiedIds: state.tiedIds,
+    sameRound: true,
+  })
+}
+
+/** Kresliaci po kole nahrá ťahy do galérie (F3). Ťahy sa počas kola
+ *  do DB nezapisujú (Broadcast, F1 A) — sem prídu až na konci kola. */
+export async function saveKresliStrokes(
+  code: string,
+  token: string,
+  round: number,
+  strokes: KresliStroke[],
+): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (game.mode !== 'kresli') throw new Error('Toto nie je režim Čmáranica.')
+  const clean = sanitizeKresliStrokes(strokes)
+  await updateKresli(game.id, (s) => {
+    const entry = s.gallery.find((g) => g.round === round)
+    if (!entry || (entry.drawerId !== me.id && !me.is_host) || entry.strokes !== null) return null
+    entry.strokes = clean
+    return s
+  })
+}
+
+/** Očistenie a ohraničenie ťahov pred zápisom do galérie. */
+export function sanitizeKresliStrokes(strokes: KresliStroke[]): KresliStroke[] {
+  if (!Array.isArray(strokes)) return []
+  const out: KresliStroke[] = []
+  let totalPoints = 0
+  for (const st of strokes.slice(0, 300)) {
+    if (!st || typeof st.c !== 'string' || !Array.isArray(st.p)) continue
+    const p: number[] = []
+    for (let i = 0; i + 1 < st.p.length && totalPoints < 2500; i += 2) {
+      const x = Math.round(Math.min(1000, Math.max(0, Number(st.p[i]) || 0)))
+      const y = Math.round(Math.min(1000, Math.max(0, Number(st.p[i + 1]) || 0)))
+      p.push(x, y)
+      totalPoints++
+    }
+    if (p.length >= 2) {
+      out.push({
+        c: /^#[0-9a-fA-F]{6}$/.test(st.c) ? st.c : '#111827',
+        w: Math.min(60, Math.max(2, Number(st.w) || 8)),
+        p,
+      })
+    }
+  }
+  return out
+}
+
+/** Odchod hráča v Čmáranici: kresliaci odíde počas kola → kolo sa zruší
+ *  bez bodov a kreslí ďalší; hádajúci odíde → hrá sa ďalej; pod 2
+ *  hráčov hra končí. Hráč sa len deaktivuje (K2). */
+async function handleKresliLeave(game: Game, player: Player): Promise<void> {
+  const players = await fetchPlayers(game.id)
+  const remaining = players.filter((p) => p.id !== player.id)
+  await supabase.from('players').update({ active: false, is_host: false }).eq('id', player.id)
+  if (remaining.length === 0) {
+    await supabase.from('games').delete().eq('id', game.id)
+    return
+  }
+  if (player.is_host) {
+    const nextHost = remaining[0]
+    await supabase.from('players').update({ is_host: true }).eq('id', nextHost.id)
+    await supabase.from('games').update({ host_player_id: nextHost.id }).eq('id', game.id)
+  }
+  if (game.status !== 'playing') return
+  const state = await fetchKresliState(game.id)
+  if (!state) return
+  if (remaining.length < 2) {
+    await updateKresli(game.id, (s) => {
+      s.phase = 'finished'
+      return s
+    }).catch(() => null)
+    await supabase.from('games').update({ status: 'finished' }).eq('id', game.id)
+    return
+  }
+  // Odídený vypadne z tímov aj z remizujúcich; ak v rozhodujúcom kole
+  // ostane jediný remizujúci, vyhráva kontumáciou.
+  const cleaned = await updateKresli(game.id, (s) => {
+    delete s.teamOf[player.id]
+    s.tiedIds = s.tiedIds.filter((id) => id !== player.id)
+    delete s.lockouts[player.id]
+    return s
+  }).catch(() => null)
+  const fresh = cleaned?.state ?? state
+  if (fresh.decisive && fresh.tiedIds.length === 1 && !fresh.teamsEnabled) {
+    await finishKresliGame(game)
+    return
+  }
+  if (fresh.drawerId === player.id && (fresh.phase === 'picking' || fresh.phase === 'drawing')) {
+    // Kolo sa zruší bez bodov; kreslí ďalší v rotácii.
+    await startKresliRound(game, remaining, fresh, {
+      decisive: fresh.decisive,
+      tiedIds: fresh.tiedIds,
+      sameRound: true,
+    }).catch(() => undefined)
+    return
+  }
+  // Hádajúci odišiel: ak už nemá kto hádať (napr. jediný spoluhráč
+  // v tíme kresliaceho), kolo sa uzavrie bez bodov s odhalením.
+  if (fresh.phase === 'drawing') {
+    const guessers = remaining.filter((p) => kresliCanGuess(fresh, p.id))
+    if (guessers.length === 0) {
+      await endKresliRound(game, null).catch(() => false)
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Misie: claim / withdraw / give up / respond
 // ---------------------------------------------------------------------------
 
@@ -2527,9 +3537,17 @@ export async function endGame(code: string, token: string): Promise<void> {
   const { game, me } = await loadGame(code, token)
   if (!me.is_host) throw new Error('Hru môže ukončiť len hostiteľ.')
   if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
+  if (game.mode === 'kresli') {
+    // Predčasný koniec hostiteľom: fáza finished odhalí slovo aj galériu;
+    // rozstrel klasiky sa Čmáranice netýka (remízu na cieli rieši F9 C).
+    await updateKresli(game.id, (s) => {
+      s.phase = 'finished'
+      return s
+    }).catch(() => null)
+  }
   // Remíza na prvom mieste → rozstrel; inak obyčajný koniec ako doteraz.
   const [players, missions] = await Promise.all([fetchPlayers(game.id), fetchMissions(game.id)])
-  if (await tryStartTiebreak(game, players, missions)) return
+  if (game.mode === 'classic' && (await tryStartTiebreak(game, players, missions))) return
   const { error } = await supabase
     .from('games')
     .update({ status: 'finished' })
@@ -3108,6 +4126,11 @@ async function removePlayerFromGame(game: Game, player: Player): Promise<void> {
     await handleChameleonLeave(game, player)
     return
   }
+  // Čmáranica má vlastnú logiku odchodu — misie tu nie sú.
+  if (game.mode === 'kresli') {
+    await handleKresliLeave(game, player)
+    return
+  }
   const players = await fetchPlayers(game.id)
   const missions = await fetchMissions(game.id)
   // Lovci, ktorí mali na odchádzajúceho active/pending misiu, dostanú novú.
@@ -3249,6 +4272,12 @@ export async function addCustomWord(
   if (game.mode === 'chameleon' && !category) {
     throw new Error('V Chameleónovi vyber ku slovu aj kategóriu.')
   }
+  if (game.mode === 'kresli' && !category) {
+    throw new Error('V Čmáranici vyber ku slovu aj kategóriu.')
+  }
+  if (game.mode === 'kresli' && category === 'osoba') {
+    throw new Error('Kategória Osoba sa v Čmáranici nekreslí — vyber inú kategóriu.')
+  }
   const clean = word.trim().replace(/\s+/g, ' ')
   if (clean.length < 2) throw new Error('Slovo musí mať aspoň 2 znaky.')
   if (clean.length > 24) throw new Error('Slovo môže obsahovať len písmená, medzery a spojovníky.')
@@ -3285,10 +4314,59 @@ export async function addCustomWord(
 // Realtime
 // ---------------------------------------------------------------------------
 
+// Živá kresba Čmáranice (F1 A): ťahy idú cez Realtime Broadcast na tom
+// istom kanáli hry, bez zápisu do DB. Handlery sa registrujú osobitne,
+// kanál ich rozposiela; odosielanie používa ten istý kanál.
+export interface KresliBroadcast {
+  kind: 'strokes' | 'clear' | 'snapshot-request' | 'snapshot'
+  round: number
+  /** Id odosielateľa (kresliaci pri ťahoch/snapshote). */
+  from: string
+  strokes?: KresliStroke[]
+}
+
+type KresliBroadcastHandler = (msg: KresliBroadcast) => void
+const kresliHandlers = new Map<string, Set<KresliBroadcastHandler>>()
+const gameChannels = new Map<string, ReturnType<typeof supabase.channel>>()
+
+/** Prihlási odber živých ťahov Čmáranice; vráti funkciu na odhlásenie. */
+export function onKresliBroadcast(
+  gameId: string,
+  handler: KresliBroadcastHandler,
+): () => void {
+  let set = kresliHandlers.get(gameId)
+  if (!set) {
+    set = new Set()
+    kresliHandlers.set(gameId, set)
+  }
+  set.add(handler)
+  return () => {
+    set.delete(handler)
+  }
+}
+
+/** Odošle broadcast správu Čmáranice (ťahy v dávkach 50–100 ms). */
+export function sendKresliBroadcast(gameId: string, msg: KresliBroadcast): void {
+  const channel = gameChannels.get(gameId)
+  if (!channel) return
+  void channel.send({ type: 'broadcast', event: 'kresli', payload: msg })
+}
+
 /** Prihlási odber zmien hry; vráti funkciu na odhlásenie. */
 export function subscribeToGame(gameId: string, onChange: () => void): () => void {
   const channel = supabase
     .channel(`blizko-${gameId}`)
+    .on('broadcast', { event: 'kresli' }, ({ payload }) => {
+      const handlers = kresliHandlers.get(gameId)
+      if (!handlers) return
+      for (const h of [...handlers]) {
+        try {
+          h(payload as KresliBroadcast)
+        } catch {
+          /* handler nesmie pokaziť kanál */
+        }
+      }
+    })
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'games', filter: `id=eq.${gameId}` },
@@ -3316,7 +4394,9 @@ export function subscribeToGame(gameId: string, onChange: () => void): () => voi
       onChange,
     )
     .subscribe()
+  gameChannels.set(gameId, channel)
   return () => {
+    if (gameChannels.get(gameId) === channel) gameChannels.delete(gameId)
     void supabase.removeChannel(channel)
   }
 }

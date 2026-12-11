@@ -14,7 +14,7 @@ export const supabase = createClient(url ?? '', anonKey ?? '')
 export type GameStatus = 'lobby' | 'playing' | 'finished'
 
 /** Herný režim: 'classic' = tajné úlohy, 'guess' = Hádaj slovo, 'chameleon' = Chameleón. */
-export type GameMode = 'classic' | 'guess' | 'chameleon'
+export type GameMode = 'classic' | 'guess' | 'chameleon' | 'kresli'
 
 export interface Game {
   id: string
@@ -36,6 +36,10 @@ export interface Game {
    *  Tvar: ChameleonState z game.ts. Pred migráciou stĺpec v DB neexistuje
    *  a select('*') ho nevráti — kód s tým počíta (undefined → null). */
   chameleon_state: unknown
+  /** Stav hry Čmáranica (JSONB, migrácia 0013). null = žiadna Čmáranica.
+   *  Tvar: KresliState z game.ts. Pred migráciou stĺpec v DB neexistuje
+   *  a select('*') ho nevráti — kód s tým počíta (undefined → null). */
+  kresli_state: unknown
 }
 
 export interface Player {

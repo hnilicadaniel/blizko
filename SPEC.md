@@ -1233,3 +1233,106 @@ archíve neostáva, história ostatných sa nemaže).
   „Režim: ?BLIZKO!", žargón „nárok" nahradený „Keď ťa niekto nachytá",
   obtiažnosť slov vysvetlená jednou vetou. „Verzia 1.0.0" bola natvrdo
   v kóde — odstránená.
+
+## 22. Režim 🎨 Čmáranica — kreslenie a hádanie (od 11. 12. 2026)
+
+Štvrtý hrateľný režim; zapĺňa jednu dlaždicu „Nová hra" na domove
+(mriežka ostáva 9 dlaždíc). Návrh `navrh-rezimu-kresli-a-hadaj-v1.md`,
+rozhodnutia z brožúry `brozurka-kresli-a-hadaj` návrh prebíjajú.
+
+### 22.1 Pravidlá (rozhodnutia Daniela)
+
+- **2–10 hráčov** (R1 B). Kresliaci si vyberá **z troch slov za 1/2/3
+  body**, na výber má **15 s**, potom sa vezme stredné (R2 A).
+- **Čas kola 45/60/90 s**, predvolené 60, nastavuje hostiteľ v lobby
+  (R3 B). **Cieľové skóre 5/10/15**, predvolené 10 (R8 A).
+- **Hádanie písaním v appke** (R4 B): appka porovná tip so slovom bez
+  diakritiky, veľkých písmen a medzier. **Nesprávny tip = 5 s zákaz**
+  ďalšieho tipu (R5 A); nesprávne tipy sa ukazujú partii.
+- **Body bez bonusu** (R6 B): hádajúci body slova, kresliaci **+1**,
+  ak niekto uhádne. Nikto neuhádne = nikto neboduje, slovo sa odhalí.
+- **Nápoveda voliteľná v lobby** (R7 C + poznámka Daniela): žiadna /
+  kategória + počet písmen (predvolená podľa návrhu) / navyše prvé
+  písmeno v polovici času kola.
+- **Spravodlivá rotácia kresliaceho** (R9 A, počítadlo ako opisujúci
+  v Hádaj slovo; predchádzajúci kresliaci až ako posledná možnosť).
+- Tri zakrúžkované pravidlá (R10): „Žiadne písmená ani čísla",
+  „Kresliaci nerozpráva", „Tip platí len po odoslaní v appke".
+- **Remíza na cieli = rozhodujúce kolo kreslenia medzi remizujúcimi**
+  (F9 C): kreslia a hádajú len remizujúci, body platia ako v bežnom
+  kole; kým je na vrchole remíza, rozhodujúce kolá pokračujú. Ak
+  odídu všetci remizujúci okrem jedného, vyhráva ten, čo ostal.
+- Odhalenie kola: slovo, kresba, kto uhádol a za koľko sekúnd, body;
+  ďalšie kolo tlačidlom (kresliaci/hostiteľ) aj automaticky po 10 s.
+
+### 22.2 Funkcie
+
+- **Živá kresba cez Supabase Realtime Broadcast** na existujúcom kanáli
+  hry `blizko-${gameId}` (F1 A), bez zápisu do DB počas kola: ťahy
+  v dávkach ~70 ms, súradnice normalizované 0–1000, guma = biely ťah,
+  „Vymazať všetko" = broadcast príkaz. Obnovený/neskorý hráč si vyžiada
+  **snapshot** a kresliaci pošle všetky ťahy naraz; lokálna kópia ťahov
+  v localStorage prežije obnovenie stránky.
+- **Nástroje** (F2): 8 farieb, 2 hrúbky, guma, vymazať všetko
+  (s potvrdením). Plátno ako list papiera (D6), kresba vzniká plynulo.
+- **Galéria kresieb vo finále + zdieľanie ako obrázok + archív** (F3):
+  ťahy sa do stavu hry uložia až po skončení kola (nahrá ich kresliaci,
+  prípadne hostiteľ z lokálnej kópie), galéria drží posledných 24 kôl;
+  do lokálneho archívu ide posledných 12 kresieb so zriedenými ťahmi.
+- **Vlastné slová partie s kategóriou** (F4): kategória osoba sa
+  nekreslí; autor vlastného slova ho nedostane na kreslenie. V ponuke
+  je najviac jedno vlastné slovo, na pozícii podľa jeho náročnosti.
+- **Obtiažnosť Ľahké/Mix/Ťažké v lobby** (F5): posúva ponuku slov
+  k ľahším/ťažším, body 1/2/3 podľa pozície ostávajú.
+- **Štatistiky finále** (F6): najrýchlejšie uhádnutie, najlepší
+  kresliaci (najviac uhádnutých kresieb), najvtipnejšia neuhádnutá
+  kresba. **Odveta** (F7) ako v ostatných režimoch — nastavenia
+  z lobby ostávajú, body aj galéria sa nulujú.
+- **Tímy pri 6+ hráčoch** (F8, voliteľné nastavenie v lobby): dva tímy
+  striedavo podľa poradia pripojenia, kresliaci kreslí len pre svoj tím
+  (druhý tím plátno nevidí a neháda), tímy sa v kreslení striedajú,
+  tím získava body slova +1 za kresliaceho, cieľ platí pre tímové
+  skóre; remíza tímov na cieli = rozhodujúce kolo (kreslí druhý tím).
+  Pri menej ako 6 hráčoch hra beží bez tímov. Plátno sa druhému tímu
+  skrýva v UI — ťahy technicky tečú broadcastom všetkým (dôvera partie
+  pri stole, ako pri ostatných tajnostiach v klientskom kóde).
+
+### 22.3 Slová
+
+`src/data/kresliWords.ts` odvodené z `chameleonWords.ts`: kategórie
+zviera/vec/jedlo/miesto, **bez kategórie osoba** a bez slov bez
+kategórie — spolu **1046 kresliteľných slov**. Náročnosť 1–3 z dĺžky
+slova, miesto o stupeň ťažšie (pooly 299/500/247). Slová sa v rámci
+večera neopakujú (prefix `k:` v `dealt_words`).
+
+### 22.4 Technika a tajnosť
+
+- **Migrácia 0013** (`supabase/migrations/0013_kresli_state.sql`):
+  `games.kresli_state` jsonb + `games_mode_check` rozšírený o `'kresli'`.
+  Stav sa zapíše už pri vytvorení hry (fáza `lobby`) — poučenie
+  z Chameleóna. **Pred migráciou** je kód bezpečný pre ostatné režimy
+  a vytvorenie Čmáranice skončí zrozumiteľnou hláškou
+  `KRESLI_MISSING_MIGRATION_MSG`, nie pádom; `getState` vracia
+  `kresli: null`.
+- **Tajné slovo aj ponuka troch slov sa posielajú len kresliacemu**
+  (`kresliView`, vzor `chameleonView`); hádajúci dostanú len nápovedu
+  podľa nastavenej úrovne, prvé písmeno až v polovici času.
+- Fázy: `lobby → picking → drawing → reveal → finished`. Lenivé
+  uzavretie po čase v `getState` (polling): výber po 15 s → stredné
+  slovo, kolo po čase → odhalenie bez bodov. Prechody sú verziou
+  strážené (`updateKresli`), boduje len prvé uzavretie kola.
+- Odchody: kresliaci odíde počas kola → kolo sa zruší bez bodov
+  a kreslí ďalší (rovnaké číslo kola, nové `roundSeq` vyčistí plátna);
+  hádajúci odíde → hrá sa ďalej, ak nemá kto hádať, kolo sa uzavrie
+  bez bodov; pod 2 hráčov hra končí. Hostiteľ má „Anulovať kolo".
+- Body v `players.total_points` ako Hádaj slovo/Chameleón.
+
+### 22.5 Dizajn
+
+Tyrkysová téma (D1 A, `#0f766e → #2dd4bf`, tlačidlá `#0d9488`, akcent
+zlatá), maskot **štetec s tvárou a kvapkou** (D2 A, vlastné SVG), logo
+biele písmená s farebnými škvrnami od farby (D3 B), názov **Čmáranica**
+(D4 C), doodles štetce/palety/čmáranice (D5), plátno ako list papiera
+(D6), animácia odhalenia — prelistovanie skicára, slovo vyskočí,
+konfety (D7). **Žiadne zvuky pre tento režim** (D8 NIE) — `sounds.ts`
+sa nemenil.

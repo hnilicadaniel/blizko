@@ -1954,3 +1954,243 @@ input.code-input {
   box-shadow: none;
 }
 .back-to-grid { align-self: flex-start; }
+
+/* ---------------------------------------------------------------------------
+   Režim 🎨 Čmáranica (od 11. 12. 2026, rozhodnutia z brožúry)
+   Tyrkysová téma D1 A (#0f766e → #2dd4bf), logo biele písmená s farebnými
+   škvrnami od farby D3 B, maskot štetec D2 A, plátno ako papier D6.
+   --------------------------------------------------------------------------- */
+.app.theme-cmaranica {
+  background: linear-gradient(165deg, #2dd4bf 0%, #0f766e 100%);
+  --m-accent: #facc15;
+}
+.theme-cmaranica .tagline { color: #042f2e; }
+.theme-cmaranica .mode-note { color: #042f2e; }
+.theme-cmaranica .home-cta.primary {
+  background: #0d9488;
+  border-color: #0d9488;
+  color: #fff;
+}
+.theme-cmaranica .pill.active {
+  background: #0d9488;
+  border-color: #0d9488;
+  color: #fff;
+}
+.theme-cmaranica input:focus { border-color: #0d9488; }
+.theme-cmaranica .rule-top { border-color: #0d9488; }
+.theme-cmaranica .rule-num { background: #0d9488; }
+.theme-cmaranica .more-screen h2 { color: #042f2e; }
+
+.cmaranica-logo {
+  position: relative;
+  color: #fff;
+  text-shadow:
+    0 3px 0 #042f2e,
+    0 8px 24px rgba(4, 47, 46, 0.4);
+}
+.cmaranica-logo .paint-dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50% 40% 60% 45%;
+  margin-left: 6px;
+  vertical-align: super;
+}
+.cmaranica-logo .dot-pink { background: #ec4899; }
+.cmaranica-logo .dot-yellow { background: #facc15; width: 9px; height: 9px; }
+.cmaranica-logo .dot-blue { background: #2563eb; width: 10px; height: 10px; }
+
+.game-tile-cmaranica { background: linear-gradient(160deg, #2dd4bf, #0f766e); }
+
+.app.mode-cmaranica {
+  background: linear-gradient(165deg, #0f766e 0%, #0d9488 45%, #2dd4bf 100%);
+}
+.mode-cmaranica .btn.primary {
+  background: #0d9488;
+  border-color: #0d9488;
+  color: #fff;
+}
+.mode-cmaranica .card { border-color: #0d9488; }
+.mode-cmaranica .pill.active {
+  background: #0d9488;
+  border-color: #0d9488;
+  color: #fff;
+}
+
+.kresli-mascot {
+  display: flex;
+  justify-content: center;
+  margin: 6px 0 2px;
+}
+.kresli-title { text-align: center; }
+.kresli-timer {
+  text-align: center;
+  font-size: 22px;
+  font-weight: 900;
+  color: #042f2e;
+  margin: 6px 0;
+}
+.kresli-timer.pulse { animation: kresli-pulse 0.5s ease-in-out infinite alternate; }
+@keyframes kresli-pulse {
+  from { transform: scale(1); color: #042f2e; }
+  to { transform: scale(1.12); color: #dc2626; }
+}
+.kresli-decisive {
+  background: #fef9c3;
+  border: 2px solid #facc15;
+  border-radius: 12px;
+  padding: 10px 12px;
+  text-align: center;
+  font-weight: 700;
+}
+.kresli-teams {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 10px 0;
+}
+.kresli-team {
+  background: rgba(255, 255, 255, 0.65);
+  border-radius: 12px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 14px;
+}
+.kresli-team.mine { outline: 2px solid #0d9488; }
+
+.kresli-choices {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+}
+.kresli-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 16px 12px;
+  border-radius: 16px;
+  border: 2px solid #0d9488;
+  background: #f0fdfa;
+  font-family: inherit;
+  cursor: pointer;
+}
+.kresli-choice:active { transform: scale(0.98); }
+.kresli-choice-word { font-size: 26px; font-weight: 900; color: #042f2e; }
+
+.kresli-secret-word {
+  display: block;
+  width: 100%;
+  padding: 12px;
+  margin: 8px 0;
+  border-radius: 14px;
+  border: 2px dashed #0d9488;
+  background: #f0fdfa;
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: #042f2e;
+  font-family: inherit;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.kresli-mask {
+  font-weight: 900;
+  letter-spacing: 2px;
+  font-size: 18px;
+}
+
+/* Plátno ako list papiera (D6) */
+.kresli-paper {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  background: #fff;
+  border-radius: 6px 14px 8px 16px;
+  box-shadow: 0 10px 28px rgba(4, 47, 46, 0.35);
+  margin: 10px 0;
+}
+.kresli-paper.drawable {
+  touch-action: none;
+  cursor: crosshair;
+}
+.kresli-paper-small {
+  max-width: 340px;
+  margin-left: auto;
+  margin-right: auto;
+}
+.kresli-mini {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(4, 47, 46, 0.25);
+}
+
+.kresli-tools { margin: 8px 0; }
+.kresli-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 8px;
+}
+.kresli-color {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 2px 8px rgba(4, 47, 46, 0.35);
+  cursor: pointer;
+  padding: 0;
+}
+.kresli-color.active {
+  outline: 3px solid #facc15;
+  transform: scale(1.12);
+}
+
+.kresli-guess { margin: 10px 0; }
+.kresli-guess input { flex: 1; }
+.kresli-guesses { word-break: break-word; }
+
+/* Odhalenie (D7): prelistovanie skicára + slovo vyskočí + konfety */
+.kresli-flip { animation: kresli-flip 0.55s ease-out; transform-origin: left center; }
+@keyframes kresli-flip {
+  from { transform: perspective(700px) rotateY(-55deg); opacity: 0.2; }
+  to { transform: perspective(700px) rotateY(0); opacity: 1; }
+}
+.kresli-reveal-word { animation: kresli-pop 0.5s ease-out; display: inline-block; }
+@keyframes kresli-pop {
+  0% { transform: scale(0.4); }
+  60% { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+.kresli-reveal .confetti {
+  font-size: 34px;
+  margin: 0 0 6px;
+  animation: confetti-bounce 1.2s ease-in-out infinite;
+}
+
+.kresli-finale { text-align: center; border: 2px solid #facc15; }
+.kresli-stats { text-align: left; margin: 14px 0; }
+.kresli-gallery { margin-top: 16px; text-align: left; }
+.kresli-gallery-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.kresli-gallery-item { margin: 0; }
+.kresli-gallery-item figcaption {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  margin-top: 6px;
+}
+.archive-gallery { margin-top: 8px; }

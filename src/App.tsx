@@ -397,9 +397,45 @@ function errMsg(e: unknown): string {
 // Meno z poslednej hry — predvyplní sa vo formulároch „Nová hra" aj „Pripojiť sa".
 const LAST_NAME_KEY = 'blizko-last-name'
 
+// Základný profil hráča — uložený len na zariadení (localStorage).
+const PROFILE_KEY = 'blizko-profile'
+const PROFILE_AVATARS = ['🦎', '🦉', '🍺', '🕵️', '🎨', '🧠', '🔒', '✏️', '💭', '🤐', '⭐', '🎲']
+const PROFILE_COLORS = ['#ff4fa3', '#ffd23f', '#4fc3f7', '#7be495', '#b388ff', '#ff8a65']
+
+interface PlayerProfile {
+  name: string
+  avatar: string
+  color: string
+}
+
+function readProfile(): PlayerProfile {
+  const fallback: PlayerProfile = { name: '', avatar: '⭐', color: PROFILE_COLORS[0] }
+  try {
+    const raw = localStorage.getItem(PROFILE_KEY)
+    if (!raw) return { ...fallback, name: localStorage.getItem(LAST_NAME_KEY) ?? '' }
+    const p = JSON.parse(raw) as Partial<PlayerProfile>
+    return {
+      name: typeof p.name === 'string' ? p.name : '',
+      avatar: typeof p.avatar === 'string' && p.avatar ? p.avatar : fallback.avatar,
+      color: typeof p.color === 'string' && p.color ? p.color : fallback.color,
+    }
+  } catch {
+    return fallback
+  }
+}
+
+function saveProfile(p: PlayerProfile): void {
+  try {
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(p))
+    if (p.name.trim()) localStorage.setItem(LAST_NAME_KEY, p.name.trim())
+  } catch {
+    /* ignore */
+  }
+}
+
 function readLastName(): string {
   try {
-    return localStorage.getItem(LAST_NAME_KEY) ?? ''
+    return readProfile().name || (localStorage.getItem(LAST_NAME_KEY) ?? '')
   } catch {
     return ''
   }
@@ -408,6 +444,7 @@ function readLastName(): string {
 function rememberName(n: string): void {
   try {
     localStorage.setItem(LAST_NAME_KEY, n)
+    saveProfile({ ...readProfile(), name: n })
   } catch {
     /* ignore */
   }
@@ -3847,6 +3884,18 @@ export default function App() {
   const [name, setName] = useState(() => readLastName())
   const [joinCode, setJoinCode] = useState('')
   const [joinName, setJoinName] = useState(() => readLastName())
+  const [profile, setProfile] = useState<PlayerProfile>(() => readProfile())
+  const updateProfile = (patch: Partial<PlayerProfile>) => {
+    setProfile((prev) => {
+      const next = { ...prev, ...patch }
+      saveProfile(next)
+      if (patch.name !== undefined) {
+        setName(patch.name)
+        setJoinName(patch.name)
+      }
+      return next
+    })
+  }
   const [todayStats, setTodayStats] = useState<{ games: number; players: number } | null>(null)
   const [todayVisitors, setTodayVisitors] = useState<number | null>(null)
   const [bugOpen, setBugOpen] = useState(false)
@@ -6084,6 +6133,78 @@ export default function App() {
                 <button
                   type="button"
                   className="more-row"
+                  onClick={() => setMoreOpen(moreOpen === 'profil' ? null : 'profil')}
+                >
+                  <span
+                    className="profile-avatar"
+                    style={{ background: profile.color }}
+                    aria-hidden="true"
+                  >
+                    {profile.avatar}
+                  </span>
+                  <span className="more-text">
+                    <strong>Profil</strong>
+                    <span>
+                      {profile.name.trim()
+                        ? `${profile.name.trim()} — uložené na tomto zariadení`
+                        : 'Meno a avatar, uložené na tomto zariadení'}
+                    </span>
+                  </span>
+                  <span className="more-chevron">›</span>
+                </button>
+                {moreOpen === 'profil' && (
+                  <div className="more-body">
+                    <section className="form-card">
+                      <div className="panel-body">
+                        <label>
+                          Tvoje meno
+                          <input
+                            value={profile.name}
+                            onChange={(e) => updateProfile({ name: e.target.value })}
+                            placeholder="Napr. Ferko"
+                            maxLength={20}
+                          />
+                        </label>
+                        <p className="label">Avatar</p>
+                        <div className="profile-pick">
+                          {PROFILE_AVATARS.map((a) => (
+                            <button
+                              key={a}
+                              type="button"
+                              className={profile.avatar === a ? 'profile-opt active' : 'profile-opt'}
+                              aria-pressed={profile.avatar === a}
+                              onClick={() => updateProfile({ avatar: a })}
+                            >
+                              {a}
+                            </button>
+                          ))}
+                        </div>
+                        <p className="label">Farba</p>
+                        <div className="profile-pick">
+                          {PROFILE_COLORS.map((c) => (
+                            <button
+                              key={c}
+                              type="button"
+                              className={profile.color === c ? 'profile-opt active' : 'profile-opt'}
+                              style={{ background: c }}
+                              aria-label={`Farba ${c}`}
+                              aria-pressed={profile.color === c}
+                              onClick={() => updateProfile({ color: c })}
+                            />
+                          ))}
+                        </div>
+                        <p className="muted">
+                          Profil sa ukladá len na tomto zariadení. Meno sa použije pri
+                          vytvorení hry aj pri pripojení kódom a QR kódom.
+                        </p>
+                      </div>
+                    </section>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  className="more-row"
                   onClick={() => setMoreOpen(moreOpen === 'upozornenia' ? null : 'upozornenia')}
                 >
                   <span className="more-icon">🔔</span>
@@ -6512,6 +6633,15 @@ export default function App() {
                 {state.players.map((p) => (
                   <li key={p.id}>
                     <span>
+                      {p.isMe && (
+                        <span
+                          className="profile-avatar"
+                          style={{ background: profile.color, width: 28, height: 28, fontSize: 15, marginRight: 8, verticalAlign: 'middle' }}
+                          aria-hidden="true"
+                        >
+                          {profile.avatar}
+                        </span>
+                      )}
                       {p.name}
                       {p.isHost && <span className="badge">Hostiteľ</span>}
                       {p.isMe && <span className="badge you">Ty</span>}

@@ -1,81 +1,77 @@
 // @ts-nocheck
 import { useEffect, useRef } from 'react'
 
-/** Intro v3 (Daniel schválil video 11. 12. 2026) — portované z preview,
- *  CSS zapuzdrené pod .sc-intro, názov drží 2+ s, ťuknutím sa preskočí. */
-const CSS = `.sc-intro .stage{position:relative;width:390px;height:844px;margin:0 auto;overflow:hidden;background:#fff7ed}.sc-intro .fake-game{position:absolute;inset:0;background:linear-gradient(180deg,#fff7ed,#ffedd5);padding:70px 24px;color:#7c2d12}.sc-intro .fake-game .card{background:#fff;border-radius:24px;padding:22px;box-shadow:0 14px 30px rgba(124,45,18,.16);margin-bottom:16px;font-weight:800}.sc-intro .intro{position:absolute;inset:0;overflow:hidden;cursor:pointer}.sc-intro svg.scene{position:absolute;inset:0;width:390px;height:844px;display:block}.sc-intro .title-wrap{position:absolute;left:0;right:0;top:612px;text-align:center;pointer-events:none}.sc-intro .title{font-size:52px;font-weight:900;letter-spacing:.5px;line-height:1.05;color:#fff;
- text-shadow:0 4px 0 #c2410c,0 10px 26px rgba(67,20,7,.55);white-space:nowrap}.sc-intro .title .ch{display:inline-block;will-change:transform,opacity}.sc-intro .sub{margin-top:12px;font-size:20px;font-weight:800;color:#ffedd5;text-shadow:0 3px 12px rgba(67,20,7,.6);opacity:0}.sc-intro .skip{position:absolute;bottom:30px;left:0;right:0;text-align:center;font-size:14px;font-weight:600;color:#fff;opacity:0;text-shadow:0 2px 8px rgba(67,20,7,.6)}
-`
+/** Intro Slovné schody v4 (Daniel schválil video 11. 12. 2026) — portované
+ *  z preview intro-animacie-v4, CSS zapuzdrené pod .ss4-intro, názov
+ *  drží 2+ s, ťuknutím sa preskočí, animujú sa len transform a opacity. */
+const CSS = `.ss4-intro .stage{position:relative;width:390px;height:844px;margin:0 auto;overflow:hidden;background:#9a3412}.ss4-intro .fake-game{position:absolute;inset:0;background:linear-gradient(180deg,#fff7ed,#ffedd5);padding:70px 24px;color:#7c2d12}.ss4-intro .fake-game .card{background:#fff;border-radius:24px;padding:22px;box-shadow:0 14px 30px rgba(124,45,18,.16);margin-bottom:16px;font-weight:800}.ss4-intro .intro{position:absolute;inset:0;overflow:hidden;cursor:pointer;contain:strict;
+ background:radial-gradient(125% 74% at 50% 28%,#fdba74 0%,#f97316 38%,#c2410c 72%,#431407 112%)}.ss4-intro .rays{position:absolute;left:50%;top:320px;width:980px;height:980px;margin:-490px 0 0 -490px;border-radius:50%;pointer-events:none;
+ will-change:transform,opacity;backface-visibility:hidden;
+ background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.13) 0 6deg,transparent 6deg 14deg);
+ -webkit-mask-image:radial-gradient(circle,#000 0%,transparent 66%);
+ mask-image:radial-gradient(circle,#000 0%,transparent 66%)}.ss4-intro .glow{position:absolute;left:50%;top:320px;width:520px;height:520px;margin:-260px 0 0 -260px;border-radius:50%;pointer-events:none;
+ will-change:transform,opacity;backface-visibility:hidden;
+ background:radial-gradient(circle,rgba(254,249,195,.55),rgba(249,115,22,.22) 48%,transparent 70%)}.ss4-intro .doodle{position:absolute;left:0;top:0;pointer-events:none;will-change:transform,opacity;backface-visibility:hidden;
+ font-weight:900;color:rgba(255,247,237,.85);text-shadow:0 3px 0 rgba(67,20,7,.35)}.ss4-intro .doodle svg{display:block}.ss4-intro #ss4-world{position:absolute;inset:0;will-change:transform,opacity;backface-visibility:hidden}.ss4-intro .scene{position:absolute;left:0;right:0;top:96px;height:448px;will-change:transform;backface-visibility:hidden}.ss4-intro .scene svg{width:100%;height:auto;overflow:visible;display:block}.ss4-intro .ring{position:absolute;left:294px;top:227px;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;
+ border:4px solid rgba(254,240,138,.95);pointer-events:none;will-change:transform,opacity;opacity:0}.ss4-intro #ss4-confetti{position:absolute;inset:0;pointer-events:none}.ss4-intro #ss4-confetti span{position:absolute;left:0;top:0;backface-visibility:hidden}.ss4-intro .title{position:absolute;left:0;right:0;top:572px;text-align:center;z-index:8;will-change:transform,opacity}.ss4-intro .title h1{font-size:49px;font-weight:900;letter-spacing:.01em;color:#fff;line-height:1.05;white-space:nowrap;
+ text-shadow:0 4px 0 rgba(67,20,7,.35),0 10px 26px rgba(67,20,7,.45)}.ss4-intro .title h1 span{display:inline-block;opacity:0;will-change:transform,opacity}.ss4-intro .title .lt{color:#fde047}.ss4-intro .title .pk{color:#f9a8d4}.ss4-intro .sub{margin-top:14px;font-size:21px;font-weight:800;color:#ffedd5;opacity:0;will-change:transform,opacity;
+ text-shadow:0 2px 0 rgba(67,20,7,.35)}.ss4-intro .sweep{position:absolute;top:-25%;bottom:-25%;width:36%;left:0;pointer-events:none;will-change:transform,opacity;opacity:0;
+ background:linear-gradient(100deg,transparent,rgba(255,255,255,.34),transparent)}.ss4-intro .vignette{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 42%,transparent 52%,rgba(67,20,7,.5) 100%);pointer-events:none}.ss4-intro .fadeblack{position:absolute;inset:0;background:#2a1005;pointer-events:none;will-change:opacity}.ss4-intro .skip{position:absolute;bottom:30px;left:0;right:0;text-align:center;font-size:14px;font-weight:600;color:#ffedd5;opacity:0}@media (prefers-reduced-motion:reduce){}`
 const HTML = `<div class="stage">
-  <div class="fake-game">
-    <div class="card">🪜 Slovné schody</div>
-    <div class="card">Denná úloha</div>
-    <div class="card">Voľné schody</div>
-  </div>
-  <div class="intro" id="sc-intro">
-    <svg class="scene" viewBox="0 0 390 844" xmlns="http://www.w3.org/2000/svg">
+ <div class="fake-game"><div class="card">🪜 Slovné schody</div><div class="card">Voľné schody</div></div>
+ <div class="intro" id="ss4-intro">
+  <div class="rays" id="ss4-rays"></div>
+  <div class="glow" id="ss4-glow"></div>
+  <div id="ss4-doodles"></div>
+  <div id="ss4-world">
+   <div class="scene" id="ss4-scene">
+    <svg id="ss4-svg" viewBox="0 0 390 448" aria-hidden="true">
       <defs>
-        <linearGradient id="sc-sky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#431407"/><stop offset=".34" stop-color="#9a3412"/>
-          <stop offset=".62" stop-color="#ea580c"/><stop offset=".85" stop-color="#fb923c"/>
-          <stop offset="1" stop-color="#fdba74"/>
+        <linearGradient id="ss4-stepG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffedd5"/><stop offset=".18" stop-color="#fdba74"/>
+          <stop offset="1" stop-color="#c2410c"/>
         </linearGradient>
-        <radialGradient id="sc-sunGlow" cx=".5" cy=".5" r=".5">
-          <stop offset="0" stop-color="#fef3c7" stop-opacity=".95"/>
-          <stop offset=".35" stop-color="#fde68a" stop-opacity=".55"/>
-          <stop offset="1" stop-color="#fde68a" stop-opacity="0"/>
-        </radialGradient>
-        <linearGradient id="sc-front" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id="ss4-tileG" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#ffedd5"/>
         </linearGradient>
-        <linearGradient id="sc-top" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#fde68a"/><stop offset="1" stop-color="#fbbf24"/>
+        <linearGradient id="ss4-tileHotG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fde047"/><stop offset="1" stop-color="#f59e0b"/>
         </linearGradient>
-        <linearGradient id="sc-side" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#fed7aa"/><stop offset="1" stop-color="#fdba74"/>
-        </linearGradient>
-        <filter id="sc-soft" x="-40%" y="-40%" width="180%" height="180%">
-          <feGaussianBlur stdDeviation="6"/>
-        </filter>
-        <filter id="sc-blur2" x="-40%" y="-40%" width="180%" height="180%">
-          <feGaussianBlur stdDeviation="2.2"/>
-        </filter>
       </defs>
-
-      <rect width="390" height="844" fill="url(#sc-sky)"/>
-      <g id="sc-rays" opacity="0"></g>
-      <circle id="sc-sun" cx="195" cy="330" r="230" fill="url(#sc-sunGlow)"/>
-      <circle cx="195" cy="330" r="62" fill="#fef9c3" opacity=".9" filter="url(#sc-soft)"/>
-      <g id="sc-bgLetters" font-weight="900" fill="#fff"></g>
-      <g id="sc-clouds"></g>
-      <path d="M0 560 Q90 505 195 548 T390 535 V844 H0 Z" fill="#7c2d12" opacity=".38"/>
-      <path d="M0 640 Q110 585 220 628 T390 612 V844 H0 Z" fill="#431407" opacity=".5"/>
-      <ellipse id="sc-groundShadow" cx="200" cy="592" rx="168" ry="24" fill="#431407" opacity=".35" filter="url(#sc-soft)"/>
-      <g id="sc-steps"></g>
-      <g id="sc-flag" opacity="0">
-        <rect x="-3.5" y="-118" width="7" height="120" rx="3.5" fill="#78350f"/>
-        <circle cx="0" cy="-123" r="8.5" fill="#facc15" stroke="#b45309" stroke-width="2"/>
-        <path id="sc-flagCloth" d="M3 -116 Q42 -128 76 -114 Q42 -100 3 -90 Z" fill="#ec4899"/>
-        <path id="sc-flagStar" d="M36 -118 l4 8.2 9 1.2 -6.6 6.3 1.6 8.9 -8 -4.2 -8 4.2 1.6 -8.9 -6.6 -6.3 9 -1.2 Z" fill="#fef9c3"/>
+      <ellipse cx="195" cy="424" rx="168" ry="16" fill="rgba(67,20,7,.35)"/>
+      <g id="ss4-arcs" fill="none" stroke="rgba(255,247,237,.9)" stroke-width="4"
+         stroke-linecap="round" stroke-dasharray="1 11"></g>
+      <g id="ss4-steps"></g>
+      <g id="ss4-tiles"></g>
+      <g id="ss4-sparks" fill="#fde047"></g>
+      <g id="ss4-flag" opacity="0">
+        <rect x="344" y="52" width="6" height="86" rx="3" fill="#7c2d12"/>
+        <path id="ss4-flagCloth" d="M350 54 L386 66 L350 82 Z" fill="#ec4899"/>
+        <circle cx="347" cy="50" r="7" fill="#fde047"/>
       </g>
-      <g id="sc-cubes"></g>
-      <g id="sc-puffs"></g>
-      <g id="sc-sparkles"></g>
-      <g id="sc-confetti"></g>
+      <g id="ss4-stars" opacity="0" fill="#fde047">
+        <path d="M52 120 l4.5 11 11.5 1.2 -8.6 7.8 2.6 11.2 -10 -6 -10 6 2.6 -11.2 -8.6 -7.8 11.5 -1.2z"/>
+        <path d="M330 180 l3.6 8.8 9.2 1 -6.9 6.2 2.1 9 -8 -4.8 -8 4.8 2.1 -9 -6.9 -6.2 9.2 -1z"/>
+        <path d="M44 268 l3 7.4 7.7.8 -5.8 5.2 1.8 7.6 -6.7 -4 -6.7 4 1.8 -7.6 -5.8 -5.2 7.7 -.8z"/>
+      </g>
     </svg>
-    <div class="title-wrap">
-      <div class="title" id="sc-title"></div>
-      <div class="sub" id="sc-sub">Krok za krokom k cieľu!</div>
-    </div>
-    <div class="skip" id="sc-skip">Ťukni pre preskočenie</div>
+   </div>
+   <div class="ring" id="ss4-ring"></div>
+   <div id="ss4-confetti"></div>
+   <div class="title" id="ss4-title"><h1 id="ss4-h1"></h1><p class="sub" id="ss4-sub">Meň jedno písmeno a stúpaj!</p></div>
   </div>
+  <div class="sweep" id="ss4-sweep"></div>
+  <div class="vignette"></div>
+  <div class="fadeblack" id="ss4-fadeblack"></div>
+  <p class="skip" id="ss4-skip">Ťukni pre preskočenie</p>
+ </div>
 </div>`
 
 export function SchodyIntro({ onDone }: { onDone: () => void }) {
   const rootRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { onDone(); return }
-    const t = setTimeout(onDone, 6400)
+    const t = setTimeout(onDone, 7050)
     return () => clearTimeout(t)
   }, [onDone])
   useEffect(() => {
@@ -89,223 +85,174 @@ export function SchodyIntro({ onDone }: { onDone: () => void }) {
     fit()
     window.addEventListener('resize', fit)
     let raf = 0
-
-const $=id=>root.querySelector('#sc-' + id);
+const $=id=>root.querySelector('#ss4-'+id);
 const NS='http://www.w3.org/2000/svg';
-const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const clamp=v=>Math.max(0,Math.min(1,v));
 const seg=(t,a,b)=>clamp((t-a)/(b-a));
-const easeOut=t=>1-Math.pow(1-t,3);
-const easeInOut=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
-const backOut=t=>{const c=1.9;return 1+(c+1)*Math.pow(t-1,3)+c*Math.pow(t-1,2)};
-const bounceOut=t=>{const n=7.5625,d=2.75;
-  if(t<1/d)return n*t*t; if(t<2/d)return n*(t-=1.5/d)*t+.75;
-  if(t<2.5/d)return n*(t-=2.25/d)*t+.9375; return n*(t-=2.625/d)*t+.984375};
-function el(tag,attrs,parent){const e=document.createElementNS(NS,tag);
-  for(const k in attrs)e.setAttribute(k,attrs[k]); if(parent)parent.appendChild(e); return e}
-
-/* svetelné lúče */
-const rays=$('rays');
-for(let i=0;i<12;i++){const a=i/12*Math.PI*2;
-  el('polygon',{points:`195,330 ${195+Math.cos(a-.045)*460},${330+Math.sin(a-.045)*460} ${195+Math.cos(a+.045)*460},${330+Math.sin(a+.045)*460}`,
-    fill:'#fde68a',opacity:i%2?.10:.05},rays)}
-
-/* plávajúce písmená v pozadí */
-const bgL=$('bgLetters'); const letters='ABCDEFGHIJKLMNOPRSTUVZÁČĎÉÍĽŇÓŠŤÚÝŽ';
-const bgData=[];
-for(let i=0;i<26;i++){const x=18+((i*67)%354), y=60+((i*113)%520), s=20+((i*29)%34);
-  const t=el('text',{x,y,'font-size':s,opacity:.10+((i*7)%10)/90,'text-anchor':'middle',
-    filter:i%3?'url(#sc-blur2)':'none'},bgL);
-  t.textContent=letters[(i*7)%letters.length];
-  bgData.push({t,x,y,ph:i*1.37,sp:.5+(i%5)*.13})}
-
-/* oblaky */
-const clouds=$('clouds'); const cloudData=[];
-[[70,150,1],[320,110,.8],[250,215,.62],[60,300,.55],[345,290,.7]].forEach(([x,y,s],i)=>{
-  const g=el('g',{opacity:.5},clouds);
-  [[0,0,44,20],[34,4,36,16],[-36,5,32,15],[8,-12,34,17]].forEach(([cx,cy,rx,ry])=>
-    el('ellipse',{cx,cy,rx,ry,fill:'#fff7ed'},g));
-  cloudData.push({g,x,y,s,ph:i*2.1})});
-
-/* schody: KOS → LOS → LES → LEV, zmenené písmeno svieti */
-const words=[['K','O','S'],['L','O','S'],['L','E','S'],['L','E','V']];
-const changed=[-1,0,1,2];
-const stepW=76, depth=17, baseY=588;
-const stepsG=$('steps'); const stepData=[];
-words.forEach((w,i)=>{
-  const x=34+i*80, topY=512-i*74, h=baseY-topY;
-  const g=el('g',{},stepsG);
-  el('polygon',{points:`${x},${topY} ${x+depth},${topY-depth} ${x+stepW+depth},${topY-depth} ${x+stepW},${topY}`,
-    fill:'url(#sc-top)'},g);
-  el('polygon',{points:`${x+stepW},${topY} ${x+stepW+depth},${topY-depth} ${x+stepW+depth},${baseY-depth} ${x+stepW},${baseY}`,
-    fill:'url(#sc-side)'},g);
-  el('rect',{x,y:topY,width:stepW,height:h,rx:7,fill:'url(#sc-front)'},g);
-  el('rect',{x,y:topY,width:stepW,height:9,rx:4,fill:'#f59e0b',opacity:.85},g);
-  const letterEls=w.map((ch,j)=>{
-    const hot=j===changed[i];
-    if(hot)el('circle',{cx:x+stepW/2+(j-1)*23,cy:topY+40,r:16,fill:'#ec4899',opacity:.16,class:'hotGlow'},g);
-    const t=el('text',{x:x+stepW/2+(j-1)*23,y:topY+50,'text-anchor':'middle','font-size':31,
-      'font-weight':900,fill:hot?'#db2777':'#7c2d12'},g);
-    t.textContent=ch; return t});
-  /* bodky/podčiarknutie ako v hre */
-  el('rect',{x:x+13,y:topY+62,width:stepW-26,height:5,rx:2.5,fill:'#fed7aa'},g);
-  /* drážky na čele schodu */
-  for(let gy=topY+92;gy<baseY-16;gy+=34)
-    el('rect',{x:x+10,y:gy,width:stepW-20,height:4,rx:2,fill:'#fdba74',opacity:.55},g);
-  stepData.push({g,x,topY,cx:x+stepW/2,letterEls})});
-
-/* písmenkové kocky s očami a nohami */
-const cubeDefs=[
-  {ch:'A',c1:'#38bdf8',c2:'#0284c7',delay:0},
-  {ch:'B',c1:'#a78bfa',c2:'#7c3aed',delay:.34},
-  {ch:'C',c1:'#34d399',c2:'#059669',delay:.68}];
-const cubesG=$('cubes');
-const cubeData=cubeDefs.map(d=>{
-  const sh=el('ellipse',{rx:19,ry:6,fill:'#431407',opacity:.3,filter:'url(#sc-soft)'},cubesG);
-  const g=el('g',{},cubesG);
-  el('rect',{x:-21,y:-42,width:42,height:42,rx:11,fill:d.c1,stroke:d.c2,'stroke-width':3},g);
-  el('rect',{x:-21,y:-42,width:42,height:15,rx:7,fill:'#fff',opacity:.28},g);
-  const t=el('text',{x:0,y:-13,'text-anchor':'middle','font-size':24,'font-weight':900,fill:'#fff',
-    style:'text-shadow:none'},g); t.textContent=d.ch;
-  const eyeL=el('circle',{cx:-8,cy:-33,r:3.4,fill:'#1e293b'},g);
-  const eyeR=el('circle',{cx:8,cy:-33,r:3.4,fill:'#1e293b'},g);
-  el('circle',{cx:-6.8,cy:-34.4,r:1.2,fill:'#fff'},g);
-  el('circle',{cx:9.2,cy:-34.4,r:1.2,fill:'#fff'},g);
-  const footL=el('ellipse',{cx:-10,cy:1,rx:8,ry:4,fill:d.c2},g);
-  const footR=el('ellipse',{cx:10,cy:1,rx:8,ry:4,fill:d.c2},g);
-  return {...d,g,sh,eyeL,eyeR,footL,footR}});
-
-/* prachové obláčiky, iskry, konfety */
-const puffsG=$('puffs'); const puffData=[];
-stepData.forEach((s,i)=>{for(let k=0;k<5;k++){
-  const c=el('circle',{r:5+k*2,fill:'#ffedd5',opacity:0},puffsG);
-  puffData.push({c,x:s.cx+(k-2)*17,y:baseY-4,at:.32+i*.3,dx:(k-2)*22})}});
-const sparkG=$('sparkles'); const sparkData=[];
-for(let i=0;i<16;i++){const a=i/16*Math.PI*2;
-  const p=el('path',{d:'M0 -9 L2.4 -2.4 L9 0 L2.4 2.4 L0 9 L-2.4 2.4 L-9 0 L-2.4 -2.4 Z',
-    fill:i%2?'#facc15':'#fff',opacity:0},sparkG);
-  sparkData.push({p,x:stepData[3].cx+Math.cos(a)*66,y:stepData[3].topY-78+Math.sin(a)*52,at:2.72+(i%4)*.07})}
-const confG=$('confetti'); const confData=[];
-const confColors=['#ec4899','#facc15','#38bdf8','#a78bfa','#34d399','#fff'];
-for(let i=0;i<42;i++){const r=el('rect',{width:7,height:11,rx:2,fill:confColors[i%6],opacity:0},confG);
-  confData.push({r,x:20+((i*53)%350),delay:(i%14)*.045,drift:((i*31)%60)-30,rot:(i*47)%360})}
-
-/* titulok po písmenách */
-const titleEl=$('title');
-const titleChars=[...'Slovné schody'].map(ch=>{
-  const s=document.createElement('span'); s.className='ch';
-  s.textContent=ch===' '?'\u00A0':ch; titleEl.appendChild(s); return s});
-
-/* trasa kociek: zem → schody → vrchol */
-const route=[{x:-30,y:baseY},
-  ...stepData.map(s=>({x:s.cx,y:s.topY})),
-  {x:stepData[3].cx+4,y:stepData[3].topY}];
-function cubePos(t,delay){
-  const start=1.05+delay, hopDur=.52, hops=4;
-  const lt=t-start;
-  if(lt<0)return{...route[0],air:0,squash:0,visible:t>.55+delay};
-  const idx=Math.min(hops-1,Math.floor(lt/hopDur));
-  const f=clamp((lt-idx*hopDur)/hopDur);
-  if(lt>=hops*hopDur){ /* oslava na vrchole */
-    const ct=t-(start+hops*hopDur);
-    const jump=Math.abs(Math.sin(ct*5.2+delay*9))*16*clamp(ct*3)*(ct<1.7?1:Math.max(0,1-(ct-1.7)*3));
-    const spread=(delay-.34)*64;
-    return{x:route[4].x+spread,y:route[4].y-jump,air:jump/16,squash:0,visible:true,celebrate:ct}}
-  const a=route[idx],b=route[idx+1];
-  const x=a.x+(b.x-a.x)*easeInOut(f);
-  const arc=Math.sin(f*Math.PI)*(54+idx*7);
-  const y=a.y+(b.y-a.y)*f-arc;
-  const squash=f<.16?Math.sin(f/.16*Math.PI)*.22:(f>.86?Math.sin((f-.86)/.14*Math.PI)*.26:0);
-  return{x,y,air:Math.sin(f*Math.PI),squash,visible:true}}
-
-const flag=$('flag'), flagCloth=$('flagCloth'), flagStar=$('flagStar');
-const topStep=stepData[3];
-const t0=performance.now();
-function frame(now){
-  const t=(now-t0)/1000;
-  /* pozadie */
-  $('rays').setAttribute('opacity',.9*seg(t,.1,1.2));
-  $('rays').setAttribute('transform',`rotate(${t*2.2} 195 330)`);
-  $('sun').setAttribute('opacity',.55+.45*seg(t,0,.9));
-  bgData.forEach(d=>{const y=d.y+Math.sin(t*d.sp+d.ph)*11;
-    d.t.setAttribute('y',y); d.t.setAttribute('x',d.x+Math.cos(t*d.sp*.7+d.ph)*6)});
-  cloudData.forEach(d=>{const x=d.x+Math.sin(t*.16+d.ph)*16;
-    d.g.setAttribute('transform',`translate(${x} ${d.y}) scale(${d.s})`)});
-  /* schody padajú a odrážajú sa */
-  stepData.forEach((s,i)=>{
-    const f=seg(t,.3+i*.3,1.15+i*.3);
-    const drop=(1-bounceOut(f))*-430;
-    const sq=f>.55&&f<1?Math.sin((f-.55)/.45*Math.PI)*.07:0;
-    s.g.setAttribute('transform',
-      `translate(${s.cx} ${baseY+drop}) scale(${1+sq} ${1-sq}) translate(${-s.cx} ${-baseY})`);
-    s.g.setAttribute('opacity',f<=0?0:1);
-    const hot=s.letterEls[changed[i]];
-    if(hot){const p=seg(t,1.55+i*.42,1.95+i*.42);
-      const sc=1+Math.sin(p*Math.PI)*.45;
-      const cx=s.cx+(changed[i]-1)*23, cy=s.topY+40;
-      hot.setAttribute('transform',`translate(${cx} ${cy}) scale(${sc}) translate(${-cx} ${-cy})`)}
-  });
-  puffData.forEach(d=>{const f=seg(t,d.at+.55,d.at+1.15);
-    d.c.setAttribute('cx',d.x+d.dx*f); d.c.setAttribute('cy',d.y-14*f);
-    d.c.setAttribute('opacity',f>0&&f<1?.55*(1-f):0)});
-  /* vlajka */
-  const ff=seg(t,2.35,2.95);
-  flag.setAttribute('opacity',ff);
-  const wave=Math.sin(t*7)*4;
-  flag.setAttribute('transform',
-    `translate(${topStep.cx+30} ${topStep.topY+2}) scale(${backOut(ff)}) rotate(${Math.sin(t*3.4)*2.4})`);
-  flagCloth.setAttribute('d',
-    `M3 -116 Q42 ${-128+wave} 76 ${-114+wave*1.5} Q42 ${-100+wave} 3 -90 Z`);
-  flagStar.setAttribute('transform',`translate(0 ${wave*.8})`);
-  sparkData.forEach(d=>{const f=seg(t,d.at,d.at+.75);
-    const sc=f>0&&f<1?Math.sin(f*Math.PI):0;
-    d.p.setAttribute('transform',`translate(${d.x} ${d.y}) scale(${sc}) rotate(${f*90})`);
-    d.p.setAttribute('opacity',sc)});
-  /* kocky */
-  cubeData.forEach(d=>{
-    const p=cubePos(t,d.delay);
-    d.g.setAttribute('opacity',p.visible?1:0);
-    d.sh.setAttribute('opacity',p.visible?.3*(1-p.air*.55):0);
-    const groundY=p.celebrate!==undefined?topStep.topY:
-      Math.max(...route.filter(r=>r.x<=p.x+30).map(r=>r.y),0)||baseY;
-    d.sh.setAttribute('cx',p.x); d.sh.setAttribute('cy',(p.celebrate!==undefined?topStep.topY:baseY)+3);
-    d.sh.setAttribute('rx',19*(1-p.air*.4));
-    const stretch=p.air*.14;
-    const rot=p.celebrate!==undefined?Math.sin(t*5.2+d.delay*9)*7:(p.air>0?Math.sin(t*9+d.delay*7)*5:0);
-    d.g.setAttribute('transform',
-      `translate(${p.x} ${p.y}) rotate(${rot}) scale(${1+p.squash-stretch*.5} ${1-p.squash+stretch})`);
-    const blink=(t*1.4+d.delay*3)%3.4>3.28?.15:1;
-    d.eyeL.setAttribute('r',3.4*blink); d.eyeR.setAttribute('r',3.4*blink);
-    const kick=p.air>0?Math.sin(t*16+d.delay*8)*3:0;
-    d.footL.setAttribute('cy',1+kick); d.footR.setAttribute('cy',1-kick);
-  });
-  /* konfety */
-  confData.forEach(d=>{const f=seg(t,3.15+d.delay,4.85+d.delay);
-    const y=-20+f*560, x=d.x+d.drift*f+Math.sin((t+d.delay*8)*3)*9;
-    d.r.setAttribute('transform',`translate(${x} ${y}) rotate(${d.rot+f*420})`);
-    d.r.setAttribute('opacity',f>0&&f<1?.95:0)});
-  /* titulok */
-  titleChars.forEach((s,i)=>{const f=seg(t,3.0+i*.045,3.62+i*.045);
-    const y=(1-backOut(f))*-90, sc=.4+.6*backOut(f);
-    s.style.opacity=f<=0?0:1;
-    s.style.transform=`translateY(${y}px) scale(${sc}) rotate(${(1-f)*(i%2?7:-7)}deg)`});
-  const sf=seg(t,3.75,4.25);
-  $('sub').style.opacity=sf;
-  $('sub').style.transform=`translateY(${(1-easeOut(sf))*16}px)`;
-  $('skip').style.opacity=.8*seg(t,4.1,4.6);
-  /* prechod do hry */
-  const out=seg(t,5.65,6.2);
-  const intro=$('intro');
-  intro.style.opacity=1-out;
-  intro.style.transform=`scale(${1+out*.14})`;
-  if(t<6.4)raf=raf=requestAnimationFrame(frame);
+const lerp=(a,b,v)=>a+(b-a)*v;
+const eOut=v=>1-Math.pow(1-v,3), eIO=v=>v<.5?4*v*v*v:1-Math.pow(-2*v+2,3)/2;
+const eBack=v=>{const c=1.9;return 1+(c+1)*Math.pow(v-1,3)+c*Math.pow(v-1,2)};
+const mk=(tag,attrs,parent)=>{const e=document.createElementNS(NS,tag);
+ for(const k in attrs)e.setAttribute(k,attrs[k]);parent.appendChild(e);return e;};
+// doodles: písmená a tvary po stranách
+const dCols=['#fde047','#f9a8d4','#ffedd5','#fdba74','#a5b4fc','#fda4af'];
+const dLetters=['A','Ž','?','B','E','!','S','V'];
+const doodles=[];
+for(let i=0;i<22;i++){
+ const el=document.createElement('div');el.className='doodle';
+ if(i%3===2){const c=dCols[i%6];
+  el.innerHTML=`<svg width="26" height="26" viewBox="0 0 26 26"><path d="M13 2 V24 M2 13 H24" stroke="${c}" stroke-width="5" stroke-linecap="round"/></svg>`;
+ }else{el.textContent=dLetters[i%8];el.style.fontSize=(24+(i*7)%18)+'px';el.style.color=dCols[i%6];}
+ $('doodles').appendChild(el);
+ const side=i%2?1:-1;
+ doodles.push({el,x:side<0?10+(i*23)%56:316+(i*29)%34,y:56+(i*61)%620,
+  s:0.75+((i*13)%10)/18,ph:i*1.37,delay:0.15+(i%8)*0.09,rot:((i*47)%44)-22});
 }
+// konfety na vrchole
+const confCols=['#fde047','#f472b6','#fb923c','#fff','#fdba74','#a5b4fc'];
+const confs=[];
+for(let i=0;i<44;i++){
+ const el=document.createElement('span');const w=6+(i*13)%8;
+ el.style.width=w+'px';el.style.height=(w*0.55)+'px';el.style.background=confCols[i%6];el.style.borderRadius='2px';
+ $('confetti').appendChild(el);
+ const ang=(i/44)*Math.PI*2+((i*37)%10)/22, dist=90+((i*53)%160);
+ confs.push({el,dx:Math.cos(ang)*dist,dy:Math.sin(ang)*dist*0.72,rot:((i*97)%540)-270,delay:(i%6)*0.02});
+}
+// názov po písmenkách
+const word='Slovné schody';
+const h1=$('h1');const letters=[];
+[...word].forEach((ch,i)=>{
+ const s=document.createElement('span');s.textContent=ch===' '?'\u00A0':ch;
+ if(i===0)s.className='lt'; if(i===word.length-1)s.className='pk';
+ h1.appendChild(s);letters.push(s);
+});
+/* ===== schody a kocky =====
+   KOS → LOS → LES → LEV, zmenené písmeno svieti žlto. */
+const WORDS=['KOS','LOS','LES','LEV'];
+const HOT=[-1,0,1,2];               // index zmeneného písmena
+const STEP_T=[0.95,1.6,2.25,2.9];   // kedy slovo naskáče
+const stepX=i=>4+i*79, stepTop=i=>356-i*68, STEP_W=106, TILE=30;
+const stepEls=[], tileEls=[], arcEls=[], sparkEls=[];
+for(let i=0;i<4;i++){
+ const g=mk('g',{},$('steps'));
+ mk('rect',{x:stepX(i),y:stepTop(i),width:STEP_W,height:424-stepTop(i),rx:12,fill:'url(#stepG)'},g);
+ mk('rect',{x:stepX(i),y:stepTop(i),width:STEP_W,height:13,rx:6,fill:'rgba(255,255,255,.55)'},g);
+ mk('rect',{x:stepX(i)+STEP_W-16,y:stepTop(i)+13,width:16,height:424-stepTop(i)-13,fill:'rgba(124,45,18,.20)'},g);
+ stepEls.push(g);
+ if(i<3){
+  const x0=stepX(i)+STEP_W-8, y0=stepTop(i)-46, x1=stepX(i+1)+16, y1=stepTop(i+1)-46;
+  const p=mk('path',{d:`M${x0} ${y0} Q${(x0+x1)/2} ${Math.min(y0,y1)-44} ${x1} ${y1}`,opacity:0},$('arcs'));
+  arcEls.push(p);
+ }
+}
+for(let i=0;i<4;i++){
+ WORDS[i].split('').forEach((ch,j)=>{
+  const hot=j===HOT[i];
+  const cx=stepX(i)+STEP_W/2+(j-1)*(TILE+3), cy=stepTop(i)-TILE/2-5;
+  const g=mk('g',{},$('tiles'));
+  mk('rect',{x:-TILE/2,y:-TILE/2+3,width:TILE,height:TILE,rx:8,fill:'rgba(124,45,18,.35)'},g);
+  mk('rect',{x:-TILE/2,y:-TILE/2,width:TILE,height:TILE,rx:8,
+    fill:hot?'url(#tileHotG)':'url(#tileG)',
+    stroke:hot?'#b45309':'rgba(124,45,18,.35)','stroke-width':hot?2.5:2},g);
+  const tx=mk('text',{x:0,y:2,'text-anchor':'middle','dominant-baseline':'middle',
+    'font-size':21,'font-weight':900,fill:hot?'#7c2d12':'#9a3412',
+    'font-family':'system-ui,sans-serif'},g);
+  tx.textContent=ch;
+  tileEls.push({g,cx,cy,step:i,j,hot});
+  if(hot)for(let k=0;k<6;k++){
+   const ang=k/6*Math.PI*2+0.4;
+   const s=mk('path',{d:'M0 -7 L2 0 L0 7 L-2 0 Z',opacity:0},$('sparks'));
+   sparkEls.push({el:s,cx,cy,dx:Math.cos(ang)*30,dy:Math.sin(ang)*30,at:STEP_T[i]+0.32});
+  }
+ });
+}
+function renderAt(t){
+ $('fadeblack').style.opacity=String(1-seg(t,0,0.55));
+ const out=eIO(seg(t,6.35,7.0));
+ $('intro').style.opacity=String(1-out);
+ $('world').style.transform=`scale(${1+out*0.13}) translateY(${-out*16}px)`;
+ const rin=seg(t,0.1,1.1);
+ $('rays').style.opacity=String(rin*0.95);
+ $('rays').style.transform=`rotate(${-4+t*1.6}deg) scale(${0.92+rin*0.08+t*0.008})`;
+ $('glow').style.opacity=String(rin*(0.85+Math.sin(t*2.2)*0.12));
+ $('glow').style.transform=`scale(${0.9+rin*0.1+Math.sin(t*2.2)*0.02})`;
+ doodles.forEach(d=>{const v=eBack(seg(t,d.delay,d.delay+0.55));
+  d.el.style.opacity=String(clamp(v*1.6)*0.9);
+  d.el.style.transform=`translate(${d.x}px,${d.y+Math.sin(t*1.3+d.ph)*7}px) rotate(${d.rot+Math.sin(t+d.ph)*9}deg) scale(${d.s*Math.max(0.01,v)})`;});
+ const camIn=eOut(seg(t,0,1.6)), camOut=seg(t,4.6,6.35);
+ $('scene').style.transform=`scale(${lerp(0.9,1.0,camIn)-camOut*0.05}) translateY(${lerp(22,-2,camIn)-camOut*10}px)`;
+ // schody vyrastú zdola, jeden po druhom
+ stepEls.forEach((g,i)=>{
+  const v=eBack(seg(t,0.18+i*0.16,0.95+i*0.16));
+  g.setAttribute('opacity',String(clamp(v*1.8)));
+  g.setAttribute('transform',
+   `translate(${stepX(i)+STEP_W/2} 424) scale(${lerp(0.86,1,v)} ${Math.max(0.04,v)}) translate(${-(stepX(i)+STEP_W/2)} -424)`);
+ });
+ // bodkované oblúky medzi schodmi
+ arcEls.forEach((p,i)=>{
+  p.setAttribute('opacity',String(seg(t,STEP_T[i]+0.45,STEP_T[i]+0.8)*0.85));
+ });
+ // kocky naskakujú po slovách, zmenené písmeno poskočí a svieti
+ tileEls.forEach(o=>{
+  const t0=STEP_T[o.step]+o.j*0.09;
+  const v=seg(t,t0,t0+0.5), e=eBack(v);
+  const drop=lerp(-86,0,eOut(v));
+  const land=t>t0+0.42&&t<t0+0.78?Math.sin(seg(t,t0+0.42,t0+0.78)*Math.PI):0;
+  const hotBounce=o.hot?Math.abs(Math.sin(Math.max(0,t-t0-0.5)*5.4))*
+    seg(t,t0+0.5,t0+0.75)*(1-seg(t,4.6,5.4))*7:0;
+  const idle=t>4.2?Math.sin(t*2.6+o.step*1.3+o.j)*1.6:0;
+  o.g.setAttribute('opacity',String(clamp(v*2.4)));
+  o.g.setAttribute('transform',
+   `translate(${o.cx} ${o.cy+drop-hotBounce+idle}) rotate(${lerp(-14,0,e)}) `+
+   `scale(${lerp(0.5,1,e)*(1+land*0.13)} ${lerp(0.5,1,e)*(1-land*0.15)})`);
+ });
+ sparkEls.forEach(s=>{
+  const v=seg(t,s.at,s.at+0.55);
+  s.el.setAttribute('opacity',String(t<s.at?0:Math.sin(v*Math.PI)));
+  s.el.setAttribute('transform',
+   `translate(${s.cx+s.dx*eOut(v)} ${s.cy+s.dy*eOut(v)}) rotate(${v*160}) scale(${0.6+v*0.7})`);
+ });
+ // vlajka na vrchole + hviezdičky
+ const fv=eBack(seg(t,3.35,3.95));
+ $('flag').setAttribute('opacity',String(clamp(fv*1.8)));
+ $('flag').setAttribute('transform',
+  `translate(347 138) scale(${Math.max(0.05,fv)}) translate(-347 -138)`);
+ $('flagCloth').setAttribute('transform',
+  `translate(350 68) skewY(${Math.sin(t*6)*4}) translate(-350 -68)`);
+ const stv=eBack(seg(t,3.5,4.05));
+ $('stars').setAttribute('opacity',String(clamp(stv*1.6)));
+ $('stars').setAttribute('transform',
+  `translate(195 210) scale(${0.6+0.4*stv}) rotate(${Math.sin(t*2.4)*3}) translate(-195 -210)`);
+ // rázová vlna + konfety pri LEV
+ const rv=seg(t,3.4,4.3);
+ $('ring').style.opacity=String(t<3.4?0:(1-rv)*0.85);
+ $('ring').style.transform=`scale(${0.35+rv*2.6})`;
+ confs.forEach(c=>{const v=seg(t,3.4+c.delay,4.75+c.delay);
+  const x=294+c.dx*eOut(v), y=227+c.dy*eOut(v)+v*v*230;
+  c.el.style.transform=`translate(${x}px,${y}px) rotate(${c.rot*v}deg)`;
+  c.el.style.opacity=String(t<3.4?0:clamp(Math.min(v*6,(1-v)*3)));});
+ // názov po písmenkách (od 3,55 s, celý do ~4,25 s), podtitulok, sweep
+ letters.forEach((s,i)=>{const v=seg(t,3.55+i*0.04,4.05+i*0.04);const e=eBack(v);
+  s.style.opacity=String(clamp(v*2.2));
+  s.style.transform=`translateY(${lerp(58,0,e)}px) scale(${lerp(0.4,1,e)}) rotate(${lerp(-9,0,e)}deg)`;});
+ const sv=eOut(seg(t,4.35,4.95));
+ $('sub').style.opacity=String(sv);
+ $('sub').style.transform=`translateY(${lerp(20,0,sv)}px)`;
+ const sw=seg(t,5.0,6.0);
+ $('sweep').style.opacity=String(Math.sin(sw*Math.PI)*0.9);
+ $('sweep').style.transform=`translateX(${lerp(-160,560,sw)}px) skewX(-14deg)`;
+ $('skip').style.opacity=String(seg(t,4.7,5.3)*0.85*(1-out));
+}
+let manual=false;const t0=performance.now();
+function frame(){if(manual)return;const t=(performance.now()-t0)/1000;renderAt(t);
+ if(t<7.1)raf=requestAnimationFrame(frame);}
 raf=requestAnimationFrame(frame);
-
+$('intro').addEventListener('pointerdown',()=>{manual=true;renderAt(7.0);});
     return () => { window.removeEventListener('resize', fit); cancelAnimationFrame(raf) }
   }, [])
   return (
-    <div ref={rootRef} className="sc-intro" role="presentation" aria-hidden="true" onPointerDown={onDone}
-      style={{ position: 'fixed', inset: 0, zIndex: 90, overflow: 'hidden', cursor: 'pointer', background: '#fff7ed' }}>
+    <div ref={rootRef} className="ss4-intro" role="presentation" aria-hidden="true" onPointerDown={onDone}
+      style={{ position: 'fixed', inset: 0, zIndex: 90, overflow: 'hidden', cursor: 'pointer', background: '#2a1005' }}>
       <style>{CSS}</style>
       <div className="intro-scale" style={{ position: 'absolute', left: '50%', top: '50%', width: 390, height: 844 }}>
         <div dangerouslySetInnerHTML={{ __html: HTML }} />

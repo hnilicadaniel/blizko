@@ -2918,7 +2918,9 @@ input.code-input {
 .theme-kviz .carousel-hint { color: #451a03; text-shadow: none; }
 .theme-kviz .carousel-dot { border-color: rgba(69, 26, 3, 0.55); }
 .theme-kviz .carousel-dot.active { background: #451a03; }
-.kviz-logo {
+.kviz-logo,
+.theme-kviz .hero h1.kviz-logo,
+.theme-kviz .home-hero h1.kviz-logo {
   color: #451a03;
   text-shadow: 0 2px 0 #fde68a, 0 8px 24px rgba(69, 26, 3, 0.35);
 }

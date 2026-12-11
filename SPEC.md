@@ -728,18 +728,22 @@ Spoločná logika `removePlayerFromGame` (používa `leaveGame` aj `kickPlayer`)
 - Ukladá sa automaticky vo chvíli, keď hra na danom telefóne prvýkrát
   ukáže stav `finished` (každý hráč si ukladá vlastnú kópiu).
 - Záznam: kód hry, dátum a čas (`at`), číslo kola, víťazi kola (hráči
-  s najvyšším `score` kola, ak `score > 0`), zoznam hráčov s bodmi kola
-  (`score`) a bodmi večera (`totalPoints`).
+  s najvyšším `score` kola, ak `score > 0`; pri Neprezraď! a tímovej
+  Čmáranici členovia víťazného tímu, pri Hádaj kto víťaz zápasu),
+  zoznam hráčov s bodmi kola (`score`) a bodmi večera (`totalPoints`),
+  režim hry (`mode`, od dávky 2 — staršie záznamy ho nemajú a zobrazujú
+  sa bez neho) a pri Čmáranici galéria kresieb (posledných 12).
 - **Deduplikácia:** `id` záznamu obsahuje kód, kolo a skóre všetkých
   hráčov; opakovaný save z pollingu nevytvorí duplicitu. Nový záznam
   vznikne pri ďalšom skončení (napr. po rematchi — s kumulatívnymi
   bodmi večera).
 - **Max. 20 záznamov** (najnovšie prvé); staršie sa zahadzujú.
 - V záložke Viac → Archív hier sa archív zobrazuje ako zoznam (kód, dátum/čas,
-  príp. „N hier za večer“, víťaz, body hráčov). Pri `round > 1` sa body
+  režim hry, príp. „N hier za večer“, víťaz alebo neutrálne „Bez víťaza“,
+  body hráčov, galéria kresieb). Pri `round > 1` sa body
   zobrazujú ako `totalPoints`, inak ako `score`.
-- Každý záznam sa dá **vymazať jednotlivo**; celý archív sa dá
-  **vymazať naraz**.
+- Každý záznam sa dá **vymazať jednotlivo** a celý archív **naraz** —
+  oboje až po potvrdení v UI (dávka 2).
 - Ak je úložisko plné / blokované, archív sa potichu preskočí — hra
   nikdy nesmie zlyhať kvôli archívu.
 
@@ -789,166 +793,144 @@ nepodarilo načítať.` + detail + `Skúsiť znova`.
 
 ## 15. Klientské správanie (obrazovky a interakcie)
 
+Aktualizované 11. 12. 2026 (dávka 2): 9 hier, karusel stránok režimov,
+profil, sticky lobby, potvrdenia akcií.
+
 ### 15.1 Domovská obrazovka
 
-Tri krátke obrazovky so spodnou lištou (`nav.bottom-nav`): **Domov** (🏠),
-**Pravidlá** (📖), **Viac** (⋯). Lišta je vždy dole, nad ňou sa prepína obsah.
+Tri obrazovky so spodnou lištou (`nav.bottom-nav`): **Domov** (🏠),
+**Pravidlá** (📖), **Viac** (⋯). Viac je vždy vo fialovej téme ?BLIZKO!,
+bez ohľadu na naposledy vybranú hru.
 
-- **Domov:** vždy po načítaní mriežka hier — logo ?BLIZKO! (žltý ?,
-  biele BLIZKO, ružový !, ružový tieň) + slogan na fialovom pozadí
-  s doodles; jedno veľké tlačidlo **Pripojiť sa kódom** (pripojenie je
-  nezávislé od režimu, kód sám určí hru — classic, guess aj chameleon);
-  mriežka dlaždíc 3×3, každá s ikonkou, názvom a počtom hráčov pod
-  názvom: ?BLIZKO! (fialová, 2–10 hráčov), Hádaj slovo (svetlomodrá,
-  2–10 hráčov), Chameleón (zelená, 3–10 hráčov), Slovné schody
-  (oranžová, 1 hráč, „Už čoskoro"), Hádaj kto (magenta, 2 hráči,
-  kap. 23), Čmáranica (tyrkysová, 2–10 hráčov) a 3× Nová hra
-  (tlmená sivofialová, „Už čoskoro").
-  Pásik štatistík na domove nie je (len pod Viac).
-- Klik na skutočnú hru otvorí jej farebnú stránku (téma režimu: klasická
-  fialová / svetlomodrá Hádaj slovo / zelená Chameleón / tyrkysová
-  Čmáranica / magenta Hádaj kto, logo a slogan režimu, jedna veta
-  o režime, bodky karuselu
-  a nápoveda na swipe, tlačidlo **＋ Nová hra** s formulárom a
-  rozbaľovacia karta **📖 Pravidlá — <hra>** s pravidlami danej hry —
-  5 pravidiel, prvé 3 zakrúžkované navrchu, v klasike aj rozbaľovacie
-  FAQ; predvolene otvorená) s tlačidlom **← Všetky hry** späť na
-  mriežku. Stránky 5 hrateľných režimov tvoria **nekonečný karusel**:
-  swipe do boku na stránke hry prepne na ďalšiu/predchádzajúcu hru
-  v slučke (po Čmáranici znova ?BLIZKO! a naopak) vrátane témy, názvu
-  aj pravidiel na tej istej stránke; vybraná hra sa zapamätá
-  (`blizko-home-mode`) ako pri ťuknutí na dlaždicu. Swipe rozlišuje
-  vodorovný a zvislý pohyb (rovnaká logika ako na obrazovke Pravidlá —
-  `touch-action: pan-y`, prah 48 px, prevaha vodorovnej osi, klik po
-  swipe sa potlačí, swipe z formulárového poľa sa ignoruje), takže
-  scrollovanie ani tlačidlá (**＋ Nová hra**, **← Všetky hry**,
-  **Pripojiť sa kódom** na mriežke) swipe neruší. Bodky karuselu
-  ukazujú pozíciu a ťuknutím na bodku sa dá na hru skočiť priamo.
-  Klik na „Už čoskoro"
-  dlaždicu ukáže toast „Už čoskoro 🎁" a nikam nenaviguje. Posledná
-  vybraná hra sa pamätá v `localStorage` (`blizko-home-mode`) — na nej
-  sa Pravidlá predvolene otvoria (predvolene ?BLIZKO!), listovať sa
-  v nich dá medzi všetkými 5 hrateľnými hrami (pozri Pravidlá nižšie). Odchod z hry aj klik na
-  Domov v spodnej lište vedú vždy na mriežku; obnova rozohranej hry po
-  návrate do appky sa tým nemení.
-- **Nová hra** (formulár): meno + dĺžka hry (Bez limitu / 15 / 30 /
-  60 min; v Chameleónovi bez časomiery) + v režime Hádaj slovo cieľové skóre (5 / 10 / 15 / Bez cieľa,
-  predvolené 10) + v Chameleónovi cieľové skóre (5 / 10 / 15 / 20,
-  predvolené 10) + `Vytvoriť hru`.
-- **Pripojiť sa kódom** (formulár): kód hry (4 znaky) + meno +
-  `Pripojiť sa ku hre`; aj tlačidlo na skenovanie QR kódu.
-- Meno sa pamätá: po úspešnom vytvorení hry aj po úspešnom pripojení sa
-  orezané meno uloží do `localStorage` (`blizko-last-name`) a pri ďalšom
-  otvorení domovskej obrazovky sa predvyplní v oboch formulároch.
-- **Pravidlá** (obrazovka): navrchu farebný banner s logom/názvom
-  zobrazenej hry v jej farbách (fialová ?BLIZKO! so žltým ? a ružovým !,
-  svetlomodrá Hádaj slovo, zelená Chameleón s maskotom, tyrkysová
-  Čmáranica so štetcom a škvrnami, magenta Hádaj kto s detektívom)
-  + počet hráčov; téma pozadia celej
-  obrazovky sa prispôsobí zobrazenej hre. Medzi pravidlami 5 hrateľných
-  hier (?BLIZKO!, Hádaj slovo, Chameleón, Hádaj kto, Čmáranica
-  — v poradí dlaždíc
-  na domove; „Už čoskoro" hry v prepínači nie sú) sa listuje
-  **posunutím prsta do boku** (swipe, cyklicky — za Čmáranicou nasleduje
-  znova ?BLIZKO!), šípkami ‹ › pri bannere aj prepínacími pilulkami so
-  všetkými 5 hrami (aktívna vyplnená farbou režimu). Swipe rozlišuje
-  vodorovný a zvislý pohyb (`touch-action: pan-y`, prah 48 px a prevaha
-  vodorovnej osi), takže scrollovanie stránky ani ťuknutie na
-  rozbaľovacie FAQ pravidlá neprepne; klik po swipe sa potlačí.
-  Predvolene sa Pravidlá otvoria na poslednom vybranom režime
-  (`blizko-home-mode`); listovanie pravidlami vybranú hru na domove ani
-  `localStorage` nemení a opätovné otvorenie Pravidiel sa vráti na
-  posledný vybraný režim. Každá hra má 5 pravidiel, prvé 3 sú
-  zakrúžkované navrchu (plná výplň vo farbe režimu), zvyšné 2 pod nimi
-  s prerušovaným okrajom; v režime ?BLIZKO! aj rozbaľovacie otázky
-  (FAQ); v režime Hádaj slovo poznámka o kategórii povedanej nahlas
-  a o skrytom slove (ukáže sa len na podržanie).
-- **Viac** (obrazovka): jednoduchý zoznam rozbaľovacích riadkov —
-  **🔔 Upozornenia** (kap. 18), **📲 Pridať na plochu** (kap. 19),
-  **📊 Štatistiky** (koľko partií a hráčov dnes), **🐞 Nahlásiť chybu**
-  (otvorí formulár), **🗄️ Archív hier** (len na zariadení, kap. 12),
-  **ℹ️ O hre** (verzia a ako hra vznikla).
-- Dekoratívne pozadie: 180 plávajúcich doodles (otázniky, noty, hviezdy,
-  ikony piva, kociek, gitary…) — čisto vizuálne, nízka opacita, bez
-  interakcie, na všetkých obrazovkách. V téme Hádaj slovo sú doodles
-  modré (💬 ❓ 🤔 🗣️…), v téme Chameleón chameleónie (🦎 🌿 🍃…).
-- Obsah má horný padding podľa `env(safe-area-inset-top)` (a dolný podľa
-  `env(safe-area-inset-bottom)`), aby v nainštalovanej appke na iPhone
-  hlavička neležala pod priesvitným stavovým riadkom.
+- **Domov — mriežka hier 3×3** (vždy po načítaní a po odchode z hry):
+  logo ?BLIZKO! (žltý ?, biele BLIZKO, ružový !) + slogan na fialovom
+  pozadí s doodles, tlačidlo **Pripojiť sa kódom** a 9 hrateľných
+  dlaždíc (ikonka, názov, počet hráčov písmom aspoň 12 px):
+  ?BLIZKO! (fialová, 2–10), Hádaj slovo (svetlomodrá, 2–10),
+  Chameleón (zelená, 3–10, 🦎 v svetlom kruhu), Slovné schody
+  (oranžová s tmavým textom, 1 hráč), Hádaj kto (magenta, 2 hráči),
+  Čmáranica (tyrkysová, 2–10), Asociácie (3–10), Neprezraď! (4–10),
+  Krčmový kvíz (2–10). Žiadne „Už čoskoro" dlaždice. Nad mriežkou
+  text „Ťukni na hru". Štatistiky na domove nie sú (len pod Viac).
+- **Stránka režimu:** ťuknutie na dlaždicu otvorí farebnú stránku hry
+  (téma, logo a slogan režimu, jedna veta o režime, maskot, bodky
+  karuselu + nápoveda na swipe, **← Všetky hry**). Stránky všetkých
+  9 hier tvoria **nekonečný karusel**: swipe do boku prepne na
+  ďalšiu/predchádzajúcu hru vrátane témy, názvu aj pravidiel; bodky
+  ukazujú pozíciu a ťuknutím sa dá skočiť priamo. Swipe rozlišuje
+  vodorovný a zvislý pohyb (`touch-action: pan-y`, prah 48 px, prevaha
+  vodorovnej osi, klik po swipe sa potlačí, swipe z formulárového
+  poľa sa ignoruje). Vybraná hra sa pamätá (`blizko-home-mode`).
+  Pri Slovných schodoch sa na stránke hrá rovno sólo hra (lazy chunk,
+  načítavanie so spinnerom) a swipe je počas hrania vypnutý.
+- Na stránke každého multiplayer režimu je **＋ Nová hra** s formulárom,
+  tlačidlo **Pripojiť sa kódom** (vedie na pripájací formulár na
+  mriežke; pripojenie je nezávislé od režimu, kód určí hru) a
+  rozbaľovacia karta **📖 Pravidlá — <hra>** (predvolene otvorená).
+- **Nová hra** (formulár): meno (max 20 znakov, počítadlo znakov,
+  `autoCapitalize=words`, bez autokorektúry) + podľa režimu dĺžka hry
+  (Bez limitu / 15 / 30 / 60 min — klasika a Hádaj slovo) a/alebo
+  cieľové skóre (Hádaj slovo 5/10/15/Bez cieľa + veta „Hra skončí, čo
+  príde skôr — cieľ alebo čas"; Chameleón 5/10/15/20; Čmáranica a
+  Hádaj kto 5/10/15; Asociácie/Neprezraď!/Kvíz nastavuje hostiteľ
+  v lobby) + `Vytvoriť hru`.
+- **Pripojiť sa kódom** (formulár): kód hry (4 znaky, veľké písmená,
+  bez autokorektúry) + skenovanie QR kódu + meno s počítadlom znakov.
+  Cez QR (`?code=XXXX`) sa pýta len meno a pripojenie prebehne bez
+  potvrdzovania kódu.
+- Meno sa predvyplní z profilu / poslednej hry (`blizko-last-name`).
+- **Pravidlá** (obrazovka): farebný banner s logom hry v jej farbách
+  + počet hráčov; téma pozadia podľa zobrazenej hry. Medzi pravidlami
+  všetkých 9 hier sa listuje swipeom (cyklicky), šípkami ‹ › aj
+  pilulkami (aktívna vyplnená farbou režimu). Predvolene sa otvoria na
+  poslednom vybranom režime; listovanie vybranú hru na domove nemení.
+  Každá hra má 5 pravidiel, prvé 3 zakrúžkované navrchu; v klasike aj
+  rozbaľovacie FAQ; v Hádaj slovo poznámka o kategórii. Pravidlá
+  obsahujú aj bodovanie a remízu v hlasovaní (Chameleón, vrátane
+  2 chameleónov od 8 hráčov), vypadnutie, rotáciu opisujúcich
+  a časomieru (Hádaj slovo) a presný popis náhodných cieľov (klasika:
+  jeden hráč môže byť cieľom aj viacerých).
+- **Viac** (vždy fialová): rozbaľovacie riadky — **👤 Profil** (meno,
+  avatar a farba uložené len na zariadení; meno sa vyplní pri hre aj
+  QR pripojení), **🔔 Upozornenia** (kap. 18), **📲 Pridať na plochu**
+  (kap. 19), **📊 Štatistiky** (partie, hráči a návštevníci dnes,
+  kap. 28), **ℹ️ O hre a podmienky** (copyright), **🐞 Nahlásiť chybu**,
+  **🗄️ Archív hier** (kap. 12), **ℹ️ O hre**.
+- Dekoratívne pozadie: plávajúce doodles vo farbách režimu, nízka
+  opacita, bez interakcie. Obsah má padding podľa
+  `env(safe-area-inset-*)`.
+- Copyright pätička a úvodné animácie hier (kap. 29) sú súčasťou
+  klienta; intro sa ukazuje pri štarte každej hry a dá sa preskočiť
+  ťuknutím.
 
 ### 15.2 Herná obrazovka (spoločná hlavička)
 
-- Kód hry, prepínač zvuku, tlačidlo **Odísť** (dvojkrokové).
-- Stav sa obnovuje pollingom `getState` každé **3 s**; po vlastnej
-  mutácii okamžitý refresh.
-- Chyba načítania → obrazovka s textom chyby, `Skúsiť znova` a `Späť na
-  domovskú obrazovku` (+ vysvetlenie, že po kicku je domov správna cesta
-  a po vypadnutí stačí zadať rovnaké meno a kód).
-- Oznámenia o chybách akcií sa zobrazujú ako toast dole (zmizne po 5 s).
+- Kód hry, prepínač zvuku, nahlásenie chyby, tlačidlo **Odísť**
+  (dvojkrokové potvrdenie).
+- Stav sa obnovuje pollingom každé **3 s** a realtime kanálom; po
+  vlastnej mutácii okamžitý refresh. Načítavanie ukazuje spinner.
+- Chyba načítania → obrazovka s textom chyby, `Skúsiť znova` a `Späť
+  na domovskú obrazovku`.
+- Oznámenia (chyby akcií, návrat hráča, nový nárok) sú toast dole,
+  zmizne po **2,5 s**.
 
-### 15.3 Lobby (kap. 11.2)
+### 15.3 Lobby
 
-- Karta **🔔 Upozornenia** (kap. 18): zobrazí sa po vstupe do hry,
-  kým si ich hráč nezapne; po zapnutí sa skryje. Keď prehliadač push
-  nepodporuje, nezobrazí sa vôbec.
+- Karta s kódom hry, QR kódom (vedie na `https://blizko.win/?code=XXXX`),
+  kopírovaním a zdieľaním pozvánky; zoznam hráčov pri stole
+  (hostiteľ môže vyhadzovať, v Chameleónovi pridať/odobrať bota,
+  kap. 30); nastavenia režimu (mení hostiteľ, ostatní ich vidia);
+  karta **🔔 Upozornenia** a panel vlastných slov tam, kde režim
+  vlastné slová používa.
+- Čakajúci (nehostitelia) vidia v lobby 3 zakrúžkované pravidlá hry.
+- Dole je **sticky lišta** s tlačidlom **Spustiť hru** (hostiteľ,
+  disabled kým nie je dosť hráčov) resp. textom o čakaní na hostiteľa
+  — ostáva viditeľná pri scrollovaní nastavení.
 
 ### 15.4 Hra (playing)
 
-- Karta **🔔 Upozornenia** (kap. 18) — rovnaká ako v lobby, pod
-  kartou „Tvoja tajná úloha".
-
-- **Sticky hlavička s misiou:** len cieľ, obtiažnosť, odznak vlastného
-  slova + odpočítavanie časomiery vpravo. Text úlohy v nej NIE JE — je
-  len v karte „Tvoja tajná úloha" (dossier). Meno cieľa je v hlavičke
-  predvolene zamaskované (`blur`), vedľa neho je tlačidlo oka
-  (🙈 = skryté, ťuknutím sa ukáže; 👁️ = viditeľné, ťuknutím sa znova
-  zamaskuje) — len toto oko ovláda meno v hlavičke; oko v karte úlohy
-  naň nemá vplyv. V poslednej minúte pulzuje; po vypršaní text
-  o vyhodnocovaní.
-- **Žiadosti o potvrdenie** (každá ako výrazná karta): „Nachytal ťa?“
-  + anonymne „Niekto tvrdí, že sa mu podarilo nachytať ťa." (meno lovca sa
-  cieľu vôbec neposiela ani nezobrazuje, aby lovec nebol prezradený ani pri
-  odmietnutí) + plný text úlohy + tlačidlá `Áno, je to pravda`
-  / `Nie, nestalo sa`. Odpoveď okamžite zastaví suspense slučku;
-  potvrdenie prehrá smiech, odmietnutie víťaznú fanfáru.
-  Nová žiadosť navyše cinkne („ding-dong") a telefón zavibruje
-  (`[200, 100, 200]`, aj pri vypnutom zvuku); žiadosť z prvého načítania
-  je tichá. Ak cieľ do 60 s neodpovie, telefón znova zavibruje a cinkne
-  (najviac 1× za žiadosť); po odpovedi sa pripomenutie zruší.
-- **Karta tajnej úlohy** („dossier“): cieľ veľkým písmom, odznak
-  obtiažnosti, odznak vlastného slova, plný text; tlačidlo
-  **Skryť úlohu / Zobraziť úlohu** (cenzúra — `blur` textu aj cieľa
-  len v tejto karte; tlačidlá zostávajú viditeľné; na meno v sticky
-  hlavičke nemá vplyv — to má vlastné oko).
-- **Ak je misia `active`:** veľké tlačidlo `Podarilo sa mi to!`
-  a pod ním (len keď `canSwap`) ghost tlačidlo `🔄 Vymeniť úlohu (ostáva 1×)`
-  — výmena úlohy 1× za večer zadarmo (kap. 4, bod 7); po výmene zmizne.
-- **Ak je misia `pending`:** text o čakaní na potvrdenie cieľa
-  + odkaz `Zrušiť žiadosť o potvrdenie`.
-- **Vzdanie sa:** odkaz `Vzdať sa úlohy — cieľ dostane 1 bod` →
-  potvrdzovacia karta s textom, že cieľ dostane 1 bod a lovec novú
-  úlohu; tlačidlá `Áno, vzdať sa` / `Ešte to skúsim`. Potvrdenie sa
-  resetuje pri zmene misie (`mission.id`).
-- **Panel vlastných slov**,
-  **rebríček večera**, **feed** s reakciami, pre hostiteľa dole
-  `Ukončiť hru a odhaliť výsledky` (dvojkrokové).
+- Každý režim má vlastný panel (klasika: karta tajnej úlohy; Hádaj
+  slovo, Chameleón, Čmáranica, Hádaj kto, Asociácie, Neprezraď!,
+  Kvíz: vlastné panely podľa kapitol režimov); pod ním rebríček
+  (okrem režimov s vlastným poradím) a v klasike feed.
+- **Rebríček:** medaily podľa skóre (rovnaké skóre = rovnaká medaila,
+  0 bodov bez medaily), korunka pre vedúceho, séria 🔥 v Hádaj slovo,
+  v klasike štatistiky 🎯/😳/🏳️ s legendou pod rebríčkom.
+- **Klasika:** sticky pásik ukazuje len časomieru (bez limitu sa
+  nezobrazí). Karta „Tvoja tajná úloha" je predvolene rozmazaná
+  (18 px), oko ju ukáže/skryje; tlačidlá `🎉 Podarilo sa mi to!`,
+  výmena úlohy 1× za večer (s potvrdením), vzdanie sa (s potvrdením,
+  cieľ +1 bod), pri čakaní na potvrdenie zrušenie žiadosti.
+  Žiadosť „Nachytal ťa?" je anonymná (meno lovca sa cieľu neposiela);
+  pri novom nároku cinkne, zavibruje, ukáže toast a stránka sa
+  sama odscrolluje na kartu nároku (pulzujúci okraj); pripomenutie
+  po 60 s najviac 1×.
+- **Potvrdenia akcií:** hlas aj hádané slovo v Chameleónovi sa
+  potvrdzujú pred odoslaním (hlas sa nedá zmeniť, jeden pokus);
+  posun nápovedy v Chameleónovi je bez potvrdenia, keď je na rade
+  sám hráč, inak s potvrdením; v Hádaj slovo má prihlásený hráč
+  tlačidlo **Omyl — zrušiť prihlásenie** (kým opisujúci neposúdil)
+  a posun otázky má potvrdenie vždy.
+- Karta **🔔 Upozornenia** má tlačidlo **Nezobrazovať znova** —
+  trvalé skrytie na zariadení (`blizko.pushcard.hidden`); vo Viac →
+  Upozornenia sa karta ukáže vždy, keď si ju hráč otvorí sám.
+- Vstupné polia (mená, kód, vlastné slová, tipy, názvy tímov) majú
+  `autoCapitalize`/`autoCorrect=off`/`spellCheck=false` podľa typu
+  a mená počítadlo znakov.
 
 ### 15.5 Koniec hry (finished)
 
-- „Odhalené“ + víťaz kola (alebo „Nikto nikoho nenachytal“ / rozstrel pri remíze).
-- Pri `round > 1`: poznámka „To bola N. hra tohto večera…“.
-- Rebríček kola (detailný, s titulmi) + pri `round > 1` celkové
-  poradie večera.
-- Tlačidlo `📤 Zdieľať výsledky večera` (pre všetkých hráčov, nielen
-  hostiteľa): text „?BLIZKO! — výsledky večera 🏆" + poradie
-  „1. Meno — X bodov" (správne skloňovanie bod/bodov) + tituly večera
-  (Najlepší lovec atď.) + „Hrali sme na blizko.win". Ak je dostupné
-  `navigator.share`, použije sa; inak sa text skopíruje do schránky
-  a tlačidlo na 2 s ukáže „Skopírované ✓".
-- Feed **všetkých** misií večera („Ako to celé bolo“) s reakciami
-  (reakcie fungujú aj po konci).
-- Hostiteľ: tlačidlo `Hrať znova s tou istou partiou` (rematch).
-  Nehostiteľ: „Ak chcete hrať znova, hostiteľ môže rozdávať nové úlohy.“
+- Režimy s vlastným finále (Chameleón vrátane posledného kola
+  a najlepšieho chameleóna, Čmáranica, Hádaj kto, Asociácie,
+  Neprezraď!, Kvíz) ukazujú len svoje finále so zdieľaním výsledku
+  ako obrázok a odvetou — generická karta **ODHALENÉ** a druhé
+  (textové) zdieľanie sa pri nich nezobrazujú.
+- Klasika a Hádaj slovo: karta ODHALENÉ + víťaz (pri remíze rozstrel,
+  kap. 8.6; bez bodov neutrálny text), zdieľanie výsledkov večera
+  (share alebo kopírovanie), rebríček kola a pri `round > 1` celkové
+  poradie večera, v klasike nedokončené úlohy a feed „Ako to celé
+  bolo" s reakciami; hostiteľ môže spustiť odvetu s tou istou
+  partiou.
 
 ---
 
@@ -1056,6 +1038,12 @@ appka nevie — najbližšie dosiahnuteľné je push upozornenie.
   Secrety funkcie: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`
   (napr. `mailto:blizko@blizko.win`); `SUPABASE_URL` a
   `SUPABASE_SERVICE_ROLE_KEY` dodáva Supabase automaticky.
+- **Odbery patria zariadeniu** (migrácia 0017,
+  `device_push_subscriptions` podľa `device_id` v localStorage):
+  po zrušení hier odber ostane a správa všetkým zariadeniam ide
+  poslať aj bez bežiacej hry. Karta upozornení v hre sa dá trvalo
+  skryť tlačidlom „Nezobrazovať znova" (`blizko.pushcard.hidden`);
+  vo Viac → Upozornenia ostáva dostupná.
 - **Obmedzenia:** push notifikácia nie je natívny hovor — na zamknutej
   obrazovke je to banner s tlačidlami, nie celoobrazovková obrazovka hovoru.
   Doručenie závisí od prehliadača a systému; na iOS len v nainštalovanej PWA.
@@ -1682,3 +1670,41 @@ ostatné režimy bežia ďalej.
   chameleón všeobecné), hlasuje náhodne za iného hráča a ako chytený
   chameleón háda slovo z kategórie. Ťahy vykonáva hostiteľov telefón
   s malým oneskorením; funguje aj po obnovení stránky hostiteľa.
+
+## 31. Dávka 2 opráv z revízie (11. 12. 2026)
+
+- **B3:** vlastné slová v Chameleónovi sa miešajú do poolu s knižnicou
+  bez prednosti; autor slova nemôže byť chameleónom pre svoje slovo.
+  Pridávanie počas hry ostáva povolené.
+- **B8:** uzavretie kola Chameleóna najprv CAS zápisom prepne fázu na
+  reveal a body pripíše len víťaz súbehu; `updateChameleon` pri
+  neplatnej akcii vracia `null` (nie current).
+- **B11/E7/E8:** doplnené pravidlá (bodovanie a remíza Chameleóna,
+  2 chameleóni od 8 hráčov, vypadnutie/rotácia/časomiera Hádaj slovo,
+  náhodné ciele klasiky), Viac vždy fialové, veta „Hra skončí, čo
+  príde skôr — cieľ alebo čas" vo formulári aj pravidlách Hádaj slovo,
+  tlačidlo Pripojiť sa kódom na stránkach všetkých multiplayer režimov.
+- **B12/E5:** cudzie uhádnutie v Hádaj slovo vynuluje série ostatných.
+- **B14:** najlepší chameleón počíta aj uhádnutie po chytení; pri
+  maxime 0 sa vo finále zobrazí vysvetľujúci text.
+- **B15:** výber chameleónov rozširuje pool po vrstvách podľa počtu
+  chameleónstiev, kým nemá aspoň n hráčov; anulované kolo sa do
+  rotácie nepočíta (dekrement počtov anulovaných chameleónov).
+- **C3:** sticky lišta Spustiť hru v lobby; čakajúcim 3 zakrúžkované
+  pravidlá.
+- **C4:** nový nárok = toast + auto-scroll na kartu + pulzujúci okraj;
+  PushCard trvalé skrytie „Nezobrazovať znova".
+- **C5:** potvrdenie hlasu a hádaného slova v Chameleónovi, „Omyl —
+  zrušiť prihlásenie" v Hádaj slovo (`cancelBuzz`), posun nápovedy bez
+  potvrdenia pri vlastnom ťahu.
+- **C7:** režimy s vlastným finále bez zdvojenej ODHALENÉ karty a
+  druhého zdieľania; medaily podľa skóre, rovnaké skóre rovnaká
+  medaila, 0 bodov bez medaily.
+- **C8:** kontrast dlaždíc Chameleón (tmavší gradient, 🦎 v svetlom
+  kruhu) a Slovné schody (tmavý text), písmo počtu hráčov 12 px,
+  reveal/judge box svetlé pozadie s tmavým textom, toast 2,5 s.
+- **C9/E9:** legenda 🎯/😳/🏳️ pod rebríček, archív s režimom hry
+  (spätne kompatibilný), potvrdenie mazania, neutrálny text „Bez
+  víťaza", input atribúty, počítadlo znakov mena, spinner načítavania.
+- **C12:** prepísaná kap. 15 podľa súčasného stavu, aktualizované
+  kap. 12 a 18.

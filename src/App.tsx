@@ -601,8 +601,8 @@ const FAQ: { q: string; a: string }[] = [
 const RULES: Record<HomeMode, { title: string; text: string }[]> = {
   blizko: [
     {
-      title: 'Každý loví niekoho iného',
-      text: 'Dostaneš tajnú úlohu na iného hráča — a nikto nevie, kto loví jeho.',
+      title: 'Tajná úloha na niekoho pri stole',
+      text: 'Dostaneš tajnú úlohu na náhodného hráča — jeden hráč môže byť cieľom aj viacerých a nikto nevie, kto loví jeho.',
     },
     {
       title: 'Cieľ musí splnenie potvrdiť',
@@ -632,15 +632,15 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
     },
     {
       title: 'Bod má len ten, kto uhádne',
-      text: 'Prihlás sa tlačidlom „Viem slovo!“ — opisujúci potvrdí SPRÁVNE alebo NESPRÁVNE.',
+      text: 'Prihlás sa tlačidlom „Viem slovo!“ — opisujúci potvrdí SPRÁVNE alebo NESPRÁVNE. Nesprávne hádanie = vypadávaš z tohto slova a čakáš na ďalšie.',
     },
     {
-      title: 'Po uhádnutí ide nové slovo',
-      text: 'Nové kolo sa rozbehne samo za 10 sekúnd.',
+      title: 'Opisujúci sa striedajú spravodlivo',
+      text: 'Každý opisuje rovnako často, kým sa neprejde celé kolo. Po uhádnutí aj po vypadnutí všetkých sa nové slovo rozbehne samo za 10 sekúnd.',
     },
     {
-      title: 'Hrá sa do cieľového skóre',
-      text: 'Predvolene 10 bodov — kto prvý dosiahne cieľ, vyhráva večer.',
+      title: 'Cieľ alebo časomiera',
+      text: 'Hra skončí, čo príde skôr — cieľ alebo čas. Cieľ je predvolene 10 bodov; časový limit si partia môže zvoliť pri vytvorení hry.',
     },
   ],
   cmaranica: [
@@ -720,15 +720,15 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
     },
     {
       title: 'Partia hlasuje v appke',
-      text: 'Chytený chameleón má jeden pokus uhádnuť slovo. Uhádne ho, vyhráva kolo.',
+      text: 'Chytený chameleón má jeden pokus uhádnuť slovo. Uhádne ho, vyhráva kolo. Remíza v hlasovaní = druhé kolo nápoved a nové hlasovanie; druhá remíza po sebe rozhodne náhodne spomedzi remizujúcich.',
     },
     {
-      title: 'Chameleón sa losuje spravodlivo',
-      text: 'Každý je chameleónom raz, kým sa neprejde celé kolo.',
+      title: 'Body: oklamaní a správne hlasy',
+      text: 'Keď vyhrá chameleón, dostane +1 bod za každého oklamaného hráča. Keď vyhrá partia, +1 bod má každý, kto hlasoval za chameleóna. Chameleón sa losuje spravodlivo — každý je ním raz, kým sa neprejde celé kolo.',
     },
     {
       title: 'Hrá sa do cieľového skóre',
-      text: 'Predvolene 10 bodov — pri dvoch chameleónoch treba chytiť oboch.',
+      text: 'Predvolene 10 bodov. Od 8 hráčov môže hostiteľ zapnúť 2 chameleónov — vtedy treba chytiť oboch.',
     },
   ],
   asociacie: [
@@ -878,6 +878,21 @@ function RulesBody({
   )
 }
 
+const ARCHIVE_MODE_LABELS: Record<string, string> = {
+  classic: '?BLIZKO!',
+  guess: 'Hádaj slovo',
+  chameleon: 'Chameleón',
+  kresli: 'Čmáranica',
+  hadajkto: 'Hádaj kto',
+  asociacie: 'Asociácie',
+  neprezrad: 'Neprezraď!',
+  kviz: 'Krčmový kvíz',
+}
+
+function archiveModeLabel(mode: string): string {
+  return ARCHIVE_MODE_LABELS[mode] ?? mode
+}
+
 function Scoreboard({
   players,
   title,
@@ -900,6 +915,14 @@ function Scoreboard({
   }, [players, byTotal])
   const points = (p: PlayerView) => (byTotal ? p.totalPoints : p.score)
   const medals = ['🥇', '🥈', '🥉']
+  // C7: medaila podľa skóre, nie podľa poradia v zozname — rovnaké
+  // skóre = rovnaká medaila, 0 bodov = bez medaily.
+  const distinctScores = [...new Set(sorted.map(points))].sort((a, b) => b - a)
+  const medalFor = (p: PlayerView): string | null => {
+    if (points(p) <= 0) return null
+    const idx = distinctScores.indexOf(points(p))
+    return idx >= 0 && idx < 3 ? medals[idx] : null
+  }
   const max = sorted.length > 0 ? points(sorted[0]) : 0
   const titles: { label: string; name: string }[] = []
   if (detailed) {
@@ -920,7 +943,7 @@ function Scoreboard({
       <ol className="scoreboard">
         {sorted.map((p, i) => (
           <li key={p.id} className={p.isMe ? 'me' : ''}>
-            <span className="rank">{i < 3 ? medals[i] : `${i + 1}.`}</span>
+            <span className="rank">{medalFor(p) ?? `${i + 1}.`}</span>
             <span className="sb-name">
               {p.name}
               {max > 0 && points(p) === max && <span className="crown" title="Vedie"> 👑</span>}
@@ -948,6 +971,11 @@ function Scoreboard({
           </li>
         ))}
       </ol>
+      {!hideStats && sorted.length > 0 && (
+        <p className="muted small scoreboard-legend">
+          🎯 nachytal · 😳 nachytaný · 🏳️ vzdanie sa úlohy
+        </p>
+      )}
       {titles.length > 0 && (
         <div className="titles">
           {titles.map((t) => (
@@ -1095,6 +1123,9 @@ function CustomWordsPanel({
                 onChange={(e) => setInput(e.target.value)}
                 placeholder="Napr. kapustnica"
                 maxLength={24}
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') void submit()
                 }}
@@ -1151,18 +1182,31 @@ function CustomWordsPanel({
  * na tlačidlo, nikdy automaticky. Keď prehliadač push nepodporuje, karta
  * sa vôbec nezobrazí; keď sú zapnuté, tiež sa skryje.
  */
+const PUSH_CARD_HIDDEN_KEY = 'blizko.pushcard.hidden'
+
 function PushCard({
   pushState,
   failStep,
   busy,
   onEnable,
+  allowHide = true,
 }: {
   pushState: PushState
   failStep: PushFailStep | null
   busy: boolean
   onEnable: () => void
+  /** Vo Viac → Upozornenia si hráč kartu otvoril sám — tam sa neskrýva. */
+  allowHide?: boolean
 }) {
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return localStorage.getItem(PUSH_CARD_HIDDEN_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
   if (pushState === 'unsupported' || pushState === 'subscribed') return null
+  if (allowHide && hidden) return null
   const failText =
     failStep === 'no-service-worker'
       ? 'Nepodarilo sa nájsť service worker. Obnov stránku a skús to znova.'
@@ -1195,6 +1239,24 @@ function PushCard({
           </button>
         )}
         {pushState === 'error' && <p className="error">{failText}</p>}
+        {allowHide && (
+          <p>
+            <button
+              type="button"
+              className="link-btn"
+              onClick={() => {
+                try {
+                  localStorage.setItem(PUSH_CARD_HIDDEN_KEY, '1')
+                } catch {
+                  /* ignore */
+                }
+                setHidden(true)
+              }}
+            >
+              Nezobrazovať znova
+            </button>
+          </p>
+        )}
       </div>
     </section>
   )
@@ -1489,6 +1551,7 @@ function GuessModePanel({
   acting,
   isHost,
   onBuzz,
+  onCancelBuzz,
   onJudge,
   onNextWord,
   onSwap,
@@ -1498,6 +1561,7 @@ function GuessModePanel({
   acting: boolean
   isHost: boolean
   onBuzz: () => void
+  onCancelBuzz: () => void
   onJudge: (correct: boolean) => void
   onNextWord: () => void
   onSwap: () => void
@@ -1719,9 +1783,21 @@ function GuessModePanel({
                 </>
               )}
               {guess.status === 'judging' && (
-                <p className="muted">
-                  <strong>{guess.buzzedByName}</strong> sa prihlásil, čaká sa na posúdenie.
-                </p>
+                <>
+                  <p className="muted">
+                    <strong>{guess.buzzedByName}</strong> sa prihlásil, čaká sa na posúdenie.
+                  </p>
+                  {guess.isBuzzedByMe && (
+                    <button
+                      type="button"
+                      className="btn ghost big"
+                      disabled={acting}
+                      onClick={onCancelBuzz}
+                    >
+                      Omyl — zrušiť prihlásenie
+                    </button>
+                  )}
+                </>
               )}
             </>
           )}
@@ -2499,6 +2575,9 @@ function KresliPanel({
                   onChange={(e) => setGuessInput(e.target.value)}
                   placeholder="Napíš svoj tip…"
                   maxLength={40}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   disabled={lockLeft > 0 || guessBusy}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') void submitGuess()
@@ -3492,6 +3571,8 @@ function ChameleonPanel({
   const [confirmNext, setConfirmNext] = useState(false)
   const [confirmVote, setConfirmVote] = useState(false)
   const [confirmCancel, setConfirmCancel] = useState(false)
+  const [voteConfirm, setVoteConfirm] = useState<{ id: string; name: string } | null>(null)
+  const [guessConfirm, setGuessConfirm] = useState(false)
   const [guessInput, setGuessInput] = useState('')
   const [sharing, setSharing] = useState(false)
   useEffect(() => {
@@ -3499,6 +3580,8 @@ function ChameleonPanel({
     setConfirmNext(false)
     setConfirmVote(false)
     setConfirmCancel(false)
+    setVoteConfirm(null)
+    setGuessConfirm(false)
     setGuessInput('')
   }, [chameleon.round, chameleon.phase, chameleon.clueRound])
   useEffect(() => {
@@ -3640,11 +3723,17 @@ function ChameleonPanel({
             )}
           </div>
         )}
-        {chameleon.bestSurvivorName && (
+        {chameleon.bestSurvivorName ? (
           <p className="muted">
-            🦎 Najlepší chameleón večera: <strong>{chameleon.bestSurvivorName}</strong> — prežil
-            neodhalený {chameleon.bestSurvivorRounds}{' '}
-            {chameleon.bestSurvivorRounds === 1 ? 'kolo' : chameleon.bestSurvivorRounds >= 2 && chameleon.bestSurvivorRounds <= 4 ? 'kolá' : 'kôl'}.
+            🦎 Najlepší chameleón večera: <strong>{chameleon.bestSurvivorName}</strong> — prežil{' '}
+            {chameleon.bestSurvivorRounds}{' '}
+            {chameleon.bestSurvivorRounds === 1 ? 'kolo' : chameleon.bestSurvivorRounds >= 2 && chameleon.bestSurvivorRounds <= 4 ? 'kolá' : 'kôl'}{' '}
+            (neodhalený, alebo po chytení uhádol slovo).
+          </p>
+        ) : (
+          <p className="muted">
+            🦎 Najlepší chameleón večera: zatiaľ nikto — žiadny chameleón neprežil kolo
+            neodhalený ani po chytení neuhádol slovo.
           </p>
         )}
         <button type="button" className="btn primary big" disabled={sharing} onClick={() => void shareAsImage()}>
@@ -3722,7 +3811,12 @@ function ChameleonPanel({
             </p>
           )}
           <div className="row">
-            {confirmNext ? (
+            {chameleon.clueTurnName != null &&
+            players.find((p) => p.isMe)?.name === chameleon.clueTurnName ? (
+              <button type="button" className="btn small" disabled={acting} onClick={onNextClue}>
+                Povedal som — ďalšia nápoveda ➡️
+              </button>
+            ) : confirmNext ? (
               <>
                 <button
                   type="button"
@@ -3784,6 +3878,31 @@ function ChameleonPanel({
             <p className="muted">
               Už si chytený — v tomto hlasovaní nehlasuješ, čaká sa na ostatných…
             </p>
+          ) : voteConfirm ? (
+            <div className="judge-box">
+              <p>
+                <strong>Hlasovať za hráča {voteConfirm.name}?</strong> Hlas sa po
+                odovzdaní nedá zmeniť.
+              </p>
+              <div className="row">
+                <button
+                  type="button"
+                  className="btn primary"
+                  disabled={acting}
+                  onClick={() => {
+                    const id = voteConfirm.id
+                    setVoteConfirm(null)
+                    playChameleonClick()
+                    onVote(id)
+                  }}
+                >
+                  Áno, hlasujem
+                </button>
+                <button type="button" className="btn ghost" onClick={() => setVoteConfirm(null)}>
+                  Zrušiť
+                </button>
+              </div>
+            </div>
           ) : (
             <ul className="vote-list">
               {players
@@ -3794,10 +3913,7 @@ function ChameleonPanel({
                       type="button"
                       className="btn big vote-btn"
                       disabled={acting}
-                      onClick={() => {
-                        playChameleonClick()
-                        onVote(p.id)
-                      }}
+                      onClick={() => setVoteConfirm({ id: p.id, name: p.name })}
                     >
                       {p.name}
                     </button>
@@ -3823,25 +3939,59 @@ function ChameleonPanel({
                 <p className="muted">
                   Máš jeden pokus uhádnuť tajné slovo. Napíš ho do appky — tá ho sama skontroluje.
                 </p>
-                <div className="row">
-                  <input
-                    value={guessInput}
-                    onChange={(e) => setGuessInput(e.target.value)}
-                    placeholder="Tajné slovo…"
-                    maxLength={24}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && guessInput.trim()) onGuess(guessInput)
-                    }}
-                  />
-                  <button
-                    type="button"
-                    className="btn primary"
-                    disabled={acting || !guessInput.trim()}
-                    onClick={() => onGuess(guessInput)}
-                  >
-                    Uhádnuť
-                  </button>
-                </div>
+                {guessConfirm ? (
+                  <div className="judge-box">
+                    <p>
+                      <strong>
+                        Naozaj je tajné slovo „{guessInput.trim()}“?
+                      </strong>{' '}
+                      Máš len jeden pokus.
+                    </p>
+                    <div className="row">
+                      <button
+                        type="button"
+                        className="btn primary"
+                        disabled={acting}
+                        onClick={() => {
+                          setGuessConfirm(false)
+                          onGuess(guessInput)
+                        }}
+                      >
+                        Áno, hádam toto slovo
+                      </button>
+                      <button
+                        type="button"
+                        className="btn ghost"
+                        onClick={() => setGuessConfirm(false)}
+                      >
+                        Zrušiť
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="row">
+                    <input
+                      value={guessInput}
+                      onChange={(e) => setGuessInput(e.target.value)}
+                      placeholder="Tajné slovo…"
+                      maxLength={24}
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && guessInput.trim()) setGuessConfirm(true)
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="btn primary"
+                      disabled={acting || !guessInput.trim()}
+                      onClick={() => setGuessConfirm(true)}
+                    >
+                      Uhádnuť
+                    </button>
+                  </div>
+                )}
               </>
             ) : (
               <div className="reveal-box">
@@ -4129,6 +4279,8 @@ export default function App() {
   const swipeRef = useRef<{ x: number; y: number; id: number } | null>(null)
   const swipedAtRef = useRef(0)
   const [archive, setArchive] = useState<ArchiveEntry[]>(() => game.loadArchive())
+  const [archiveDeleteId, setArchiveDeleteId] = useState<string | null>(null)
+  const [archiveClearConfirm, setArchiveClearConfirm] = useState(false)
 
   // Push upozornenia + karta „Pridať na plochu"
   // Počiatočný stav nesmie tvrdiť „unsupported", kým sa skutočný stav
@@ -4200,7 +4352,7 @@ export default function App() {
 
   useEffect(() => {
     if (!toast) return
-    const t = window.setTimeout(() => setToast(null), 5000)
+    const t = window.setTimeout(() => setToast(null), 2500)
     return () => window.clearTimeout(t)
   }, [toast])
 
@@ -4448,6 +4600,14 @@ export default function App() {
         playDing()
         buzzClaim()
         fresh.forEach((id) => incomingSeenAtRef.current.set(id, seenNow))
+        // C4: nový nárok nesmie ostať mimo obrazovky — banner + scroll
+        // na kartu „Nachytal ťa?" (po vykreslení).
+        showToast('😱 Niekto ťa nachytal — potvrď to v appke!')
+        window.setTimeout(() => {
+          document
+            .querySelector('.incoming-card')
+            ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        }, 80)
       }
       ids.forEach((id) => seenIncomingRef.current.add(id))
     }
@@ -4649,6 +4809,7 @@ export default function App() {
       round: state.round,
       winners,
       players: state.players.map((p) => ({ name: p.name, score: p.score, totalPoints: p.totalPoints })),
+      mode: state.mode,
       gallery,
     }
     setArchive(game.saveArchiveEntry(entry))
@@ -4674,6 +4835,7 @@ export default function App() {
       round: state.round,
       winners: [winner.name],
       players: state.players.map((p) => ({ name: p.name, score: p.score, totalPoints: p.totalPoints })),
+      mode: state.mode,
     }
     setArchive(game.saveArchiveEntry(entry))
   }, [state])
@@ -5353,6 +5515,13 @@ export default function App() {
     })
   }
 
+  const cancelBuzz = () => {
+    if (!session) return
+    void runAction(async () => {
+      await game.cancelBuzz(session.code, session.token)
+    })
+  }
+
   const judgeGuess = (correct: boolean) => {
     if (!session) return
     // Zvuk (fanfára/buzzer) hrá prechod stavu slova na 'done' — pozri efekt vyššie.
@@ -5404,7 +5573,8 @@ export default function App() {
       if (w) return `Večer vyhráva ${w.name}!`
     }
     const max = s.players.length > 0 ? Math.max(...s.players.map((p) => p.score)) : 0
-    if (max <= 0) return 'Nikto nikoho nenachytal'
+    if (max <= 0)
+      return s.mode === 'classic' ? 'Nikto nikoho nenachytal' : 'Večer skončil bez bodov'
     const winners = s.players.filter((p) => p.score === max)
     if (winners.length === 1) return `Večer vyhráva ${winners[0].name}!`
     return `Remíza na vrchole: ${winners.map((w) => w.name).join(' a ')}`
@@ -5524,7 +5694,7 @@ export default function App() {
   // Jedna veta o aktuálnom režime pod dlaždicami.
   const modeNote =
     homeMode === 'blizko'
-      ? 'Tajná párty hra — každý loví niekoho iného.'
+      ? 'Tajná párty hra — každý dostane tajnú úlohu na niekoho pri stole.'
       : homeMode === 'hadaj'
         ? 'Jeden myslí slovo, ostatní sa pýtajú. Odpoveď je len áno alebo nie.'
         : homeMode === 'cmaranica'
@@ -5605,7 +5775,7 @@ export default function App() {
     const effMode: HomeMode =
       homeTab === 'pravidla'
         ? rulesMode
-        : homeTab === 'domov' && homeView === 'grid'
+        : homeTab === 'viac' || (homeTab === 'domov' && homeView === 'grid')
           ? 'blizko'
           : homeMode
     const homeClass =
@@ -5784,7 +5954,13 @@ export default function App() {
               )}
 
               {homeView === 'game' && homeMode === 'schody' && (
-                <Suspense fallback={<p className="muted">Načítavam Slovné schody…</p>}>
+                <Suspense
+                    fallback={
+                      <p className="muted">
+                        <span className="spinner" aria-hidden="true" /> Načítavam Slovné schody…
+                      </p>
+                    }
+                  >
                   <SlovneSchody onPlayingChange={setSchodyPlaying} />
                 </Suspense>
               )}
@@ -5808,7 +5984,11 @@ export default function App() {
                             onChange={(e) => setName(e.target.value)}
                             placeholder="Napr. Ferko"
                             maxLength={20}
+                            autoCapitalize="words"
+                            autoCorrect="off"
+                            spellCheck={false}
                           />
+                          <span className="muted small char-count">{name.length}/20</span>
                         </label>
                         {homeMode !== 'chameleon' && homeMode !== 'cmaranica' && homeMode !== 'hadajkto' && homeMode !== 'asociacie' && homeMode !== 'neprezrad' && homeMode !== 'kviz' && (
                           <>
@@ -5938,6 +6118,9 @@ export default function App() {
                                 </button>
                               ))}
                             </div>
+                            <p className="muted small">
+                              Hra skončí, čo príde skôr — cieľ alebo čas.
+                            </p>
                           </>
                         )}
                         <button type="button" className="btn primary big" disabled={acting} onClick={handleCreate}>
@@ -5949,11 +6132,12 @@ export default function App() {
                   )}
                 </>
               )}
-              {homeView === 'game' && homeMode === 'hadajkto' && (
+              {homeView === 'game' && homeMode !== 'schody' && (
                 <button
                   type="button"
                   className="btn ghost big"
                   onClick={() => {
+                    setQrJoin(false)
                     setHomeView('grid')
                     setJoinOpen(true)
                   }}
@@ -6004,6 +6188,9 @@ export default function App() {
                             placeholder="XXXX"
                             maxLength={4}
                             className="code-input"
+                            autoCapitalize="characters"
+                            autoCorrect="off"
+                            spellCheck={false}
                           />
                         </label>
                         <button type="button" className="btn ghost big" onClick={() => { setScanError(''); setScanOpen(true) }}>
@@ -6031,7 +6218,11 @@ export default function App() {
                             placeholder="Napr. Ferko"
                             maxLength={20}
                             autoFocus={qrJoin}
+                            autoCapitalize="words"
+                            autoCorrect="off"
+                            spellCheck={false}
                           />
+                          <span className="muted small char-count">{joinName.length}/20</span>
                         </label>
                         {!qrJoin && (
                         <p className="muted small">
@@ -6208,7 +6399,11 @@ export default function App() {
                             onChange={(e) => updateProfile({ name: e.target.value })}
                             placeholder="Napr. Ferko"
                             maxLength={20}
+                            autoCapitalize="words"
+                            autoCorrect="off"
+                            spellCheck={false}
                           />
+                          <span className="muted small char-count">{profile.name.length}/20</span>
                         </label>
                         <p className="label">Avatar</p>
                         <div className="profile-pick">
@@ -6266,7 +6461,7 @@ export default function App() {
                     ) : pushState === 'unsupported' ? (
                       <p className="muted">Upozornenia v tomto prehliadači nie sú dostupné.</p>
                     ) : (
-                      <PushCard pushState={pushState} failStep={pushFailStep} busy={pushBusy} onEnable={enablePush} />
+                      <PushCard pushState={pushState} failStep={pushFailStep} busy={pushBusy} onEnable={enablePush} allowHide={false} />
                     )}
                   </div>
                 )}
@@ -6329,7 +6524,9 @@ export default function App() {
                         <p className="muted">Dnes zatiaľ nikto nehral — buďte prví! 🎉</p>
                       )
                     ) : (
-                      <p className="muted">Načítavam štatistiky…</p>
+                      <p className="muted">
+                        <span className="spinner" aria-hidden="true" /> Načítavam štatistiky…
+                      </p>
                     )}
                     {todayVisitors !== null && (
                       <p className="muted">
@@ -6398,13 +6595,14 @@ export default function App() {
                               <div>
                                 <p>
                                   <strong>{entry.code}</strong> · {fmtArchiveDate(entry.at)}
+                                  {entry.mode && ` · ${archiveModeLabel(entry.mode)}`}
                                   {entry.round > 1 &&
                                     ` · ${entry.round} ${entry.round <= 4 ? 'hry' : 'hier'} za večer`}
                                 </p>
                                 <p className="muted small">
                                   {entry.winners.length > 0
                                     ? `🏆 ${entry.winners.join(', ')}`
-                                    : 'Nikto nikoho nenachytal'}
+                                    : 'Bez víťaza'}
                                 </p>
                                 <p className="muted small">
                                   {entry.players
@@ -6433,24 +6631,68 @@ export default function App() {
                                   </div>
                                 )}
                               </div>
-                              <button
-                                type="button"
-                                className="icon-btn"
-                                title="Vymazať záznam"
-                                onClick={() => setArchive(game.removeArchiveEntry(entry.id))}
-                              >
-                                🗑️
-                              </button>
+                              {archiveDeleteId === entry.id ? (
+                                <span className="row">
+                                  <button
+                                    type="button"
+                                    className="btn danger small"
+                                    onClick={() => {
+                                      setArchiveDeleteId(null)
+                                      setArchive(game.removeArchiveEntry(entry.id))
+                                    }}
+                                  >
+                                    Vymazať
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn ghost small"
+                                    onClick={() => setArchiveDeleteId(null)}
+                                  >
+                                    Zrušiť
+                                  </button>
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="icon-btn"
+                                  title="Vymazať záznam"
+                                  onClick={() => setArchiveDeleteId(entry.id)}
+                                >
+                                  🗑️
+                                </button>
+                              )}
                             </li>
                           ))}
                         </ul>
-                        <button
-                          type="button"
-                          className="btn ghost small"
-                          onClick={() => setArchive(game.clearArchive())}
-                        >
-                          Vymazať celý archív
-                        </button>
+                        {archiveClearConfirm ? (
+                          <span className="row">
+                            <button
+                              type="button"
+                              className="btn danger small"
+                              onClick={() => {
+                                setArchiveClearConfirm(false)
+                                setArchive(game.clearArchive())
+                              }}
+                            >
+                              Áno, vymazať celý archív
+                            </button>
+                            <button
+                              type="button"
+                              className="btn ghost small"
+                              onClick={() => setArchiveClearConfirm(false)}
+                            >
+                              Zrušiť
+                            </button>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn ghost small"
+                            onClick={() => setArchiveClearConfirm(true)}
+                          >
+                            Vymazať celý archív
+                          </button>
+                        )}
                       </>
                     ) : (
                       <p className="muted">Zatiaľ tu nie je žiadna dohraná hra.</p>
@@ -6473,8 +6715,8 @@ export default function App() {
                 {moreOpen === 'ohre' && (
                   <div className="more-body">
                     <p className="muted">
-                      ?BLIZKO! je tajná párty hra pre partiu pri stole — každý loví niekoho
-                      iného a nikto nevie, kto loví jeho. Okrem klasiky si môžete zahrať aj
+                      ?BLIZKO! je tajná párty hra pre partiu pri stole — každý dostane
+                      tajnú úlohu na niekoho pri stole a nikto nevie, kto loví jeho. Okrem klasiky si môžete zahrať aj
                       Hádaj slovo (jeden opisuje, ostatní hádajú), Chameleóna (jeden nevie
                       tajné slovo a partia ho musí odhaliť) a Čmáranicu (jeden kreslí,
                       ostatní hádajú písaním v appke) a Hádaj kto (duel pre dvoch — uhádni tajnú postavu súpera) a Slovné schody (sólo slovná hra pre jedného). Vznikla v decembri 2026.
@@ -6540,6 +6782,30 @@ export default function App() {
     (state.tiebreak.phase === 'choose' ||
       state.tiebreak.phase === 'tictactoe' ||
       state.tiebreak.phase === 'quiz')
+  // Režim hry ako HomeMode (pre pravidlá v lobby).
+  const lobbyHomeMode: HomeMode =
+    state?.mode === 'guess'
+      ? 'hadaj'
+      : state?.mode === 'kresli'
+        ? 'cmaranica'
+        : state?.mode === 'chameleon' ||
+            state?.mode === 'hadajkto' ||
+            state?.mode === 'asociacie' ||
+            state?.mode === 'neprezrad' ||
+            state?.mode === 'kviz'
+          ? state.mode
+          : 'blizko'
+  // C7: režimy s vlastným finále — generická karta ODHALENÉ a druhé
+  // zdieľanie sa pri nich nezobrazujú (finále panelu stačí).
+  const ownFinale =
+    !!state &&
+    state.status === 'finished' &&
+    ((state.mode === 'chameleon' && state.chameleon?.phase === 'finished') ||
+      (state.mode === 'kresli' && state.kresli?.phase === 'finished') ||
+      (state.mode === 'hadajkto' && state.hadajkto?.phase === 'finished') ||
+      (state.mode === 'asociacie' && state.asociacie?.phase === 'finished') ||
+      (state.mode === 'neprezrad' && state.neprezrad?.phase === 'finished') ||
+      (state.mode === 'kviz' && state.kviz?.phase === 'finished'))
 
   return (
     <div
@@ -6626,7 +6892,11 @@ export default function App() {
           </span>
         </header>
 
-        {loading && !state && !loadError && <p className="center muted">Načítavam hru…</p>}
+        {loading && !state && !loadError && (
+          <p className="center muted">
+            <span className="spinner" aria-hidden="true" /> Načítavam hru…
+          </p>
+        )}
 
         {loadError && (
           <section className="card center">
@@ -7199,6 +7469,9 @@ export default function App() {
                               key={state.neprezrad.teamNames[0]}
                               defaultValue={state.neprezrad.teamNames[0]}
                               maxLength={20}
+                              autoCapitalize="words"
+                              autoCorrect="off"
+                              spellCheck={false}
                               onBlur={(e) => {
                                 const v = e.target.value.trim()
                                 if (v && v !== state.neprezrad?.teamNames[0]) {
@@ -7215,6 +7488,9 @@ export default function App() {
                               key={state.neprezrad.teamNames[1]}
                               defaultValue={state.neprezrad.teamNames[1]}
                               maxLength={20}
+                              autoCapitalize="words"
+                              autoCorrect="off"
+                              spellCheck={false}
                               onBlur={(e) => {
                                 const v = e.target.value.trim()
                                 if (v && v !== state.neprezrad?.teamNames[1]) {
@@ -7416,6 +7692,24 @@ export default function App() {
               <CustomWordsPanel words={state.customWords} canAdd onAdd={addCustomWord} categoryMode excludeOsoba />
             )}
 
+            {!state.me.isHost && (
+              <section className="card lobby-waiting-rules">
+                <h2>📖 Kým čakáš — {RULES_META[lobbyHomeMode].title}</h2>
+                <ol className="rules-list">
+                  {RULES[lobbyHomeMode].slice(0, 3).map((r, i) => (
+                    <li key={r.title} className="rule-top">
+                      <span className="rule-num">{i + 1}</span>
+                      <span className="rule-text">
+                        <strong>{r.title}</strong>
+                        <span>{r.text}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            )}
+
+            <div className="lobby-sticky-bar">
             {state.me.isHost ? (
               <button
                 type="button"
@@ -7452,6 +7746,7 @@ export default function App() {
             {state.me.isHost && state.mode !== 'chameleon' && state.mode !== 'hadajkto' && state.mode !== 'asociacie' && state.mode !== 'neprezrad' && state.players.length < 2 && (
               <p className="center muted small">Na hru treba aspoň 2 hráčov.</p>
             )}
+            </div>
           </>
         )}
 
@@ -7465,6 +7760,7 @@ export default function App() {
                   acting={acting}
                   isHost={state.me.isHost}
                   onBuzz={buzzToGuess}
+                  onCancelBuzz={cancelBuzz}
                   onJudge={judgeGuess}
                   onNextWord={nextGuessWord}
                   onSwap={swapGuessWord}
@@ -7973,7 +8269,7 @@ export default function App() {
                 onNextRound={nextTicTacToeRound}
                 onAnswer={answerQuiz}
               />
-            ) : (
+            ) : ownFinale ? null : (
               <section className="card center reveal-card">
                 <ConfettiRain />
                 <div className="stamp">ODHALENÉ</div>
@@ -7997,7 +8293,7 @@ export default function App() {
               </section>
             )}
 
-            {!tbActive && state.mode !== 'hadajkto' && state.mode !== 'asociacie' && state.mode !== 'neprezrad' && state.mode !== 'kviz' && (
+            {!tbActive && !ownFinale && state.mode !== 'hadajkto' && state.mode !== 'asociacie' && state.mode !== 'neprezrad' && state.mode !== 'kviz' && (
               <button type="button" className="btn primary big" onClick={() => void shareResults()}>
                 {shareCopied ? 'Skopírované ✓' : '📤 Zdieľať výsledky večera'}
               </button>

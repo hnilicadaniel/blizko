@@ -1313,16 +1313,18 @@ input.code-input {
 }
 
 .judge-box {
-  background: var(--bg2);
-  border: 2px solid var(--accent);
+  background: var(--surface-soft);
+  color: var(--ink);
+  border: 2px solid #eab308;
   border-radius: 12px;
   padding: 14px;
   margin: 12px 0;
 }
 
 .reveal-box {
-  background: var(--bg2);
-  border: 2px solid var(--accent);
+  background: var(--surface-soft);
+  color: var(--ink);
+  border: 2px solid #eab308;
   border-radius: 12px;
   padding: 14px;
   margin: 12px 0;
@@ -1334,7 +1336,8 @@ input.code-input {
 }
 
 .eliminated-box {
-  background: var(--bg2);
+  background: var(--surface-soft);
+  color: var(--ink);
   border-radius: 12px;
   padding: 14px;
   font-weight: 600;
@@ -1969,7 +1972,7 @@ input.code-input {
 .game-tile:active { transform: scale(0.97); }
 .game-tile-icon { font-size: 30px; line-height: 1.1; }
 .game-tile-name { font-size: 14px; font-weight: 800; line-height: 1.2; text-align: center; }
-.game-tile-players { font-size: 11px; font-weight: 700; opacity: 0.9; line-height: 1.2; }
+.game-tile-players { font-size: 12px; font-weight: 700; opacity: 0.9; line-height: 1.2; }
 .game-tile-badge {
   margin-top: 2px;
   padding: 2px 8px;
@@ -1982,8 +1985,8 @@ input.code-input {
 }
 .game-tile-blizko { background: linear-gradient(160deg, #7c3aed, #4c1d95); }
 .game-tile-hadaj { background: linear-gradient(160deg, #bae6fd, #60a5fa); color: #1e3a8a; }
-.game-tile-chameleon { background: linear-gradient(160deg, #4ade80, #15803d); }
-.game-tile-schody { background: linear-gradient(160deg, #fdba74, #ea580c); }
+.game-tile-chameleon { background: linear-gradient(160deg, #16a34a, #14532d); }
+.game-tile-schody { background: linear-gradient(160deg, #fdba74, #fb923c); color: #431407; }
 .game-tile-dvaja { background: linear-gradient(160deg, #f9a8d4, #db2777); }
 .game-tile-soon {
   background: rgba(255, 255, 255, 0.1);
@@ -4032,3 +4035,58 @@ input.code-input {
   pointer-events: none;
   user-select: none;
 }
+
+
+/* Dávka 2 nočných opráv (11. 12. 2026) */
+/* C8: 🦎 ikona na dlaždici Chameleóna v svetlom kruhu — viditeľná
+   aj na zelenom gradiente. */
+.game-tile-chameleon .game-tile-icon {
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+}
+/* C3: sticky lišta so Spustiť hru v lobby. */
+.lobby-sticky-bar {
+  position: sticky;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 18px;
+  background: rgba(23, 18, 51, 0.88);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+.lobby-sticky-bar .btn.big { width: 100%; }
+.lobby-sticky-bar p { color: #fff; margin: 0; }
+.lobby-sticky-bar p.muted { color: rgba(255, 255, 255, 0.85); }
+/* C4: nový nárok zvýraznený pulzujúcim okrajom. */
+.incoming-card {
+  animation: incoming-pulse 1.2s ease-in-out 3;
+}
+@keyframes incoming-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(236, 72, 153, 0); }
+  50% { box-shadow: 0 0 0 6px rgba(236, 72, 153, 0.55); }
+}
+/* C9: spinner pri načítavaní + počítadlo znakov + legenda rebríčka. */
+.spinner {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.35);
+  border-top-color: currentColor;
+  vertical-align: -3px;
+  animation: spinner-spin 0.8s linear infinite;
+}
+@keyframes spinner-spin {
+  to { transform: rotate(360deg); }
+}
+.char-count { display: block; text-align: right; margin-top: 2px; }
+.scoreboard-legend { margin: 8px 0 0; }

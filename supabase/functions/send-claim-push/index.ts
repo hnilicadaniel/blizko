@@ -25,7 +25,35 @@ import { createClient } from 'npm:@supabase/supabase-js@2.45.0'
 import webpush from 'npm:web-push@3.6.7'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
-const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+
+/** Serverový kľúč: prednostne SUPABASE_SECRET_KEYS (JSON, sb_secret_…),
+ *  SUPABASE_SERVICE_ROLE_KEY je deprecated — len fallback. */
+function resolveServiceKey(): string {
+  const raw = Deno.env.get('SUPABASE_SECRET_KEYS') ?? ''
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw)
+      const values: unknown[] = Array.isArray(parsed)
+        ? parsed
+        : parsed && typeof parsed === 'object'
+          ? Object.values(parsed)
+          : [parsed]
+      for (const v of values) {
+        if (typeof v === 'string' && v.startsWith('sb_secret_')) return v
+      }
+      for (const v of values) {
+        if (typeof v === 'string' && v) return v
+      }
+    } catch (e) {
+      console.error('SUPABASE_SECRET_KEYS sa nedá parsovať:', e)
+      if (raw.startsWith('sb_secret_')) return raw
+    }
+  }
+  return Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+}
+
+const SERVICE_ROLE_KEY = resolveServiceKey()
+const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') ?? ''
 const VAPID_PUBLIC_KEY = Deno.env.get('VAPID_PUBLIC_KEY') ?? ''
 const VAPID_PRIVATE_KEY = Deno.env.get('VAPID_PRIVATE_KEY') ?? ''
 const VAPID_SUBJECT = Deno.env.get('VAPID_SUBJECT') ?? 'mailto:blizko@blizko.win'
@@ -57,19 +85,39 @@ Deno.serve(async (req: Request) => {
   if (!gameId || !targetId) {
     return Response.json({ sent: false, reason: 'bad-record' }, { status: 400 })
   }
-  if (!SUPABASE_URL || !SERVICE_ROLE_KEY || !VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) {
+  if (!SUPABASE_URL || (!SERVICE_ROLE_KEY && !ANON_KEY) || !VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) {
     return Response.json({ sent: false, reason: 'misconfigured' }, { status: 500 })
   }
 
-  const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY)
-  const { data: subs, error } = await supabase
+  // Odber hľadaj najprv service-role kľúčom; ak dotaz zlyhá (napr. zlý
+  // secret), skús anon kľúč — politika „anon all" čítanie povoľuje.
+  // 11. 12. 2026 funkcia vracala no-subscription aj pri existujúcom
+  // odbere, lebo chyba dotazu sa tvárila ako prázdny výsledok.
+  let supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY || ANON_KEY)
+  let { data: subs, error } = await supabase
     .from('push_subscriptions')
     .select('id, endpoint, p256dh, auth')
     .eq('game_id', gameId)
     .eq('player_id', targetId)
     .order('created_at', { ascending: false })
     .limit(1)
-  if (error || !subs || subs.length === 0) {
+  if (error && ANON_KEY && SERVICE_ROLE_KEY) {
+    supabase = createClient(SUPABASE_URL, ANON_KEY)
+    ;({ data: subs, error } = await supabase
+      .from('push_subscriptions')
+      .select('id, endpoint, p256dh, auth')
+      .eq('game_id', gameId)
+      .eq('player_id', targetId)
+      .order('created_at', { ascending: false })
+      .limit(1))
+  }
+  if (error) {
+    return Response.json(
+      { sent: false, reason: 'db-error', code: error.code ?? null },
+      { status: 502 },
+    )
+  }
+  if (!subs || subs.length === 0) {
     return Response.json({ sent: false, reason: 'no-subscription' })
   }
   const sub = subs[0]

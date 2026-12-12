@@ -12,10 +12,9 @@
 // SUPABASE_URL a SUPABASE_SERVICE_ROLE_KEY dodáva Supabase automaticky.
 // deno-lint-ignore-file no-explicit-any
 import * as core from '../_shared/game-core.ts'
-import { supabase } from '../_shared/db.ts'
+import { supabase, SERVICE_ROLE_KEY } from '../_shared/db.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
-const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
 
 const ACTIONS: Record<string, (...args: any[]) => Promise<any>> = {
   registerVisit: core.registerVisit,
@@ -127,7 +126,8 @@ async function pingChanged(code: string): Promise<void> {
         messages: [{ topic: `blizko-${data.id}`, event: 'changed', payload: {}, private: false }],
       }),
     })
-  } catch {
+  } catch (e) {
+    console.error('pingChanged zlyhal:', e)
     // Ping je len urýchľovač — polling v appke stav aj tak obnoví.
   }
 }
@@ -150,7 +150,8 @@ Deno.serve(async (req: Request) => {
   let payload: any
   try {
     payload = await req.json()
-  } catch {
+  } catch (e) {
+    console.error('Neplatný JSON payload:', e)
     return Response.json({ error: 'Neplatná požiadavka.' }, { status: 400, headers: CORS })
   }
   const action = payload?.action as string
@@ -195,6 +196,7 @@ Deno.serve(async (req: Request) => {
     }
     return Response.json({ result: result ?? null }, { headers: CORS })
   } catch (e) {
+    console.error(`Akcia ${action} zlyhala:`, e)
     const message = e instanceof Error ? e.message : 'Niečo sa pokazilo — skús to znova.'
     // Neúspešné hádanie kódov (neexistujúca hra / cudzí token) sa počíta
     // do limitu, aby enumerácia kódov nebola praktická.

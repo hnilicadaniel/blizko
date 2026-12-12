@@ -7,7 +7,35 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.45.0'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
-const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+
+/** Serverový kľúč: prednostne nový SUPABASE_SECRET_KEYS (JSON, sb_secret_…),
+ *  SUPABASE_SERVICE_ROLE_KEY je deprecated — len fallback. */
+export function resolveServiceKey(): string {
+  const raw = Deno.env.get('SUPABASE_SECRET_KEYS') ?? ''
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw)
+      const values: unknown[] = Array.isArray(parsed)
+        ? parsed
+        : parsed && typeof parsed === 'object'
+          ? Object.values(parsed)
+          : [parsed]
+      for (const v of values) {
+        if (typeof v === 'string' && v.startsWith('sb_secret_')) return v
+      }
+      for (const v of values) {
+        if (typeof v === 'string' && v) return v
+      }
+    } catch (e) {
+      console.error('SUPABASE_SECRET_KEYS sa nedá parsovať:', e)
+      if (raw.startsWith('sb_secret_')) return raw
+    }
+  }
+  return Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+}
+
+export const SERVICE_ROLE_KEY = resolveServiceKey()
+if (!SERVICE_ROLE_KEY) console.error('game-api: chýba serverový kľúč (SUPABASE_SECRET_KEYS aj SUPABASE_SERVICE_ROLE_KEY prázdne)')
 
 export const supabase: any = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },

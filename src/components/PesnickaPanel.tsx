@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import * as game from '../lib/game'
 import type { PlayerView } from '../lib/game'
 import {
+  clearMediaSession,
   playFinale,
   playPesnickaBuzz,
   playPesnickaCorrect,
@@ -131,6 +132,9 @@ export function PesnickaPanel({
   const sorted = [...players].sort((a, b) => b.totalPoints - a.totalPoints)
   const streakOf = (name: string) => view.streaks.find((s) => s.name === name)?.streak ?? 0
 
+  // Po zastavení ukážky zdroj úplne uvoľníme a vyčistíme media
+  // session — inak iOS ďalej zobrazuje prehrávanie z blizko.win
+  // v Dynamic Islande a na zamknutej obrazovke (Daniel 12. 12. 2026).
   const stopAudio = () => {
     if (stopTimerRef.current !== null) {
       window.clearTimeout(stopTimerRef.current)
@@ -144,8 +148,20 @@ export function PesnickaPanel({
       } catch {
         /* ignore */
       }
+      audio.removeAttribute('src')
+      audio.load()
     }
+    clearMediaSession()
     setPlaying(false)
+  }
+
+  const ensureSrc = (audio: HTMLAudioElement): boolean => {
+    if (!view.previewUrl) return false
+    if (audio.getAttribute('src') !== view.previewUrl) {
+      audio.src = view.previewUrl
+      audio.load()
+    }
+    return true
   }
 
   // Nové kolo / nový úsek / odchod z panelu: ukážka sa zastaví.
@@ -157,6 +173,12 @@ export function PesnickaPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view.round, view.segmentIdx])
   useEffect(() => () => stopAudio(), []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const onHide = () => stopAudio()
+    window.addEventListener('pagehide', onHide)
+    return () => window.removeEventListener('pagehide', onHide)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // Zvuky pri prechodoch a denná výzva do lokálneho skóre.
   const prevPhase = useRef(view.phase)
@@ -173,7 +195,7 @@ export function PesnickaPanel({
         // hostiteľa / v sólo, aby nehralo osem telefónov naraz.
         if ((isHost || solo) && view.previewUrl) {
           const audio = audioRef.current
-          if (audio) {
+          if (audio && ensureSrc(audio)) {
             try {
               audio.currentTime = 0
             } catch {
@@ -247,6 +269,7 @@ export function PesnickaPanel({
       stopAudio()
       return
     }
+    if (!ensureSrc(audio)) return
     try {
       audio.currentTime = 0
     } catch {
@@ -269,6 +292,7 @@ export function PesnickaPanel({
       stopAudio()
       return
     }
+    if (!ensureSrc(audio)) return
     try {
       audio.currentTime = 0
     } catch {
@@ -444,12 +468,7 @@ export function PesnickaPanel({
       )}
 
       {view.previewUrl && (
-        <audio
-          ref={audioRef}
-          src={view.previewUrl}
-          preload="auto"
-          onEnded={() => setPlaying(false)}
-        />
+        <audio ref={audioRef} preload="none" onEnded={stopAudio} />
       )}
 
       {view.phase === 'round' && (

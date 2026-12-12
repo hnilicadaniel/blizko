@@ -67,6 +67,35 @@ function ensureCtx(): AudioContext | null {
   }
 }
 
+/**
+ * Uvoľni audio session po skončení ukážky/videa — inak iOS ďalej
+ * zobrazuje prehrávanie z blizko.win v Dynamic Islande a na zamknutej
+ * obrazovke, hoci už nič nehrá (Daniel 12. 12. 2026).
+ */
+export function clearMediaSession(): void {
+  try {
+    if ('mediaSession' in navigator) {
+      navigator.mediaSession.metadata = null
+      navigator.mediaSession.playbackState = 'none'
+      for (const action of ['play', 'pause', 'stop', 'previoustrack', 'nexttrack', 'seekbackward', 'seekforward', 'seekto'] as MediaSessionAction[]) {
+        try {
+          navigator.mediaSession.setActionHandler(action, null)
+        } catch {
+          /* akcia nemusí byť podporovaná */
+        }
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+  try {
+    const nav = navigator as unknown as { audioSession?: { type: string } }
+    if (nav.audioSession) nav.audioSession.type = 'ambient'
+  } catch {
+    /* starší iOS audioSession nemá */
+  }
+}
+
 /** Odomkni AudioContext prvým dotykom — volať z pointerdown/keydown handlera. */
 export function unlockAudio(): void {
   const c = ensureCtx()

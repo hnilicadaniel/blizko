@@ -61,6 +61,7 @@ import {
   startTicking,
   stopHeartbeatLoop,
   stopTicking,
+  clearMediaSession,
   unlockAudio,
 } from './lib/sounds'
 
@@ -401,7 +402,17 @@ function SupportOverlay({ onClose }: { onClose: () => void }) {
     }
     // Poistka: keby video zlyhalo, záverečná scéna nabehne sama.
     const timer = window.setTimeout(() => setPhase('final'), 13000)
-    return () => window.clearTimeout(timer)
+    return () => {
+      window.clearTimeout(timer)
+      // Uvoľni video aj media session, inak iOS ďalej zobrazuje
+      // prehrávanie z blizko.win (Daniel 12. 12. 2026).
+      if (video) {
+        video.pause()
+        video.removeAttribute('src')
+        video.load()
+      }
+      clearMediaSession()
+    }
   }, [phase, media])
 
   useEffect(() => {

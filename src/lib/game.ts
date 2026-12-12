@@ -30,7 +30,18 @@ export const ARCHIVE_KEY = 'blizko.archive.v1'
 export interface Session {
   code: string
   token: string
+  /** Kedy bola appka v tejto hre naposledy aktívna (ms). Staršie session
+   *  ju nemajú — vtedy rozhoduje vek hry zo servera (createdAt). */
+  lastSeenAt?: number
 }
+
+/** Nečinnosť, po ktorej sa stará hra pri otvorení appky sama ukončí
+ *  a hráč sa vráti domov (Daniel 12. 12. 2026: dve hodiny). */
+export const SESSION_IDLE_LIMIT_MS = 2 * 60 * 60 * 1000
+
+/** Záloha pre session bez lastSeenAt: hra staršia ako 12 hodín je určite
+ *  včerajšia, aj keď pečiatka aktivity chýba. */
+export const LEGACY_GAME_MAX_AGE_MS = 12 * 60 * 60 * 1000
 
 export function loadSession(): Session | null {
   try {
@@ -48,10 +59,34 @@ export function loadSession(): Session | null {
 
 export function saveSession(session: Session): void {
   try {
-    localStorage.setItem(SESSION_KEY, JSON.stringify(session))
+    localStorage.setItem(
+      SESSION_KEY,
+      JSON.stringify({ ...session, lastSeenAt: session.lastSeenAt ?? Date.now() }),
+    )
   } catch {
     /* archív/session nesmú pokaziť hru */
   }
+}
+
+/** Obnoví pečiatku aktivity session (max. raz za minútu, kvôli zápisom). */
+export function touchSession(): void {
+  const s = loadSession()
+  if (!s) return
+  const now = Date.now()
+  if (s.lastSeenAt && now - s.lastSeenAt < 60_000) return
+  saveSession({ ...s, lastSeenAt: now })
+}
+
+/** Je session po limite nečinnosti? Bez pečiatky rozhodne vek hry
+ *  (createdAt zo servera); bez oboch sa session nechá tak. */
+export function isSessionStale(session: Session, gameCreatedAt?: string | null): boolean {
+  const now = Date.now()
+  if (session.lastSeenAt) return now - session.lastSeenAt > SESSION_IDLE_LIMIT_MS
+  if (gameCreatedAt) {
+    const created = Date.parse(gameCreatedAt)
+    if (!Number.isNaN(created)) return now - created > LEGACY_GAME_MAX_AGE_MS
+  }
+  return false
 }
 
 export function clearSession(): void {
@@ -234,6 +269,9 @@ export interface GameState {
   code: string
   mode: GameMode
   status: 'lobby' | 'playing' | 'finished'
+  /** Kedy hra vznikla (ISO) — na spoznanie včerajšej hry pri session
+   *  bez pečiatky aktivity. Starší server ju nemusí posielať. */
+  createdAt?: string
   durationSeconds: number | null
   endsAt: string | null
   round: number

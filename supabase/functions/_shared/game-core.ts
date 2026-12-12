@@ -151,6 +151,9 @@ export interface GameState {
   code: string
   mode: GameMode
   status: 'lobby' | 'playing' | 'finished'
+  /** Kedy hra vznikla (ISO) — klient podľa nej spozná včerajšiu hru
+   *  pri session bez pečiatky aktivity a sám odíde domov. */
+  createdAt: string
   durationSeconds: number | null
   endsAt: string | null
   round: number
@@ -1851,6 +1854,7 @@ export async function getState(code: string, token: string): Promise<GameState> 
     code: game.code,
     mode: game.mode,
     status: game.status,
+    createdAt: game.created_at,
     durationSeconds: game.duration_seconds,
     endsAt: game.ends_at,
     round: game.round,

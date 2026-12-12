@@ -4940,6 +4940,26 @@ export default function App() {
     setHomeModeState(m)
   }
 
+  // Stará hra po 2 hodinách nečinnosti: hráč sám odíde (bez potvrdzovania)
+  // a vráti sa na domovskú obrazovku — nech sa ráno neocitne vo včerajšej
+  // Čmáranici (Daniel 12. 12. 2026).
+  const autoLeaveStale = useCallback(
+    (s: Session) => {
+      refreshSeq.current++
+      game.clearSession()
+      sessionRef.current = null
+      setSession(null)
+      setState(null)
+      setLoadError(null)
+      setLoading(false)
+      showToast('Stará hra sa ukončila, si späť doma 🏠')
+      void game.leaveGame(s.code, s.token).catch(() => {
+        /* odchod je best-effort, domov sa vráti tak či tak */
+      })
+    },
+    [showToast],
+  )
+
   const refresh = useCallback(async () => {
     const s = sessionRef.current
     if (!s) return
@@ -4947,6 +4967,13 @@ export default function App() {
     try {
       const next = await game.getState(s.code, s.token)
       if (seq !== refreshSeq.current) return
+      // Session bez pečiatky aktivity: včerajšiu hru spozná vek hry.
+      const stored = game.loadSession() ?? s
+      if (game.isSessionStale(stored, next.createdAt)) {
+        autoLeaveStale(s)
+        return
+      }
+      if (document.visibilityState === 'visible') game.touchSession()
       setState(next)
       setLoadError(null)
     } catch (e) {
@@ -4958,7 +4985,7 @@ export default function App() {
         setLoading(false)
       }
     }
-  }, [])
+  }, [autoLeaveStale])
 
   // Deep link https://blizko.win/?code=XXXX (QR kód): rovno pripojí do hry
   // bez potvrdzovania — s uloženým menom automaticky, bez mena sa opýta
@@ -4987,18 +5014,42 @@ export default function App() {
     window.addEventListener('pointerdown', onInteract)
     window.addEventListener('keydown', onInteract)
     const s = game.loadSession()
-    if (s) {
+    if (s && game.isSessionStale(s)) {
+      // Viac ako 2 hodiny nečinnosti — stará hra sa ukončí sama.
+      autoLeaveStale(s)
+    } else if (s) {
       sessionRef.current = s
       setSession(s)
       void refresh()
     } else {
       setLoading(false)
     }
+    // Návrat z pozadia po dlhej nečinnosti: skontroluj starú hru hneď,
+    // pri skrytí appky si zapamätaj čas aktivity.
+    const onVisibility = () => {
+      const cur = sessionRef.current
+      if (!cur) return
+      if (document.visibilityState === 'hidden') {
+        game.touchSession()
+        return
+      }
+      const stored = game.loadSession() ?? cur
+      if (game.isSessionStale(stored)) {
+        autoLeaveStale(cur)
+      } else {
+        void refresh()
+      }
+    }
+    const onPageHide = () => game.touchSession()
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('pagehide', onPageHide)
     return () => {
       window.removeEventListener('pointerdown', onInteract)
       window.removeEventListener('keydown', onInteract)
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('pagehide', onPageHide)
     }
-  }, [refresh])
+  }, [refresh, autoLeaveStale])
 
   // Počítadlo návštevníkov (migrácia 0016): raz pri načítaní appky zapíše
   // návštevu zariadenia a vráti dnešný počet. Bez migrácie ostane null

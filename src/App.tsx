@@ -436,7 +436,7 @@ function SupportOverlay({ onClose }: { onClose: () => void }) {
       </div>
       {phase === 'final' && (
         <p className="support-note">
-          Hra je zadarmo a vždy bude. Ak chceš tím BLIZKO podporiť, naskenuj
+          Hra je zadarmo. Ak chceš tím BLIZKO podporiť, naskenuj
           QR kód v bankovej appke a zvoľ si sumu podľa seba. Ďakujeme! 🍺
           <span>Príjemca: tím BLIZKO · poznámka: blizko</span>
         </p>

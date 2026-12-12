@@ -5197,7 +5197,7 @@ html[data-theme] .app .home-grid-hint, html[data-theme] .app .grid-hint { color:
 
 /* Hádaj pesničku — obrazovka ako Guess the song (12. 12. 2026) */
 .pesnicka-levels { display:flex; gap:6px; margin:6px 0 10px; }
-.pesnicka-level { flex:1; padding:7px 2px; border-radius:999px; font-weight:900; font-size:13px; color:#fff; opacity:.32; filter:saturate(.55); transition:all .25s; white-space:nowrap; overflow:hidden; }
+.pesnicka-level { flex:1; padding:7px 0; border-radius:999px; font-weight:900; font-size:12px; letter-spacing:-.02em; color:#fff; opacity:.32; filter:saturate(.55); transition:all .25s; white-space:nowrap; overflow:hidden; }
 .pesnicka-level.level-1 { background:#16a34a; } .pesnicka-level.level-2 { background:#ca8a04; }
 .pesnicka-level.level-3 { background:#ea580c; } .pesnicka-level.level-4 { background:#dc2626; }
 .pesnicka-level.level-5 { background:#9333ea; }

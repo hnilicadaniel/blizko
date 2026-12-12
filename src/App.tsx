@@ -6373,7 +6373,7 @@ export default function App() {
                       )
     return (
       <div className={homeClass}>
-        <Doodles variant={effMode} />
+        {!(homeTab === 'domov' && homeView === 'grid') && <Doodles variant={effMode} />}
         {homeTab === 'domov' && homeView === 'grid' && <NeonDoodles />}
         {homeTab === 'domov' && homeView === 'game' && <MascotRunner mode={homeMode} />}
         <main

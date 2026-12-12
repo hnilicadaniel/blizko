@@ -4930,3 +4930,13 @@ html[data-theme] .app:not(.theme-kviz) .rule-top {
 @media (prefers-reduced-motion: reduce) {
   .mascot-runner-track, .mascot-runner-face { animation: none !important; }
 }
+
+/* Kontrast textu na farebnom pozadí (silnejšia špecificita než dizajn C) */
+html[data-theme] .app:not(.theme-kviz) .tagline,
+html[data-theme] .app:not(.theme-kviz) .mode-note,
+html[data-theme] .app:not(.theme-kviz) .carousel-hint,
+html[data-theme] .app:not(.theme-kviz) .mode-players,
+html[data-theme] .app:not(.theme-kviz) .hero .muted { color: rgba(255,255,255,.94); }
+html[data-theme] .app .home-grid-hint, html[data-theme] .app .grid-hint { color: rgba(255,255,255,.9); }
+.mascot-runner { height: 44px; }
+.mascot-runner-face { font-size: 32px; }

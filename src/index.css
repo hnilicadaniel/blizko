@@ -4940,3 +4940,20 @@ html[data-theme] .app:not(.theme-kviz) .hero .muted { color: rgba(255,255,255,.9
 html[data-theme] .app .home-grid-hint, html[data-theme] .app .grid-hint { color: rgba(255,255,255,.9); }
 .mascot-runner { height: 44px; }
 .mascot-runner-face { font-size: 32px; }
+
+/* Kontrast formulára novej hry Krčmového kvízu (Daniel 12. 12. 2026):
+   text nesmie splývať s pivovým pozadím. */
+.app.theme-kviz .form-card, .app.mode-kviz .form-card {
+  background: #fffdf4; color: #451a03;
+}
+.app.theme-kviz .form-card .label, .app.theme-kviz .form-card label,
+.app.theme-kviz .form-card .muted, .app.mode-kviz .form-card .label,
+.app.mode-kviz .form-card label, .app.mode-kviz .form-card .muted {
+  color: #451a03;
+}
+.app.theme-kviz .form-card input, .app.mode-kviz .form-card input {
+  background: #ffffff; color: #451a03; border-color: #d97706;
+}
+.app.theme-kviz .form-card input::placeholder, .app.mode-kviz .form-card input::placeholder {
+  color: rgba(69, 26, 3, 0.55);
+}

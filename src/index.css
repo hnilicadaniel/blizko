@@ -4621,3 +4621,11 @@ html[data-theme] .sc-logo-word { color: var(--ink); }
 .home-slide:has(.game-grid) .btn.primary.home-cta { background: var(--join); color: var(--join-t); }
 .app .carousel-dot { background: var(--surface-soft); background-clip: content-box !important; border-color: var(--border); }
 .app .carousel-dot.active { background: var(--pink); background-clip: content-box !important; }
+.app.theme-kviz .btn.primary.home-cta, .app.mode-kviz .btn.primary {
+  background: linear-gradient(140deg,#92400e,#b45309); color: #fff;
+}
+.theme-kviz .mode-rules-head, .theme-kviz .rule-text strong, .theme-kviz .faq-q,
+.theme-kviz .card h2, .mode-kviz .card h2 { color: #451a03; }
+.theme-kviz .rule-text span, .theme-kviz .faq-a, .theme-kviz .muted,
+.mode-kviz .muted { color: rgba(69,26,3,.72); }
+.theme-kviz .mode-rules-players { color: rgba(69,26,3,.72); }

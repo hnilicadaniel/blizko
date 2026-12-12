@@ -4630,36 +4630,50 @@ html[data-theme] .sc-logo-word { color: var(--ink); }
 .mode-kviz .muted { color: rgba(69,26,3,.72); }
 .theme-kviz .mode-rules-players { color: rgba(69,26,3,.72); }
 
-/* === Logo ?BLIZKO! — správne farby aj v dizajne C (12. 12. 2026) ===
-   Žltý otáznik, biele BLIZKO, ružový výkričník a viditeľný ružový tieň.
-   Na svetlom krémovom pozadí drží biele písmená tmavý obrys (sticker štýl),
-   takže logo je čitateľné bez zmeny farieb. */
-.home-hero h1:not([class]) {
-  color: #ffffff;
-  letter-spacing: 0.06em;
-  -webkit-text-stroke: 2px #22104d;
-  paint-order: stroke fill;
-  text-shadow:
-    4px 4px 0 #ff3e8a,
-    4px 4px 0 #ff3e8a,
-    0 10px 24px rgba(34, 16, 77, 0.28);
-}
-.home-hero h1:not([class]) .q-mark { color: #ffc400; }
-.home-hero h1:not([class]) .q-excl { color: #ff3e8a; }
-/* Dlaždica ?BLIZKO! v mriežke hier */
-.game-tile .mini-logo-sm {
-  color: #ffffff;
-  text-shadow: 2px 2px 0 #ff3e8a, 0 4px 12px rgba(34, 16, 77, 0.45);
-}
-.game-tile .mini-logo-sm .q-mark { color: #ffc400; }
-.game-tile .mini-logo-sm .q-excl { color: #ff3e8a; }
-/* Banner pravidiel ?BLIZKO! */
+/* === Logo ?BLIZKO! — originálna podoba (12. 12. 2026) ===
+   Žltý otáznik, biele BLIZKO, ružový výkričník, výrazný ružový
+   posunutý tieň a tučné zaoblené písmo — ako na pôvodnej fialovej
+   domovskej obrazovke. Žiadny obrys okolo písmen. Aby bolo biele
+   logo čitateľné v dizajne C, sedí na fialovom gradientnom štítku
+   (svetlý aj tmavý mód), rovnako dlaždica aj banner pravidiel. */
+.home-hero h1:not([class]),
+.game-tile .mini-logo-sm,
 .rules-banner .rules-logo-blizko {
+  font-family: ui-rounded, 'SF Pro Rounded', 'Arial Rounded MT Bold',
+    'Helvetica Rounded', -apple-system, BlinkMacSystemFont, 'Segoe UI',
+    Roboto, sans-serif;
+  font-weight: 900;
   color: #ffffff;
-  text-shadow: 3px 3px 0 #ff3e8a, 0 8px 24px rgba(34, 16, 77, 0.45);
+  -webkit-text-stroke: 0;
 }
-.rules-banner .rules-logo-blizko .q-mark { color: #ffc400; }
-.rules-banner .rules-logo-blizko .q-excl { color: #ff3e8a; }
+.home-hero h1:not([class]) .q-mark,
+.game-tile .mini-logo-sm .q-mark,
+.rules-banner .rules-logo-blizko .q-mark { color: #facc15; }
+.home-hero h1:not([class]) .q-excl,
+.game-tile .mini-logo-sm .q-excl,
+.rules-banner .rules-logo-blizko .q-excl { color: #ec4899; }
+/* Hlavička domova: logo na fialovom gradientnom štítku */
+.home-hero h1:not([class]) {
+  display: inline-block;
+  letter-spacing: 0.04em;
+  padding: 14px 30px 18px;
+  border-radius: 999px;
+  background: linear-gradient(150deg, #7c3aed 0%, #5b21b6 55%, #4c1d95 100%);
+  box-shadow: 0 14px 32px rgba(76, 29, 149, 0.38);
+  text-shadow: 4px 5px 0 #ec4899;
+}
+/* Dlaždica ?BLIZKO! v mriežke hier — fialový gradient ako štítok */
+.game-tile-blizko { background: linear-gradient(150deg, #7c3aed 0%, #5b21b6 55%, #4c1d95 100%); }
+.game-tile .mini-logo-sm {
+  letter-spacing: 0.03em;
+  text-shadow: 2px 2px 0 #ec4899;
+}
+/* Banner pravidiel ?BLIZKO! — fialový gradient ako štítok */
+.rules-banner-blizko { background: linear-gradient(150deg, #7c3aed 0%, #5b21b6 55%, #4c1d95 100%); }
+.rules-banner .rules-logo-blizko {
+  letter-spacing: 0.04em;
+  text-shadow: 3px 4px 0 #ec4899;
+}
 
 /* Karusel bodky — okrúhle guličky, nie elipsy.
    Flex ich nesmie stláčať (9 × 44 px sa do šírky nezmestí). */
@@ -4692,6 +4706,3 @@ html[data-theme] .app:not(.theme-kviz) .rule-top {
   border-bottom: 1px solid var(--border);
 }
 .app .carousel-dot.active { transform: none; padding: 13px 10px; }
-/* Ružový výkričník na ružovom gradiente potrebuje tmavoružový tieň */
-.rules-banner .rules-logo-blizko .q-excl,
-.game-tile .mini-logo-sm .q-excl { text-shadow: 2px 2px 0 #9d174d; }

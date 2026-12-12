@@ -514,7 +514,8 @@ function Doodles({ variant = 'blizko' }: { variant?: HomeMode }) {
 
 
 /** Maskoti hier (Daniel 12. 12. 2026) — presne tí zo schváleného obrázka:
- *  papagáj, chameleón, ceruzka, detektív, veverička, mozog a zámok.
+ *  papagáj, chameleón, ceruzka, detektív, veverička, mozog a zámok;
+ *  Krčmový kvíz má schválenú múdru sovu s krígľom.
  *  Obrázky sú v public/maskoti/ ako base64 text (snapshot push na GitHub
  *  berie len UTF-8 súbory), priehľadné pozadie, načítajú sa raz. */
 const MASCOT_FILES: Partial<Record<HomeMode, string>> = {
@@ -525,6 +526,7 @@ const MASCOT_FILES: Partial<Record<HomeMode, string>> = {
   schody: 'vevericka',
   asociacie: 'mozog',
   neprezrad: 'zamok',
+  kviz: 'sova',
 }
 const mascotUrlCache = new Map<string, Promise<string>>()
 function loadMascotUrl(name: string): Promise<string> {
@@ -572,13 +574,7 @@ function MascotImg({ mode, size = 92 }: { mode: HomeMode; size?: number }) {
 /** Maskot hry pobehuje hore po obrazovke (Daniel 12. 12. 2026) —
  *  na stránke režimu aj v hre, stále, neblokuje ťuknutia. */
 function MascotRunner({ mode }: { mode: HomeMode }) {
-  const face = MASCOT_FILES[mode] ? (
-    <MascotImg mode={mode} size={46} />
-  ) : mode === 'kviz' ? (
-    '🦉'
-  ) : (
-    '🍺'
-  )
+  const face = MASCOT_FILES[mode] ? <MascotImg mode={mode} size={46} /> : '🍺'
   return (
     <div className="mascot-runner" aria-hidden="true">
       <span className="mascot-runner-track">
@@ -6566,8 +6562,8 @@ export default function App() {
               )}
 
               {homeView === 'game' && homeMode === 'kviz' && (
-                <div className="newgame-mascot" aria-hidden="true">
-                  <OwlBeerSvg size={92} />
+                <div className="newgame-mascot mascot-bounce" aria-hidden="true">
+                  <MascotImg mode="kviz" size={110} />
                 </div>
               )}
 

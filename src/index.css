@@ -4337,3 +4337,287 @@ input:focus-visible,
     animation: none !important;
   }
 }
+
+/* =====================================================================
+   Dizajn C (12. 12. 2026, schválené Danielom): čistejší, modernejší,
+   farebnejší, prémiový. Svetlý: teplé krémové pozadie, farebné
+   gradientné dlaždice, žiadne doodles. Tmavý: čierny ako telefónny
+   tmavý režim. Prepínač ukladá voľbu na zariadení (blizko-theme).
+   ===================================================================== */
+:root, :root[data-theme='light'] {
+  --bg: #fff9f2; --bg2: #fff9f2; --bg3: #7c3aed;
+  --surface: #ffffff; --surface-soft: #fff1e4;
+  --ink: #241a12; --ink-soft: rgba(36,26,18,.72); --muted: rgba(36,26,18,.58);
+  --accent: #ffc400; --accent-ink: #422006; --pink: #ff3e8a;
+  --border: rgba(36,26,18,.09);
+  --join: #1b1735; --join-t: #ffffff;
+  --shadow-c: 0 10px 24px rgba(90,50,10,.10);
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  --bg: #000000; --bg2: #0a0a0c; --bg3: #7c3aed;
+  --surface: #1c1c1e; --surface-soft: #2c2c2e;
+  --ink: #ffffff; --ink-soft: rgba(255,255,255,.78); --muted: rgba(255,255,255,.60);
+  --accent: #ffc400; --accent-ink: #422006; --pink: #ff3e8a;
+  --border: rgba(255,255,255,.12);
+  --join: #ffffff; --join-t: #000000;
+  --shadow-c: 0 12px 26px rgba(0,0,0,.60);
+  color-scheme: dark;
+}
+html { background: var(--bg); }
+body { background: var(--bg); color: var(--ink); }
+:root[data-theme='dark'] body { background: linear-gradient(180deg,#0a0a0c,#000); }
+.app, .app.theme-hadaj, .app.theme-chameleon, .app.theme-cmaranica,
+.app.theme-hadajkto, .app.theme-schody, .app.theme-asociacie,
+.app.theme-neprezrad, .app.mode-guess, .app.mode-chameleon,
+.app.mode-cmaranica, .app.mode-hadajkto, .app.mode-asociacie,
+.app.mode-neprezrad {
+  background: transparent; color: var(--ink); --m-accent: var(--pink);
+}
+.doodles { display: none; }
+.content { gap: 16px; padding-left: 18px; padding-right: 18px; }
+
+/* Logo a hlavičky */
+.hero h1, .home-hero h1 { color: var(--ink); text-shadow: none; letter-spacing: .01em; font-weight: 900; }
+.hero h1 .q-mark, .mini-logo .q-mark, .mini-logo-sm .q-mark { color: #ffc400; }
+.hero h1 .q-excl, .mini-logo .q-excl, .mini-logo-sm .q-excl { color: #ff3e8a; }
+.mini-logo, .mini-logo-sm { color: var(--ink); text-shadow: none; }
+.tagline, .theme-hadaj .tagline, .theme-chameleon .tagline, .theme-cmaranica .tagline,
+.theme-hadajkto .tagline, .hero .muted {
+  color: var(--muted); font-size: 12.5px; font-weight: 700;
+  letter-spacing: .14em; text-transform: uppercase; margin-top: 10px;
+}
+.guess-logo, .chameleon-logo, .cmaranica-logo, .hadajkto-logo, .schody-logo,
+.asociacie-logo, .neprezrad-logo { color: var(--ink); text-shadow: none; }
+.mode-note, .theme-hadaj .mode-note, .theme-chameleon .mode-note,
+.theme-cmaranica .mode-note, .theme-hadajkto .mode-note {
+  color: var(--muted); font-weight: 700; font-size: 12.5px;
+  letter-spacing: .12em; text-transform: uppercase;
+}
+.mode-players { color: var(--muted); text-shadow: none; font-weight: 700; }
+.carousel-hint { color: var(--muted); text-shadow: none; }
+.carousel-dot { border-color: var(--border); background: var(--surface-soft); background-clip: content-box !important; }
+.carousel-dot.active { background: var(--pink); background-clip: content-box !important; }
+.stamp { background: transparent; }
+.rhyme { color: var(--ink-soft); text-shadow: none; }
+.theme-top-row { display: flex; justify-content: flex-end; }
+.theme-toggle-btn {
+  width: 46px; height: 46px; border-radius: 50%; font-size: 20px; cursor: pointer;
+  border: 1.5px solid var(--border); background: var(--surface); color: var(--ink);
+  display: flex; align-items: center; justify-content: center; box-shadow: var(--shadow-c);
+}
+
+/* Karty a panely */
+.card, .panel, .form-card, .theme-hadaj .card, .theme-hadaj .panel,
+.theme-hadaj .form-card, .mode-chameleon .card, .mode-cmaranica .card {
+  background: var(--surface); color: var(--ink);
+  border: 1px solid var(--border); border-radius: 24px; box-shadow: var(--shadow-c);
+}
+.card h2 { color: var(--ink); }
+.panel-header { background: var(--surface); color: var(--ink); }
+.theme-hadaj .panel-header, .theme-chameleon .panel-header { background: var(--surface); color: var(--ink); }
+.muted { color: var(--muted); }
+.label { color: var(--ink-soft); }
+input, textarea, select {
+  background: var(--surface-soft); color: var(--ink);
+  border: 1.5px solid var(--border); border-radius: 16px;
+}
+input:focus, textarea:focus { border-color: var(--pink); outline: none; }
+input::placeholder, textarea::placeholder { color: var(--muted); }
+
+/* Tlačidlá a pilulky */
+.btn { border-radius: 20px; font-weight: 800; box-shadow: var(--shadow-c); }
+.btn.primary, .home-cta.primary, .theme-hadaj .home-cta.primary,
+.theme-chameleon .home-cta.primary, .theme-cmaranica .home-cta.primary,
+.theme-hadajkto .home-cta.primary, .mode-guess .btn.primary,
+.mode-chameleon .btn.primary, .mode-cmaranica .btn.primary,
+.mode-hadajkto .btn.primary {
+  background: linear-gradient(140deg,#7c3aed,#ff3e8a); color: #fff; border: 0;
+}
+.btn.ghost, .header-actions .btn.ghost {
+  background: var(--surface); color: var(--ink); border: 1.5px solid var(--border);
+}
+.btn.danger { background: linear-gradient(140deg,#dc2626,#f97316); color: #fff; border: 0; }
+.icon-btn { background: var(--surface); color: var(--ink); border: 1.5px solid var(--border); border-radius: 50%; }
+.link-btn { color: var(--pink); }
+.pill {
+  background: var(--surface-soft); color: var(--ink);
+  border: 1.5px solid var(--border); border-radius: 999px; font-weight: 800;
+}
+.pill.active, .theme-hadaj .pill.active, .theme-cmaranica .pill.active,
+.theme-hadajkto .pill.active, .mode-cmaranica .pill.active, .mode-hadajkto .pill.active {
+  background: var(--pink); border-color: var(--pink); color: #fff;
+}
+/* Pripojiť sa kódom — tmavé tlačidlo na svetlom, biele na tmavom */
+.home-content .btn.primary.home-cta { background: var(--join); color: var(--join-t); }
+
+/* Mriežka hier — celé gradientné dlaždice */
+.game-grid { gap: 12px; }
+.game-tile {
+  border: 0; border-radius: 22px; padding: 16px 8px 13px; color: #fff;
+  box-shadow: 0 10px 20px rgba(0,0,0,.16);
+}
+.game-tile-icon { font-size: 33px; }
+.game-tile-name { font-size: 13.5px; font-weight: 800; }
+.game-tile-players { font-size: 11px; font-weight: 600; opacity: .9; }
+.game-tile .mini-logo-sm { color: #fff; font-size: 13.5px; }
+.game-tile-blizko { background: linear-gradient(140deg,#7c3aed,#ff3e8a); }
+.game-tile-hadaj { background: linear-gradient(140deg,#2563eb,#38bdf8); color: #fff; }
+.game-tile-chameleon { background: linear-gradient(140deg,#16a34a,#84cc16); }
+.game-tile-cmaranica { background: linear-gradient(140deg,#f43f5e,#fb923c); }
+.game-tile-dvaja { background: linear-gradient(140deg,#c026d3,#7c3aed); }
+.game-tile-schody { background: linear-gradient(140deg,#ea580c,#facc15); color: #fff; }
+.game-tile-asociacie { background: linear-gradient(140deg,#4f46e5,#a855f7); }
+.game-tile-neprezrad { background: linear-gradient(140deg,#dc2626,#f97316); }
+.game-tile-kviz { background: linear-gradient(140deg,#d97706,#f59e0b); }
+.game-tile-chameleon .game-tile-icon { background: transparent; width: auto; height: auto; filter: none; }
+
+/* Pravidlá */
+.rules-screen { background: var(--surface); }
+.rules-banner { border-radius: 26px; box-shadow: var(--shadow-c); }
+.rules-banner-blizko { background: linear-gradient(140deg,#7c3aed,#ff3e8a); }
+.rules-banner-hadaj { background: linear-gradient(140deg,#2563eb,#38bdf8); }
+.rules-banner-chameleon { background: linear-gradient(140deg,#16a34a,#84cc16); }
+.rules-banner-cmaranica { background: linear-gradient(140deg,#f43f5e,#fb923c); }
+.rules-banner .rules-logo, .rules-banner .guess-logo, .rules-banner .chameleon-logo,
+.rules-banner .cmaranica-logo, .rules-banner .hadajkto-logo, .rules-banner .schody-logo,
+.rules-banner .asociacie-logo, .rules-banner .neprezrad-logo, .rules-banner .kviz-logo {
+  color: #fff; text-shadow: none;
+}
+.rules-pill { background: var(--surface-soft); border: 1.5px solid var(--border); color: var(--ink); }
+.rules-pill.active { background: var(--pink); border-color: var(--pink); color: #fff; }
+.rule-top, .theme-hadaj .rule-top, .theme-chameleon .rule-top,
+.theme-cmaranica .rule-top, .theme-hadajkto .rule-top {
+  background: transparent; border-bottom: 1px solid var(--border);
+}
+.rule-num, .theme-hadaj .rule-num, .theme-chameleon .rule-num,
+.theme-cmaranica .rule-num, .theme-hadajkto .rule-num {
+  background: linear-gradient(140deg,#7c3aed,#ff3e8a); color: #fff; border: 0;
+}
+.rule-text strong { color: var(--ink); }
+.rule-text span { color: var(--muted); }
+.faq-q { color: var(--ink); }
+.faq-a { color: var(--ink-soft); }
+.faq li { border-bottom: 1px solid var(--border); }
+
+/* Viac a profil */
+.more-screen h2, .theme-hadaj .more-screen h2, .theme-chameleon .more-screen h2,
+.theme-cmaranica .more-screen h2, .theme-hadajkto .more-screen h2 { color: var(--ink); }
+.more-row, .theme-hadaj .more-row {
+  background: var(--surface); color: var(--ink); border: 1px solid var(--border);
+  border-radius: 20px; box-shadow: var(--shadow-c);
+}
+.more-text strong { color: var(--ink); }
+.more-text span { color: var(--muted); }
+.more-chevron { color: var(--muted); }
+.more-icon {
+  width: 46px; height: 46px; flex: none; border-radius: 15px; font-size: 22px;
+  display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(140deg,#7c3aed,#ff3e8a);
+}
+.profile-opt { background: var(--surface-soft); border: 2px solid var(--border); color: var(--ink); }
+.profile-opt.active { border-color: var(--pink); }
+.profile-stat { background: var(--surface-soft); border-radius: 18px; }
+.profile-stat strong { color: var(--ink); }
+.profile-stat span { color: var(--muted); }
+.profile-stats-table th { color: var(--muted); }
+.profile-stats-table td { color: var(--ink); border-bottom: 1px solid var(--border); }
+.profile-switch { background: var(--surface-soft); border: 1.5px solid var(--border); }
+.profile-switch.on { background: var(--pink); border-color: var(--pink); }
+.profile-choice { background: var(--surface-soft); color: var(--ink); border: 1.5px solid var(--border); }
+.profile-choice.active { background: var(--pink); color: #fff; border-color: var(--pink); }
+.archive-item { background: var(--surface-soft); color: var(--ink); border-radius: 18px; }
+.stats-strip > div { background: var(--surface-soft); }
+.stats-strip strong { color: var(--ink); }
+.stats-strip span { color: var(--muted); }
+.stats-pill { background: var(--surface-soft); color: var(--ink); }
+
+/* Spodná navigácia a copyright */
+.bottom-nav {
+  background: var(--surface); border-top: 1px solid var(--border);
+  box-shadow: 0 -8px 24px rgba(0,0,0,.08);
+}
+.bottom-nav button { color: var(--muted); background: transparent; }
+.bottom-nav button.active { color: var(--pink); }
+.copyright-footer {
+  color: var(--muted); background: transparent; text-shadow: none;
+}
+.toast { background: var(--join); color: var(--join-t); border-radius: 16px; box-shadow: var(--shadow-c); }
+.bug-modal { background: var(--surface); color: var(--ink); border-radius: 24px; }
+
+/* Hra: lobby, hráči, poradie, feed */
+.game-code { background: var(--join); color: var(--join-t); border-radius: 999px; font-weight: 900; }
+.big-code { color: var(--ink); }
+.players li, .scoreboard li {
+  background: var(--surface); color: var(--ink); border: 1px solid var(--border);
+  border-radius: 19px; box-shadow: var(--shadow-c);
+}
+.scoreboard li.me { border-color: var(--pink); }
+.sb-stats, .feed-time { color: var(--muted); }
+.sb-points { color: var(--pink); }
+.badge { background: var(--surface-soft); color: var(--ink-soft); }
+.badge.you { background: var(--pink); color: #fff; }
+.feed-item { border-bottom: 1px solid var(--border); }
+.feed-text { color: var(--ink-soft); }
+.reaction { background: var(--surface-soft); border: 1.5px solid var(--border); color: var(--ink); }
+.reaction.mine { border-color: var(--pink); }
+.word-list li { background: var(--surface-soft); color: var(--ink); }
+.sticky-mission { background: var(--surface); color: var(--ink); border: 1px solid var(--border); box-shadow: var(--shadow-c); }
+.incoming-card { border: 2px solid var(--pink); }
+.dossier-target { color: var(--ink); }
+.mission-text { color: var(--ink); }
+.pending-box, .giveup-box, .last-guesser-box, .judge-box, .eliminated-box {
+  background: var(--surface-soft); color: var(--ink); border: 1px solid var(--border);
+}
+.reveal-box { background: var(--surface-soft); color: var(--ink); }
+.winner-banner { color: var(--ink); }
+.titles p { color: var(--ink-soft); }
+.qr { background: #fff; border-radius: 18px; }
+
+/* Režimové prvky */
+.guess-word, .kresli-secret-word, .chameleon-word-card { color: var(--ink); }
+.clue-order li { background: var(--surface-soft); color: var(--ink); }
+.clue-order li.clue-turn { border-color: var(--pink); }
+.vote-list .vote-btn { background: var(--surface-soft); color: var(--ink); border: 1.5px solid var(--border); }
+.kresli-choice { background: var(--surface-soft); border: 1.5px solid var(--border); }
+.kresli-choice-word { color: var(--ink); }
+.kresli-paper { background: #ffffff; border-radius: 24px; box-shadow: var(--shadow-c); }
+.kresli-team { background: var(--surface-soft); color: var(--ink); }
+.kresli-gallery-item figcaption { color: var(--muted); }
+.quiz-question { color: var(--ink); }
+.quiz-option { background: var(--surface-soft); color: var(--ink); border: 1.5px solid var(--border); border-radius: 18px; }
+.quiz-option.mine { border-color: var(--pink); }
+.ttt-cell { background: var(--surface-soft); color: var(--ink); border: 1.5px solid var(--border); }
+.mode-row { background: var(--surface-soft); border: 1.5px solid var(--border); }
+.mode-name { color: var(--ink); }
+.mode-note, .mode-desc { color: var(--muted); }
+.home-foot { color: var(--muted); }
+
+/* Slovné schody (vlastný CSS súbor, vyššia špecificita) */
+html[data-theme] .sc-card, html[data-theme] .sc-history-item, html[data-theme] .sc-endpoint {
+  background: var(--surface); color: var(--ink); border-color: var(--border);
+}
+html[data-theme] .sc-muted, html[data-theme] .sc-lead, html[data-theme] .sc-foot { color: var(--muted); }
+html[data-theme] .sc-input { background: var(--surface-soft); color: var(--ink); border-color: var(--border); }
+html[data-theme] .sc-logo-word { color: var(--ink); }
+
+/* Krčmový kvíz si necháva pivovú tému */
+.app.theme-kviz, .app.mode-kviz {
+  background: linear-gradient(180deg,#f59e0b 0%,#d97706 45%,#92400e 100%);
+  color: #451a03;
+}
+.theme-kviz .tagline, .theme-kviz .mode-note, .theme-kviz .mode-players,
+.theme-kviz .carousel-hint, .theme-kviz .more-screen h2 { color: #451a03; }
+.theme-kviz .hero h1.kviz-logo, .theme-kviz .home-hero h1.kviz-logo { color: #451a03; }
+.theme-kviz .card, .mode-kviz .card { background: #fffbeb; color: #451a03; border-color: #d97706; }
+.theme-kviz .home-cta.primary, .mode-kviz .btn.primary {
+  background: linear-gradient(140deg,#92400e,#b45309); color: #fff;
+}
+.theme-kviz .pill.active, .mode-kviz .pill.active { background: #92400e; border-color: #92400e; color: #fff; }
+.theme-kviz .rule-top { background: #fef3c7; border-color: #b45309; }
+.theme-kviz .rule-num { background: #b45309; color: #fff; }
+.theme-kviz .copyright-footer, .mode-kviz .copyright-footer { color: rgba(69,26,3,.75); }
+.home-content .btn.primary.home-cta { background: linear-gradient(140deg,#7c3aed,#ff3e8a); color: #fff; }
+.home-slide:has(.game-grid) .btn.primary.home-cta { background: var(--join); color: var(--join-t); }
+.app .carousel-dot { background: var(--surface-soft); background-clip: content-box !important; border-color: var(--border); }
+.app .carousel-dot.active { background: var(--pink); background-clip: content-box !important; }

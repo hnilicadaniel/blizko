@@ -341,8 +341,9 @@ function Doodles({ variant = 'blizko' }: { variant?: HomeMode }) {
       })),
     [chars, variant],
   )
-  // Kvíz nemá doodles — len pivo: pena a bublinky.
+  // Dizajn C (12. 12. 2026): žiadne doodles. Kvíz si necháva pivo — penu a bublinky.
   if (variant === 'kviz') return <BeerBackground />
+  return null
   return (
     <div className="doodles" aria-hidden="true">
       {items.map((d) => (
@@ -421,6 +422,15 @@ const LAST_NAME_KEY = 'blizko-last-name'
 
 // Základný profil hráča — uložený len na zariadení (localStorage).
 const PROFILE_KEY = 'blizko-profile'
+const THEME_KEY = 'blizko-theme'
+function readDarkMode(): boolean {
+  try {
+    const saved = localStorage.getItem(THEME_KEY)
+    if (saved === 'dark') return true
+    if (saved === 'light') return false
+  } catch { /* ignore */ }
+  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches
+}
 const PROFILE_AVATARS = ['🦎', '🦉', '🍺', '🕵️', '🎨', '🧠', '🔒', '✏️', '💭', '🤐', '⭐', '🎲']
 const PROFILE_COLORS = ['#ff4fa3', '#ffd23f', '#4fc3f7', '#7be495', '#b388ff', '#ff8a65']
 
@@ -4250,6 +4260,16 @@ export default function App() {
   const [acting, setActing] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
   const [soundOn, setSoundOn] = useState(soundEnabled())
+  const [darkMode, setDarkMode] = useState<boolean>(() => readDarkMode())
+  useEffect(() => {
+    document.documentElement.dataset.theme = darkMode ? 'dark' : 'light'
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', darkMode ? '#000000' : '#fff9f2')
+  }, [darkMode])
+  const themeToggle = (
+    <button type="button" className="theme-toggle-btn" aria-label={darkMode ? 'Prepnúť na svetlý mód' : 'Prepnúť na tmavý mód'} aria-pressed={darkMode} onClick={() => setDarkMode((d) => { try { localStorage.setItem(THEME_KEY, d ? 'light' : 'dark') } catch { /* ignore */ } return !d })}>
+      {darkMode ? '☀️' : '🌙'}
+    </button>
+  )
 
   // Domovská obrazovka (meno sa predvyplní z poslednej hry)
   const [name, setName] = useState(() => readLastName())
@@ -5879,7 +5899,7 @@ export default function App() {
   }[] = [
     {
       key: 'blizko',
-      icon: '🎯',
+      icon: '❓',
       name: (
         <span className="mini-logo-sm">
           <span className="q-mark">?</span>BLIZKO<span className="q-excl">!</span>
@@ -6128,6 +6148,7 @@ export default function App() {
                   : 'home-slide'
               }
             >
+              <div className="theme-top-row">{themeToggle}</div>
               <header className="hero home-hero">
                 {effMode === 'hadaj' ? (
                   <h1 className="guess-logo">
@@ -6725,6 +6746,15 @@ export default function App() {
                         <p className="label">⚙️ Nastavenia</p>
                         <div className="profile-setting">
                           <span className="more-text">
+                            <strong>Tmavý mód</strong>
+                            <span>Vzhľad celej appky</span>
+                          </span>
+                          <button type="button" role="switch" aria-checked={darkMode} aria-label="Tmavý mód" className={darkMode ? 'profile-switch on' : 'profile-switch'} onClick={() => setDarkMode((d) => { try { localStorage.setItem(THEME_KEY, d ? 'light' : 'dark') } catch { /* ignore */ } return !d })}>
+                            <span className="profile-switch-knob" aria-hidden="true" />
+                          </button>
+                        </div>
+                        <div className="profile-setting">
+                          <span className="more-text">
                             <strong>Zvuky</strong>
                             <span>Zvukové efekty v hrách</span>
                           </span>
@@ -6815,6 +6845,16 @@ export default function App() {
                   </div>
                 )}
 
+                <div className="more-row more-row-static">
+                  <span className="more-icon">{darkMode ? '🌙' : '☀️'}</span>
+                  <span className="more-text">
+                    <strong>Tmavý mód</strong>
+                    <span>{darkMode ? 'Zapnutý' : 'Vypnutý'} — uložené na tomto zariadení</span>
+                  </span>
+                  <button type="button" role="switch" aria-checked={darkMode} aria-label="Tmavý mód" className={darkMode ? 'profile-switch on' : 'profile-switch'} onClick={() => setDarkMode((d) => { try { localStorage.setItem(THEME_KEY, d ? 'light' : 'dark') } catch { /* ignore */ } return !d })}>
+                    <span className="profile-switch-knob" aria-hidden="true" />
+                  </button>
+                </div>
                 <button
                   type="button"
                   className="more-row"

@@ -4,13 +4,18 @@
 // 0019 zrušené, takže jediná cesta k dátam vedie cez game-api, ktorá
 // overí token hráča a vráti len redigovaný pohľad pre volajúceho.
 // deno-lint-ignore-file no-explicit-any
-import { createClient } from 'npm:@supabase/supabase-js@2.45.0'
+import { createClient } from 'jsr:@supabase/supabase-js@2'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
 
 /** Serverový kľúč: prednostne nový SUPABASE_SECRET_KEYS (JSON, sb_secret_…),
  *  SUPABASE_SERVICE_ROLE_KEY je deprecated — len fallback. */
 export function resolveServiceKey(): string {
+  // Legacy JWT service_role kľúč má prednosť: staršie supabase-js posiela
+  // kľúč aj ako Authorization Bearer a nový sb_secret_ formát tam
+  // PostgREST odmieta (insert do games padal, createGame vracalo 400).
+  const legacy = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+  if (legacy.startsWith('eyJ')) return legacy
   const raw = Deno.env.get('SUPABASE_SECRET_KEYS') ?? ''
   if (raw) {
     try {

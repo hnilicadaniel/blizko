@@ -1227,6 +1227,7 @@ export async function createGame(
       ) {
         throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
       }
+      console.error('createGame insert games zlyhal:', JSON.stringify(error))
       throw new Error('Hru sa nepodarilo vytvoriť.')
     }
   }

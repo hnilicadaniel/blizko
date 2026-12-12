@@ -394,7 +394,6 @@ export function PesnickaPanel({
         {view.lengthMode === 'rounds' && !view.dailyActive ? `/${view.totalRounds}` : ''}
       </h2>
       <p className="pesnicka-meta">
-        <span className="pesnicka-diff">{view.difficultyLabel}</span>
         <span>
           {view.dailyActive
             ? '📅 Denná výzva'
@@ -407,17 +406,36 @@ export function PesnickaPanel({
         )}
       </p>
 
-      {/* Progress úsekov: čím kratšia ukážka, tým viac bodov. */}
-      <div className="pesnicka-segments" role="group" aria-label="Úseky ukážky">
+      {/* Úrovne ako v Guess the song: aktuálna svieti, ostatné sú tlmené. */}
+      <div className="pesnicka-levels" role="group" aria-label="Úroveň obtiažnosti">
+        {game.PESNICKA_DIFFICULTIES.map((d) => (
+          <span
+            key={d.v}
+            className={`pesnicka-level level-${d.v}${
+              d.v === view.difficulty ? ' current' : d.v < view.difficulty ? ' done' : ''
+            }`}
+            aria-current={d.v === view.difficulty ? 'true' : undefined}
+          >
+            {d.label}
+          </span>
+        ))}
+      </div>
+
+      {/* Línia sekúnd pod úrovňami: úseky oddelené čiarami, vyplnené po aktuálny. */}
+      <div className="pesnicka-line" role="group" aria-label="Úseky ukážky">
         {game.PESNICKA_SEGMENTS.map((sec, i) => (
           <div
             key={sec}
-            className={`pesnicka-segment${i < view.segmentIdx ? ' done' : ''}${
+            className={`pesnicka-line-seg${i <= view.segmentIdx ? ' filled' : ''}${
               i === view.segmentIdx ? ' current' : ''
             }${i > view.maxSegmentIdx ? ' locked' : ''}`}
+            style={{ flexGrow: [1, 1.4, 2, 3.4, 4.6, 5.6][i] }}
           >
-            <strong>{segLabel(sec)}</strong>
-            <span>{game.PESNICKA_POINTS[i]} b</span>
+            <span className="pesnicka-line-fill" />
+            <span className="pesnicka-line-label">
+              {segLabel(sec)}
+              <small>{game.PESNICKA_POINTS[i]} b</small>
+            </span>
           </div>
         ))}
       </div>
@@ -485,6 +503,7 @@ export function PesnickaPanel({
             </ul>
           )}
 
+          <div className="pesnicka-actions">
           {view.buzzedByMe ? (
             <div className="pesnicka-search">
               <p className="pesnicka-buzzed">🙋 Tipuješ ty — nájdi pesničku:</p>
@@ -549,19 +568,21 @@ export function PesnickaPanel({
           {isHost ? (
             <button
               type="button"
-              className="btn ghost big"
+              className="btn ghost big pesnicka-skip"
               disabled={acting}
               onClick={onSkip}
             >
-              {atMaxSegment
-                ? 'Skip ⏭ — odhaliť pesničku'
-                : `Skip ⏭ — dlhšia ukážka (${segLabel(
-                    game.PESNICKA_SEGMENTS[view.segmentIdx + 1],
-                  )})`}
+              ⏭ Skip
+              <small>
+                {atMaxSegment
+                  ? 'odhaliť pesničku'
+                  : `na ${segLabel(game.PESNICKA_SEGMENTS[view.segmentIdx + 1])}`}
+              </small>
             </button>
           ) : (
             <p className="muted small">Skip (dlhšiu ukážku) môže stlačiť len hostiteľ.</p>
           )}
+          </div>
         </>
       )}
 

@@ -5194,3 +5194,32 @@ html[data-theme] .app .home-grid-hint, html[data-theme] .app .grid-hint { color:
   z-index: auto;
   margin: 18px auto calc(96px + max(0px, env(safe-area-inset-bottom)));
 }
+
+/* Hádaj pesničku — obrazovka ako Guess the song (12. 12. 2026) */
+.pesnicka-levels { display:flex; gap:6px; margin:6px 0 10px; }
+.pesnicka-level { flex:1; padding:7px 2px; border-radius:999px; font-weight:900; font-size:13px; color:#fff; opacity:.32; filter:saturate(.55); transition:all .25s; white-space:nowrap; overflow:hidden; }
+.pesnicka-level.level-1 { background:#16a34a; } .pesnicka-level.level-2 { background:#ca8a04; }
+.pesnicka-level.level-3 { background:#ea580c; } .pesnicka-level.level-4 { background:#dc2626; }
+.pesnicka-level.level-5 { background:#9333ea; }
+.pesnicka-level.done { opacity:.55; }
+.pesnicka-level.current { opacity:1; filter:none; transform:scale(1.07); box-shadow:0 6px 18px rgba(46,16,101,.45), 0 0 14px rgba(217,70,239,.55); outline:2px solid #fff; }
+.pesnicka-line { display:flex; gap:0; margin:2px 0 6px; }
+.pesnicka-line-seg { position:relative; padding-top:0; }
+.pesnicka-line-seg + .pesnicka-line-seg { border-left:2px solid #2e1065; }
+.pesnicka-line-fill { display:block; height:20px; background:#d8b4fe; opacity:.45; }
+.pesnicka-line-seg:first-child .pesnicka-line-fill { border-radius:999px 0 0 999px; }
+.pesnicka-line-seg:last-child .pesnicka-line-fill { border-radius:0 999px 999px 0; }
+.pesnicka-line-seg.filled .pesnicka-line-fill { background:linear-gradient(90deg,#ec4899,#9333ea); opacity:1; }
+.pesnicka-line-seg.current .pesnicka-line-fill { box-shadow:0 0 12px rgba(217,70,239,.8); }
+.pesnicka-line-seg.locked .pesnicka-line-fill { background:repeating-linear-gradient(45deg,#e9d5ff 0 6px,#d8b4fe 6px 12px); opacity:.5; }
+.pesnicka-line-label { display:flex; flex-direction:column; align-items:center; font-weight:900; font-size:12px; color:#701a75; line-height:1.15; margin-top:3px; }
+.pesnicka-line-label small { font-weight:700; font-size:10px; opacity:.75; }
+.pesnicka-line-seg.current .pesnicka-line-label { color:#be185d; }
+.pesnicka-line-seg.locked .pesnicka-line-label { opacity:.4; text-decoration:line-through; }
+.pesnicka-play { width:128px; height:128px; font-size:54px; }
+.pesnicka-actions { display:flex; gap:10px; align-items:flex-start; margin-top:12px; }
+.pesnicka-actions .pesnicka-viem { flex:1.4; margin-top:0; }
+.pesnicka-actions .pesnicka-search { flex:1.6; margin-top:0; min-width:0; }
+.pesnicka-actions .pesnicka-buzzed { flex:1.6; }
+.pesnicka-skip { flex:1; display:flex; flex-direction:column; align-items:center; gap:0; line-height:1.15; }
+.pesnicka-skip small { font-size:11px; font-weight:700; opacity:.75; }

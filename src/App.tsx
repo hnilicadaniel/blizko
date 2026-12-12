@@ -313,6 +313,139 @@ function GameIntro({ mode, onDone }: { mode: HomeMode; onDone: () => void }) {
   return null
 }
 
+/** Animácia podpory (Daniel schválil video v7 12. 12. 2026): po kliknutí na
+ *  „Páči sa ti hra?" celá obrazovka, Pivko zastaví QR tabuľu a zamáva.
+ *  QR kód vo videu nie je skutočný, preto po videu (alebo po preskočení
+ *  ťuknutím) nasleduje záverečná scéna z posledného záberu videa, kde je
+ *  na tabuli skutočný QR kód podpory. Scéna zostane, kým niekto neťukne. */
+// Video aj záverečný záber sú v public/ ako base64 text (snapshot push
+// na GitHub berie len UTF-8 súbory) a sťahujú sa až pri ťuknutí na tlačidlo.
+let supportMediaPromise: Promise<{ videoUrl: string; finalUrl: string }> | null = null
+function loadSupportMedia() {
+  if (!supportMediaPromise) {
+    const fetchUrl = async (path: string, type: string) => {
+      const res = await fetch(path)
+      if (!res.ok) throw new Error(path)
+      const bin = atob((await res.text()).replace(/\s/g, ''))
+      const bytes = new Uint8Array(bin.length)
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+      return URL.createObjectURL(new Blob([bytes], { type }))
+    }
+    supportMediaPromise = Promise.all([
+      fetchUrl('/podpora-animacia.b64.txt', 'video/mp4'),
+      fetchUrl('/podpora-final.b64.txt', 'image/jpeg'),
+    ]).then(([videoUrl, finalUrl]) => ({ videoUrl, finalUrl }))
+    supportMediaPromise.catch(() => {
+      supportMediaPromise = null
+    })
+  }
+  return supportMediaPromise
+}
+
+function SupportOverlay({ onClose }: { onClose: () => void }) {
+  const [phase, setPhase] = useState<'video' | 'final'>(() =>
+    typeof window !== 'undefined' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? 'final'
+      : 'video',
+  )
+  const [media, setMedia] = useState<{ videoUrl: string; finalUrl: string } | null>(null)
+  const videoRef = useRef<HTMLVideoElement | null>(null)
+
+  useEffect(() => {
+    let alive = true
+    loadSupportMedia()
+      .then((m) => {
+        if (alive) setMedia(m)
+      })
+      .catch(() => {
+        if (alive) setPhase('final')
+      })
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  useEffect(() => {
+    if (phase !== 'video' || !media) return
+    const video = videoRef.current
+    if (video) {
+      video.play().catch(() => {
+        video.muted = true
+        video.play().catch(() => setPhase('final'))
+      })
+    }
+    // Poistka: keby video zlyhalo, záverečná scéna nabehne sama.
+    const timer = window.setTimeout(() => setPhase('final'), 13000)
+    return () => window.clearTimeout(timer)
+  }, [phase, media])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  return (
+    <div
+      className="support-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Podpora hry — Ak sa ti páči, tak nás podpor."
+      onClick={() => (phase === 'video' ? setPhase('final') : onClose())}
+    >
+      <div className="support-stage">
+        {!media ? (
+          phase === 'final' ? (
+            <div className="support-qr-fallback">
+              <QRCodeSVG value={SUPPORT_QR_PAYLOAD} size={240} level="M" />
+            </div>
+          ) : (
+            <p className="support-loading">🍺</p>
+          )
+        ) : phase === 'video' ? (
+          <video
+            ref={videoRef}
+            className="support-video"
+            src={media.videoUrl}
+            poster={media.finalUrl}
+            playsInline
+            preload="auto"
+            onEnded={() => setPhase('final')}
+            onError={() => setPhase('final')}
+          />
+        ) : (
+          <>
+            <img
+              className="support-final-img"
+              src={media.finalUrl}
+              alt="Pivko vedľa QR kódu — Ak sa ti páči, tak nás podpor."
+            />
+            <div className="support-qr" aria-label="QR kód na podporu hry">
+              <QRCodeSVG
+                value={SUPPORT_QR_PAYLOAD}
+                size={480}
+                level="M"
+                style={{ width: '94%', height: 'auto', display: 'block' }}
+              />
+            </div>
+          </>
+        )}
+      </div>
+      {phase === 'final' && (
+        <p className="support-note">
+          Hra je zadarmo a vždy bude. Ak chceš tím BLIZKO podporiť, naskenuj
+          QR kód v bankovej appke a zvoľ si sumu podľa seba. Ďakujeme! 🍺
+          <span>Príjemca: tím BLIZKO · poznámka: blizko</span>
+        </p>
+      )}
+      <p className="support-skip">Ťuknutím preskočiť</p>
+    </div>
+  )
+}
+
 function Doodles({ variant = 'blizko' }: { variant?: HomeMode }) {
   const chars =
     variant === 'hadaj'
@@ -4403,6 +4536,8 @@ export default function App() {
   // Domov: 'grid' = mriežka hier (vždy po načítaní), 'game' = farebná stránka vybranej hry.
   const [homeView, setHomeView] = useState<'grid' | 'game'>('grid')
   const [moreOpen, setMoreOpen] = useState<string | null>(null)
+  // Celoobrazovková animácia podpory po kliknutí na „Páči sa ti hra?".
+  const [supportOpen, setSupportOpen] = useState(false)
   const [faqOpen, setFaqOpen] = useState<number | null>(null)
   const [homeMode, setHomeModeState] = useState<HomeMode>(readHomeMode)
   // Hra zobrazená na obrazovke Pravidlá — vlastný stav, aby listovanie
@@ -7137,8 +7272,10 @@ export default function App() {
                 <div style={{ textAlign: 'center', marginTop: 18 }}>
                   <button
                     type="button"
-                    aria-expanded={moreOpen === 'podpora'}
-                    onClick={() => setMoreOpen(moreOpen === 'podpora' ? null : 'podpora')}
+                    aria-haspopup="dialog"
+                    onTouchStart={() => void loadSupportMedia()}
+                    onMouseEnter={() => void loadSupportMedia()}
+                    onClick={() => setSupportOpen(true)}
                     style={{
                       border: 'none',
                       cursor: 'pointer',
@@ -7153,28 +7290,6 @@ export default function App() {
                   >
                     🍺 Páči sa ti hra?
                   </button>
-                  {moreOpen === 'podpora' && (
-                    <div style={{ marginTop: 16 }}>
-                      <p className="muted">
-                        Hra je zadarmo a vždy bude. Ak chceš tím BLIZKO podporiť,
-                        naskenuj QR kód v bankovej appke a zvoľ si sumu podľa seba.
-                        Ďakujeme! 🍺
-                      </p>
-                      <div
-                        style={{
-                          display: 'inline-block',
-                          background: '#fff',
-                          padding: 16,
-                          borderRadius: 20,
-                          lineHeight: 0,
-                          boxShadow: '0 8px 24px rgba(0,0,0,0.18)',
-                        }}
-                      >
-                        <QRCodeSVG value={SUPPORT_QR_PAYLOAD} size={220} level="M" />
-                      </div>
-                      <p className="muted small">Príjemca: tím BLIZKO · poznámka: blizko</p>
-                    </div>
-                  )}
                 </div>
 
               </div>
@@ -7220,6 +7335,7 @@ export default function App() {
           </div>
         )}
         {introMode && <GameIntro mode={introMode} onDone={closeIntro} />}
+        {supportOpen && <SupportOverlay onClose={() => setSupportOpen(false)} />}
         {bugModal}
       </div>
     )

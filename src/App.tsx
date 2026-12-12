@@ -78,6 +78,8 @@ import {
   readKvizSeen,
 } from './components/NewGames'
 import { KvizIntro } from './components/KvizIntro'
+import { PesnickaPanel, readPesnickaDaily } from './components/PesnickaPanel'
+import { PesnickaIntro } from './components/PesnickaIntro'
 import { ChameleonIntro } from './components/ChameleonIntro'
 import { CmaranicaIntro } from './components/CmaranicaIntro'
 import { BlizkoIntro } from './components/BlizkoIntro'
@@ -121,6 +123,11 @@ const ASOCIACIE_DOODLE_CHARS = [
 // Neprezraď! (ND2 B): červená s čiernymi pruhmi ako výstražná páska.
 const NEPREZRAD_DOODLE_CHARS = [
   '🤐', '🔒', '🚫', '⚠️', '🗣️', '👀', '❗', '🔇', '🎭', '⭐', '🛡️', '🤫',
+]
+
+// Hádaj pesničku: ružovo-fialový neón, noty, platne a ekvalizér.
+const PESNICKA_DOODLE_CHARS = [
+  '🎵', '🎶', '🎧', '💿', '🎤', '⭐', '✨', '🎸', '🔊', '🎼', '💜', '🩷',
 ]
 
 // Krčmový kvíz (KD2 + poznámky Daniela 11. 12. 2026): pozadie ako pivo
@@ -214,6 +221,7 @@ export type HomeMode =
   | 'asociacie'
   | 'neprezrad'
   | 'kviz'
+  | 'pesnicka'
 
 const HOME_MODE_KEY = 'blizko-home-mode'
 
@@ -228,7 +236,8 @@ function readHomeMode(): HomeMode {
       v === 'schody' ||
       v === 'asociacie' ||
       v === 'neprezrad' ||
-      v === 'kviz'
+      v === 'kviz' ||
+      v === 'pesnicka'
     )
       return v
   } catch {
@@ -307,6 +316,7 @@ function GameIntro({ mode, onDone }: { mode: HomeMode; onDone: () => void }) {
   if (mode === 'asociacie') return <AsociacieIntro onDone={onDone} />
   if (mode === 'neprezrad') return <NeprezradIntro onDone={onDone} />
   if (mode === 'kviz') return <KvizIntro onDone={onDone} />
+  if (mode === 'pesnicka') return <PesnickaIntro onDone={onDone} />
   if (mode === 'chameleon') return <ChameleonIntro onDone={onDone} />
   if (mode === 'cmaranica') return <CmaranicaIntro onDone={onDone} />
   return null
@@ -461,7 +471,9 @@ function Doodles({ variant = 'blizko' }: { variant?: HomeMode }) {
                 ? ASOCIACIE_DOODLE_CHARS
                 : variant === 'neprezrad'
                   ? NEPREZRAD_DOODLE_CHARS
-                  : DOODLE_CHARS
+                  : variant === 'pesnicka'
+                    ? PESNICKA_DOODLE_CHARS
+                    : DOODLE_CHARS
   const items = useMemo(
     () =>
       Array.from({ length: 42 }, (_, i) => ({
@@ -527,6 +539,7 @@ const MASCOT_FILES: Partial<Record<HomeMode, string>> = {
   asociacie: 'mozog',
   neprezrad: 'zamok',
   kviz: 'sova',
+  pesnicka: 'vinyl',
 }
 const mascotUrlCache = new Map<string, Promise<string>>()
 function loadMascotUrl(name: string): Promise<string> {
@@ -1102,6 +1115,28 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
       text: 'Každý tím jeden 30-sekundový ťah; ak je stále remíza, víťazi sú oba tímy.',
     },
   ],
+  pesnicka: [
+    {
+      title: 'Najprv len pol sekundy',
+      text: 'Ukážka hrá na telefóne hostiteľa — najprv 0,5 s za 10 bodov. Skip ukážku predĺži (1, 2, 5, 10, 15 s) a bodov ubúda.',
+    },
+    {
+      title: 'Kto vie, ťukne „Viem!"',
+      text: 'Prihlásený hráč tipuje vyhľadávaním v appke, bez časového limitu. Správny tip = body podľa dĺžky ukážky a séria 🔥.',
+    },
+    {
+      title: 'Nesprávny tip je −1 bod',
+      text: 'Tipovať môžeš znova, kým sa nevzdáš slova. Interpret body navyše nedáva.',
+    },
+    {
+      title: 'Kategória a obtiažnosť v lobby',
+      text: 'Mix alebo kategória (slovenské hity, 80s, ľudovky…), obtiažnosť Ľahké až Nemožné — pri Nemožnom je najdlhšia ukážka 5 s.',
+    },
+    {
+      title: 'Cieľ, kolá alebo denná výzva',
+      text: 'Hrá sa na cieľové skóre, alebo počet kôl; bez rozstrelu, pri remíze vyhrávajú viacerí. Sólo si môžeš dať dennú výzvu — rovnakú pesničku pre všetkých v daný deň.',
+    },
+  ],
   kviz: [
     {
       title: 'Každý odpovedá sám za seba',
@@ -1138,6 +1173,7 @@ const RULES_ORDER: HomeMode[] = [
   'asociacie',
   'neprezrad',
   'kviz',
+  'pesnicka',
 ]
 
 const RULES_META: Record<HomeMode, { title: string; players: string; icon: string }> = {
@@ -1150,6 +1186,7 @@ const RULES_META: Record<HomeMode, { title: string; players: string; icon: strin
   asociacie: { title: 'Asociácie', players: '3–10 hráčov', icon: '💭' },
   neprezrad: { title: 'Neprezraď!', players: '4–10 hráčov', icon: '🤐' },
   kviz: { title: 'Krčmový kvíz', players: '1–10 hráčov', icon: '🧠' },
+  pesnicka: { title: 'Hádaj pesničku', players: '1–10 hráčov', icon: '🎵' },
 }
 
 /** Pravidlá jednej hry — 5 pravidiel, prvé 3 zakrúžkované navrchu;
@@ -1228,6 +1265,7 @@ const ARCHIVE_MODE_LABELS: Record<string, string> = {
   asociacie: 'Asociácie',
   neprezrad: 'Neprezraď!',
   kviz: 'Krčmový kvíz',
+  pesnicka: 'Hádaj pesničku',
 }
 
 function archiveModeLabel(mode: string): string {
@@ -1244,6 +1282,7 @@ const STATS_MODE_ORDER = [
   'asociacie',
   'neprezrad',
   'kviz',
+  'pesnicka',
 ]
 
 /**
@@ -1268,6 +1307,9 @@ function myGameResult(state: GameState, me: PlayerView): boolean | null {
   }
   if (state.mode === 'kviz' && state.kviz?.winnerNames.length) {
     return state.kviz.winnerNames.includes(me.name)
+  }
+  if (state.mode === 'pesnicka' && state.pesnicka?.winnerNames.length) {
+    return state.pesnicka.winnerNames.includes(me.name)
   }
   if (state.mode === 'kresli' && state.kresli?.teamsEnabled) {
     const [a, b] = state.kresli.teamScores
@@ -4682,6 +4724,8 @@ export default function App() {
     hadajkto: number | null
   }>({ hadaj: 10, chameleon: 10, cmaranica: 10, hadajkto: 10 })
   const [createOpen, setCreateOpen] = useState(false)
+  // Hádaj pesničku: denná výzva sa dá zapnúť už pri vytvorení hry.
+  const [pesnickaDailyCreate, setPesnickaDailyCreate] = useState(false)
   const [joinOpen, setJoinOpen] = useState(false)
   // Pripojenie cez QR/deep link: bez uloženého mena sa pýtame len na meno.
   const [qrJoin, setQrJoin] = useState(false)
@@ -4740,7 +4784,9 @@ export default function App() {
                 ? 'neprezrad'
                 : mode === 'kviz'
                   ? 'kviz'
-                  : 'blizko'
+                  : mode === 'pesnicka'
+                    ? 'pesnicka'
+                    : 'blizko'
   const closeIntro = useCallback(() => setIntroMode(null), [])
   useEffect(() => {
     if (!state) return
@@ -5449,7 +5495,8 @@ export default function App() {
       homeMode === 'hadajkto' ||
       homeMode === 'asociacie' ||
       homeMode === 'neprezrad' ||
-      homeMode === 'kviz'
+      homeMode === 'kviz' ||
+      homeMode === 'pesnicka'
         ? null
         : duration === 'none'
           ? null
@@ -5469,7 +5516,9 @@ export default function App() {
                   ? 'neprezrad'
                   : homeMode === 'kviz'
                     ? 'kviz'
-                    : 'classic'
+                    : homeMode === 'pesnicka'
+                      ? 'pesnicka'
+                      : 'classic'
     void runAction(async () => {
       const res = await game.createGame(
         cleanName,
@@ -5486,6 +5535,11 @@ export default function App() {
                 : null,
       )
       rememberName(cleanName)
+      if (mode === 'pesnicka' && pesnickaDailyCreate) {
+        await game
+          .updatePesnickaSettings(res.code, res.token, { daily: true })
+          .catch(() => undefined)
+      }
       enterGame({ code: res.code, token: res.token })
     })
   }
@@ -6022,6 +6076,62 @@ export default function App() {
     })
   }
 
+  const buzzPesnicka = () => {
+    if (!session) return
+    void runAction(async () => {
+      await game.buzzPesnicka(session.code, session.token)
+    })
+  }
+
+  const cancelPesnickaBuzz = () => {
+    if (!session) return
+    void runAction(async () => {
+      await game.cancelPesnickaBuzz(session.code, session.token)
+    })
+  }
+
+  const skipPesnickaSegment = () => {
+    if (!session) return
+    void runAction(async () => {
+      await game.skipPesnickaSegment(session.code, session.token)
+    })
+  }
+
+  const searchPesnicka = async (query: string) => {
+    if (!session) return []
+    return game.searchPesnicka(session.code, session.token, query)
+  }
+
+  const guessPesnicka = async (track: game.PesnickaSearchResult) => {
+    if (!session) return null
+    const s = session
+    setActing(true)
+    try {
+      const res = await game.guessPesnicka(s.code, s.token, track.trackId, track.title, track.artist)
+      await refresh()
+      return res
+    } catch (e) {
+      showToast(errMsg(e))
+      return null
+    } finally {
+      setActing(false)
+    }
+  }
+
+  const nextPesnickaRound = () => {
+    if (!session) return
+    void runAction(async () => {
+      await game.nextPesnickaRound(session.code, session.token)
+    })
+  }
+
+  const updatePesnickaSettings = (opts: Parameters<typeof game.updatePesnickaSettings>[2]) => {
+    if (!session) return
+    void runAction(async () => {
+      await game.updatePesnickaSettings(session.code, session.token, opts)
+    })
+  }
+
   // KF6: hostiteľ v lobby kvízu pošle pamäť videných otázok z telefónu,
   // aby sa otázky neopakovali medzi večermi.
   const kvizSeenSentRef = useRef<string>('')
@@ -6180,16 +6290,17 @@ export default function App() {
     </div>
   )
 
-  // Mriežka hier na domove (3×3) — skutočné hry otvoria farebnú stránku
+  // Mriežka hier na domove (3×4, desať hier) — skutočné hry otvoria farebnú stránku
   // režimu, „Už čoskoro" dlaždice len ukážu hlášku.
   const gameTiles: {
     key: string
-    icon: string
+    icon: React.ReactNode
     name: React.ReactNode
     players: string
     cls: string
     mode?: HomeMode
     soon?: boolean
+    badge?: string
   }[] = [
     {
       key: 'blizko',
@@ -6211,6 +6322,19 @@ export default function App() {
     { key: 'asociacie', icon: '💭', name: 'Asociácie', players: '3–10 hráčov', cls: 'game-tile-asociacie', mode: 'asociacie' },
     { key: 'neprezrad', icon: '🤐', name: 'Neprezraď!', players: '4–10 hráčov', cls: 'game-tile-neprezrad', mode: 'neprezrad' },
     { key: 'kviz', icon: '🧠', name: 'Krčmový kvíz', players: '1–10 hráčov', cls: 'game-tile-kviz', mode: 'kviz' },
+    {
+      key: 'pesnicka',
+      icon: (
+        <span className="game-tile-mascot">
+          <MascotImg mode="pesnicka" size={56} />
+        </span>
+      ),
+      name: 'Hádaj pesničku',
+      players: '1–10 hráčov',
+      cls: 'game-tile-pesnicka',
+      mode: 'pesnicka',
+      badge: 'Nová hra',
+    },
   ]
   const gameGrid = (
     <div className="game-grid" role="group" aria-label="Hry">
@@ -6233,6 +6357,7 @@ export default function App() {
           <span className="game-tile-icon">{t.icon}</span>
           <span className="game-tile-name">{t.name}</span>
           <span className="game-tile-players">{t.players}</span>
+          {t.badge && <span className="game-tile-badge">{t.badge}</span>}
           {t.soon && t.players !== 'Už čoskoro' && <span className="game-tile-badge">Už čoskoro</span>}
         </button>
       ))}
@@ -6257,7 +6382,9 @@ export default function App() {
                   ? 'Opíš slovo svojmu tímu — ale zakázané slová nesmieš povedať.'
                   : homeMode === 'kviz'
                     ? 'Vedomostné otázky pre celú partiu — kto vie najviac?'
-                    : 'Jeden z vás je chameleón — nájdite ho skôr, ako uhádne slovo.'
+                    : homeMode === 'pesnicka'
+                      ? 'Pol sekundy pesničky. Kto ju spozná prvý?'
+                      : 'Jeden z vás je chameleón — nájdite ho skôr, ako uhádne slovo.'
 
   const rulesTitle = RULES_META[rulesMode].title
 
@@ -6343,7 +6470,9 @@ export default function App() {
                   ? 'app theme-neprezrad'
                   : effMode === 'kviz'
                     ? 'app theme-kviz'
-                    : 'app'
+                    : effMode === 'pesnicka'
+                      ? 'app theme-pesnicka'
+                      : 'app'
     // D2: pripojenie kódom priamo na stránke režimu aj na domove.
     const joinForm = (
                     <section className="form-card">
@@ -6471,6 +6600,8 @@ export default function App() {
                   <h1 className="neprezrad-logo">🤐 Neprezraď!</h1>
                 ) : effMode === 'kviz' ? (
                   <h1 className="kviz-logo">🧠 Krčmový kvíz</h1>
+                ) : effMode === 'pesnicka' ? (
+                  <h1 className="pesnicka-logo">🎵 Hádaj pesničku</h1>
                 ) : (
                   <h1>
                     <span className="q-mark">?</span>BLIZKO<span className="q-excl">!</span>
@@ -6493,7 +6624,9 @@ export default function App() {
                                 ? 'Opisuj, hádaj — a hlavne neprezraď zakázané slová.'
                                 : effMode === 'kviz'
                                   ? 'Vedomostný kvíz pre partiu pri stole.'
-                                  : 'Tajná párty hra pre partiu pri stole v krčme.'}
+                                  : effMode === 'pesnicka'
+                                    ? 'Hudobná hádanka pre partiu pri stole.'
+                                    : 'Tajná párty hra pre partiu pri stole v krčme.'}
                 </p>
               </header>
 
@@ -6567,6 +6700,29 @@ export default function App() {
                 </div>
               )}
 
+              {homeView === 'game' && homeMode === 'pesnicka' && (
+                <div className="newgame-mascot mascot-bounce" aria-hidden="true">
+                  <MascotImg mode="pesnicka" size={110} />
+                </div>
+              )}
+              {homeView === 'game' && homeMode === 'pesnicka' && (() => {
+                const daily = readPesnickaDaily()
+                const today = new Intl.DateTimeFormat('en-CA', {
+                  timeZone: 'Europe/Bratislava',
+                  year: 'numeric',
+                  month: '2-digit',
+                  day: '2-digit',
+                }).format(new Date())
+                return (
+                  <p className="pesnicka-daily-note">
+                    📅 Denná výzva: jedna pesnička denne, rovnaká pre všetkých.
+                    {daily && daily.day === today
+                      ? ` Dnes si získal ${daily.points} ${daily.points === 1 ? 'bod' : daily.points >= 2 && daily.points <= 4 ? 'body' : 'bodov'} (${daily.title}).`
+                      : ' Zapni si ju pri vytvorení hry a hraj sám.'}
+                  </p>
+                )
+              })()}
+
               {homeView === 'game' && homeMode === 'hadaj' && (
                 <div className="newgame-mascot mascot-bounce" aria-hidden="true">
                   <MascotImg mode="hadaj" size={110} />
@@ -6616,7 +6772,7 @@ export default function App() {
                           />
                           <span className="muted small char-count">{name.length}/20</span>
                         </label>
-                        {homeMode !== 'chameleon' && homeMode !== 'cmaranica' && homeMode !== 'hadajkto' && homeMode !== 'asociacie' && homeMode !== 'neprezrad' && homeMode !== 'kviz' && (
+                        {homeMode !== 'chameleon' && homeMode !== 'cmaranica' && homeMode !== 'hadajkto' && homeMode !== 'asociacie' && homeMode !== 'neprezrad' && homeMode !== 'kviz' && homeMode !== 'pesnicka' && (
                           <>
                             <p className="label">Dĺžka hry</p>
                             <div className="pills">
@@ -6719,14 +6875,38 @@ export default function App() {
                         )}
                         {(homeMode === 'asociacie' ||
                           homeMode === 'neprezrad' ||
-                          homeMode === 'kviz') && (
+                          homeMode === 'kviz' ||
+                          homeMode === 'pesnicka') && (
                           <p className="muted small">
                             {homeMode === 'asociacie'
                               ? 'Dĺžku hry (cieľ alebo kolá) a čas na písanie si hostiteľ nastaví v lobby. Treba aspoň 3 hráčov.'
                               : homeMode === 'neprezrad'
                                 ? 'Tímy, názvy tímov, cieľ a čas ťahu si hostiteľ nastaví v lobby. Treba aspoň 4 hráčov.'
-                                : 'Počet otázok alebo cieľ, čas a obtiažnosť si hostiteľ nastaví v lobby.'}
+                                : homeMode === 'pesnicka'
+                                  ? 'Kategóriu, obtiažnosť a dĺžku hry si hostiteľ nastaví v lobby. Dá sa hrať aj sám.'
+                                  : 'Počet otázok alebo cieľ, čas a obtiažnosť si hostiteľ nastaví v lobby.'}
                           </p>
+                        )}
+                        {homeMode === 'pesnicka' && (
+                          <>
+                            <p className="label">Denná výzva (sólo, jedna pesnička dňa)</p>
+                            <div className="pills">
+                              {[
+                                { v: false, label: 'Bežná hra' },
+                                { v: true, label: '📅 Denná výzva' },
+                              ].map((opt) => (
+                                <button
+                                  key={opt.label}
+                                  type="button"
+                                  className={`pill ${pesnickaDailyCreate === opt.v ? 'active' : ''}`}
+                                  aria-pressed={pesnickaDailyCreate === opt.v}
+                                  onClick={() => setPesnickaDailyCreate(opt.v)}
+                                >
+                                  {opt.label}
+                                </button>
+                              ))}
+                            </div>
+                          </>
                         )}
                         {homeMode === 'hadaj' && (
                           <>
@@ -6896,6 +7076,9 @@ export default function App() {
                       <span className="kviz-logo rules-logo-new">
                         <OwlBeerSvg size={44} /> Krčmový kvíz
                       </span>
+                    )}
+                    {rulesMode === 'pesnicka' && (
+                      <span className="pesnicka-logo rules-logo-new">🎵 Hádaj pesničku</span>
                     )}
                   </h2>
                   <p className="rules-players">{RULES_META[rulesMode].players}</p>
@@ -7511,7 +7694,8 @@ export default function App() {
             state?.mode === 'hadajkto' ||
             state?.mode === 'asociacie' ||
             state?.mode === 'neprezrad' ||
-            state?.mode === 'kviz'
+            state?.mode === 'kviz' ||
+            state?.mode === 'pesnicka'
           ? state.mode
           : 'blizko'
   // C7: režimy s vlastným finále — generická karta ODHALENÉ a druhé
@@ -7524,7 +7708,8 @@ export default function App() {
       (state.mode === 'hadajkto' && state.hadajkto?.phase === 'finished') ||
       (state.mode === 'asociacie' && state.asociacie?.phase === 'finished') ||
       (state.mode === 'neprezrad' && state.neprezrad?.phase === 'finished') ||
-      (state.mode === 'kviz' && state.kviz?.phase === 'finished'))
+      (state.mode === 'kviz' && state.kviz?.phase === 'finished') ||
+      (state.mode === 'pesnicka' && state.pesnicka?.phase === 'finished'))
 
   return (
     <div
@@ -7543,7 +7728,9 @@ export default function App() {
                 ? 'app mode-neprezrad'
                 : state?.mode === 'kviz'
                   ? 'app mode-kviz'
-                  : 'app'
+                  : state?.mode === 'pesnicka'
+                    ? 'app mode-pesnicka'
+                    : 'app'
       }
     >
       <Doodles
@@ -7562,7 +7749,9 @@ export default function App() {
                       ? 'neprezrad'
                       : state?.mode === 'kviz'
                         ? 'kviz'
-                        : 'blizko'
+                        : state?.mode === 'pesnicka'
+                          ? 'pesnicka'
+                          : 'blizko'
         }
       />
       <MascotRunner mode={lobbyHomeMode} />
@@ -7663,7 +7852,7 @@ export default function App() {
                   </button>
                 )}
               </div>
-              {state.mode !== 'chameleon' && state.mode !== 'kresli' && state.mode !== 'hadajkto' && state.mode !== 'asociacie' && state.mode !== 'neprezrad' && state.mode !== 'kviz' && (
+              {state.mode !== 'chameleon' && state.mode !== 'kresli' && state.mode !== 'hadajkto' && state.mode !== 'asociacie' && state.mode !== 'neprezrad' && state.mode !== 'kviz' && state.mode !== 'pesnicka' && (
                 <p className="muted">⏱️ {durationLabel(state.durationSeconds)}</p>
               )}
               <p className="muted">
@@ -7681,7 +7870,9 @@ export default function App() {
                             ? '🤐 Režim: Neprezraď!'
                             : state.mode === 'kviz'
                               ? '🧠 Režim: Krčmový kvíz'
-                              : '🎯 Režim: ?BLIZKO!'}
+                              : state.mode === 'pesnicka'
+                                ? '🎵 Režim: Hádaj pesničku'
+                                : '🎯 Režim: ?BLIZKO!'}
               </p>
             </section>
 
@@ -8419,6 +8610,137 @@ export default function App() {
               </section>
             )}
 
+            {state.mode === 'pesnicka' && (
+              <section className="card">
+                <p className="muted">
+                  Ukážka hrá na telefóne hostiteľa — najprv len 0,5 s za 10 bodov.
+                  Kto vie, ťukne „Viem!" a tipuje vyhľadávaním. Nesprávny tip −1 bod.
+                </p>
+                {state.pesnicka ? (
+                  <div className="chameleon-settings">
+                    <p className="label">Kategória</p>
+                    <div className="pills">
+                      {['mix', ...game.PESNICKA_CATEGORIES].map((c) => (
+                        <button
+                          key={c}
+                          type="button"
+                          className={`pill ${state.pesnicka?.category === c ? 'active' : ''}`}
+                          aria-pressed={state.pesnicka?.category === c}
+                          disabled={!state.me.isHost || acting}
+                          onClick={() => updatePesnickaSettings({ category: c })}
+                        >
+                          {c === 'mix' ? '🎲 Mix' : c}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="label">Obtiažnosť</p>
+                    <div className="pills">
+                      {game.PESNICKA_DIFFICULTIES.map((opt) => (
+                        <button
+                          key={opt.v}
+                          type="button"
+                          className={`pill ${state.pesnicka?.difficulty === opt.v ? 'active' : ''}`}
+                          aria-pressed={state.pesnicka?.difficulty === opt.v}
+                          disabled={!state.me.isHost || acting}
+                          onClick={() => updatePesnickaSettings({ difficulty: opt.v })}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                    {state.pesnicka.difficulty >= 5 && (
+                      <p className="muted small">Nemožné: najdlhšia ukážka je 5 s.</p>
+                    )}
+                    <p className="label">Dĺžka hry</p>
+                    <div className="pills">
+                      {[
+                        { v: 'rounds' as const, label: 'Počet kôl' },
+                        { v: 'target' as const, label: 'Cieľové skóre' },
+                      ].map((opt) => (
+                        <button
+                          key={opt.v}
+                          type="button"
+                          className={`pill ${state.pesnicka?.lengthMode === opt.v ? 'active' : ''}`}
+                          aria-pressed={state.pesnicka?.lengthMode === opt.v}
+                          disabled={!state.me.isHost || acting}
+                          onClick={() => updatePesnickaSettings({ lengthMode: opt.v })}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                    {state.pesnicka.lengthMode === 'rounds' ? (
+                      <>
+                        <p className="label">Počet kôl</p>
+                        <div className="pills">
+                          {[10, 15, 20].map((v) => (
+                            <button
+                              key={v}
+                              type="button"
+                              className={`pill ${state.pesnicka?.totalRounds === v ? 'active' : ''}`}
+                              aria-pressed={state.pesnicka?.totalRounds === v}
+                              disabled={!state.me.isHost || acting}
+                              onClick={() => updatePesnickaSettings({ totalRounds: v })}
+                            >
+                              {v} kôl
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <p className="label">Cieľové skóre</p>
+                        <div className="pills">
+                          {[20, 30, 50].map((v) => (
+                            <button
+                              key={v}
+                              type="button"
+                              className={`pill ${state.pesnicka?.targetScore === v ? 'active' : ''}`}
+                              aria-pressed={state.pesnicka?.targetScore === v}
+                              disabled={!state.me.isHost || acting}
+                              onClick={() => updatePesnickaSettings({ targetScore: v })}
+                            >
+                              {v} bodov
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                    <p className="label">Denná výzva (sólo)</p>
+                    <div className="pills">
+                      {[
+                        { v: false, label: 'Bežná hra' },
+                        { v: true, label: '📅 Denná výzva' },
+                      ].map((opt) => (
+                        <button
+                          key={opt.label}
+                          type="button"
+                          className={`pill ${state.pesnicka?.daily === opt.v ? 'active' : ''}`}
+                          aria-pressed={state.pesnicka?.daily === opt.v}
+                          disabled={!state.me.isHost || acting}
+                          onClick={() => updatePesnickaSettings({ daily: opt.v })}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                    {state.pesnicka.daily && state.players.length > 1 && (
+                      <p className="muted small">
+                        Denná výzva platí len sólo — s partiou sa hrá bežná hra.
+                      </p>
+                    )}
+                    {!state.me.isHost && <p className="muted small">Nastavenia mení hostiteľ.</p>}
+                  </div>
+                ) : (
+                  <p className="muted small">
+                    Hádaj pesničku ešte nie je pripravené — v Supabase treba spustiť migráciu
+                    0021 a redeploynúť game-api (pozri SPEC). Hra sa nedá spustiť, kým migrácia
+                    nie je aplikovaná.
+                  </p>
+                )}
+              </section>
+            )}
+
             {state.mode === 'classic' && (
               <PushCard pushState={pushState} failStep={pushFailStep} busy={pushBusy} onEnable={enablePush} />
             )}
@@ -8457,7 +8779,7 @@ export default function App() {
               <button
                 type="button"
                 className="btn primary big"
-                disabled={(state.mode === 'kviz' ? false : state.mode === 'chameleon' || state.mode === 'asociacie' ? state.players.length < 3 : state.mode === 'neprezrad' ? state.players.length < 4 : state.mode === 'hadajkto' ? state.players.length !== 2 : state.players.length < 2) || acting}
+                disabled={(state.mode === 'kviz' || state.mode === 'pesnicka' ? false : state.mode === 'chameleon' || state.mode === 'asociacie' ? state.players.length < 3 : state.mode === 'neprezrad' ? state.players.length < 4 : state.mode === 'hadajkto' ? state.players.length !== 2 : state.players.length < 2) || acting}
                 onClick={() => {
                   if (!session) return
                   const s = session
@@ -8486,7 +8808,7 @@ export default function App() {
             {state.me.isHost && state.mode === 'neprezrad' && state.players.length < 4 && (
               <p className="center muted small">Na Neprezraď! treba aspoň 4 hráčov (dva tímy).</p>
             )}
-            {state.me.isHost && state.mode !== 'chameleon' && state.mode !== 'hadajkto' && state.mode !== 'asociacie' && state.mode !== 'neprezrad' && state.mode !== 'kviz' && state.players.length < 2 && (
+            {state.me.isHost && state.mode !== 'chameleon' && state.mode !== 'hadajkto' && state.mode !== 'asociacie' && state.mode !== 'neprezrad' && state.mode !== 'kviz' && state.mode !== 'pesnicka' && state.players.length < 2 && (
               <p className="center muted small">Na hru treba aspoň 2 hráčov.</p>
             )}
             </div>
@@ -8653,6 +8975,33 @@ export default function App() {
                   <p className="muted">
                     V Supabase chýba migrácia 0015 — Daniel ju musí spustiť v dashboarde
                     (SQL Editor → súbor supabase/migrations/0015_nove_hry_state.sql → Run).
+                  </p>
+                </section>
+              ))}
+
+
+            {state.mode === 'pesnicka' &&
+              (state.pesnicka ? (
+                <PesnickaPanel
+                  view={state.pesnicka}
+                  players={state.players}
+                  acting={acting}
+                  isHost={state.me.isHost}
+                  onBuzz={buzzPesnicka}
+                  onCancelBuzz={cancelPesnickaBuzz}
+                  onSkip={skipPesnickaSegment}
+                  onSearch={searchPesnicka}
+                  onGuess={guessPesnicka}
+                  onNext={nextPesnickaRound}
+                  onRematch={rematchGame}
+                />
+              ) : (
+                <section className="card center">
+                  <h2>🎵 Hádaj pesničku ešte nie je pripravené</h2>
+                  <p className="muted">
+                    V Supabase chýba migrácia 0021 — Daniel ju musí spustiť v dashboarde
+                    (SQL Editor → súbor supabase/migrations/0021_pesnicka_state.sql → Run)
+                    a redeploynúť game-api.
                   </p>
                 </section>
               ))}
@@ -8871,7 +9220,7 @@ export default function App() {
             {state.mode === 'kresli' && (
               <CustomWordsPanel words={state.customWords} canAdd onAdd={addCustomWord} categoryMode excludeOsoba />
             )}
-            {state.mode !== 'asociacie' && state.mode !== 'neprezrad' && state.mode !== 'kviz' && (
+            {state.mode !== 'asociacie' && state.mode !== 'neprezrad' && state.mode !== 'kviz' && state.mode !== 'pesnicka' && (
               <Scoreboard players={state.players} title="🏆 Rebríček večera" hideStats={state.mode !== 'classic'} />
             )}
             {state.mode === 'classic' && (
@@ -9096,7 +9445,22 @@ export default function App() {
               </section>
             )}
 
-            {!tbActive && !ownFinale && state.mode !== 'hadajkto' && state.mode !== 'asociacie' && state.mode !== 'neprezrad' && state.mode !== 'kviz' && (
+            {state.mode === 'pesnicka' && state.pesnicka?.phase === 'finished' && (
+              <PesnickaPanel
+                view={state.pesnicka}
+                players={state.players}
+                acting={acting}
+                isHost={state.me.isHost}
+                onBuzz={buzzPesnicka}
+                onCancelBuzz={cancelPesnickaBuzz}
+                onSkip={skipPesnickaSegment}
+                onSearch={searchPesnicka}
+                onGuess={guessPesnicka}
+                onNext={nextPesnickaRound}
+                onRematch={rematchGame}
+              />
+            )}
+            {!tbActive && !ownFinale && state.mode !== 'hadajkto' && state.mode !== 'asociacie' && state.mode !== 'neprezrad' && state.mode !== 'kviz' && state.mode !== 'pesnicka' && (
               <button type="button" className="btn primary big" onClick={() => void shareResults()}>
                 {shareCopied ? 'Skopírované ✓' : '📤 Zdieľať výsledky večera'}
               </button>
@@ -9115,7 +9479,7 @@ export default function App() {
               </section>
             )}
 
-            {state.mode !== 'asociacie' && state.mode !== 'neprezrad' && state.mode !== 'kviz' && (
+            {state.mode !== 'asociacie' && state.mode !== 'neprezrad' && state.mode !== 'kviz' && state.mode !== 'pesnicka' && (
               <>
                 <Scoreboard players={state.players} title="🏆 Poradie kola" detailed hideStats={state.mode !== 'classic'} />
                 {state.round > 1 && (
@@ -9154,6 +9518,7 @@ export default function App() {
               state.mode !== 'asociacie' &&
               state.mode !== 'neprezrad' &&
               state.mode !== 'kviz' &&
+              state.mode !== 'pesnicka' &&
               (state.me.isHost ? (
                 <button
                   type="button"

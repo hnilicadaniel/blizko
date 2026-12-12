@@ -59,6 +59,7 @@ export type GameMode =
   | 'asociacie'
   | 'neprezrad'
   | 'kviz'
+  | 'pesnicka'
 
 export interface Game {
   id: string
@@ -94,6 +95,8 @@ export interface Game {
   neprezrad_state: unknown
   /** Stav hry Krčmový kvíz (JSONB, migrácia 0015). null = žiadny kvíz. */
   kviz_state: unknown
+  /** Stav hry Hádaj pesničku (JSONB, migrácia 0021). null = žiadna pesnička. */
+  pesnicka_state: unknown
 }
 
 export interface Player {

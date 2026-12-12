@@ -291,3 +291,47 @@ export function playChameleonDark(): void {
   tone(103.83, t + 0.4, 1.2, 'sawtooth', 0.2)
   tone(55, t, 1.6, 'sine', 0.3)
 }
+
+// ---------------------------------------------------------------------------
+// 🎵 Hádaj pesničku (Web Audio, žiadne súbory)
+// ---------------------------------------------------------------------------
+
+/** Krátky scratch platne pri štarte kola / Skip. */
+export function playPesnickaScratch(): void {
+  const c = ensureCtx()
+  if (!c || !soundEnabled()) return
+  const t = c.currentTime + 0.02
+  // Rýchly zostup a návrat ako ihla na vinyle.
+  ;[1400, 900, 500, 900, 1500].forEach((f, i) =>
+    tone(f, t + i * 0.05, 0.07, 'sawtooth', 0.07),
+  )
+}
+
+/** Správny tip — veselý akord ako záver pesničky. */
+export function playPesnickaCorrect(): void {
+  const c = ensureCtx()
+  if (!c || !soundEnabled()) return
+  const t = c.currentTime + 0.03
+  ;[659.25, 783.99, 987.77, 1318.5].forEach((f, i) =>
+    tone(f, t + i * 0.11, 0.35, 'triangle', 0.3),
+  )
+  tone(1567.98, t + 0.46, 0.8, 'triangle', 0.28)
+}
+
+/** Nesprávny tip — krátke „ééé" ako zlá nota. */
+export function playPesnickaWrong(): void {
+  const c = ensureCtx()
+  if (!c || !soundEnabled()) return
+  const t = c.currentTime + 0.02
+  tone(233.08, t, 0.28, 'sawtooth', 0.16)
+  tone(220, t + 0.16, 0.4, 'sawtooth', 0.16)
+}
+
+/** „Viem!" — zvonček prihlásenia. */
+export function playPesnickaBuzz(): void {
+  const c = ensureCtx()
+  if (!c || !soundEnabled()) return
+  const t = c.currentTime + 0.02
+  tone(1567.98, t, 0.3, 'sine', 0.32)
+  tone(2093, t + 0.08, 0.35, 'sine', 0.22)
+}

@@ -4966,3 +4966,221 @@ html[data-theme] .app .home-grid-hint, html[data-theme] .app .grid-hint { color:
 @media (prefers-reduced-motion: reduce) {
   .mascot-bounce .mascot-img { animation: none !important; }
 }
+
+/* ---------------------------------------------------------------------------
+   Režim 🎵 Hádaj pesničku (od 12. 12. 2026)
+   Ružovo-fialový neón podľa screenshotu, maskot vinyl, doodles noty.
+   Domov: mriežka 3×4, desiata dlaždica v strede štvrtého radu.
+   --------------------------------------------------------------------------- */
+.app.theme-pesnicka,
+.app.mode-pesnicka {
+  background:
+    radial-gradient(circle at 18% 8%, rgba(249, 168, 212, 0.4) 0 3px, transparent 4px),
+    radial-gradient(circle at 84% 16%, rgba(255, 255, 255, 0.85) 0 2px, transparent 3px),
+    radial-gradient(circle at 68% 5%, rgba(217, 70, 239, 0.55) 0 2px, transparent 3px),
+    linear-gradient(165deg, #a21caf 0%, #701a75 45%, #2e1065 100%);
+  --m-accent: #f9a8d4;
+}
+.theme-pesnicka .tagline { color: #fae8ff; }
+.theme-pesnicka .mode-note { color: #fae8ff; }
+.theme-pesnicka .mode-players { color: #fae8ff; text-shadow: none; }
+.theme-pesnicka .home-cta.primary,
+.mode-pesnicka .btn.primary {
+  background: #db2777;
+  border-color: #9d174d;
+  color: #fff;
+}
+.theme-pesnicka .pill.active,
+.mode-pesnicka .pill.active {
+  background: #c026d3;
+  border-color: #86198f;
+  color: #fff;
+}
+.theme-pesnicka input:focus,
+.mode-pesnicka input:focus { border-color: #db2777; }
+.theme-pesnicka .rule-top { background: #fae8ff; border-color: #c026d3; }
+.theme-pesnicka .rule-num { background: #c026d3; border-color: #86198f; color: #fff; }
+.theme-pesnicka .more-screen h2 { color: #fae8ff; }
+.theme-pesnicka .carousel-hint { color: #fae8ff; text-shadow: none; }
+.theme-pesnicka .carousel-dot { border-color: rgba(255, 255, 255, 0.75); }
+.theme-pesnicka .carousel-dot.active { background: #f9a8d4; }
+.pesnicka-logo,
+.theme-pesnicka .hero h1.pesnicka-logo,
+.theme-pesnicka .home-hero h1.pesnicka-logo {
+  color: #fdf4ff;
+  text-shadow: 0 3px 0 #701a75, 0 0 28px rgba(217, 70, 239, 0.85), 0 10px 28px rgba(46, 16, 101, 0.6);
+}
+.game-tile-pesnicka {
+  grid-column: 2;
+  background: linear-gradient(160deg, #f472b6 0%, #c026d3 55%, #6d28d9 100%);
+  border-color: rgba(249, 168, 212, 0.8);
+  box-shadow: 0 8px 22px rgba(162, 28, 175, 0.55), 0 0 18px rgba(217, 70, 239, 0.45);
+}
+.game-tile-mascot { display: flex; align-items: center; justify-content: center; min-height: 56px; }
+.game-tile-pesnicka .game-tile-badge { background: rgba(46, 16, 101, 0.72); }
+.mode-pesnicka .card { border-color: #d946ef; }
+.rules-banner-pesnicka { background: linear-gradient(160deg, #e879f9, #701a75 70%, #2e1065); }
+.rules-banner-pesnicka .rules-eyebrow,
+.rules-banner-pesnicka .rules-players { color: #fae8ff; }
+.rules-banner-pesnicka .pesnicka-logo { color: #fdf4ff; }
+.rules-pill-pesnicka { border-color: #c026d3; color: #86198f; }
+.rules-pill-pesnicka.active { background: #c026d3; border-color: #c026d3; color: #fff; }
+
+.pesnicka-daily-note {
+  text-align: center;
+  font-weight: 700;
+  color: #fae8ff;
+  background: rgba(46, 16, 101, 0.45);
+  border: 1.5px solid rgba(249, 168, 212, 0.65);
+  border-radius: 14px;
+  padding: 10px 14px;
+  margin: 8px 0 0;
+}
+
+/* Herná obrazovka */
+.pesnicka-meta {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  font-weight: 700;
+  color: #701a75;
+  margin: 4px 0 10px;
+}
+.pesnicka-diff {
+  background: linear-gradient(90deg, #db2777, #9333ea);
+  color: #fff;
+  border-radius: 999px;
+  padding: 3px 12px;
+  font-weight: 900;
+  box-shadow: 0 0 12px rgba(217, 70, 239, 0.55);
+}
+.pesnicka-segments {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+  margin: 8px 0 4px;
+}
+.pesnicka-segment {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 7px 2px;
+  border-radius: 12px;
+  border: 2px solid #e9d5ff;
+  background: #faf5ff;
+  color: #6b21a8;
+  font-size: 13px;
+  line-height: 1.15;
+}
+.pesnicka-segment span { font-size: 11px; font-weight: 700; opacity: 0.8; }
+.pesnicka-segment.done { background: #f5d0fe; border-color: #d946ef; opacity: 0.75; }
+.pesnicka-segment.current {
+  background: linear-gradient(160deg, #ec4899, #9333ea);
+  border-color: #701a75;
+  color: #fff;
+  box-shadow: 0 0 16px rgba(217, 70, 239, 0.65);
+  transform: scale(1.06);
+}
+.pesnicka-segment.locked { opacity: 0.38; text-decoration: line-through; }
+.pesnicka-vinyl {
+  width: 168px;
+  height: 168px;
+  margin: 14px auto 6px;
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle, #111 0 3px, #1f2937 3px 5px, #030712 5px 8px);
+  box-shadow: 0 16px 36px rgba(46, 16, 101, 0.45), 0 0 0 3px rgba(217, 70, 239, 0.35), 0 0 30px rgba(217, 70, 239, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.pesnicka-vinyl.spinning { animation: pesnicka-spin 1.8s linear infinite; }
+@keyframes pesnicka-spin { to { transform: rotate(360deg); } }
+.pesnicka-vinyl-label {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 34%, #fbcfe8, #ec4899 58%, #be185d);
+  color: #fff;
+  font-size: 32px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-shadow: 0 2px 0 rgba(131, 24, 67, 0.8);
+  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.35);
+}
+.pesnicka-play {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  border: 4px solid #701a75;
+  background: radial-gradient(circle at 36% 30%, #f9a8d4, #db2777 58%, #9d174d);
+  color: #fff;
+  font-size: 42px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 14px 32px rgba(157, 23, 77, 0.5), 0 0 26px rgba(236, 72, 153, 0.65);
+  transition: transform 0.08s ease;
+}
+.pesnicka-play:active { transform: scale(0.95); }
+.pesnicka-play:disabled { opacity: 0.5; }
+.pesnicka-segment-chip {
+  display: inline-block;
+  margin: 10px 0 4px;
+  padding: 4px 16px;
+  border-radius: 999px;
+  background: #2e1065;
+  color: #f9a8d4;
+  font-weight: 900;
+  font-size: 17px;
+  letter-spacing: 0.02em;
+}
+.pesnicka-viem { margin-top: 12px; }
+.pesnicka-buzzed { font-size: 19px; font-weight: 900; color: #86198f; margin: 12px 0 6px; }
+.pesnicka-wrong { font-weight: 800; color: #b91c1c; }
+.pesnicka-search { margin-top: 8px; }
+.pesnicka-search input { width: 100%; }
+.pesnicka-results { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 8px; text-align: left; }
+.pesnicka-result {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  border: 2px solid #e9d5ff;
+  background: #fff;
+  font-family: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.pesnicka-result:active { transform: scale(0.99); border-color: #d946ef; }
+.pesnicka-result img { border-radius: 8px; flex: none; }
+.pesnicka-result-icon { font-size: 30px; flex: none; }
+.pesnicka-result-text { display: flex; flex-direction: column; min-width: 0; }
+.pesnicka-result-text strong { color: #2e1065; }
+.pesnicka-result-text span { color: #6b7280; font-size: 14px; }
+.pesnicka-guesses { list-style: none; margin: 12px 0 4px; padding: 0; display: grid; gap: 5px; }
+.pesnicka-guesses li {
+  padding: 7px 12px;
+  border-radius: 10px;
+  font-weight: 700;
+  background: #fef2f2;
+  color: #991b1b;
+}
+.pesnicka-guesses li.correct { background: #dcfce7; color: #166534; }
+.pesnicka-artwork {
+  width: 210px;
+  height: 210px;
+  object-fit: cover;
+  border-radius: 18px;
+  margin: 10px auto 4px;
+  display: block;
+  box-shadow: 0 16px 36px rgba(46, 16, 101, 0.4), 0 0 24px rgba(217, 70, 239, 0.4);
+}
+.pesnicka-revealed-title { font-size: 27px; font-weight: 900; color: #2e1065; margin: 8px 0 2px; }
+.pesnicka-revealed-artist { font-size: 18px; font-weight: 700; color: #86198f; margin: 0 0 8px; }
+.pesnicka-panel a.btn { text-decoration: none; }

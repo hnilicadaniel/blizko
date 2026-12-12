@@ -30,6 +30,7 @@ import { TIEBREAK_QUESTIONS } from './data/tiebreakQuestions.ts'
 import { KRESLI_WORDS, kresliWordDifficulty, type KresliCategory } from './data/kresliWords.ts'
 import { NEPREZRAD_CARDS } from './data/neprezradCards.ts'
 import { KVIZ_QUESTIONS } from './data/kvizQuestions.ts'
+import { PESNICKY, PESNICKY_CATEGORIES, type Pesnicka } from './data/pesnicky.ts'
 import {
   generateHadajKtoRoster,
   HADAJKTO_THEME_LABELS,
@@ -180,6 +181,8 @@ export interface GameState {
   neprezrad: NeprezradView | null
   /** Pohľad na režim Krčmový kvíz — null mimo hry / bez migrácie 0015. */
   kviz: KvizView | null
+  /** Pohľad na režim Hádaj pesničku — null mimo hry / bez migrácie 0021. */
+  pesnicka: PesnickaView | null
 }
 
 /** Fázy chameleónového kola. */
@@ -693,6 +696,97 @@ export interface KvizView {
   fastest: { name: string; seconds: number; question: string } | null
 }
 
+export type PesnickaPhase = 'lobby' | 'round' | 'reveal' | 'finished'
+
+/** Tajná pesnička kola — žije len v serverovom stave, klientovi sa
+ *  pred odhalením posiela len previewUrl (pozri pesnickaView). */
+export interface PesnickaSongState {
+  id: number
+  title: string
+  artist: string
+  category: string
+  difficulty: number
+  previewUrl: string
+  artworkUrl: string | null
+  trackViewUrl: string | null
+}
+
+export interface PesnickaGuess {
+  playerId: string
+  title: string
+  artist: string
+  correct: boolean
+  at: string
+}
+
+export interface PesnickaState {
+  version: number
+  phase: PesnickaPhase
+  /** Kategória z lobby: 'mix' alebo kategória z banky pesničiek. */
+  category: string
+  /** Obtiažnosť 1 (Ľahké) až 5 (Nemožné, max úsek 5 s). */
+  difficulty: number
+  lengthMode: 'rounds' | 'target'
+  totalRounds: number
+  targetScore: number
+  /** Denná výzva zapnutá v lobby (platí len sólo). */
+  daily: boolean
+  dailyActive: boolean
+  dailyDay: string | null
+  round: number
+  usedIds: number[]
+  song: PesnickaSongState | null
+  /** Index aktuálneho úseku ukážky (0 = 0,5 s … 5 = 15 s). */
+  segmentIdx: number
+  /** Kto ťukol „Viem!" a tipuje (bez časového limitu). */
+  buzzedBy: string | null
+  guesses: PesnickaGuess[]
+  streaks: Record<string, number>
+  correctCounts: Record<string, number>
+  lastPoints: Record<string, number>
+  revealedBy: string | null
+  best: { playerId: string; points: number; segmentSeconds: number; title: string } | null
+  winnerIds: string[]
+}
+
+export interface PesnickaView {
+  phase: PesnickaPhase
+  category: string
+  difficulty: number
+  difficultyLabel: string
+  lengthMode: 'rounds' | 'target'
+  totalRounds: number
+  targetScore: number
+  daily: boolean
+  dailyActive: boolean
+  dailyDay: string | null
+  round: number
+  segmentIdx: number
+  segmentSeconds: number
+  segmentPoints: number
+  maxSegmentIdx: number
+  /** Ukážka z Apple CDN — pred odhalením len toto + dĺžka úseku. */
+  previewUrl: string | null
+  buzzedByName: string | null
+  buzzedByMe: boolean
+  guesses: { name: string; title: string; artist: string; correct: boolean }[]
+  streaks: { name: string; streak: number }[]
+  correctCounts: { name: string; count: number }[]
+  lastPoints: { name: string; points: number }[]
+  /** Odhalená pesnička — len v reveal/finished. */
+  revealed: {
+    title: string
+    artist: string
+    category: string
+    artworkUrl: string | null
+    trackViewUrl: string | null
+    byName: string | null
+    points: number
+  } | null
+  winnerNames: string[]
+  best: { name: string; points: number; segmentSeconds: number; title: string } | null
+}
+
 // ---------------------------------------------------------------------------
 // Pomocky
 // ---------------------------------------------------------------------------
@@ -1147,7 +1241,7 @@ export async function createGame(
         mode,
         // Hádaj kto je bez časomiery (R9 A) bez ohľadu na vstup.
         duration_seconds:
-          mode === 'hadajkto' || mode === 'asociacie' || mode === 'neprezrad' || mode === 'kviz'
+          mode === 'hadajkto' || mode === 'asociacie' || mode === 'neprezrad' || mode === 'kviz' || mode === 'pesnicka'
             ? null
             : durationSeconds,
         ends_at: null,
@@ -1185,6 +1279,9 @@ export async function createGame(
         ...(mode === 'asociacie' ? { asociacie_state: emptyAsociacieState() } : {}),
         ...(mode === 'neprezrad' ? { neprezrad_state: emptyNeprezradState() } : {}),
         ...(mode === 'kviz' ? { kviz_state: emptyKvizState() } : {}),
+        // Hádaj pesničku (migrácia 0021): stav hneď pri vytvorení,
+        // aby lobby zobrazila nastavenia.
+        ...(mode === 'pesnicka' ? { pesnicka_state: emptyPesnickaState() } : {}),
       })
       .select()
       .single()
@@ -1226,6 +1323,12 @@ export async function createGame(
         ((error as { code?: string }).code === '23514' || isMissingNewGamesColumn(error))
       ) {
         throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
+      }
+      if (
+        mode === 'pesnicka' &&
+        ((error as { code?: string }).code === '23514' || isMissingPesnickaColumn(error))
+      ) {
+        throw new Error(PESNICKA_MISSING_MIGRATION_MSG)
       }
       console.error('createGame insert games zlyhal:', JSON.stringify(error))
       throw new Error('Hru sa nepodarilo vytvoriť.')
@@ -1533,11 +1636,11 @@ export async function getState(code: string, token: string): Promise<GameState> 
       // poistka pre hry rozohrané pred migráciou 0010 — ich stĺpce sú 0
       // a body sa dovtedy počítajú z misií ako doteraz.
       const score =
-        game.mode === 'guess' || game.mode === 'chameleon' || game.mode === 'kresli' || game.mode === 'hadajkto' || game.mode === 'asociacie' || game.mode === 'neprezrad' || game.mode === 'kviz'
+        game.mode === 'guess' || game.mode === 'chameleon' || game.mode === 'kresli' || game.mode === 'hadajkto' || game.mode === 'asociacie' || game.mode === 'neprezrad' || game.mode === 'kviz' || game.mode === 'pesnicka'
           ? p.total_points
           : Math.max(p.score ?? 0, s.score)
       const totalPoints =
-        game.mode === 'guess' || game.mode === 'chameleon' || game.mode === 'kresli' || game.mode === 'hadajkto' || game.mode === 'asociacie' || game.mode === 'neprezrad' || game.mode === 'kviz'
+        game.mode === 'guess' || game.mode === 'chameleon' || game.mode === 'kresli' || game.mode === 'hadajkto' || game.mode === 'asociacie' || game.mode === 'neprezrad' || game.mode === 'kviz' || game.mode === 'pesnicka'
           ? p.total_points
           : Math.max(p.total_points ?? 0, s.totalPoints)
       return {
@@ -1712,7 +1815,7 @@ export async function getState(code: string, token: string): Promise<GameState> 
     )
   }
   const meScore =
-    game.mode === 'guess' || game.mode === 'chameleon' || game.mode === 'kresli' || game.mode === 'hadajkto' || game.mode === 'asociacie' || game.mode === 'neprezrad' || game.mode === 'kviz'
+    game.mode === 'guess' || game.mode === 'chameleon' || game.mode === 'kresli' || game.mode === 'hadajkto' || game.mode === 'asociacie' || game.mode === 'neprezrad' || game.mode === 'kviz' || game.mode === 'pesnicka'
       ? me.total_points
       : Math.max(me.score ?? 0, meStats.score)
   // Režim Čmáranica: slovo aj ponuku vidí len kresliaci (kresliView).
@@ -1737,6 +1840,10 @@ export async function getState(code: string, token: string): Promise<GameState> 
   let kviz: KvizView | null = null
   if (game.mode === 'kviz') {
     kviz = kvizView(parseModeState<KvizState>(game.kviz_state), me, allPlayers)
+  }
+  let pesnicka: PesnickaView | null = null
+  if (game.mode === 'pesnicka') {
+    pesnicka = pesnickaView(parseModeState<PesnickaState>(game.pesnicka_state), me, allPlayers)
   }
   return {
     gameId: game.id,
@@ -1778,6 +1885,7 @@ export async function getState(code: string, token: string): Promise<GameState> 
     asociacie,
     neprezrad,
     kviz,
+    pesnicka,
   }
 }
 
@@ -1810,8 +1918,8 @@ export async function startGame(code: string, token: string): Promise<void> {
   if (!me.is_host) throw new Error('Hru môže spustiť len hostiteľ.')
   if (game.status !== 'lobby') throw new Error('Hra už beží.')
   const players = await fetchPlayers(game.id)
-  // Krčmový kvíz sa dá hrať aj sám (1–10 hráčov, Daniel 12. 12. 2026).
-  if (game.mode !== 'kviz' && players.length < 2) throw new Error('Na hru treba aspoň 2 hráčov.')
+  // Krčmový kvíz a Hádaj pesničku sa dajú hrať aj sám (1–10 hráčov).
+  if (game.mode !== 'kviz' && game.mode !== 'pesnicka' && players.length < 2) throw new Error('Na hru treba aspoň 2 hráčov.')
   if (game.mode === 'chameleon') {
     if (players.length < 3) throw new Error('Na Chameleóna treba aspoň 3 hráčov.')
     const prev = parseChameleon(game.chameleon_state)
@@ -1847,6 +1955,10 @@ export async function startGame(code: string, token: string): Promise<void> {
     const prev = parseModeState<KvizState>(game.kviz_state)
     if (!prev) throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
     await startKvizGame(game, players, prev)
+  } else if (game.mode === 'pesnicka') {
+    const prev = parseModeState<PesnickaState>(game.pesnicka_state)
+    if (!prev) throw new Error(PESNICKA_MISSING_MIGRATION_MSG)
+    await startPesnickaGame(game, players, prev)
   } else if (game.mode === 'guess') {
     await startGuessWord(game.id, players)
   } else {
@@ -1872,7 +1984,7 @@ export async function rematch(code: string, token: string): Promise<void> {
     throw new Error('Najprv dokončite rozstrel.')
   }
   const players = await fetchPlayers(game.id)
-  if (game.mode !== 'kviz' && players.length < 2) throw new Error('Na hru treba aspoň 2 hráčov.')
+  if (game.mode !== 'kviz' && game.mode !== 'pesnicka' && players.length < 2) throw new Error('Na hru treba aspoň 2 hráčov.')
   const nextRound = game.round + 1
   if (game.mode === 'chameleon') {
     if (players.length < 3) throw new Error('Na Chameleóna treba aspoň 3 hráčov.')
@@ -1932,6 +2044,24 @@ export async function rematch(code: string, token: string): Promise<void> {
       round: 1,
       starterId: pickRandom(players).id,
     })
+  } else if (game.mode === 'pesnicka') {
+    // Odveta: body na nulu, nastavenia z lobby ostávajú.
+    try {
+      await supabase.from('players').update({ total_points: 0, score: 0 }).eq('game_id', game.id)
+    } catch {
+      /* stĺpce ešte nemusia existovať */
+    }
+    const prev = parseModeState<PesnickaState>(game.pesnicka_state)
+    if (!prev) throw new Error(PESNICKA_MISSING_MIGRATION_MSG)
+    const fresh = emptyPesnickaState()
+    fresh.category = prev.category
+    fresh.difficulty = prev.difficulty
+    fresh.lengthMode = prev.lengthMode
+    fresh.totalRounds = prev.totalRounds
+    fresh.targetScore = prev.targetScore
+    fresh.daily = prev.daily
+    fresh.version = prev.version
+    await startPesnickaGame(game, players, fresh)
   } else if (
     game.mode === 'asociacie' ||
     game.mode === 'neprezrad' ||
@@ -4573,7 +4703,7 @@ function isMissingNewGamesColumn(e: unknown): boolean {
   )
 }
 
-type ModeStateColumn = 'asociacie_state' | 'neprezrad_state' | 'kviz_state'
+type ModeStateColumn = 'asociacie_state' | 'neprezrad_state' | 'kviz_state' | 'pesnicka_state'
 
 function parseModeState<T extends { version: number; phase: string }>(raw: unknown): T | null {
   if (!raw || typeof raw !== 'object') return null
@@ -4624,7 +4754,9 @@ async function updateModeState<T extends { version: number; phase: string }>(
       .select(column)
       .maybeSingle()
     if (upErr) {
-      if (isMissingNewGamesColumn(upErr)) return { state: null, changed: false }
+      if (isMissingNewGamesColumn(upErr) || isMissingPesnickaColumn(upErr)) {
+        return { state: null, changed: false }
+      }
       throw upErr
     }
     if (updated) {
@@ -4647,6 +4779,9 @@ async function writeModeState(
     .update({ [column]: state })
     .eq('id', gameId)
   if (error) {
+    if (column === 'pesnicka_state' && isMissingPesnickaColumn(error)) {
+      throw new Error(PESNICKA_MISSING_MIGRATION_MSG)
+    }
     if (isMissingNewGamesColumn(error)) throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
     throw new Error('Hru sa nepodarilo rozdávať.')
   }
@@ -5748,6 +5883,569 @@ export async function nextKvizQuestion(code: string, token: string): Promise<voi
   }
 }
 
+// --- 🎵 Hádaj pesničku -----------------------------------------------------
+// Rozhodnutia Daniela z brožúry (12. 12. 2026): 32× áno, 2× nie —
+// bez rozstrelu (remíza = viacerí víťazi) a Nemožné max 5 s.
+// Banka 615 pesničiek žije len na serveri (data/pesnicky.ts); klient
+// pred odhalením dostane len previewUrl + dĺžku úseku, nikdy názov,
+// interpreta ani obal. Ukážka sa streamuje z Apple CDN (lookup aj
+// vyhľadávanie vždy country=SK), nikdy sa neukladá. Tip vyhodnotí
+// server podľa trackId (alebo normalizovaný názov+interpret).
+
+export const PESNICKA_SEGMENTS = [0.5, 1, 2, 5, 10, 15]
+export const PESNICKA_POINTS = [10, 8, 6, 4, 2, 1]
+export const PESNICKA_DIFFICULTY_LABELS = ['', 'Ľahké', 'Stredné', 'Ťažké', 'Expert', 'Nemožné']
+
+export const PESNICKA_MISSING_MIGRATION_MSG =
+  'Hádaj pesničku ešte nie je pripravené — v Supabase treba spustiť migráciu 0021: v dashboarde Supabase otvor SQL Editor, vlož obsah súboru supabase/migrations/0021_pesnicka_state.sql a stlač Run, potom redeployni game-api. Ostatné hry fungujú ďalej.'
+
+function isMissingPesnickaColumn(e: unknown): boolean {
+  const msg = e instanceof Error ? e.message : String(e ?? '')
+  const code = (e as { code?: string })?.code ?? ''
+  return code === 'PGRST204' || code === '42703' || msg.includes('pesnicka_state')
+}
+
+/** Najdlhší povolený úsek: Nemožné (5) končí na 5 s, ostatné na 15 s. */
+function pesnickaMaxSegmentIdx(difficulty: number): number {
+  return difficulty >= 5 ? 3 : PESNICKA_SEGMENTS.length - 1
+}
+
+function emptyPesnickaState(): PesnickaState {
+  return {
+    version: 1,
+    phase: 'lobby',
+    category: 'mix',
+    difficulty: 1,
+    lengthMode: 'rounds',
+    totalRounds: 10,
+    targetScore: 30,
+    daily: false,
+    dailyActive: false,
+    dailyDay: null,
+    round: 0,
+    usedIds: [],
+    song: null,
+    segmentIdx: 0,
+    buzzedBy: null,
+    guesses: [],
+    streaks: {},
+    correctCounts: {},
+    lastPoints: {},
+    revealedBy: null,
+    best: null,
+    winnerIds: [],
+  }
+}
+
+interface ItunesTrack {
+  trackId?: number
+  trackName?: string
+  artistName?: string
+  previewUrl?: string
+  artworkUrl100?: string
+  artworkUrl60?: string
+  trackViewUrl?: string
+}
+
+async function itunesFetch(url: string): Promise<{ results?: ItunesTrack[] } | null> {
+  try {
+    const ctrl = new AbortController()
+    const timer = setTimeout(() => ctrl.abort(), 6000)
+    try {
+      const res = await fetch(url, {
+        signal: ctrl.signal,
+        headers: { 'User-Agent': 'Blizko/1.0 (blizko.win)' },
+      })
+      if (!res.ok) return null
+      return (await res.json()) as { results?: ItunesTrack[] }
+    } finally {
+      clearTimeout(timer)
+    }
+  } catch {
+    return null
+  }
+}
+
+/** Lookup ukážky podľa iTunes ID — country=SK je nutné (časť skladieb
+ *  je len v slovenskom obchode, bez krajiny ich lookup nenájde). */
+async function lookupPesnickaPreview(
+  song: Pesnicka,
+): Promise<PesnickaSongState | null> {
+  const data = await itunesFetch(
+    `https://itunes.apple.com/lookup?id=${song.id}&country=SK`,
+  )
+  const hit = (data?.results ?? []).find((r) => r.trackId === song.id) ?? data?.results?.[0]
+  if (!hit?.previewUrl) return null
+  return {
+    id: song.id,
+    title: song.title,
+    artist: song.artist,
+    category: song.category,
+    difficulty: song.difficulty,
+    previewUrl: hit.previewUrl,
+    artworkUrl: hit.artworkUrl100
+      ? hit.artworkUrl100.replace('100x100', '600x600')
+      : null,
+    trackViewUrl: hit.trackViewUrl ?? null,
+  }
+}
+
+/** Deterministický výber dennej výzvy — rovnaká pesnička pre všetkých
+ *  v daný deň (Europe/Bratislava), bez ohľadu na nastavenia lobby. */
+function pesnickaDailySong(day: string): Pesnicka {
+  const sorted = [...PESNICKY].sort((a, b) => a.id - b.id)
+  let h = 0
+  for (let i = 0; i < day.length; i++) h = (h * 31 + day.charCodeAt(i)) >>> 0
+  return sorted[h % sorted.length]
+}
+
+/**
+ * Vyberie pesničku kola a overí lookupom, že ukážka hrá. Pool sa
+ * postupne rozširuje (kategória+obtiažnosť → kategória → obtiažnosť →
+ * všetko), použité pesničky sa v rámci hry neopakujú. Pri zlyhaní
+ * lookupu skúsi ďalších kandidátov (max 10), inak hodí chybu.
+ */
+async function pickPesnickaSong(s: PesnickaState): Promise<PesnickaSongState> {
+  let candidates: Pesnicka[]
+  if (s.dailyActive && s.dailyDay) {
+    const sorted = [...PESNICKY].sort((a, b) => a.id - b.id)
+    const first = pesnickaDailySong(s.dailyDay)
+    const start = sorted.findIndex((p) => p.id === first.id)
+    candidates = Array.from({ length: 10 }, (_, i) => sorted[(start + i) % sorted.length])
+  } else {
+    const used = new Set(s.usedIds ?? [])
+    const pools = [
+      PESNICKY.filter(
+        (p) =>
+          (s.category === 'mix' || p.category === s.category) &&
+          p.difficulty === s.difficulty,
+      ),
+      PESNICKY.filter((p) => s.category === 'mix' || p.category === s.category),
+      PESNICKY.filter((p) => p.difficulty === s.difficulty),
+      PESNICKY,
+    ]
+    let pool: Pesnicka[] = []
+    for (const p of pools) {
+      const fresh = p.filter((song) => !used.has(song.id))
+      if (fresh.length > 0) {
+        pool = fresh
+        break
+      }
+    }
+    if (pool.length === 0) {
+      // Banka (v zvolenom výbere) vyčerpaná — pool ide odznova.
+      s.usedIds = []
+      pool = pools[pools.length - 1]
+    }
+    candidates = shuffled(pool).slice(0, 10)
+  }
+  for (const cand of candidates) {
+    const song = await lookupPesnickaPreview(cand)
+    if (song) {
+      s.usedIds = [...(s.usedIds ?? []), song.id]
+      return song
+    }
+  }
+  throw new Error(
+    'Ukážku pesničky sa nepodarilo načítať z Apple Music — skús to o chvíľu znova.',
+  )
+}
+
+function setupPesnickaRound(s: PesnickaState, song: PesnickaSongState): void {
+  s.phase = 'round'
+  s.song = song
+  s.segmentIdx = 0
+  s.buzzedBy = null
+  s.guesses = []
+  s.lastPoints = {}
+  s.revealedBy = null
+}
+
+function pesnickaView(
+  state: PesnickaState | null,
+  me: Player,
+  players: Player[],
+): PesnickaView | null {
+  if (!state) return null
+  const names = nameMap(players)
+  const nameOf = (id: string) => names.get(id) ?? '???'
+  const revealed = state.phase === 'reveal' || state.phase === 'finished'
+  const song = state.song ?? null
+  const segmentIdx = Math.min(state.segmentIdx ?? 0, PESNICKA_SEGMENTS.length - 1)
+  return {
+    phase: state.phase,
+    category: state.category,
+    difficulty: state.difficulty,
+    difficultyLabel: PESNICKA_DIFFICULTY_LABELS[state.difficulty] ?? '',
+    lengthMode: state.lengthMode,
+    totalRounds: state.totalRounds,
+    targetScore: state.targetScore,
+    daily: !!state.daily,
+    dailyActive: !!state.dailyActive,
+    dailyDay: state.dailyDay ?? null,
+    round: state.round,
+    segmentIdx,
+    segmentSeconds: PESNICKA_SEGMENTS[segmentIdx],
+    segmentPoints: PESNICKA_POINTS[segmentIdx],
+    maxSegmentIdx: pesnickaMaxSegmentIdx(state.difficulty),
+    // Pred odhalením ide klientovi len previewUrl + dĺžka úseku —
+    // názov, interpret ani obal sa neposielajú.
+    previewUrl: song && state.phase !== 'lobby' ? song.previewUrl : null,
+    buzzedByName: state.buzzedBy ? nameOf(state.buzzedBy) : null,
+    buzzedByMe: state.buzzedBy === me.id,
+    guesses: (state.guesses ?? []).map((g) => ({
+      name: nameOf(g.playerId),
+      title: g.title,
+      artist: g.artist,
+      correct: g.correct,
+    })),
+    streaks: Object.entries(state.streaks ?? {})
+      .filter(([, n]) => n >= 2)
+      .map(([id, streak]) => ({ name: nameOf(id), streak })),
+    correctCounts: Object.entries(state.correctCounts ?? {})
+      .filter(([, n]) => n > 0)
+      .map(([id, count]) => ({ name: nameOf(id), count })),
+    lastPoints: revealed
+      ? Object.entries(state.lastPoints ?? {}).map(([id, points]) => ({
+          name: nameOf(id),
+          points,
+        }))
+      : [],
+    revealed:
+      revealed && song
+        ? {
+            title: song.title,
+            artist: song.artist,
+            category: song.category,
+            artworkUrl: song.artworkUrl,
+            trackViewUrl: song.trackViewUrl,
+            byName: state.revealedBy ? nameOf(state.revealedBy) : null,
+            points: state.revealedBy ? (state.lastPoints?.[state.revealedBy] ?? 0) : 0,
+          }
+        : null,
+    winnerNames: (state.winnerIds ?? []).map(nameOf),
+    best: state.best
+      ? {
+          name: nameOf(state.best.playerId),
+          points: state.best.points,
+          segmentSeconds: state.best.segmentSeconds,
+          title: state.best.title,
+        }
+      : null,
+  }
+}
+
+async function startPesnickaGame(
+  game: Game,
+  players: Player[],
+  prev: PesnickaState,
+): Promise<void> {
+  const state = cloneModeState(prev)
+  state.round = 1
+  state.usedIds = []
+  state.streaks = {}
+  state.correctCounts = {}
+  state.best = null
+  state.winnerIds = []
+  // Denná výzva je sólo — s partiou sa hrá bežná hra.
+  state.dailyActive = !!state.daily && players.length === 1
+  state.dailyDay = state.dailyActive ? bratislavaDayString() : null
+  const song = await pickPesnickaSong(state)
+  setupPesnickaRound(state, song)
+  state.version = prev.version + 1
+  await writeModeState(game.id, 'pesnicka_state', state)
+}
+
+export async function updatePesnickaSettings(
+  code: string,
+  token: string,
+  opts: {
+    category?: string
+    difficulty?: number
+    lengthMode?: 'rounds' | 'target'
+    totalRounds?: number
+    targetScore?: number
+    daily?: boolean
+  },
+): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (!me.is_host) throw new Error('Nastavenia mení len hostiteľ.')
+  if (game.status !== 'lobby') throw new Error('Nastavenia sa dajú meniť len pred štartom.')
+  if (game.mode !== 'pesnicka') throw new Error('Toto nie je režim Hádaj pesničku.')
+  const prev = parseModeState<PesnickaState>(game.pesnicka_state)
+  if (!prev) throw new Error(PESNICKA_MISSING_MIGRATION_MSG)
+  const next = cloneModeState(prev)
+  if (opts.category !== undefined) {
+    if (opts.category !== 'mix' && !PESNICKY_CATEGORIES.includes(opts.category)) {
+      throw new Error('Neznáma kategória pesničiek.')
+    }
+    next.category = opts.category
+  }
+  if (opts.difficulty !== undefined) {
+    if (![1, 2, 3, 4, 5].includes(opts.difficulty)) {
+      throw new Error('Obtiažnosť je 1 až 5 (Ľahké až Nemožné).')
+    }
+    next.difficulty = opts.difficulty
+  }
+  if (opts.lengthMode) next.lengthMode = opts.lengthMode
+  if (opts.totalRounds !== undefined) {
+    if (![10, 15, 20].includes(opts.totalRounds)) {
+      throw new Error('Počet kôl je 10, 15 alebo 20.')
+    }
+    next.totalRounds = opts.totalRounds
+  }
+  if (opts.targetScore !== undefined) {
+    if (![20, 30, 50].includes(opts.targetScore)) {
+      throw new Error('Cieľ je 20, 30 alebo 50 bodov.')
+    }
+    next.targetScore = opts.targetScore
+  }
+  if (opts.daily !== undefined) next.daily = !!opts.daily
+  next.version = prev.version + 1
+  await writeModeState(game.id, 'pesnicka_state', next)
+}
+
+/** „Viem!" — prvý prihlásený tipuje, bez časového limitu. */
+export async function buzzPesnicka(code: string, token: string): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
+  if (game.mode !== 'pesnicka') throw new Error('Toto nie je režim Hádaj pesničku.')
+  const { changed } = await updateModeState<PesnickaState>(game.id, 'pesnicka_state', (s) => {
+    if (s.phase !== 'round') return null
+    if (s.buzzedBy === me.id) return null
+    if (s.buzzedBy) throw new Error('Už tipuje niekto iný — počkaj, kým dotipuje.')
+    s.buzzedBy = me.id
+    return s
+  })
+  if (!changed) throw new Error('Kolo práve nebeží, alebo už tipuješ.')
+}
+
+/** Tipujúci sa vzdá slova — tipovať môže znova ktokoľvek. */
+export async function cancelPesnickaBuzz(code: string, token: string): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
+  if (game.mode !== 'pesnicka') throw new Error('Toto nie je režim Hádaj pesničku.')
+  const { changed } = await updateModeState<PesnickaState>(game.id, 'pesnicka_state', (s) => {
+    if (s.phase !== 'round' || s.buzzedBy !== me.id) return null
+    s.buzzedBy = null
+    return s
+  })
+  if (!changed) throw new Error('Práve netipuješ.')
+}
+
+/** Skip predĺži ukážku o ďalší úsek — len hostiteľ (v sólo hráč).
+ *  Na najdlhšom úseku Skip kolo uzavrie odhalením bez víťaza. */
+export async function skipPesnickaSegment(code: string, token: string): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (!me.is_host) throw new Error('Skip môže stlačiť len hostiteľ.')
+  if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
+  if (game.mode !== 'pesnicka') throw new Error('Toto nie je režim Hádaj pesničku.')
+  const { changed } = await updateModeState<PesnickaState>(game.id, 'pesnicka_state', (s) => {
+    if (s.phase !== 'round') return null
+    if (s.segmentIdx < pesnickaMaxSegmentIdx(s.difficulty)) {
+      s.segmentIdx += 1
+    } else {
+      // Najdlhšia ukážka je vonku a nikto neuhádol — odhalenie.
+      s.phase = 'reveal'
+      s.revealedBy = null
+      s.lastPoints = {}
+      s.buzzedBy = null
+    }
+    return s
+  })
+  if (!changed) throw new Error('Kolo práve nebeží.')
+}
+
+// Krátka pamäť vyhľadávania — šetrí limit iTunes API (~20 volaní/min),
+// partia pri stole často hľadá to isté.
+const pesnickaSearchCache = new Map<string, { at: number; results: PesnickaSearchResult[] }>()
+
+export interface PesnickaSearchResult {
+  trackId: number
+  title: string
+  artist: string
+  artworkUrl: string | null
+}
+
+/** Vyhľadávanie tipu cez server proxy na iTunes Search API (country=SK). */
+export async function searchPesnicka(
+  code: string,
+  token: string,
+  query: string,
+): Promise<PesnickaSearchResult[]> {
+  const { game } = await loadGame(code, token)
+  if (game.mode !== 'pesnicka') throw new Error('Toto nie je režim Hádaj pesničku.')
+  if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
+  const q = String(query ?? '').trim().slice(0, 60)
+  if (q.length < 2) return []
+  const key = q.toLowerCase()
+  const cached = pesnickaSearchCache.get(key)
+  if (cached && Date.now() - cached.at < 5 * 60_000) return cached.results
+  const data = await itunesFetch(
+    `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&country=SK&media=music&entity=song&limit=8`,
+  )
+  if (!data) throw new Error('Vyhľadávanie pesničiek neodpovedá — skús to o chvíľu znova.')
+  const results: PesnickaSearchResult[] = (data.results ?? [])
+    .filter((r) => typeof r.trackId === 'number' && r.trackName)
+    .map((r) => ({
+      trackId: r.trackId as number,
+      title: r.trackName as string,
+      artist: r.artistName ?? '',
+      artworkUrl: r.artworkUrl60 ?? null,
+    }))
+  if (pesnickaSearchCache.size > 200) pesnickaSearchCache.clear()
+  pesnickaSearchCache.set(key, { at: Date.now(), results })
+  return results
+}
+
+/** Normalizácia názvu/interpreta na porovnanie tipu: bez diakritiky,
+ *  interpunkcie a doplnkov v zátvorkách (feat., remaster, live…). */
+export function pesnickaNormalize(raw: string): string {
+  return String(raw ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\[[^\]]*\]/g, ' ')
+    .replace(/\b(feat|ft|featuring)\b.*$/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .replace(/\s+/g, ' ')
+}
+
+/** Sedí tip na tajnú pesničku? trackId, alebo normalizovaný názov
+ *  a interpret (interpret bez bodu navyše — len potvrdzuje zhodu). */
+export function pesnickaGuessMatches(
+  song: { id: number; title: string; artist: string },
+  trackId: number,
+  title: string,
+  artist: string,
+): boolean {
+  if (trackId === song.id) return true
+  const t = pesnickaNormalize(title)
+  if (!t || t !== pesnickaNormalize(song.title)) return false
+  const a = pesnickaNormalize(artist)
+  const sa = pesnickaNormalize(song.artist)
+  if (!a || !sa) return true
+  return a === sa || a.includes(sa) || sa.includes(a)
+}
+
+/**
+ * Tip tipujúceho hráča. Správny = body podľa aktuálneho úseku,
+ * séria 🔥 a odhalenie. Nesprávny = −1 bod, séria padá a hráč
+ * môže tipovať znova (slovo mu ostáva).
+ */
+export async function guessPesnicka(
+  code: string,
+  token: string,
+  trackId: number,
+  title: string,
+  artist: string,
+): Promise<'correct' | 'wrong'> {
+  const { game, me } = await loadGame(code, token)
+  if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
+  if (game.mode !== 'pesnicka') throw new Error('Toto nie je režim Hádaj pesničku.')
+  const cleanTitle = String(title ?? '').trim().slice(0, 120)
+  const cleanArtist = String(artist ?? '').trim().slice(0, 120)
+  if (!cleanTitle) throw new Error('Vyber pesničku z vyhľadávania.')
+  let result: 'correct' | 'wrong' = 'wrong'
+  let points: Record<string, number> = {}
+  const { changed } = await updateModeState<PesnickaState>(game.id, 'pesnicka_state', (s) => {
+    if (s.phase !== 'round' || !s.song) return null
+    if (s.buzzedBy !== me.id) {
+      throw new Error('Najprv ťukni „Viem!" — tipuje len prihlásený hráč.')
+    }
+    const dup = (s.guesses ?? []).some(
+      (g) =>
+        !g.correct &&
+        pesnickaNormalize(g.title) === pesnickaNormalize(cleanTitle) &&
+        pesnickaNormalize(g.artist) === pesnickaNormalize(cleanArtist),
+    )
+    if (dup) throw new Error('Túto pesničku už niekto tipoval — skús inú.')
+    const correct = pesnickaGuessMatches(s.song, Number(trackId) || 0, cleanTitle, cleanArtist)
+    s.guesses = [
+      ...(s.guesses ?? []),
+      {
+        playerId: me.id,
+        title: cleanTitle,
+        artist: cleanArtist,
+        correct,
+        at: new Date().toISOString(),
+      },
+    ]
+    if (correct) {
+      const pts = PESNICKA_POINTS[Math.min(s.segmentIdx, PESNICKA_POINTS.length - 1)]
+      points = { [me.id]: pts }
+      s.lastPoints = points
+      s.revealedBy = me.id
+      s.phase = 'reveal'
+      s.buzzedBy = null
+      s.streaks = { ...s.streaks, [me.id]: (s.streaks[me.id] ?? 0) + 1 }
+      s.correctCounts = { ...s.correctCounts, [me.id]: (s.correctCounts[me.id] ?? 0) + 1 }
+      if (!s.best || pts > s.best.points) {
+        s.best = {
+          playerId: me.id,
+          points: pts,
+          segmentSeconds: PESNICKA_SEGMENTS[Math.min(s.segmentIdx, PESNICKA_SEGMENTS.length - 1)],
+          title: s.song.title,
+        }
+      }
+      result = 'correct'
+    } else {
+      points = { [me.id]: -1 }
+      s.streaks = { ...s.streaks, [me.id]: 0 }
+      result = 'wrong'
+    }
+    return s
+  })
+  if (!changed) throw new Error('Kolo práve nebeží.')
+  await applyPoints(points)
+  return result
+}
+
+/** Ďalšia pesnička, alebo finále (cieľ / počet kôl / denná výzva).
+ *  Bez rozstrelu — pri remíze vyhrávajú viacerí. */
+export async function nextPesnickaRound(code: string, token: string): Promise<void> {
+  const { game } = await loadGame(code, token)
+  if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
+  if (game.mode !== 'pesnicka') throw new Error('Toto nie je režim Hádaj pesničku.')
+  const prev = parseModeState<PesnickaState>(game.pesnicka_state)
+  if (!prev) throw new Error(PESNICKA_MISSING_MIGRATION_MSG)
+  if (prev.phase !== 'reveal') throw new Error('Pesnička ešte nie je odhalená.')
+  const players = await fetchPlayers(game.id)
+  const max = players.length > 0 ? Math.max(...players.map((p) => p.total_points)) : 0
+  const endReached =
+    prev.dailyActive ||
+    (prev.lengthMode === 'rounds' ? prev.round >= prev.totalRounds : max >= prev.targetScore)
+  if (endReached) {
+    let finished = false
+    const { changed } = await updateModeState<PesnickaState>(game.id, 'pesnicka_state', (s) => {
+      if (s.phase !== 'reveal') return null
+      s.phase = 'finished'
+      s.winnerIds = leadersOf(players)
+      finished = true
+      return s
+    })
+    if (!changed) throw new Error('Pesnička ešte nie je odhalená.')
+    if (finished) {
+      await supabase.from('games').update({ status: 'finished' }).eq('id', game.id)
+    }
+    return
+  }
+  // Nová pesnička sa vyberie (s lookupom) ešte pred zápisom stavu;
+  // verziou strážený zápis rozhodne, ak dvaja ťuknú naraz.
+  const draft = cloneModeState(prev)
+  const song = await pickPesnickaSong(draft)
+  const { changed } = await updateModeState<PesnickaState>(game.id, 'pesnicka_state', (s) => {
+    if (s.phase !== 'reveal') return null
+    s.usedIds = draft.usedIds
+    s.round += 1
+    setupPesnickaRound(s, song)
+    return s
+  })
+  if (!changed) throw new Error('Ďalšia pesnička už beží.')
+}
+
 // --- Spoločné: lenivé uzavretie časov + odchod hráča ----------------------
 
 async function expireNewGamesIfNeeded(game: Game): Promise<boolean> {
@@ -5887,6 +6585,17 @@ async function handleNewGamesLeave(game: Game, player: Player): Promise<void> {
     if (finished) {
       await supabase.from('games').update({ status: 'finished' }).eq('id', game.id)
     }
+    return
+  }
+
+  if (game.mode === 'pesnicka') {
+    // Hra beží ďalej aj pre jedného hráča (sólo); tipujúci odídený
+    // uvoľní slovo ostatným.
+    await updateModeState<PesnickaState>(game.id, 'pesnicka_state', (s) => {
+      if (s.phase === 'finished') return null
+      if (s.buzzedBy === player.id) s.buzzedBy = null
+      return s
+    }).catch(() => null)
     return
   }
 
@@ -6162,6 +6871,16 @@ export async function endGame(code: string, token: string): Promise<void> {
     await updateHadajKto(game.id, (s) => {
       s.phase = 'finished'
       s.matchWinnerId = leader
+      return s
+    }).catch(() => null)
+  }
+  if (game.mode === 'pesnicka') {
+    // Predčasný koniec hostiteľom: odhalí pesničku, víťaz podľa skóre
+    // (bez rozstrelu — pri remíze viacerí).
+    const playersNow = await fetchPlayers(game.id)
+    await updateModeState<PesnickaState>(game.id, 'pesnicka_state', (s) => {
+      s.phase = 'finished'
+      s.winnerIds = leadersOf(playersNow)
       return s
     }).catch(() => null)
   }
@@ -6791,8 +7510,8 @@ async function removePlayerFromGame(game: Game, player: Player): Promise<void> {
     await handleHadajKtoLeave(game, player)
     return
   }
-  // Tri nové hry majú vlastnú logiku odchodu — misie tu nie sú.
-  if (game.mode === 'asociacie' || game.mode === 'neprezrad' || game.mode === 'kviz') {
+  // Tri nové hry a Hádaj pesničku majú vlastnú logiku odchodu — misie tu nie sú.
+  if (game.mode === 'asociacie' || game.mode === 'neprezrad' || game.mode === 'kviz' || game.mode === 'pesnicka') {
     await handleNewGamesLeave(game, player)
     return
   }

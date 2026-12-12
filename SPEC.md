@@ -1785,3 +1785,64 @@ ostatné režimy bežia ďalej.
   rozmazanie tajných kariet Silné (18 px, predvolené) / Jemné (8 px) /
   Žiadne (`blizko-blur-secret`, CSS premenná `--secret-blur` pre
   `.blurred` a `.hk-blurred`; podržanie na odhalenie ostáva).
+
+## 34. Režim 🎵 Hádaj pesničku (od 12. 12. 2026)
+
+### 34.1 Pravidlá (rozhodnutia Daniela z brožúry: 32× áno, 2× nie)
+
+- **1–10 hráčov** (sólo aj partia). Ukážka hrá na telefóne hostiteľa
+  (ostatné telefóny sú ovládače; nehostiteľ si ju môže prehrať aj
+  u seba tlačidlom „Prehrať aj u mňa"). Najprv **0,5 s za 10 bodov**,
+  **Skip** (len hostiteľ, v sólo hráč) ukážku predĺži na 1/2/5/10/15 s
+  za 8/6/4/2/1 bodov. Na najdlhšom úseku Skip kolo uzavrie odhalením
+  bez víťaza. Dĺžku úseku stráži klient (stop presne po segmente).
+- Kto vie, ťukne **„Viem!"** a tipuje **vyhľadávaním v appke**, bez
+  časového limitu; tipuje len prihlásený hráč, slova sa môže vzdať.
+  **Správny tip** = body podľa aktuálneho úseku + séria 🔥, odhalí sa
+  názov, interpret, obal a odkaz na Apple Music a ukážka dohrá celá.
+  **Nesprávny tip = −1 bod**, séria padá a hráč môže tipovať znova.
+  Interpret body navyše nedáva.
+- Lobby (hostiteľ): **kategória** Mix + 13 kategórií banky,
+  **obtiažnosť 1–5** (Ľahké/Stredné/Ťažké/Expert/Nemožné;
+  **Nemožné max 5 s** — rozhodnutie „nie" voči dlhším úsekom),
+  **dĺžka**: počet kôl 10/15/20 (predvolene 10) alebo cieľové skóre
+  20/30/50 (predvolene 30). **Bez rozstrelu** (rozhodnutie „nie") —
+  pri remíze na konci vyhrávajú viacerí.
+- **Denná výzva sólo**: v lobby (alebo pri vytvorení hry) sa zapne
+  denná výzva — jedna pesnička, rovnaká pre všetkých v daný deň
+  (deterministicky podľa dátumu Europe/Bratislava), výsledok sa
+  uloží len lokálne v telefóne (`blizko.pesnicka.daily.v1`) a ukáže
+  sa na stránke režimu. S partiou sa hrá bežná hra.
+- Odchod hráča: hra beží ďalej aj pre jedného; tipujúci odídený
+  uvoľní slovo; hostiteľstvo prechádza ako inde. Predčasný koniec
+  hostiteľom odhalí pesničku, víťaz podľa skóre.
+
+### 34.2 Obsah, technika a tajnosť
+
+- Banka **615 pesničiek** v 13 kategóriách, obtiažnosť 1–5, len na
+  serveri: `supabase/functions/_shared/data/pesnicky.ts` (id = iTunes
+  trackId, názvy/interpreti sú odpovede — nikdy v klientskom bundli).
+- Režim `pesnicka`, stav v `games.pesnicka_state` (**migrácia 0021**,
+  po nej redeploy game-api). Fázy lobby/round/reveal/finished.
+- Server pri kole vyberie pesničku (kategória+obtiažnosť, pool sa
+  pri nedostatku rozširuje, v rámci hry bez opakovania) a ukážku
+  získa **lookupom `itunes.apple.com/lookup?id=…&country=SK`**
+  (country=SK je nutné). Klientom pred odhalením posiela **len
+  previewUrl + dĺžku úseku** — názov, interpret ani obal sa
+  neposielajú (redigovaný pohľad `pesnickaView`).
+- Vyhľadávanie tipu ide cez **server proxy** na iTunes Search API
+  (country=SK, limit 8, krátka pamäť výsledkov kvôli limitu
+  ~20 volaní/min). Tip vyhodnotí server porovnaním **trackId**,
+  alebo normalizovaného názvu+interpreta (bez diakritiky a doplnkov
+  v zátvorkách).
+- Ukážky sa **nikdy neukladajú**, streamujú sa priamo z Apple CDN;
+  pri odhalení sa ukáže obal + odkaz na Apple Music s atribúciou.
+- Dizajn: ružovo-fialový neón, maskot **vinyl** (vystrihnutý z
+  generovaného obrázka, `public/maskoti/vinyl.b64.txt`, pobehuje hore
+  ako ostatní), doodles noty/platne, intro animácia, zvuky (scratch,
+  zvonček „Viem!", správny/nesprávny tip). Domov je mriežka **3×4**
+  (desať hier), dlaždica Hádaj pesničku v strede štvrtého radu
+  s odznakom „Nová hra" podľa makety A. Hra je v karuseli stránok
+  režimov aj pravidiel.
+- Bez migrácie 0021 hra pri vytvorení ukáže zrozumiteľnú hlášku
+  a ostatné režimy bežia ďalej.

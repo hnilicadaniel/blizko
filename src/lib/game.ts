@@ -264,6 +264,8 @@ export interface GameState {
   neprezrad: NeprezradView | null
   /** Pohľad na režim Krčmový kvíz — null mimo hry / bez migrácie 0015. */
   kviz: KvizView | null
+  /** Pohľad na režim Hádaj pesničku — null mimo hry / bez migrácie 0021. */
+  pesnicka: PesnickaView | null
 }
 
 /** Fázy chameleónového kola. */
@@ -777,6 +779,83 @@ export interface KvizView {
   fastest: { name: string; seconds: number; question: string } | null
 }
 
+// ---------------------------------------------------------------------------
+// 🎵 Hádaj pesničku (12. 12. 2026) — banka aj tajná pesnička žijú len
+// na serveri; klient pred odhalením dostane len previewUrl + úsek.
+// Stav v games.pesnicka_state (migrácia 0021).
+// ---------------------------------------------------------------------------
+
+export const PESNICKA_SEGMENTS = [0.5, 1, 2, 5, 10, 15]
+export const PESNICKA_POINTS = [10, 8, 6, 4, 2, 1]
+export const PESNICKA_DIFFICULTIES = [
+  { v: 1, label: 'Ľahké' },
+  { v: 2, label: 'Stredné' },
+  { v: 3, label: 'Ťažké' },
+  { v: 4, label: 'Expert' },
+  { v: 5, label: 'Nemožné' },
+]
+/** Kategórie banky (len názvy na lobby — pesničky samotné sú na serveri). */
+export const PESNICKA_CATEGORIES = [
+  'Slovenské hity',
+  'České hity',
+  'Zahraničné',
+  '70s',
+  '80s',
+  '90s',
+  '2000s',
+  '2010s',
+  'Súčasné',
+  'Rozprávky a filmy',
+  'Rock',
+  'Pop',
+  'Ľudovky',
+]
+
+export type PesnickaPhase = 'lobby' | 'round' | 'reveal' | 'finished'
+
+export interface PesnickaView {
+  phase: PesnickaPhase
+  category: string
+  difficulty: number
+  difficultyLabel: string
+  lengthMode: 'rounds' | 'target'
+  totalRounds: number
+  targetScore: number
+  daily: boolean
+  dailyActive: boolean
+  dailyDay: string | null
+  round: number
+  segmentIdx: number
+  segmentSeconds: number
+  segmentPoints: number
+  maxSegmentIdx: number
+  previewUrl: string | null
+  buzzedByName: string | null
+  buzzedByMe: boolean
+  guesses: { name: string; title: string; artist: string; correct: boolean }[]
+  streaks: { name: string; streak: number }[]
+  correctCounts: { name: string; count: number }[]
+  lastPoints: { name: string; points: number }[]
+  revealed: {
+    title: string
+    artist: string
+    category: string
+    artworkUrl: string | null
+    trackViewUrl: string | null
+    byName: string | null
+    points: number
+  } | null
+  winnerNames: string[]
+  best: { name: string; points: number; segmentSeconds: number; title: string } | null
+}
+
+export interface PesnickaSearchResult {
+  trackId: number
+  title: string
+  artist: string
+  artworkUrl: string | null
+}
+
 export type TiebreakPhase = 'choose' | 'tictactoe' | 'quiz' | 'done' | 'cancelled'
 export type TiebreakKind = 'tictactoe' | 'quiz'
 
@@ -1156,6 +1235,42 @@ export async function useKvizFifty(code: string, token: string): Promise<void> {
 }
 export async function nextKvizQuestion(code: string, token: string): Promise<void> {
   await callGameApi('nextKvizQuestion', [code, token])
+}
+export async function updatePesnickaSettings(code: string,
+token: string,
+  opts: {
+    category?: string
+    difficulty?: number
+    lengthMode?: 'rounds' | 'target'
+    totalRounds?: number
+    targetScore?: number
+    daily?: boolean
+  },): Promise<void> {
+  await callGameApi('updatePesnickaSettings', [code, token, opts])
+}
+export async function buzzPesnicka(code: string, token: string): Promise<void> {
+  await callGameApi('buzzPesnicka', [code, token])
+}
+export async function cancelPesnickaBuzz(code: string, token: string): Promise<void> {
+  await callGameApi('cancelPesnickaBuzz', [code, token])
+}
+export async function skipPesnickaSegment(code: string, token: string): Promise<void> {
+  await callGameApi('skipPesnickaSegment', [code, token])
+}
+export async function searchPesnicka(code: string,
+token: string,
+  query: string,): Promise<PesnickaSearchResult[]> {
+  return await callGameApi('searchPesnicka', [code, token, query]) as PesnickaSearchResult[]
+}
+export async function guessPesnicka(code: string,
+token: string,
+  trackId: number,
+  title: string,
+  artist: string,): Promise<'correct' | 'wrong'> {
+  return await callGameApi('guessPesnicka', [code, token, trackId, title, artist]) as 'correct' | 'wrong'
+}
+export async function nextPesnickaRound(code: string, token: string): Promise<void> {
+  await callGameApi('nextPesnickaRound', [code, token])
 }
 export async function claimMission(code: string, token: string): Promise<void> {
   await callGameApi('claimMission', [code, token])

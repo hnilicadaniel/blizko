@@ -1,5 +1,9 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
+
+// PAY by square QR pre dobrovoľnú podporu hry (príjemca tím BLIZKO, poznámka „blizko", bez sumy)
+const SUPPORT_QR_PAYLOAD =
+  '0804400068PGVIQ09C97P8IB3OO91L09H9VE7VT5E8J0JKR4U9VLUTGCK9MV5JBLF912OASGTJ7GDQCCDTFHMD1S6ML0U8G726HHT5T78Q27ANVU75O00'
 import jsQR from 'jsqr'
 import * as game from './lib/game'
 import type {
@@ -7129,6 +7133,49 @@ export default function App() {
                     )}
                   </div>
                 )}
+
+                <div style={{ textAlign: 'center', marginTop: 18 }}>
+                  <button
+                    type="button"
+                    aria-expanded={moreOpen === 'podpora'}
+                    onClick={() => setMoreOpen(moreOpen === 'podpora' ? null : 'podpora')}
+                    style={{
+                      border: 'none',
+                      cursor: 'pointer',
+                      padding: '14px 34px',
+                      borderRadius: 999,
+                      fontSize: 17,
+                      fontWeight: 800,
+                      color: '#4a2a00',
+                      background: 'linear-gradient(180deg, #fff6dd 0%, #ffd968 38%, #f5a623 100%)',
+                      boxShadow: '0 8px 22px rgba(245,166,35,0.45), inset 0 2px 0 rgba(255,255,255,0.9)',
+                    }}
+                  >
+                    🍺 Páči sa ti hra?
+                  </button>
+                  {moreOpen === 'podpora' && (
+                    <div style={{ marginTop: 16 }}>
+                      <p className="muted">
+                        Hra je zadarmo a vždy bude. Ak chceš tím BLIZKO podporiť,
+                        naskenuj QR kód v bankovej appke a zvoľ si sumu podľa seba.
+                        Ďakujeme! 🍺
+                      </p>
+                      <div
+                        style={{
+                          display: 'inline-block',
+                          background: '#fff',
+                          padding: 16,
+                          borderRadius: 20,
+                          lineHeight: 0,
+                          boxShadow: '0 8px 24px rgba(0,0,0,0.18)',
+                        }}
+                      >
+                        <QRCodeSVG value={SUPPORT_QR_PAYLOAD} size={220} level="M" />
+                      </div>
+                      <p className="muted small">Príjemca: tím BLIZKO · poznámka: blizko</p>
+                    </div>
+                  )}
+                </div>
 
               </div>
             </section>

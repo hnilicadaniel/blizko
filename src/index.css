@@ -4706,3 +4706,21 @@ html[data-theme] .app:not(.theme-kviz) .rule-top {
   border-bottom: 1px solid var(--border);
 }
 .app .carousel-dot.active { transform: none; padding: 13px 10px; }
+
+/* === Logo ?BLIZKO! — jemný čierny pásik + tieň tesne pri písme (12. 12. 2026) ===
+   Daniel: tieň bol príliš ďaleko a ružový výkričník splýval s ružovým
+   tieňom. Tenký čierny obrys okolo celého loga (otáznik, BLIZKO aj
+   výkričník) text vytiahne a oddelí výkričník od tieňa; ružový tieň
+   je teraz len malý posun tesne pri písme. */
+.home-hero h1:not([class]),
+.game-tile .mini-logo-sm,
+.rules-banner .rules-logo-blizko {
+  -webkit-text-stroke: 2px #111111;
+  paint-order: stroke fill;
+}
+.home-hero h1:not([class]) { text-shadow: 2px 2px 0 #ec4899; }
+.rules-banner .rules-logo-blizko { text-shadow: 1.5px 1.5px 0 #ec4899; }
+.game-tile .mini-logo-sm {
+  -webkit-text-stroke-width: 1px;
+  text-shadow: 1px 1px 0 #ec4899;
+}

@@ -764,8 +764,9 @@ input.code-input {
 
 .blurred {
   /* Silné rozmazanie tajných slov/úloh — nesmie sa dať prečítať
-     ani zblízka (Daniel 11. 12. 2026 počas testu). */
-  filter: blur(18px);
+     ani zblízka (Daniel 11. 12. 2026 počas testu). Sila sa dá
+     zmeniť v profile (--secret-blur, predvolene 18px). */
+  filter: blur(var(--secret-blur, 18px));
   opacity: 0.55;
   user-select: none;
   -webkit-user-select: none;
@@ -1757,6 +1758,130 @@ input.code-input {
   transform: scale(1.08);
 }
 
+/* Štatistiky a nastavenia v profile (len na zariadení) */
+.profile-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 6px 0 12px;
+}
+
+.profile-stat {
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 10px 6px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.profile-stat strong {
+  font-size: 20px;
+  line-height: 1.1;
+}
+
+.profile-stat strong small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.profile-stat span {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.profile-stats-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+
+.profile-stats-table th,
+.profile-stats-table td {
+  padding: 7px 8px;
+  text-align: right;
+  border-bottom: 1px solid var(--border);
+}
+
+.profile-stats-table th:first-child,
+.profile-stats-table td:first-child {
+  text-align: left;
+}
+
+.profile-stats-table th {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.profile-setting {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.profile-setting-col {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.profile-setting .more-text strong {
+  font-size: 15px;
+}
+
+.profile-switch {
+  flex: none;
+  width: 54px;
+  height: 32px;
+  border-radius: 999px;
+  border: 2px solid var(--border);
+  background: var(--surface-soft);
+  cursor: pointer;
+  padding: 2px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.profile-switch-knob {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.profile-switch.on {
+  background: var(--green);
+  border-color: var(--green);
+}
+
+.profile-switch.on .profile-switch-knob {
+  background: #fff;
+  transform: translateX(22px);
+}
+
+.profile-choice {
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 2px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.profile-choice.active {
+  border-color: var(--pink);
+  background: #fdf2f8;
+}
+
 /* Spodná lišta domova (Domov / Pravidlá / Viac) */
 .bottom-nav {
   position: fixed;
@@ -2535,7 +2660,7 @@ input.code-input {
   user-select: none;
   -webkit-user-select: none;
 }
-.hk-blurred { filter: blur(18px); opacity: 0.55; }
+.hk-blurred { filter: blur(var(--secret-blur, 18px)); opacity: 0.55; }
 .hk-my-char-text { font-size: 15px; }
 
 /* Indikátor ťahu */

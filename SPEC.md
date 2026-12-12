@@ -1753,3 +1753,25 @@ ostatné režimy bežia ďalej.
   tímových režimov a Hádaj kto po odchode) — overené v dávke 3,
   bez zmeny.
 - **D3** (online/offline prítomnosť) Daniel zrušil — nerobí sa.
+
+## 33. Profil: štatistiky a nastavenia (12. 12. 2026)
+
+- **Štatistiky hráča** vo Viac → Profil, len na zariadení
+  (`localStorage blizko-stats-v1`, `src/lib/playerStats.ts`): odohrané
+  hry, výhry (aj %), body spolu, aktuálna/najlepšia séria výhier,
+  nachytenia a koľkokrát ťa nachytali; tabuľka podľa režimov
+  (hry/výhry/body) + Slovné schody zo svojej lokálnej histórie
+  (úlohy/dokončené). Žiadne osobné údaje na server.
+- Zápis pri skončení hry (finále), raz za hru — deduplikácia podľa id
+  záznamu archívu; pri remíze sa čaká na rozhodnutie rozstrelu.
+  Víťaz podľa rovnakých pravidiel ako archív (tímové režimy, Hádaj kto
+  po odchode = bez víťaza); remíza/bez víťaza sériu nemení.
+  Prvý raz sa štatistiky naplnia z lokálneho archívu podľa mena
+  v profile (nachytenia archív nemá, ostanú 0). Vymazanie tlačidlom
+  v profile (s potvrdením).
+- **Nastavenia v profile:** zvuky zap/vyp (prepínač, rovnaké
+  `blizko.sound.v1` ako ikona v hre), upozornenia (zapnúť/vypnúť —
+  vypnutie zruší odber v prehliadači aj záznam zariadenia),
+  rozmazanie tajných kariet Silné (18 px, predvolené) / Jemné (8 px) /
+  Žiadne (`blizko-blur-secret`, CSS premenná `--secret-blur` pre
+  `.blurred` a `.hk-blurred`; podržanie na odhalenie ostáva).

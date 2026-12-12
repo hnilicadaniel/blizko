@@ -22,9 +22,23 @@ import {
   getPushState,
   isPushSupported,
   subscribePush,
+  unsubscribePush,
   type PushFailStep,
   type PushState,
 } from './lib/push'
+import {
+  applyBlurLevel,
+  emptyStats,
+  readBlurLevel,
+  readSchodyCounts,
+  readStats,
+  recordGameResult,
+  resetStats,
+  saveBlurLevel,
+  seedStatsFromArchive,
+  type BlurLevel,
+  type PlayerStats,
+} from './lib/playerStats'
 import {
   playBuzzer,
   playChameleonChime,
@@ -913,6 +927,138 @@ const ARCHIVE_MODE_LABELS: Record<string, string> = {
 
 function archiveModeLabel(mode: string): string {
   return ARCHIVE_MODE_LABELS[mode] ?? mode
+}
+
+// Poradie režimov v štatistikách profilu.
+const STATS_MODE_ORDER = [
+  'classic',
+  'guess',
+  'chameleon',
+  'kresli',
+  'hadajkto',
+  'asociacie',
+  'neprezrad',
+  'kviz',
+]
+
+/**
+ * Vyhral som skončenú hru? true/false, null = bez víťaza alebo remíza
+ * (séria výhier sa vtedy nemení). Rovnaké pravidlá ako víťazi archívu.
+ */
+function myGameResult(state: GameState, me: PlayerView): boolean | null {
+  const tb = state.tiebreak
+  if (tb && tb.phase === 'done' && tb.winnerId) return tb.winnerId === me.id
+  if (state.mode === 'hadajkto' && state.hadajkto) {
+    if (state.hadajkto.endedByLeave) return null
+    if (state.hadajkto.matchWinnerName) return state.hadajkto.matchWinnerName === me.name
+  }
+  if (state.mode === 'neprezrad' && state.neprezrad) {
+    const n = state.neprezrad
+    if (n.annulled) return null
+    if (n.winnerTeam !== null) return n.myTeam !== null && n.winnerTeam === n.myTeam
+    return null
+  }
+  if (state.mode === 'asociacie' && state.asociacie?.winnerNames.length) {
+    return state.asociacie.winnerNames.includes(me.name)
+  }
+  if (state.mode === 'kviz' && state.kviz?.winnerNames.length) {
+    return state.kviz.winnerNames.includes(me.name)
+  }
+  if (state.mode === 'kresli' && state.kresli?.teamsEnabled) {
+    const [a, b] = state.kresli.teamScores
+    if (a === b) return null
+    return state.kresli.teamMembers[a > b ? 0 : 1].includes(me.name)
+  }
+  const max = state.players.length > 0 ? Math.max(...state.players.map((p) => p.score)) : 0
+  if (max <= 0) return null
+  return me.score === max
+}
+
+/** Prehľad štatistík hráča v profile — všetko len z tohto zariadenia. */
+function ProfileStats({ stats }: { stats: PlayerStats }) {
+  const schody = readSchodyCounts()
+  const winPct =
+    stats.totalGames > 0 ? Math.round((stats.totalWins / stats.totalGames) * 100) : null
+  const modeRows = STATS_MODE_ORDER.filter((m) => (stats.modes[m]?.games ?? 0) > 0)
+  if (stats.totalGames === 0 && schody.total === 0) {
+    return (
+      <p className="muted">
+        Zatiaľ žiadna dohraná hra. Štatistiky sa začnú počítať po prvej skončenej
+        hre — ukladajú sa len na tomto zariadení.
+      </p>
+    )
+  }
+  return (
+    <>
+      <div className="profile-stats-grid">
+        <div className="profile-stat">
+          <strong>{stats.totalGames}</strong>
+          <span>odohraných hier</span>
+        </div>
+        <div className="profile-stat">
+          <strong>
+            {stats.totalWins}
+            {winPct !== null && <small> · {winPct} %</small>}
+          </strong>
+          <span>výhier</span>
+        </div>
+        <div className="profile-stat">
+          <strong>{stats.totalPoints}</strong>
+          <span>bodov spolu</span>
+        </div>
+        <div className="profile-stat">
+          <strong>
+            {stats.currentStreak > 0 ? `🔥 ${stats.currentStreak}` : '—'}
+            {stats.bestStreak > 0 && <small> · max {stats.bestStreak}</small>}
+          </strong>
+          <span>séria výhier</span>
+        </div>
+        <div className="profile-stat">
+          <strong>🎯 {stats.totalCatches}</strong>
+          <span>nachytení</span>
+        </div>
+        <div className="profile-stat">
+          <strong>🙈 {stats.totalCaught}</strong>
+          <span>nachytali ťa</span>
+        </div>
+      </div>
+      {(modeRows.length > 0 || schody.total > 0) && (
+        <table className="profile-stats-table">
+          <thead>
+            <tr>
+              <th>Hra</th>
+              <th>Hry</th>
+              <th>Výhry</th>
+              <th>Body</th>
+            </tr>
+          </thead>
+          <tbody>
+            {modeRows.map((m) => (
+              <tr key={m}>
+                <td>{archiveModeLabel(m)}</td>
+                <td>{stats.modes[m].games}</td>
+                <td>{stats.modes[m].wins}</td>
+                <td>{stats.modes[m].points}</td>
+              </tr>
+            ))}
+            {schody.total > 0 && (
+              <tr>
+                <td>Slovné schody (sólo)</td>
+                <td>{schody.total}</td>
+                <td>{schody.completed}</td>
+                <td>—</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      )}
+      {schody.total > 0 && (
+        <p className="muted small">
+          Pri Slovných schodoch sú „hry" úlohy a „výhry" dokončené úlohy.
+        </p>
+      )}
+    </>
+  )
 }
 
 function Scoreboard({
@@ -4121,6 +4267,16 @@ export default function App() {
       return next
     })
   }
+  // Štatistiky hráča (len na zariadení). Prvý raz sa naplnia z lokálneho
+  // archívu hier podľa mena v profile, potom sa zapisujú pri finále.
+  const [playerStats, setPlayerStats] = useState<PlayerStats>(
+    () => readStats() ?? seedStatsFromArchive(readProfile().name, game.loadArchive()) ?? emptyStats(),
+  )
+  const [statsResetConfirm, setStatsResetConfirm] = useState(false)
+  const [blurLevel, setBlurLevel] = useState<BlurLevel>(() => readBlurLevel())
+  useEffect(() => {
+    applyBlurLevel(blurLevel)
+  }, [blurLevel])
   const [todayStats, setTodayStats] = useState<{ games: number; players: number } | null>(null)
   const [statsFailed, setStatsFailed] = useState(false)
   const [todayVisitors, setTodayVisitors] = useState<number | null>(null)
@@ -4880,6 +5036,28 @@ export default function App() {
     setArchive(game.saveArchiveEntry(entry))
   }, [state])
 
+  // Štatistiky hráča: zapísať skončenú hru raz (deduplikácia podľa id
+  // záznamu archívu). Pri remíze sa čaká na rozhodnutie rozstrelu,
+  // aby výhra patrila skutočnému víťazovi.
+  useEffect(() => {
+    if (!state || state.status !== 'finished') return
+    const tb = state.tiebreak
+    if (tb && tb.phase !== 'done' && tb.phase !== 'cancelled') return
+    const me = state.players.find((p) => p.isMe)
+    if (!me) return
+    const next = recordGameResult({
+      id: `${state.code}:${state.round}:${state.players
+        .map((p) => `${p.id}.${p.score}.${p.totalPoints}`)
+        .join(',')}`,
+      mode: state.mode,
+      won: myGameResult(state, me),
+      points: me.score,
+      catches: me.catches,
+      caught: me.caught,
+    })
+    if (next) setPlayerStats(next)
+  }, [state])
+
   // Potvrdenia sa resetujú pri zmene misie; skrytie úlohy (B6) sa obnoví
   // z localStorage pre tú istú misiu, nová misia je predvolene skrytá.
   useEffect(() => {
@@ -5088,6 +5266,22 @@ export default function App() {
         } else if (r.state === 'error') {
           showToast('Upozornenia sa nepodarilo zapnúť.')
         }
+      } finally {
+        setPushBusy(false)
+      }
+    })()
+  }
+
+  const disablePush = () => {
+    if (pushBusy) return
+    setPushBusy(true)
+    void (async () => {
+      try {
+        // Výslovné vypnutie v profile: zruší odber v prehliadači aj
+        // záznam zariadenia (mimo hry sú id prázdne, maže sa len zariadenie).
+        await unsubscribePush(state?.gameId ?? '', state?.me.id ?? '')
+        await refreshPushState()
+        showToast('Upozornenia vypnuté.')
       } finally {
         setPushBusy(false)
       }
@@ -6494,6 +6688,128 @@ export default function App() {
                           Profil sa ukladá len na tomto zariadení. Meno sa použije pri
                           vytvorení hry aj pri pripojení kódom a QR kódom.
                         </p>
+
+                        <p className="label">📊 Tvoje štatistiky</p>
+                        <ProfileStats stats={playerStats} />
+                        {playerStats.totalGames > 0 &&
+                          (statsResetConfirm ? (
+                            <span className="row">
+                              <button
+                                type="button"
+                                className="btn danger small"
+                                onClick={() => {
+                                  setStatsResetConfirm(false)
+                                  setPlayerStats(resetStats())
+                                }}
+                              >
+                                Áno, vymazať štatistiky
+                              </button>
+                              <button
+                                type="button"
+                                className="btn ghost small"
+                                onClick={() => setStatsResetConfirm(false)}
+                              >
+                                Zrušiť
+                              </button>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn ghost small"
+                              onClick={() => setStatsResetConfirm(true)}
+                            >
+                              Vymazať štatistiky
+                            </button>
+                          ))}
+
+                        <p className="label">⚙️ Nastavenia</p>
+                        <div className="profile-setting">
+                          <span className="more-text">
+                            <strong>Zvuky</strong>
+                            <span>Zvukové efekty v hrách</span>
+                          </span>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={soundOn}
+                            aria-label="Zvuky"
+                            className={soundOn ? 'profile-switch on' : 'profile-switch'}
+                            onClick={toggleSound}
+                          >
+                            <span className="profile-switch-knob" aria-hidden="true" />
+                          </button>
+                        </div>
+                        <div className="profile-setting">
+                          <span className="more-text">
+                            <strong>Upozornenia</strong>
+                            <span>
+                              {pushState === 'subscribed'
+                                ? 'Zapnuté — keď ťa niekto nachytá'
+                                : pushState === 'unsupported'
+                                  ? 'V tomto prehliadači nie sú dostupné'
+                                  : pushState === 'denied'
+                                    ? 'Vypnuté v prehliadači — povoľ ich v jeho nastaveniach'
+                                    : 'Keď ťa niekto nachytá — aj pri zamknutej obrazovke'}
+                            </span>
+                          </span>
+                          {pushState === 'subscribed' ? (
+                            <button
+                              type="button"
+                              className="btn ghost small"
+                              disabled={pushBusy}
+                              onClick={disablePush}
+                            >
+                              Vypnúť
+                            </button>
+                          ) : pushState === 'unsupported' || pushState === 'denied' ? null : (
+                            <button
+                              type="button"
+                              className="btn small"
+                              disabled={pushBusy}
+                              onClick={enablePush}
+                            >
+                              Zapnúť
+                            </button>
+                          )}
+                        </div>
+                        <div className="profile-setting profile-setting-col">
+                          <span className="more-text">
+                            <strong>Rozmazanie tajných kariet</strong>
+                            <span>Ako silno sú skryté tajné úlohy a slová</span>
+                          </span>
+                          <div className="profile-pick" role="group" aria-label="Rozmazanie tajných kariet">
+                            {(
+                              [
+                                ['strong', 'Silné'],
+                                ['soft', 'Jemné'],
+                                ['off', 'Žiadne'],
+                              ] as [BlurLevel, string][]
+                            ).map(([level, label]) => (
+                              <button
+                                key={level}
+                                type="button"
+                                className={
+                                  blurLevel === level
+                                    ? 'profile-choice active'
+                                    : 'profile-choice'
+                                }
+                                aria-pressed={blurLevel === level}
+                                onClick={() => {
+                                  setBlurLevel(level)
+                                  saveBlurLevel(level)
+                                }}
+                              >
+                                {label}
+                              </button>
+                            ))}
+                          </div>
+                          {blurLevel === 'off' && (
+                            <p className="muted small">
+                              ⚠️ Bez rozmazania tajnú kartu uvidí každý, kto sa pozrie na
+                              tvoj displej.
+                            </p>
+                          )}
+                        </div>
                       </div>
                     </section>
                   </div>

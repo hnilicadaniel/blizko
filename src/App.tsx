@@ -226,21 +226,6 @@ export type HomeMode =
 
 const HOME_MODE_KEY = 'blizko-home-mode'
 
-// Hádaj pesničku je zatiaľ zablokovaná („Už čoskoro") — testovačka pre
-// Daniela sa odomkne skrytým odkazom ?test=dc406624 (uloží sa do session).
-const PESNICKA_TEST_TOKEN = 'dc406624'
-function pesnickaUnlocked(): boolean {
-  try {
-    if (new URLSearchParams(window.location.search).get('test') === PESNICKA_TEST_TOKEN) {
-      sessionStorage.setItem('blizko-pesnicka-test', '1')
-      return true
-    }
-    return sessionStorage.getItem('blizko-pesnicka-test') === '1'
-  } catch {
-    return false
-  }
-}
-
 function readHomeMode(): HomeMode {
   try {
     const v = localStorage.getItem(HOME_MODE_KEY)
@@ -253,7 +238,7 @@ function readHomeMode(): HomeMode {
       v === 'asociacie' ||
       v === 'neprezrad' ||
       v === 'kviz' ||
-      (v === 'pesnicka' && pesnickaUnlocked())
+      v === 'pesnicka'
     )
       return v
   } catch {
@@ -1187,7 +1172,7 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
   ],
 }
 
-/** Poradie hier na obrazovke Pravidlá — len hrateľné režimy (bez „Už čoskoro"),
+/** Poradie hier na obrazovke Pravidlá — všetky hrateľné režimy,
  * v poradí dlaždíc na domove. Listovanie (swipe/šípky) je cyklické. */
 const RULES_ORDER: HomeMode[] = [
   'blizko',
@@ -1199,6 +1184,7 @@ const RULES_ORDER: HomeMode[] = [
   'asociacie',
   'neprezrad',
   'kviz',
+  'pesnicka',
 ]
 
 const RULES_META: Record<HomeMode, { title: string; players: string; icon: string }> = {
@@ -4763,8 +4749,7 @@ export default function App() {
   // Celoobrazovková animácia podpory po kliknutí na „Páči sa ti hra?".
   const [supportOpen, setSupportOpen] = useState(false)
   const [faqOpen, setFaqOpen] = useState<number | null>(null)
-  const [pesnickaTest] = useState(pesnickaUnlocked)
-  const rulesOrder: HomeMode[] = pesnickaTest ? [...RULES_ORDER, 'pesnicka'] : RULES_ORDER
+  const rulesOrder: HomeMode[] = RULES_ORDER
   const [homeMode, setHomeModeState] = useState<HomeMode>(readHomeMode)
   // Hra zobrazená na obrazovke Pravidlá — vlastný stav, aby listovanie
   // pravidlami nemenilo vybranú hru na domove ani localStorage.
@@ -5562,7 +5547,6 @@ export default function App() {
   }
 
   const handleCreate = () => {
-    if (homeMode === 'pesnicka' && !pesnickaTest) { showToast('Už čoskoro 🎵'); return }
     const cleanName = name.trim()
     if (cleanName.length < 2) {
       showToast('Meno musí mať aspoň 2 znaky, nech ťa kamaráti spoznajú.')
@@ -6369,8 +6353,7 @@ export default function App() {
     </div>
   )
 
-  // Mriežka hier na domove (3×4, desať hier) — skutočné hry otvoria farebnú stránku
-  // režimu, „Už čoskoro" dlaždice len ukážu hlášku.
+  // Mriežka hier na domove (3×4, desať hier) — dlaždice otvoria farebnú stránku režimu.
   const gameTiles: {
     key: string
     icon: React.ReactNode
@@ -6378,7 +6361,6 @@ export default function App() {
     players: string
     cls: string
     mode?: HomeMode
-    soon?: boolean
     badge?: string
   }[] = [
     {
@@ -6409,9 +6391,10 @@ export default function App() {
         </span>
       ),
       name: 'Hádaj pesničku',
-      players: pesnickaTest ? '1–10 hráčov' : 'Už čoskoro',
+      players: '1–10 hráčov',
       cls: 'game-tile-pesnicka',
-      ...(pesnickaTest ? { mode: 'pesnicka' as HomeMode, badge: 'Testovačka' } : { soon: true }),
+      mode: 'pesnicka',
+      badge: 'Nová hra',
     },
   ]
   const gameGrid = (
@@ -6427,8 +6410,6 @@ export default function App() {
               setHomeView('game')
               setCreateOpen(false)
               setJoinOpen(false)
-            } else {
-              showToast('Už čoskoro 🎁')
             }
           }}
         >
@@ -6436,7 +6417,6 @@ export default function App() {
           <span className="game-tile-name">{t.name}</span>
           <span className="game-tile-players">{t.players}</span>
           {t.badge && <span className="game-tile-badge">{t.badge}</span>}
-          {t.soon && t.players !== 'Už čoskoro' && <span className="game-tile-badge">Už čoskoro</span>}
         </button>
       ))}
     </div>
@@ -7748,25 +7728,7 @@ export default function App() {
     )
   }
 
-  // Zablokovaná Hádaj pesničku: ani pripojenie kódom hru nespustí
-  // (testovačka cez skrytý odkaz je výnimka).
-  if (state?.mode === 'pesnicka' && !pesnickaTest) {
-    return (
-      <div className="app theme-pesnicka">
-        <main className="content">
-          <section className="form-card" style={{ textAlign: 'center', marginTop: 80 }}>
-            <MascotImg mode="pesnicka" size={110} />
-            <h1 className="pesnicka-logo">🎵 Hádaj pesničku</h1>
-            <p><strong>Už čoskoro</strong></p>
-            <button type="button" className="btn primary big" onClick={goHome}>Späť na domov</button>
-          </section>
-        </main>
-        {toast && <div className="toast" role="status" aria-live="polite">{toast}</div>}
-      </div>
-    )
-  }
-
-  // -------------------------------------------------------------------------
+  // -+
   // Herná obrazovka
   // -------------------------------------------------------------------------
   const remainingMs =

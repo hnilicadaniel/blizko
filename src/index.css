@@ -4341,8 +4341,7 @@ input:focus-visible,
 /* =====================================================================
    Dizajn C (12. 12. 2026, schválené Danielom): čistejší, modernejší,
    farebnejší, prémiový. Svetlý: teplé krémové pozadie, farebné
-   gradientné dlaždice, žiadne doodles. Tmavý: čierny ako telefónny
-   tmavý režim. Prepínač ukladá voľbu na zariadení (blizko-theme).
+   gradientné dlaždice. Len svetlý režim (tmavý odstránený 12. 12. 2026).
    ===================================================================== */
 :root, :root[data-theme='light'] {
   --bg: #fff9f2; --bg2: #fff9f2; --bg3: #7c3aed;
@@ -4354,19 +4353,8 @@ input:focus-visible,
   --shadow-c: 0 10px 24px rgba(90,50,10,.10);
   color-scheme: light;
 }
-:root[data-theme='dark'] {
-  --bg: #000000; --bg2: #0a0a0c; --bg3: #7c3aed;
-  --surface: #1c1c1e; --surface-soft: #2c2c2e;
-  --ink: #ffffff; --ink-soft: rgba(255,255,255,.78); --muted: rgba(255,255,255,.60);
-  --accent: #ffc400; --accent-ink: #422006; --pink: #ff3e8a;
-  --border: rgba(255,255,255,.12);
-  --join: #ffffff; --join-t: #000000;
-  --shadow-c: 0 12px 26px rgba(0,0,0,.60);
-  color-scheme: dark;
-}
 html { background: var(--bg); }
 body { background: var(--bg); color: var(--ink); }
-:root[data-theme='dark'] body { background: linear-gradient(180deg,#0a0a0c,#000); }
 .app, .app.theme-hadaj, .app.theme-chameleon, .app.theme-cmaranica,
 .app.theme-hadajkto, .app.theme-schody, .app.theme-asociacie,
 .app.theme-neprezrad, .app.mode-guess, .app.mode-chameleon,
@@ -4400,12 +4388,6 @@ body { background: var(--bg); color: var(--ink); }
 .carousel-dot.active { background: var(--pink); background-clip: content-box !important; }
 .stamp { background: transparent; }
 .rhyme { color: var(--ink-soft); text-shadow: none; }
-.theme-top-row { display: flex; justify-content: flex-end; }
-.theme-toggle-btn {
-  width: 46px; height: 46px; border-radius: 50%; font-size: 20px; cursor: pointer;
-  border: 1.5px solid var(--border); background: var(--surface); color: var(--ink);
-  display: flex; align-items: center; justify-content: center; box-shadow: var(--shadow-c);
-}
 
 /* Karty a panely */
 .card, .panel, .form-card, .theme-hadaj .card, .theme-hadaj .panel,
@@ -4818,4 +4800,133 @@ html[data-theme] .app:not(.theme-kviz) .rule-top {
   justify-content: center;
   background: #fff;
   border-radius: 20px;
+}
+
+/* Slabé neónové doodles na domovskej mriežke (Daniel 12. 12. 2026):
+   pivko, vínko, karty, kocky — jemné obrysy, pomalé plávanie za
+   obsahom, neblokujú ťuknutia, dizajn C ostáva čistý. */
+.neon-doodles {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+.neon-doodle {
+  position: absolute;
+  opacity: 0.26;
+  animation-name: neon-float;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+  user-select: none;
+  will-change: transform;
+}
+.neon-doodle svg { display: block; width: 100%; height: 100%; }
+.neon-amber { color: #f59e0b; filter: drop-shadow(0 0 5px rgba(245, 158, 11, 0.45)); }
+.neon-pink { color: #ff3e8a; filter: drop-shadow(0 0 5px rgba(255, 62, 138, 0.45)); }
+.neon-violet { color: #8b5cf6; filter: drop-shadow(0 0 5px rgba(139, 92, 246, 0.45)); }
+.neon-cyan { color: #06b6d4; filter: drop-shadow(0 0 5px rgba(6, 182, 212, 0.45)); }
+@keyframes neon-float {
+  from { transform: translateY(0) rotate(-5deg); }
+  to { transform: translateY(-16px) rotate(6deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .neon-doodle { animation: none !important; }
+}
+
+/* =====================================================================
+   Farebný návrat (Daniel 12. 12. 2026): hlavná obrazovka farebná ako
+   pred dizajnom C, každá hra vo svojej farbe + doodles + maskot
+   pobehuje hore. Len svetlý režim, karty ostávajú biele a čitateľné.
+   ===================================================================== */
+.doodles { display: block; }
+.doodle { opacity: 0.18; }
+
+/* Pozadia hier */
+.app { background: linear-gradient(165deg, #7c3aed 0%, #5b21b6 55%, #4c1d95 100%); }
+.app.theme-hadaj, .app.mode-guess { background: linear-gradient(165deg, #38bdf8 0%, #2563eb 60%, #1d4ed8 100%); }
+.app.theme-chameleon, .app.mode-chameleon { background: linear-gradient(165deg, #4ade80 0%, #16a34a 55%, #166534 100%); }
+.app.theme-cmaranica, .app.mode-cmaranica { background: linear-gradient(165deg, #2dd4bf 0%, #0d9488 55%, #0f766e 100%); }
+.app.theme-hadajkto, .app.mode-hadajkto { background: linear-gradient(165deg, #e879f9 0%, #c026d3 55%, #86198f 100%); }
+.app.theme-schody { background: linear-gradient(165deg, #fdba74 0%, #f97316 55%, #ea580c 100%); }
+.app.theme-asociacie, .app.mode-asociacie {
+  background:
+    radial-gradient(circle at 15% 10%, rgba(250, 204, 21, 0.4) 0 3px, transparent 4px),
+    radial-gradient(circle at 85% 18%, rgba(255, 255, 255, 0.85) 0 2px, transparent 3px),
+    radial-gradient(circle at 70% 6%, rgba(250, 204, 21, 0.55) 0 2px, transparent 3px),
+    radial-gradient(circle at 30% 26%, rgba(255, 255, 255, 0.65) 0 2px, transparent 3px),
+    linear-gradient(165deg, #8b5cf6 0%, #6d28d9 50%, #4c1d95 100%);
+}
+.app.theme-neprezrad, .app.mode-neprezrad {
+  background:
+    repeating-linear-gradient(-45deg, rgba(17, 24, 39, 0.16) 0 26px, transparent 26px 52px),
+    linear-gradient(165deg, #f87171 0%, #dc2626 55%, #991b1b 100%);
+}
+/* Kvíz si necháva pivové pozadie z témy vyššie. */
+
+/* Text priamo na farebnom pozadí */
+.hero h1, .home-hero h1 { color: #fff; text-shadow: 0 3px 0 rgba(0,0,0,.18), 0 10px 28px rgba(0,0,0,.30); }
+.guess-logo, .chameleon-logo, .cmaranica-logo, .hadajkto-logo, .schody-logo,
+.asociacie-logo, .neprezrad-logo, .kviz-logo { color: #fff; }
+.tagline, .theme-hadaj .tagline, .theme-chameleon .tagline, .theme-cmaranica .tagline,
+.theme-hadajkto .tagline, .theme-schody .tagline, .theme-asociacie .tagline,
+.theme-neprezrad .tagline, .hero .muted { color: rgba(255,255,255,.92); }
+.mode-note, .theme-hadaj .mode-note, .theme-chameleon .mode-note,
+.theme-cmaranica .mode-note, .theme-hadajkto .mode-note, .theme-schody .mode-note,
+.theme-asociacie .mode-note, .theme-neprezrad .mode-note { color: rgba(255,255,255,.9); }
+.mode-players { color: rgba(255,255,255,.9); }
+.carousel-hint { color: rgba(255,255,255,.9); }
+.carousel-dot { border-color: rgba(255,255,255,.65); background: rgba(255,255,255,.35); }
+.carousel-dot.active { background: #fff; }
+.more-screen h2, .theme-cmaranica .more-screen h2, .theme-hadajkto .more-screen h2,
+.theme-schody .more-screen h2, .theme-asociacie .more-screen h2 { color: #fff; }
+.game-code { color: #fff; }
+.copyright-footer, .app .copyright-footer { color: rgba(255,255,255,.75); }
+.rhyme { color: rgba(255,255,255,.92); }
+.stamp { color: rgba(255,255,255,.85); }
+
+/* Neónové doodles na farebnom domove: o niečo viditeľnejšie, stále slabé */
+.neon-doodle { opacity: 0.5; }
+.neon-amber { color: #fde68a; }
+.neon-pink { color: #fbcfe8; }
+.neon-violet { color: #ddd6fe; }
+.neon-cyan { color: #a5f3fc; }
+
+/* Maskot pobehuje hore */
+.mascot-runner {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 2px);
+  left: 0;
+  right: 0;
+  height: 52px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 6;
+}
+.mascot-runner-track {
+  position: absolute;
+  top: 0;
+  left: 0;
+  animation: mascot-run 9s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.mascot-runner-face {
+  display: inline-block;
+  font-size: 38px;
+  line-height: 1;
+  filter: drop-shadow(0 4px 8px rgba(0,0,0,.35));
+  animation: mascot-bob 0.45s ease-in-out infinite alternate;
+}
+.mascot-runner-face svg { display: block; }
+@keyframes mascot-run {
+  from { transform: translateX(2vw) scaleX(1); }
+  to { transform: translateX(calc(100vw - 64px)) scaleX(1); }
+}
+@keyframes mascot-bob {
+  from { transform: translateY(0) rotate(-5deg); }
+  to { transform: translateY(-7px) rotate(5deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mascot-runner-track, .mascot-runner-face { animation: none !important; }
 }

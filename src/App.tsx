@@ -464,7 +464,7 @@ function Doodles({ variant = 'blizko' }: { variant?: HomeMode }) {
                   : DOODLE_CHARS
   const items = useMemo(
     () =>
-      Array.from({ length: 90 }, (_, i) => ({
+      Array.from({ length: 42 }, (_, i) => ({
         id: i,
         char: chars ? chars[i % chars.length] : '🦎',
         svg: variant === 'chameleon' ? i % CHAMELEON_SVG_COUNT : -1,
@@ -477,9 +477,9 @@ function Doodles({ variant = 'blizko' }: { variant?: HomeMode }) {
       })),
     [chars, variant],
   )
-  // Dizajn C (12. 12. 2026): žiadne doodles. Kvíz si necháva pivo — penu a bublinky.
+  // Farebný návrat (Daniel 12. 12. 2026): doodles v každej hre,
+  // kvíz si necháva pivo — penu a bublinky.
   if (variant === 'kviz') return <BeerBackground />
-  return null
   return (
     <div className="doodles" aria-hidden="true">
       {items.map((d) => (
@@ -504,6 +504,134 @@ function Doodles({ variant = 'blizko' }: { variant?: HomeMode }) {
           ) : (
             d.char
           )}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+
+
+/** Maskot hry pobehuje hore po obrazovke (Daniel 12. 12. 2026) —
+ *  na stránke režimu aj v hre, stále, neblokuje ťuknutia. */
+function MascotRunner({ mode }: { mode: HomeMode }) {
+  const face =
+    mode === 'chameleon' ? (
+      <ChameleonSvg variant={1} size={44} />
+    ) : mode === 'kviz' ? (
+      '🦉'
+    ) : mode === 'hadaj' ? (
+      '💬'
+    ) : mode === 'cmaranica' ? (
+      '🎨'
+    ) : mode === 'hadajkto' ? (
+      '🕵️'
+    ) : mode === 'schody' ? (
+      '🪜'
+    ) : mode === 'asociacie' ? (
+      '🧠'
+    ) : mode === 'neprezrad' ? (
+      '🔒'
+    ) : (
+      '🍺'
+    )
+  return (
+    <div className="mascot-runner" aria-hidden="true">
+      <span className="mascot-runner-track">
+        <span className="mascot-runner-face">{face}</span>
+      </span>
+    </div>
+  )
+}
+
+/** Slabé neónové doodles len na domovskej mriežke (Daniel 12. 12. 2026):
+ *  pivko, vínko, karty a kocky ako jemné obrysy, pomaly plávajú za
+ *  obsahom a neblokujú ťuknutia. */
+function NeonDoodleIcon({ kind }: { kind: 'beer' | 'wine' | 'cards' | 'dice' }) {
+  const common = {
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 2.4,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+  }
+  if (kind === 'beer') {
+    return (
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <path {...common} d="M14 22 h30 v30 a6 6 0 0 1 -6 6 H20 a6 6 0 0 1 -6 -6 Z" />
+        <path {...common} d="M44 28 h4 a8 8 0 0 1 0 16 h-4" />
+        <path {...common} d="M14 22 c-3-7 4-11 8-7 c1-6 9-7 12-2 c5-4 12 1 10 9" />
+        <path {...common} d="M23 32 v16 M34 32 v16" opacity="0.65" />
+      </svg>
+    )
+  }
+  if (kind === 'wine') {
+    return (
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <path {...common} d="M18 8 h28 c0 14 -5 24 -14 24 S18 22 18 8 Z" />
+        <path {...common} d="M19 17 h26" opacity="0.65" />
+        <path {...common} d="M32 32 v18 M20 56 h24 M32 50 v6" />
+      </svg>
+    )
+  }
+  if (kind === 'cards') {
+    return (
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <rect {...common} x="10" y="14" width="30" height="42" rx="5" transform="rotate(-9 25 35)" />
+        <rect {...common} x="26" y="10" width="30" height="42" rx="5" transform="rotate(8 41 31)" />
+        <path {...common} d="M41 24 c2-4 9-2 8 3 c-1 4-5 6-8 8 c-3-2-7-4-8-8 c-1-5 6-7 8-3 Z" opacity="0.8" />
+      </svg>
+    )
+  }
+  return (
+    <svg viewBox="0 0 64 64" aria-hidden="true">
+      <rect {...common} x="10" y="10" width="44" height="44" rx="10" transform="rotate(-6 32 32)" />
+      <g fill="currentColor">
+        <circle cx="22" cy="22" r="3.2" />
+        <circle cx="42" cy="22" r="3.2" />
+        <circle cx="32" cy="32" r="3.2" />
+        <circle cx="22" cy="42" r="3.2" />
+        <circle cx="42" cy="42" r="3.2" />
+      </g>
+    </svg>
+  )
+}
+
+function NeonDoodles() {
+  const items: {
+    kind: 'beer' | 'wine' | 'cards' | 'dice'
+    cls: string
+    left: string
+    top: string
+    size: number
+    duration: string
+    delay: string
+  }[] = [
+    { kind: 'beer', cls: 'neon-amber', left: '4%', top: '9%', size: 46, duration: '13s', delay: '-2s' },
+    { kind: 'wine', cls: 'neon-pink', left: '84%', top: '7%', size: 42, duration: '15s', delay: '-6s' },
+    { kind: 'cards', cls: 'neon-violet', left: '86%', top: '34%', size: 48, duration: '14s', delay: '-4s' },
+    { kind: 'dice', cls: 'neon-cyan', left: '3%', top: '38%', size: 40, duration: '12s', delay: '-8s' },
+    { kind: 'dice', cls: 'neon-pink', left: '88%', top: '63%', size: 36, duration: '16s', delay: '-3s' },
+    { kind: 'beer', cls: 'neon-cyan', left: '5%', top: '68%', size: 38, duration: '14s', delay: '-10s' },
+    { kind: 'wine', cls: 'neon-violet', left: '7%', top: '88%', size: 40, duration: '15s', delay: '-5s' },
+    { kind: 'cards', cls: 'neon-amber', left: '82%', top: '88%', size: 44, duration: '13s', delay: '-7s' },
+  ]
+  return (
+    <div className="neon-doodles" aria-hidden="true">
+      {items.map((d, i) => (
+        <span
+          key={i}
+          className={`neon-doodle ${d.cls}`}
+          style={{
+            left: d.left,
+            top: d.top,
+            width: d.size,
+            height: d.size,
+            animationDuration: d.duration,
+            animationDelay: d.delay,
+          }}
+        >
+          <NeonDoodleIcon kind={d.kind} />
         </span>
       ))}
     </div>
@@ -558,15 +686,6 @@ const LAST_NAME_KEY = 'blizko-last-name'
 
 // Základný profil hráča — uložený len na zariadení (localStorage).
 const PROFILE_KEY = 'blizko-profile'
-const THEME_KEY = 'blizko-theme'
-function readDarkMode(): boolean {
-  try {
-    const saved = localStorage.getItem(THEME_KEY)
-    if (saved === 'dark') return true
-    if (saved === 'light') return false
-  } catch { /* ignore */ }
-  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches
-}
 const PROFILE_AVATARS = ['🦎', '🦉', '🍺', '🕵️', '🎨', '🧠', '🔒', '✏️', '💭', '🤐', '⭐', '🎲']
 const PROFILE_COLORS = ['#ff4fa3', '#ffd23f', '#4fc3f7', '#7be495', '#b388ff', '#ff8a65']
 
@@ -4400,17 +4519,12 @@ export default function App() {
   const [acting, setActing] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
   const [soundOn, setSoundOn] = useState(soundEnabled())
-  const [darkMode, setDarkMode] = useState<boolean>(() => readDarkMode())
+  // Len svetlý dizajn C (Daniel 12. 12. 2026: tmavý režim odstránený).
   useEffect(() => {
-    document.documentElement.dataset.theme = darkMode ? 'dark' : 'light'
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', darkMode ? '#000000' : '#fff9f2')
-  }, [darkMode])
-  const themeToggle = (
-    <button type="button" className="theme-toggle-btn" aria-label={darkMode ? 'Prepnúť na svetlý mód' : 'Prepnúť na tmavý mód'} aria-pressed={darkMode} onClick={() => setDarkMode((d) => { try { localStorage.setItem(THEME_KEY, d ? 'light' : 'dark') } catch { /* ignore */ } return !d })}>
-      {darkMode ? '☀️' : '🌙'}
-    </button>
-  )
-
+    document.documentElement.dataset.theme = 'light'
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#fff9f2')
+    try { localStorage.removeItem('blizko-theme') } catch { /* ignore */ }
+  }, [])
   // Domovská obrazovka (meno sa predvyplní z poslednej hry)
   const [name, setName] = useState(() => readLastName())
   const [joinCode, setJoinCode] = useState('')
@@ -6260,6 +6374,8 @@ export default function App() {
     return (
       <div className={homeClass}>
         <Doodles variant={effMode} />
+        {homeTab === 'domov' && homeView === 'grid' && <NeonDoodles />}
+        {homeTab === 'domov' && homeView === 'game' && <MascotRunner mode={homeMode} />}
         <main
           className={
             homeTab === 'domov' && homeView === 'game'
@@ -6290,7 +6406,6 @@ export default function App() {
                   : 'home-slide'
               }
             >
-              <div className="theme-top-row">{themeToggle}</div>
               <header className="hero home-hero">
                 {effMode === 'hadaj' ? (
                   <h1 className="guess-logo">
@@ -6888,15 +7003,6 @@ export default function App() {
                         <p className="label">⚙️ Nastavenia</p>
                         <div className="profile-setting">
                           <span className="more-text">
-                            <strong>Tmavý mód</strong>
-                            <span>Vzhľad celej appky</span>
-                          </span>
-                          <button type="button" role="switch" aria-checked={darkMode} aria-label="Tmavý mód" className={darkMode ? 'profile-switch on' : 'profile-switch'} onClick={() => setDarkMode((d) => { try { localStorage.setItem(THEME_KEY, d ? 'light' : 'dark') } catch { /* ignore */ } return !d })}>
-                            <span className="profile-switch-knob" aria-hidden="true" />
-                          </button>
-                        </div>
-                        <div className="profile-setting">
-                          <span className="more-text">
                             <strong>Zvuky</strong>
                             <span>Zvukové efekty v hrách</span>
                           </span>
@@ -6987,16 +7093,6 @@ export default function App() {
                   </div>
                 )}
 
-                <div className="more-row more-row-static">
-                  <span className="more-icon">{darkMode ? '🌙' : '☀️'}</span>
-                  <span className="more-text">
-                    <strong>Tmavý mód</strong>
-                    <span>{darkMode ? 'Zapnutý' : 'Vypnutý'} — uložené na tomto zariadení</span>
-                  </span>
-                  <button type="button" role="switch" aria-checked={darkMode} aria-label="Tmavý mód" className={darkMode ? 'profile-switch on' : 'profile-switch'} onClick={() => setDarkMode((d) => { try { localStorage.setItem(THEME_KEY, d ? 'light' : 'dark') } catch { /* ignore */ } return !d })}>
-                    <span className="profile-switch-knob" aria-hidden="true" />
-                  </button>
-                </div>
                 <button
                   type="button"
                   className="more-row"
@@ -7422,6 +7518,7 @@ export default function App() {
                         : 'blizko'
         }
       />
+      <MascotRunner mode={lobbyHomeMode} />
       <main className="content">
         <header className="game-header">
           <span className="game-code">🎲 {state?.code ?? session.code}</span>

@@ -4957,3 +4957,13 @@ html[data-theme] .app .home-grid-hint, html[data-theme] .app .grid-hint { color:
 .app.theme-kviz .form-card input::placeholder, .app.mode-kviz .form-card input::placeholder {
   color: rgba(69, 26, 3, 0.55);
 }
+
+/* Maskoti hier zo schváleného obrázka (Daniel 12. 12. 2026) */
+.mascot-img { display: block; pointer-events: none; user-select: none; filter: drop-shadow(0 6px 10px rgba(0,0,0,.30)); }
+.mascot-runner { height: 54px; }
+.mascot-runner-face .mascot-img { margin: 0 auto; }
+.mascot-bounce { display: flex; justify-content: center; }
+.mascot-bounce .mascot-img { animation: mascot-bob 0.9s ease-in-out infinite alternate; }
+@media (prefers-reduced-motion: reduce) {
+  .mascot-bounce .mascot-img { animation: none !important; }
+}

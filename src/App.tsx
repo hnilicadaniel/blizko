@@ -512,29 +512,73 @@ function Doodles({ variant = 'blizko' }: { variant?: HomeMode }) {
 
 
 
+
+/** Maskoti hier (Daniel 12. 12. 2026) — presne tí zo schváleného obrázka:
+ *  papagáj, chameleón, ceruzka, detektív, veverička, mozog a zámok.
+ *  Obrázky sú v public/maskoti/ ako base64 text (snapshot push na GitHub
+ *  berie len UTF-8 súbory), priehľadné pozadie, načítajú sa raz. */
+const MASCOT_FILES: Partial<Record<HomeMode, string>> = {
+  hadaj: 'papagaj',
+  chameleon: 'chameleon',
+  cmaranica: 'ceruzka',
+  hadajkto: 'detektiv',
+  schody: 'vevericka',
+  asociacie: 'mozog',
+  neprezrad: 'zamok',
+}
+const mascotUrlCache = new Map<string, Promise<string>>()
+function loadMascotUrl(name: string): Promise<string> {
+  let pr = mascotUrlCache.get(name)
+  if (!pr) {
+    pr = fetch(`/maskoti/${name}.b64.txt`)
+      .then((r) => {
+        if (!r.ok) throw new Error(name)
+        return r.text()
+      })
+      .then((t) => `data:image/webp;base64,${t.replace(/\s/g, '')}`)
+    pr.catch(() => mascotUrlCache.delete(name))
+    mascotUrlCache.set(name, pr)
+  }
+  return pr
+}
+function MascotImg({ mode, size = 92 }: { mode: HomeMode; size?: number }) {
+  const name = MASCOT_FILES[mode]
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    if (!name) return
+    let alive = true
+    loadMascotUrl(name)
+      .then((u) => {
+        if (alive) setUrl(u)
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [name])
+  if (!name || !url) return null
+  return (
+    <img
+      className="mascot-img"
+      src={url}
+      alt=""
+      aria-hidden="true"
+      draggable={false}
+      style={{ height: size, width: 'auto' }}
+    />
+  )
+}
+
 /** Maskot hry pobehuje hore po obrazovke (Daniel 12. 12. 2026) —
  *  na stránke režimu aj v hre, stále, neblokuje ťuknutia. */
 function MascotRunner({ mode }: { mode: HomeMode }) {
-  const face =
-    mode === 'chameleon' ? (
-      <ChameleonSvg variant={1} size={44} />
-    ) : mode === 'kviz' ? (
-      '🦉'
-    ) : mode === 'hadaj' ? (
-      '💬'
-    ) : mode === 'cmaranica' ? (
-      '🎨'
-    ) : mode === 'hadajkto' ? (
-      '🕵️'
-    ) : mode === 'schody' ? (
-      '🪜'
-    ) : mode === 'asociacie' ? (
-      '🧠'
-    ) : mode === 'neprezrad' ? (
-      '🔒'
-    ) : (
-      '🍺'
-    )
+  const face = MASCOT_FILES[mode] ? (
+    <MascotImg mode={mode} size={46} />
+  ) : mode === 'kviz' ? (
+    '🦉'
+  ) : (
+    '🍺'
+  )
   return (
     <div className="mascot-runner" aria-hidden="true">
       <span className="mascot-runner-track">
@@ -2791,7 +2835,7 @@ function KresliPanel({
     return (
       <section className="card kresli-finale">
         <div className="kresli-mascot" aria-hidden="true">
-          <BrushSvg size={72} />
+          <MascotImg mode="cmaranica" size={92} />
         </div>
         <h2>
           👑{' '}
@@ -2896,7 +2940,7 @@ function KresliPanel({
           ) : (
             <div className="center">
               <div className="kresli-mascot" aria-hidden="true">
-                <BrushSvg size={64} />
+                <MascotImg mode="cmaranica" size={84} />
               </div>
               <p>
                 <strong>{kresli.drawerName}</strong> si vyberá slovo…
@@ -3638,7 +3682,7 @@ function HadajKtoPanel({
       <section className="card hk-finale">
         {reactionBubble}
         <div className="hk-mascot" aria-hidden="true">
-          <DetectiveSvg size={92} />
+          <MascotImg mode="hadajkto" size={110} />
         </div>
         <h2>
           {view.endedByLeave
@@ -4131,10 +4175,8 @@ function ChameleonPanel({
   if (chameleon.phase === 'finished') {
     return (
       <section className="card chameleon-finale">
-        <div className="chameleon-mascots" aria-hidden="true">
-          <ChameleonSvg variant={0} size={64} />
-          <ChameleonSvg variant={1} size={64} />
-          <ChameleonSvg variant={2} size={64} />
+        <div className="newgame-mascot mascot-bounce" aria-hidden="true">
+          <MascotImg mode="chameleon" size={120} />
         </div>
         <h2>
           👑{' '}
@@ -6494,34 +6536,32 @@ export default function App() {
               )}
 
               {homeView === 'game' && homeMode === 'chameleon' && (
-                <div className="chameleon-mascots" aria-hidden="true">
-                  <ChameleonSvg variant={0} size={56} />
-                  <ChameleonSvg variant={1} size={56} />
-                  <ChameleonSvg variant={2} size={56} />
+                <div className="newgame-mascot mascot-bounce" aria-hidden="true">
+                  <MascotImg mode="chameleon" size={110} />
                 </div>
               )}
 
               {homeView === 'game' && homeMode === 'cmaranica' && (
-                <div className="kresli-mascot" aria-hidden="true">
-                  <BrushSvg size={72} />
+                <div className="newgame-mascot mascot-bounce" aria-hidden="true">
+                  <MascotImg mode="cmaranica" size={110} />
                 </div>
               )}
 
               {homeView === 'game' && homeMode === 'hadajkto' && (
-                <div className="hk-mascot" aria-hidden="true">
-                  <DetectiveSvg size={92} />
+                <div className="newgame-mascot mascot-bounce" aria-hidden="true">
+                  <MascotImg mode="hadajkto" size={110} />
                 </div>
               )}
 
               {homeView === 'game' && homeMode === 'asociacie' && (
-                <div className="newgame-mascot" aria-hidden="true">
-                  <BrainSparkSvg size={92} />
+                <div className="newgame-mascot mascot-bounce" aria-hidden="true">
+                  <MascotImg mode="asociacie" size={110} />
                 </div>
               )}
 
               {homeView === 'game' && homeMode === 'neprezrad' && (
-                <div className="newgame-mascot" aria-hidden="true">
-                  <LockEyesSvg size={92} />
+                <div className="newgame-mascot mascot-bounce" aria-hidden="true">
+                  <MascotImg mode="neprezrad" size={110} />
                 </div>
               )}
 
@@ -6531,6 +6571,17 @@ export default function App() {
                 </div>
               )}
 
+              {homeView === 'game' && homeMode === 'hadaj' && (
+                <div className="newgame-mascot mascot-bounce" aria-hidden="true">
+                  <MascotImg mode="hadaj" size={110} />
+                </div>
+              )}
+
+              {homeView === 'game' && homeMode === 'schody' && (
+                <div className="newgame-mascot mascot-bounce" aria-hidden="true">
+                  <MascotImg mode="schody" size={110} />
+                </div>
+              )}
               {homeView === 'game' && homeMode === 'schody' && (
                 <Suspense
                     fallback={

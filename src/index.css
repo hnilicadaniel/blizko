@@ -5184,3 +5184,13 @@ html[data-theme] .app .home-grid-hint, html[data-theme] .app .grid-hint { color:
 .pesnicka-revealed-title { font-size: 27px; font-weight: 900; color: #2e1065; margin: 8px 0 2px; }
 .pesnicka-revealed-artist { font-size: 18px; font-weight: 700; color: #86198f; margin: 0 0 8px; }
 .pesnicka-panel a.btn { text-decoration: none; }
+
+/* Copyright pätička je pevne na konci stránky (12. 12. 2026) —
+   neprekrýva obsah pri scrollovaní ani pri hraní. */
+
+.copyright-footer {
+  position: static;
+  bottom: auto;
+  z-index: auto;
+  margin: 18px auto calc(96px + max(0px, env(safe-area-inset-bottom)));
+}

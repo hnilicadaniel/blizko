@@ -4692,3 +4692,6 @@ html[data-theme] .app:not(.theme-kviz) .rule-top {
   border-bottom: 1px solid var(--border);
 }
 .app .carousel-dot.active { transform: none; padding: 13px 10px; }
+/* Ružový výkričník na ružovom gradiente potrebuje tmavoružový tieň */
+.rules-banner .rules-logo-blizko .q-excl,
+.game-tile .mini-logo-sm .q-excl { text-shadow: 2px 2px 0 #9d174d; }

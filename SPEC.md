@@ -820,7 +820,7 @@ bez ohľadu na naposledy vybranú hru.
   Chameleón (zelená, 3–10, 🦎 v svetlom kruhu), Slovné schody
   (oranžová s tmavým textom, 1 hráč), Hádaj kto (magenta, 2 hráči),
   Čmáranica (tyrkysová, 2–10), Asociácie (3–10), Neprezraď! (4–10),
-  Krčmový kvíz (2–10). Žiadne „Už čoskoro" dlaždice. Nad mriežkou
+  Krčmový kvíz (1–10, dá sa hrať aj sám). Žiadne „Už čoskoro" dlaždice. Nad mriežkou
   text „Ťukni na hru". Štatistiky na domove nie sú (len pod Viac).
 - **Stránka režimu:** ťuknutie na dlaždicu otvorí farebnú stránku hry
   (téma, logo a slogan režimu, jedna veta o režime, maskot, bodky

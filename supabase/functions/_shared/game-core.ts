@@ -1810,7 +1810,8 @@ export async function startGame(code: string, token: string): Promise<void> {
   if (!me.is_host) throw new Error('Hru môže spustiť len hostiteľ.')
   if (game.status !== 'lobby') throw new Error('Hra už beží.')
   const players = await fetchPlayers(game.id)
-  if (players.length < 2) throw new Error('Na hru treba aspoň 2 hráčov.')
+  // Krčmový kvíz sa dá hrať aj sám (1–10 hráčov, Daniel 12. 12. 2026).
+  if (game.mode !== 'kviz' && players.length < 2) throw new Error('Na hru treba aspoň 2 hráčov.')
   if (game.mode === 'chameleon') {
     if (players.length < 3) throw new Error('Na Chameleóna treba aspoň 3 hráčov.')
     const prev = parseChameleon(game.chameleon_state)
@@ -1871,7 +1872,7 @@ export async function rematch(code: string, token: string): Promise<void> {
     throw new Error('Najprv dokončite rozstrel.')
   }
   const players = await fetchPlayers(game.id)
-  if (players.length < 2) throw new Error('Na hru treba aspoň 2 hráčov.')
+  if (game.mode !== 'kviz' && players.length < 2) throw new Error('Na hru treba aspoň 2 hráčov.')
   const nextRound = game.round + 1
   if (game.mode === 'chameleon') {
     if (players.length < 3) throw new Error('Na Chameleóna treba aspoň 3 hráčov.')

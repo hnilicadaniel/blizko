@@ -1065,7 +1065,7 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
   kviz: [
     {
       title: 'Každý odpovedá sám za seba',
-      text: 'Ťukni na jednu zo štyroch možností — správna odpoveď je za 1 bod.',
+      text: 'Ťukni na jednu zo štyroch možností — správna odpoveď je za 1 bod. Dá sa hrať aj sám.',
     },
     {
       title: 'Na otázku máš len pár sekúnd',
@@ -1109,7 +1109,7 @@ const RULES_META: Record<HomeMode, { title: string; players: string; icon: strin
   schody: { title: 'Slovné schody', players: '1 hráč', icon: '🪜' },
   asociacie: { title: 'Asociácie', players: '3–10 hráčov', icon: '💭' },
   neprezrad: { title: 'Neprezraď!', players: '4–10 hráčov', icon: '🤐' },
-  kviz: { title: 'Krčmový kvíz', players: '2–10 hráčov', icon: '🧠' },
+  kviz: { title: 'Krčmový kvíz', players: '1–10 hráčov', icon: '🧠' },
 }
 
 /** Pravidlá jednej hry — 5 pravidiel, prvé 3 zakrúžkované navrchu;
@@ -6172,7 +6172,7 @@ export default function App() {
     { key: 'cmaranica', icon: '🎨', name: 'Čmáranica', players: '2–10 hráčov', cls: 'game-tile-cmaranica', mode: 'cmaranica' },
     { key: 'asociacie', icon: '💭', name: 'Asociácie', players: '3–10 hráčov', cls: 'game-tile-asociacie', mode: 'asociacie' },
     { key: 'neprezrad', icon: '🤐', name: 'Neprezraď!', players: '4–10 hráčov', cls: 'game-tile-neprezrad', mode: 'neprezrad' },
-    { key: 'kviz', icon: '🧠', name: 'Krčmový kvíz', players: '2–10 hráčov', cls: 'game-tile-kviz', mode: 'kviz' },
+    { key: 'kviz', icon: '🧠', name: 'Krčmový kvíz', players: '1–10 hráčov', cls: 'game-tile-kviz', mode: 'kviz' },
   ]
   const gameGrid = (
     <div className="game-grid" role="group" aria-label="Hry">
@@ -8410,7 +8410,7 @@ export default function App() {
               <button
                 type="button"
                 className="btn primary big"
-                disabled={(state.mode === 'chameleon' || state.mode === 'asociacie' ? state.players.length < 3 : state.mode === 'neprezrad' ? state.players.length < 4 : state.mode === 'hadajkto' ? state.players.length !== 2 : state.players.length < 2) || acting}
+                disabled={(state.mode === 'kviz' ? false : state.mode === 'chameleon' || state.mode === 'asociacie' ? state.players.length < 3 : state.mode === 'neprezrad' ? state.players.length < 4 : state.mode === 'hadajkto' ? state.players.length !== 2 : state.players.length < 2) || acting}
                 onClick={() => {
                   if (!session) return
                   const s = session
@@ -8439,7 +8439,7 @@ export default function App() {
             {state.me.isHost && state.mode === 'neprezrad' && state.players.length < 4 && (
               <p className="center muted small">Na Neprezraď! treba aspoň 4 hráčov (dva tímy).</p>
             )}
-            {state.me.isHost && state.mode !== 'chameleon' && state.mode !== 'hadajkto' && state.mode !== 'asociacie' && state.mode !== 'neprezrad' && state.players.length < 2 && (
+            {state.me.isHost && state.mode !== 'chameleon' && state.mode !== 'hadajkto' && state.mode !== 'asociacie' && state.mode !== 'neprezrad' && state.mode !== 'kviz' && state.players.length < 2 && (
               <p className="center muted small">Na hru treba aspoň 2 hráčov.</p>
             )}
             </div>

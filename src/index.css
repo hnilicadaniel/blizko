@@ -4629,3 +4629,66 @@ html[data-theme] .sc-logo-word { color: var(--ink); }
 .theme-kviz .rule-text span, .theme-kviz .faq-a, .theme-kviz .muted,
 .mode-kviz .muted { color: rgba(69,26,3,.72); }
 .theme-kviz .mode-rules-players { color: rgba(69,26,3,.72); }
+
+/* === Logo ?BLIZKO! — správne farby aj v dizajne C (12. 12. 2026) ===
+   Žltý otáznik, biele BLIZKO, ružový výkričník a viditeľný ružový tieň.
+   Na svetlom krémovom pozadí drží biele písmená tmavý obrys (sticker štýl),
+   takže logo je čitateľné bez zmeny farieb. */
+.home-hero h1:not([class]) {
+  color: #ffffff;
+  letter-spacing: 0.06em;
+  -webkit-text-stroke: 2px #22104d;
+  paint-order: stroke fill;
+  text-shadow:
+    4px 4px 0 #ff3e8a,
+    4px 4px 0 #ff3e8a,
+    0 10px 24px rgba(34, 16, 77, 0.28);
+}
+.home-hero h1:not([class]) .q-mark { color: #ffc400; }
+.home-hero h1:not([class]) .q-excl { color: #ff3e8a; }
+/* Dlaždica ?BLIZKO! v mriežke hier */
+.game-tile .mini-logo-sm {
+  color: #ffffff;
+  text-shadow: 2px 2px 0 #ff3e8a, 0 4px 12px rgba(34, 16, 77, 0.45);
+}
+.game-tile .mini-logo-sm .q-mark { color: #ffc400; }
+.game-tile .mini-logo-sm .q-excl { color: #ff3e8a; }
+/* Banner pravidiel ?BLIZKO! */
+.rules-banner .rules-logo-blizko {
+  color: #ffffff;
+  text-shadow: 3px 3px 0 #ff3e8a, 0 8px 24px rgba(34, 16, 77, 0.45);
+}
+.rules-banner .rules-logo-blizko .q-mark { color: #ffc400; }
+.rules-banner .rules-logo-blizko .q-excl { color: #ff3e8a; }
+
+/* Karusel bodky — okrúhle guličky, nie elipsy.
+   Flex ich nesmie stláčať (9 × 44 px sa do šírky nezmestí). */
+.carousel-dots { gap: 0; }
+.app .carousel-dot {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 44px;
+  padding: 15px 12px;
+  aspect-ratio: auto;
+  background-clip: content-box !important;
+}
+
+/* Kontrast tematických textov: staré tmavé farby tém (hnedá, tmavozelená…)
+   nesmú v tmavom móde ležať na čiernom pozadí. Kvíz si necháva hnedý text
+   na pivovom oranžovom pozadí, kde je čitateľný. */
+html[data-theme] .app:not(.theme-kviz) .carousel-hint,
+html[data-theme] .app:not(.theme-kviz) .mode-players {
+  color: var(--muted);
+  text-shadow: none;
+}
+html[data-theme] .app:not(.theme-kviz) .tagline,
+html[data-theme] .app:not(.theme-kviz) .mode-note {
+  color: var(--muted);
+  text-shadow: none;
+}
+html[data-theme] .app:not(.theme-kviz) .more-screen h2 { color: var(--ink); }
+html[data-theme] .app:not(.theme-kviz) .rule-top {
+  background: transparent;
+  border-bottom: 1px solid var(--border);
+}
+.app .carousel-dot.active { transform: none; padding: 13px 10px; }

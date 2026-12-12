@@ -724,7 +724,8 @@ export interface PesnickaState {
   phase: PesnickaPhase
   /** Kategória z lobby: 'mix' alebo kategória z banky pesničiek. */
   category: string
-  /** Obtiažnosť 1 (Ľahké) až 5 (Nemožné, max úsek 5 s). */
+  /** Aktuálna obtiažnosť kola 1 (Ľahké) až 5 (Nemožné, max úsek 5 s) —
+   *  rastie sama počas hry, v lobby sa nevyberá. */
   difficulty: number
   lengthMode: 'rounds' | 'target'
   totalRounds: number
@@ -5910,6 +5911,23 @@ function pesnickaMaxSegmentIdx(difficulty: number): number {
   return difficulty >= 5 ? 3 : PESNICKA_SEGMENTS.length - 1
 }
 
+/** Obtiažnosť sa v lobby nevyberá — všetky úrovne sú v jednej hre:
+ *  prvé kolo Ľahké, obtiažnosť rastie a posledné kolo je Nemožné.
+ *  Pri počte kôl sa kolá rozložia rovnomerne cez úrovne 1–5
+ *  (10 kôl = 2+2+2+2+2, 15 = 3+3+3+3+3, 20 = 4+4+4+4+4).
+ *  Pri cieľovom skóre rastie každé dve kolá a ostane na Nemožnom. */
+export function pesnickaDifficultyForRound(
+  lengthMode: 'rounds' | 'target',
+  totalRounds: number,
+  round: number,
+): number {
+  if (lengthMode === 'rounds') {
+    const total = Math.max(1, totalRounds)
+    return Math.min(5, 1 + Math.floor(((round - 1) * 5) / total))
+  }
+  return Math.min(5, 1 + Math.floor((round - 1) / 2))
+}
+
 function emptyPesnickaState(): PesnickaState {
   return {
     version: 1,
@@ -6150,7 +6168,9 @@ async function startPesnickaGame(
   // Denná výzva je sólo — s partiou sa hrá bežná hra.
   state.dailyActive = !!state.daily && players.length === 1
   state.dailyDay = state.dailyActive ? bratislavaDayString() : null
+  state.difficulty = pesnickaDifficultyForRound(state.lengthMode, state.totalRounds, 1)
   const song = await pickPesnickaSong(state)
+  if (state.dailyActive) state.difficulty = song.difficulty
   setupPesnickaRound(state, song)
   state.version = prev.version + 1
   await writeModeState(game.id, 'pesnicka_state', state)
@@ -6181,12 +6201,8 @@ export async function updatePesnickaSettings(
     }
     next.category = opts.category
   }
-  if (opts.difficulty !== undefined) {
-    if (![1, 2, 3, 4, 5].includes(opts.difficulty)) {
-      throw new Error('Obtiažnosť je 1 až 5 (Ľahké až Nemožné).')
-    }
-    next.difficulty = opts.difficulty
-  }
+  // Obtiažnosť sa v lobby nevyberá — rastie sama od Ľahkého po
+  // Nemožné v rámci jednej hry (pesnickaDifficultyForRound).
   if (opts.lengthMode) next.lengthMode = opts.lengthMode
   if (opts.totalRounds !== undefined) {
     if (![10, 15, 20].includes(opts.totalRounds)) {
@@ -6435,11 +6451,14 @@ export async function nextPesnickaRound(code: string, token: string): Promise<vo
   // Nová pesnička sa vyberie (s lookupom) ešte pred zápisom stavu;
   // verziou strážený zápis rozhodne, ak dvaja ťuknú naraz.
   const draft = cloneModeState(prev)
+  draft.round = prev.round + 1
+  draft.difficulty = pesnickaDifficultyForRound(draft.lengthMode, draft.totalRounds, draft.round)
   const song = await pickPesnickaSong(draft)
   const { changed } = await updateModeState<PesnickaState>(game.id, 'pesnicka_state', (s) => {
     if (s.phase !== 'reveal') return null
     s.usedIds = draft.usedIds
     s.round += 1
+    s.difficulty = pesnickaDifficultyForRound(s.lengthMode, s.totalRounds, s.round)
     setupPesnickaRound(s, song)
     return s
   })

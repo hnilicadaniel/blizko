@@ -1144,8 +1144,8 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
       text: 'Tipovať môžeš znova, kým sa nevzdáš slova. Interpret body navyše nedáva.',
     },
     {
-      title: 'Kategória a obtiažnosť v lobby',
-      text: 'Mix alebo kategória (slovenské hity, 80s, ľudovky…), obtiažnosť Ľahké až Nemožné — pri Nemožnom je najdlhšia ukážka 5 s.',
+      title: 'Obtiažnosť rastie sama',
+      text: 'V lobby si vyberieš len kategóriu (Mix, slovenské hity, 80s, ľudovky…). Prvé kolo je Ľahké, obtiažnosť rastie a posledné kolo je Nemožné — pri ňom je najdlhšia ukážka 5 s.',
     },
     {
       title: 'Cieľ, kolá alebo denná výzva',
@@ -8668,23 +8668,10 @@ export default function App() {
                       ))}
                     </div>
                     <p className="label">Obtiažnosť</p>
-                    <div className="pills">
-                      {game.PESNICKA_DIFFICULTIES.map((opt) => (
-                        <button
-                          key={opt.v}
-                          type="button"
-                          className={`pill ${state.pesnicka?.difficulty === opt.v ? 'active' : ''}`}
-                          aria-pressed={state.pesnicka?.difficulty === opt.v}
-                          disabled={!state.me.isHost || acting}
-                          onClick={() => updatePesnickaSettings({ difficulty: opt.v })}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-                    {state.pesnicka.difficulty >= 5 && (
-                      <p className="muted small">Nemožné: najdlhšia ukážka je 5 s.</p>
-                    )}
+                    <p className="muted small">
+                      Rastie sama počas hry — prvé kolo Ľahké, posledné Nemožné
+                      (pri ňom je najdlhšia ukážka 5 s).
+                    </p>
                     <p className="label">Dĺžka hry</p>
                     <div className="pills">
                       {[

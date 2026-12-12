@@ -1802,9 +1802,11 @@ ostatné režimy bežia ďalej.
   názov, interpret, obal a odkaz na Apple Music a ukážka dohrá celá.
   **Nesprávny tip = −1 bod**, séria padá a hráč môže tipovať znova.
   Interpret body navyše nedáva.
-- Lobby (hostiteľ): **kategória** Mix + 13 kategórií banky,
-  **obtiažnosť 1–5** (Ľahké/Stredné/Ťažké/Expert/Nemožné;
-  **Nemožné max 5 s** — rozhodnutie „nie" voči dlhším úsekom),
+- Lobby (hostiteľ): **kategória** Mix + 13 kategórií banky.
+  **Obtiažnosť sa nevyberá** — všetky úrovne sú v jednej hre:
+  prvé kolo Ľahké, obtiažnosť rastie a posledné kolo je Nemožné
+  (pri počte kôl sa kolá rozložia rovnomerne cez úrovne 1–5;
+  pri cieľovom skóre rastie každé dve kolá; **Nemožné max 5 s**),
   **dĺžka**: počet kôl 10/15/20 (predvolene 10) alebo cieľové skóre
   20/30/50 (predvolene 30). **Bez rozstrelu** (rozhodnutie „nie") —
   pri remíze na konci vyhrávajú viacerí.

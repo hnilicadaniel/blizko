@@ -4915,7 +4915,6 @@ html[data-theme] .app:not(.theme-kviz) .rule-top {
   display: inline-block;
   font-size: 38px;
   line-height: 1;
-  filter: drop-shadow(0 4px 8px rgba(0,0,0,.35));
   animation: mascot-bob 0.45s ease-in-out infinite alternate;
 }
 .mascot-runner-face svg { display: block; }
@@ -4959,7 +4958,7 @@ html[data-theme] .app .home-grid-hint, html[data-theme] .app .grid-hint { color:
 }
 
 /* Maskoti hier zo schváleného obrázka (Daniel 12. 12. 2026) */
-.mascot-img { display: block; pointer-events: none; user-select: none; filter: drop-shadow(0 6px 10px rgba(0,0,0,.30)); }
+.mascot-img { display: block; pointer-events: none; user-select: none; }
 .mascot-runner { height: 54px; }
 .mascot-runner-face .mascot-img { margin: 0 auto; }
 .mascot-bounce { display: flex; justify-content: center; }

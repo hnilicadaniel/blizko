@@ -1,0 +1,217 @@
+// Supabase Edge Function: game-api
+// ---------------------------------------------------------------
+// Jediná cesta klienta k herným dátam ?BLIZKO! (12. 12. 2026).
+// Klient posiela POST {action, args} — akcie sú funkcie herného jadra
+// (../_shared/game-core.ts). Funkcia beží so service-role kľúčom,
+// jadro overí token hráča (v DB je len jeho SHA-256 hash) a vráti len
+// redigovaný pohľad pre volajúceho. Cudzie tajné slová, úlohy, tokeny
+// ani kódy cudzích hier sa do telefónu nikdy nedostanú; anon prístupy
+// k tabuľkám ruší migrácia 0019.
+// Po úspešnej mutácii pošle broadcast ping bez dát (event 'changed')
+// na kanál hry, aby ostatné telefóny hneď obnovili stav.
+// SUPABASE_URL a SUPABASE_SERVICE_ROLE_KEY dodáva Supabase automaticky.
+// deno-lint-ignore-file no-explicit-any
+import * as core from '../_shared/game-core.ts'
+import { supabase } from '../_shared/db.ts'
+
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
+const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+
+const ACTIONS: Record<string, (...args: any[]) => Promise<any>> = {
+  registerVisit: core.registerVisit,
+  getTodayStats: core.getTodayStats,
+  reportBug: core.reportBug,
+  createGame: core.createGame,
+  joinGame: core.joinGame,
+  rejoinGame: core.rejoinGame,
+  getState: core.getState,
+  startGame: core.startGame,
+  rematch: core.rematch,
+  buzzToGuess: core.buzzToGuess,
+  cancelBuzz: core.cancelBuzz,
+  judgeGuess: core.judgeGuess,
+  nextGuessWord: core.nextGuessWord,
+  swapGuessWord: core.swapGuessWord,
+  nextQuestion: core.nextQuestion,
+  updateChameleonSettings: core.updateChameleonSettings,
+  addChameleonBot: core.addChameleonBot,
+  removeChameleonBot: core.removeChameleonBot,
+  chameleonBotTurn: core.chameleonBotTurn,
+  nextChameleonClue: core.nextChameleonClue,
+  startChameleonVoting: core.startChameleonVoting,
+  voteChameleon: core.voteChameleon,
+  guessChameleonWord: core.guessChameleonWord,
+  continueAfterChameleonGuess: core.continueAfterChameleonGuess,
+  nextChameleonRound: core.nextChameleonRound,
+  cancelChameleonRound: core.cancelChameleonRound,
+  updateKresliSettings: core.updateKresliSettings,
+  pickKresliWord: core.pickKresliWord,
+  submitKresliGuess: core.submitKresliGuess,
+  nextKresliRound: core.nextKresliRound,
+  cancelKresliRound: core.cancelKresliRound,
+  saveKresliStrokes: core.saveKresliStrokes,
+  updateHadajKtoSettings: core.updateHadajKtoSettings,
+  pickHadajKtoCharacter: core.pickHadajKtoCharacter,
+  answerHadajKtoQuestion: core.answerHadajKtoQuestion,
+  guessHadajKtoCharacter: core.guessHadajKtoCharacter,
+  nextHadajKtoRound: core.nextHadajKtoRound,
+  reactHadajKto: core.reactHadajKto,
+  updateAsociacieSettings: core.updateAsociacieSettings,
+  submitAsociacieAnswer: core.submitAsociacieAnswer,
+  awardAsociaciePoint: core.awardAsociaciePoint,
+  nextAsociacieRound: core.nextAsociacieRound,
+  updateNeprezradSettings: core.updateNeprezradSettings,
+  neprezradCardResult: core.neprezradCardResult,
+  endNeprezradTurnEarly: core.endNeprezradTurnEarly,
+  nextNeprezradTurn: core.nextNeprezradTurn,
+  reactNeprezrad: core.reactNeprezrad,
+  updateKvizSettings: core.updateKvizSettings,
+  answerKviz: core.answerKviz,
+  useKvizFifty: core.useKvizFifty,
+  nextKvizQuestion: core.nextKvizQuestion,
+  claimMission: core.claimMission,
+  withdrawClaim: core.withdrawClaim,
+  giveUpMission: core.giveUpMission,
+  swapMission: core.swapMission,
+  respondClaim: core.respondClaim,
+  addReaction: core.addReaction,
+  endGame: core.endGame,
+  chooseTiebreak: core.chooseTiebreak,
+  playTicTacToe: core.playTicTacToe,
+  nextTicTacToeRound: core.nextTicTacToeRound,
+  answerQuiz: core.answerQuiz,
+  leaveGame: core.leaveGame,
+  kickPlayer: core.kickPlayer,
+  addCustomWord: core.addCustomWord,
+  savePushSubscription: core.savePushSubscription,
+  saveDevicePushSubscription: core.saveDevicePushSubscription,
+  deletePushSubscriptions: core.deletePushSubscriptions,
+}
+
+// Akcie, po ktorých netreba pingovať ostatné telefóny (čítanie / mimo hry).
+const NO_PING = new Set([
+  'registerVisit',
+  'getTodayStats',
+  'reportBug',
+  'getState',
+  'savePushSubscription',
+  'saveDevicePushSubscription',
+  'deletePushSubscriptions',
+])
+
+// Jednoduchý rate-limit v pamäti izolátu: enumerácia kódov hier a
+// spam zakladania hier. Limity sú zámerne voľné — partia pri stole
+// zdieľa jednu IP (krčmová wifi) a polling getState beží každé 3 s.
+const hits = new Map<string, number[]>()
+function rateLimited(key: string, limit: number, windowMs: number): boolean {
+  const now = Date.now()
+  const arr = (hits.get(key) ?? []).filter((t) => now - t < windowMs)
+  arr.push(now)
+  hits.set(key, arr)
+  if (hits.size > 5000) hits.clear()
+  return arr.length > limit
+}
+
+async function pingChanged(code: string): Promise<void> {
+  try {
+    const { data } = await supabase.from('games').select('id').eq('code', code).maybeSingle()
+    if (!data?.id) return
+    await fetch(`${SUPABASE_URL}/realtime/v1/api/broadcast`, {
+      method: 'POST',
+      headers: {
+        apikey: SERVICE_ROLE_KEY,
+        Authorization: `Bearer ${SERVICE_ROLE_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        messages: [{ topic: `blizko-${data.id}`, event: 'changed', payload: {}, private: false }],
+      }),
+    })
+  } catch {
+    // Ping je len urýchľovač — polling v appke stav aj tak obnoví.
+  }
+}
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
+  if (req.method === 'GET') {
+    return Response.json({ ok: true, function: 'game-api' }, { headers: CORS })
+  }
+  if (req.method !== 'POST') {
+    return new Response('Method not allowed', { status: 405, headers: CORS })
+  }
+
+  let payload: any
+  try {
+    payload = await req.json()
+  } catch {
+    return Response.json({ error: 'Neplatná požiadavka.' }, { status: 400, headers: CORS })
+  }
+  const action = payload?.action as string
+  const args = Array.isArray(payload?.args) ? payload.args : null
+  const fn = ACTIONS[action]
+  if (!fn || !args) {
+    return Response.json({ error: 'Neznáma akcia.' }, { status: 400, headers: CORS })
+  }
+
+  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown'
+  if (
+    (action === 'joinGame' || action === 'rejoinGame') &&
+    rateLimited(`join:${ip}`, 60, 60_000)
+  ) {
+    return Response.json(
+      { error: 'Príliš veľa pokusov — počkaj chvíľu a skús znova.' },
+      { status: 429, headers: CORS },
+    )
+  }
+  if (action === 'createGame' && rateLimited(`create:${ip}`, 30, 60_000)) {
+    return Response.json(
+      { error: 'Príliš veľa pokusov — počkaj chvíľu a skús znova.' },
+      { status: 429, headers: CORS },
+    )
+  }
+  try {
+    const result = await fn(...args)
+    if (!NO_PING.has(action)) {
+      // Kód hry je pri väčšine akcií prvý argument; pri createGame je vo výsledku.
+      const code =
+        action === 'createGame'
+          ? (result as { code?: string })?.code
+          : typeof args[0] === 'string'
+            ? args[0].trim().toUpperCase()
+            : null
+      if (code) {
+        const ping = pingChanged(code)
+        const runtime = (globalThis as any).EdgeRuntime
+        if (runtime?.waitUntil) runtime.waitUntil(ping)
+        else await ping
+      }
+    }
+    return Response.json({ result: result ?? null }, { headers: CORS })
+  } catch (e) {
+    const message = e instanceof Error ? e.message : 'Niečo sa pokazilo — skús to znova.'
+    // Neúspešné hádanie kódov (neexistujúca hra / cudzí token) sa počíta
+    // do limitu, aby enumerácia kódov nebola praktická.
+    if (
+      message.includes('neexistuje') ||
+      message.includes('nie je prihlásený') ||
+      message.includes('Žiadny hráč')
+    ) {
+      rateLimited(`failcount:${ip}`, 60, 300_000)
+      const arr = hits.get(`failcount:${ip}`) ?? []
+      if (arr.length > 60) {
+        return Response.json(
+          { error: 'Príliš veľa pokusov — počkaj chvíľu a skús znova.' },
+          { status: 429, headers: CORS },
+        )
+      }
+    }
+    return Response.json({ error: message }, { status: 400, headers: CORS })
+  }
+})

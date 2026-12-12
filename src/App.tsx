@@ -225,6 +225,21 @@ export type HomeMode =
 
 const HOME_MODE_KEY = 'blizko-home-mode'
 
+// Hádaj pesničku je zatiaľ zablokovaná („Už čoskoro") — testovačka pre
+// Daniela sa odomkne skrytým odkazom ?test=dc406624 (uloží sa do session).
+const PESNICKA_TEST_TOKEN = 'dc406624'
+function pesnickaUnlocked(): boolean {
+  try {
+    if (new URLSearchParams(window.location.search).get('test') === PESNICKA_TEST_TOKEN) {
+      sessionStorage.setItem('blizko-pesnicka-test', '1')
+      return true
+    }
+    return sessionStorage.getItem('blizko-pesnicka-test') === '1'
+  } catch {
+    return false
+  }
+}
+
 function readHomeMode(): HomeMode {
   try {
     const v = localStorage.getItem(HOME_MODE_KEY)
@@ -237,7 +252,7 @@ function readHomeMode(): HomeMode {
       v === 'asociacie' ||
       v === 'neprezrad' ||
       v === 'kviz' ||
-      v === 'pesnicka'
+      (v === 'pesnicka' && pesnickaUnlocked())
     )
       return v
   } catch {
@@ -1173,7 +1188,6 @@ const RULES_ORDER: HomeMode[] = [
   'asociacie',
   'neprezrad',
   'kviz',
-  'pesnicka',
 ]
 
 const RULES_META: Record<HomeMode, { title: string; players: string; icon: string }> = {
@@ -4738,6 +4752,8 @@ export default function App() {
   // Celoobrazovková animácia podpory po kliknutí na „Páči sa ti hra?".
   const [supportOpen, setSupportOpen] = useState(false)
   const [faqOpen, setFaqOpen] = useState<number | null>(null)
+  const [pesnickaTest] = useState(pesnickaUnlocked)
+  const rulesOrder: HomeMode[] = pesnickaTest ? [...RULES_ORDER, 'pesnicka'] : RULES_ORDER
   const [homeMode, setHomeModeState] = useState<HomeMode>(readHomeMode)
   // Hra zobrazená na obrazovke Pravidlá — vlastný stav, aby listovanie
   // pravidlami nemenilo vybranú hru na domove ani localStorage.
@@ -5484,6 +5500,7 @@ export default function App() {
   }
 
   const handleCreate = () => {
+    if (homeMode === 'pesnicka' && !pesnickaTest) { showToast('Už čoskoro 🎵'); return }
     const cleanName = name.trim()
     if (cleanName.length < 2) {
       showToast('Meno musí mať aspoň 2 znaky, nech ťa kamaráti spoznajú.')
@@ -6330,10 +6347,9 @@ export default function App() {
         </span>
       ),
       name: 'Hádaj pesničku',
-      players: '1–10 hráčov',
+      players: pesnickaTest ? '1–10 hráčov' : 'Už čoskoro',
       cls: 'game-tile-pesnicka',
-      mode: 'pesnicka',
-      badge: 'Nová hra',
+      ...(pesnickaTest ? { mode: 'pesnicka' as HomeMode, badge: 'Testovačka' } : { soon: true }),
     },
   ]
   const gameGrid = (
@@ -6396,16 +6412,16 @@ export default function App() {
     setFaqOpen(null)
   }
   const stepRules = (dir: 1 | -1) => {
-    const i = RULES_ORDER.indexOf(rulesMode)
-    const next = RULES_ORDER[(i + dir + RULES_ORDER.length) % RULES_ORDER.length]
+    const i = rulesOrder.indexOf(rulesMode)
+    const next = rulesOrder[(i + dir + rulesOrder.length) % rulesOrder.length]
     switchRules(next, dir)
   }
   // Nekonečný karusel stránok režimov: swipe na stránke hry prepne na
   // ďalšiu/predchádzajúcu hru v slučke (téma, názov aj pravidlá),
   // vybraná hra sa zapamätá ako pri ťuknutí na dlaždicu.
   const stepHomeMode = (dir: 1 | -1) => {
-    const i = RULES_ORDER.indexOf(homeMode)
-    const next = RULES_ORDER[(i + dir + RULES_ORDER.length) % RULES_ORDER.length]
+    const i = rulesOrder.indexOf(homeMode)
+    const next = rulesOrder[(i + dir + rulesOrder.length) % rulesOrder.length]
     setHomeDir(dir)
     setHomeMode(next)
     setFaqOpen(null)
@@ -6642,7 +6658,7 @@ export default function App() {
                   <p className="mode-note">{modeNote}</p>
                   <p className="mode-players">👥 {RULES_META[homeMode].players}</p>
                   <div className="carousel-dots" role="group" aria-label="Hry">
-                    {RULES_ORDER.map((m) => (
+                    {rulesOrder.map((m) => (
                       <button
                         key={m}
                         type="button"
@@ -6652,7 +6668,7 @@ export default function App() {
                         onClick={() => {
                           if (m === homeMode) return
                           setHomeDir(
-                            RULES_ORDER.indexOf(m) >= RULES_ORDER.indexOf(homeMode) ? 1 : -1,
+                            rulesOrder.indexOf(m) >= rulesOrder.indexOf(homeMode) ? 1 : -1,
                           )
                           setHomeMode(m)
                           setFaqOpen(null)
@@ -7093,14 +7109,14 @@ export default function App() {
                 </button>
               </div>
               <div className="rules-pills" role="group" aria-label="Vyber hru">
-                {RULES_ORDER.map((m) => (
+                {rulesOrder.map((m) => (
                   <button
                     key={m}
                     type="button"
                     className={`rules-pill rules-pill-${m}${m === rulesMode ? ' active' : ''}`}
                     aria-pressed={m === rulesMode}
                     onClick={() =>
-                      switchRules(m, RULES_ORDER.indexOf(m) >= RULES_ORDER.indexOf(rulesMode) ? 1 : -1)
+                      switchRules(m, rulesOrder.indexOf(m) >= rulesOrder.indexOf(rulesMode) ? 1 : -1)
                     }
                   >
                     <span aria-hidden="true">{RULES_META[m].icon}</span> {RULES_META[m].title}
@@ -7666,6 +7682,24 @@ export default function App() {
         {introMode && <GameIntro mode={introMode} onDone={closeIntro} />}
         {supportOpen && <SupportOverlay onClose={() => setSupportOpen(false)} />}
         {bugModal}
+      </div>
+    )
+  }
+
+  // Zablokovaná Hádaj pesničku: ani pripojenie kódom hru nespustí
+  // (testovačka cez skrytý odkaz je výnimka).
+  if (state?.mode === 'pesnicka' && !pesnickaTest) {
+    return (
+      <div className="app theme-pesnicka">
+        <main className="content">
+          <section className="form-card" style={{ textAlign: 'center', marginTop: 80 }}>
+            <MascotImg mode="pesnicka" size={110} />
+            <h1 className="pesnicka-logo">🎵 Hádaj pesničku</h1>
+            <p><strong>Už čoskoro</strong></p>
+            <button type="button" className="btn primary big" onClick={goHome}>Späť na domov</button>
+          </section>
+        </main>
+        {toast && <div className="toast" role="status" aria-live="polite">{toast}</div>}
       </div>
     )
   }

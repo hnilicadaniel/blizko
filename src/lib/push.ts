@@ -1,4 +1,4 @@
-import { supabase } from './supabase'
+import { callGameApi, loadSession } from './game'
 
 /**
  * Web Push (upozornenia na nárok „ako hovor").
@@ -70,18 +70,27 @@ async function getRegistration(): Promise<ServiceWorkerRegistration | null> {
 }
 
 async function saveSubscriptionRow(
-  gameId: string,
-  playerId: string,
+  _gameId: string,
+  _playerId: string,
   sub: PushSubscription,
 ): Promise<boolean> {
   const p256dh = arrayBufferToBase64url(sub.getKey('p256dh'))
   const auth = arrayBufferToBase64url(sub.getKey('auth'))
   if (!p256dh || !auth) return false
-  const { error } = await supabase.from('push_subscriptions').upsert(
-    { game_id: gameId, player_id: playerId, endpoint: sub.endpoint, p256dh, auth },
-    { onConflict: 'game_id,player_id' },
-  )
-  return !error
+  const session = loadSession()
+  if (!session) return false
+  try {
+    // Odber zapíše server (game-api) pre overeného hráča — tabuľka
+    // push_subscriptions nie je pre anon prístupná.
+    const ok = await callGameApi('savePushSubscription', [
+      session.code,
+      session.token,
+      { endpoint: sub.endpoint, p256dh, auth },
+    ])
+    return ok === true
+  } catch {
+    return false
+  }
 }
 
 /** ID zariadenia — rovnaké náhodné ID ako počítadlo návštevníkov. */
@@ -111,24 +120,11 @@ async function saveDeviceSubscription(sub: PushSubscription): Promise<boolean> {
     const p256dh = arrayBufferToBase64url(sub.getKey('p256dh'))
     const auth = arrayBufferToBase64url(sub.getKey('auth'))
     if (!p256dh || !auth) return false
-    const row = {
-      device_id: getDeviceId(),
-      endpoint: sub.endpoint,
-      p256dh,
-      auth,
-      updated_at: new Date().toISOString(),
-    }
-    const { error } = await supabase
-      .from('device_push_subscriptions')
-      .upsert(row, { onConflict: 'device_id' })
-    if (!error) return true
-    // Rovnaký endpoint už môže existovať pod iným device_id (legacy prenos
-    // z migrácie) — vtedy záznam len aktualizuj podľa endpointu.
-    const { error: error2 } = await supabase
-      .from('device_push_subscriptions')
-      .update(row)
-      .eq('endpoint', sub.endpoint)
-    return !error2
+    const ok = await callGameApi('saveDevicePushSubscription', [
+      getDeviceId(),
+      { endpoint: sub.endpoint, p256dh, auth },
+    ])
+    return ok === true
   } catch {
     return false
   }
@@ -218,7 +214,7 @@ export async function ensurePushRow(gameId: string, playerId: string): Promise<v
  * POZOR: nevolá sa pri odchode z hry — odber v telefóne má prežiť
  * odchod a preniesť sa do ďalšej hry. Len na výslovné vypnutie upozornení.
  */
-export async function unsubscribePush(gameId: string, playerId: string): Promise<void> {
+export async function unsubscribePush(_gameId: string, _playerId: string): Promise<void> {
   try {
     const reg = await getRegistration()
     const sub = await reg?.pushManager.getSubscription()
@@ -227,16 +223,12 @@ export async function unsubscribePush(gameId: string, playerId: string): Promise
     /* ignore */
   }
   try {
-    await supabase
-      .from('push_subscriptions')
-      .delete()
-      .eq('game_id', gameId)
-      .eq('player_id', playerId)
-    // Výslovné vypnutie upozornení maže aj odber zariadenia.
-    await supabase
-      .from('device_push_subscriptions')
-      .delete()
-      .eq('device_id', getDeviceId())
+    const session = loadSession()
+    await callGameApi('deletePushSubscriptions', [
+      session?.code ?? null,
+      session?.token ?? null,
+      getDeviceId(),
+    ])
   } catch {
     /* ignore */
   }

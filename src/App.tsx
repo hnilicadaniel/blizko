@@ -18,7 +18,6 @@ import type {
   Session,
   TiebreakView,
 } from './lib/game'
-import { TIEBREAK_QUESTIONS } from './lib/tiebreakQuestions'
 import { CHAMELEON_CATEGORY_LABELS } from './data/chameleonWords'
 import { describeHadajKtoCharacter, HADAJKTO_SHIRTS } from './data/hadajKtoCharacters'
 import {
@@ -1789,13 +1788,17 @@ function TiebreakPanel({
 
   if (tb.phase === 'quiz' && tb.quiz) {
     const q = tb.quiz
-    const question = TIEBREAK_QUESTIONS.find((qq) => qq.id === q.questionId)
+    // Text otázky a možnosti posiela server; správnu odpoveď klient
+    // nepozná (banka žije len na serveri) — vie len, či bola jeho
+    // vlastná odpoveď správna, a po uzavretí aj správny index.
+    const question =
+      q.question != null ? { question: q.question, options: q.options } : null
     const isTied = tb.tiedIds.includes(state.me.id)
     const remainingMs = Date.parse(q.deadline) - now
     const remainingS = Math.max(0, Math.ceil(remainingMs / 1000))
-    const correct = question?.correct ?? null
-    const myWrong = q.myChoice !== null && correct !== null && q.myChoice !== correct
-    const myRight = q.myChoice !== null && correct !== null && q.myChoice === correct
+    const correct = q.correctIndex
+    const myWrong = q.myChoice !== null && q.myCorrect === false
+    const myRight = q.myChoice !== null && q.myCorrect === true
     return (
       <section className="card tiebreak-card">
         <h2 className="center">❓ Rozstrel: Vedomostná otázka</h2>

@@ -17,6 +17,16 @@
 > 7. Klasika: nová misia nesmie mieriť na cieľ bezprostredne predchádzajúcej misie toho istého lovca (výber inak úplne náhodný).
 > 8. Klasika: body sa pri potvrdení/vzdaní zapisujú aj do stĺpcov hráča (`players.score` = kolo, `players.total_points` = večer; migrácia 0010), aby prežili vymazanie misií pri odchode hráča; čítanie je `max(stĺpec, misie)` ako prechodná poistka pre hry rozohrané pred migráciou.
 
+> **Zmena 12. 12. 2026 — serverové filtrovanie tajných dát:** herná logika
+> beží na serveri v Edge Function `game-api`
+> (`supabase/functions/_shared/game-core.ts`), klient (`src/lib/game.ts`)
+> je tenký a dostáva len redigovaný pohľad pre volajúceho hráča. Token
+> hráča sa v DB ukladá len ako SHA-256 hash (`players.token_hash`,
+> migrácie 0018–0020), anon prístupy k herným tabuľkám sú zrušené,
+> `postgres_changes` sa nepoužíva (len broadcast ping bez dát + polling)
+> a banky kvízových/rozstrelových otázok žijú len na serveri.
+> Návrh: `~/workspace/goals/blizko-web-app/files/navrh-serverove-filtrovanie-tajnych-dat.md`.
+
 ---
 
 ## 1. Prehľad hry

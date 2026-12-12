@@ -6971,18 +6971,25 @@ export default function App() {
                   <span className="more-icon">ℹ️</span>
                   <span className="more-text">
                     <strong>O hre a podmienky</strong>
-                    <span>© 2026 tím BLIZKO</span>
+                    <span>Ako hra vznikla · © 2026 tím BLIZKO</span>
                   </span>
                   <span className="more-chevron">›</span>
                 </button>
                 {moreOpen === 'ohre' && (
                   <div className="more-body">
                     <p className="muted">
-                      ?BLIZKO! je tajná párty hra pre partiu pri stole. Hra, jej názov, logo a
-                      obsah patria tímu BLIZKO a nesmú sa kopírovať, šíriť ani predávať bez
-                      predchádzajúceho povolenia.
+                      ?BLIZKO! je tajná párty hra pre partiu pri stole — každý dostane
+                      tajnú úlohu na niekoho pri stole a nikto nevie, kto loví jeho. Okrem klasiky si môžete zahrať aj
+                      Hádaj slovo (jeden opisuje, ostatní hádajú), Chameleóna (jeden nevie
+                      tajné slovo a partia ho musí odhaliť) a Čmáranicu (jeden kreslí,
+                      ostatní hádajú písaním v appke) a Hádaj kto (duel pre dvoch — uhádni tajnú postavu súpera) a Slovné schody (sólo slovná hra pre jedného). Vznikla v decembri 2026.
+                    </p>
+                    <p className="muted">
+                      Hra, jej názov, logo a obsah patria tímu BLIZKO a nesmú sa kopírovať,
+                      šíriť ani predávať bez predchádzajúceho povolenia.
                     </p>
                     <p className="muted">© 2026 tím BLIZKO · Všetky práva vyhradené</p>
+                    <p className="muted small">blizko.win</p>
                   </div>
                 )}
 
@@ -7123,31 +7130,6 @@ export default function App() {
                   </div>
                 )}
 
-                <button
-                  type="button"
-                  className="more-row"
-                  aria-expanded={moreOpen === 'ohre'}
-                  onClick={() => setMoreOpen(moreOpen === 'ohre' ? null : 'ohre')}
-                >
-                  <span className="more-icon">ℹ️</span>
-                  <span className="more-text">
-                    <strong>O hre</strong>
-                    <span>Ako hra vznikla</span>
-                  </span>
-                  <span className="more-chevron">›</span>
-                </button>
-                {moreOpen === 'ohre' && (
-                  <div className="more-body">
-                    <p className="muted">
-                      ?BLIZKO! je tajná párty hra pre partiu pri stole — každý dostane
-                      tajnú úlohu na niekoho pri stole a nikto nevie, kto loví jeho. Okrem klasiky si môžete zahrať aj
-                      Hádaj slovo (jeden opisuje, ostatní hádajú), Chameleóna (jeden nevie
-                      tajné slovo a partia ho musí odhaliť) a Čmáranicu (jeden kreslí,
-                      ostatní hádajú písaním v appke) a Hádaj kto (duel pre dvoch — uhádni tajnú postavu súpera) a Slovné schody (sólo slovná hra pre jedného). Vznikla v decembri 2026.
-                    </p>
-                    <p className="muted small">blizko.win</p>
-                  </div>
-                )}
               </div>
             </section>
           )}

@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { clearMediaSession, soundEnabled } from '../lib/sounds'
 
-/** Intro Čo je to? (Daniel schválil video 13. 12. 2026) — robot
- *  s fotoaparátom, rozpixelovaný obrázok sa odkrýva, na konci názov
- *  hry čitateľný 2+ sekundy. Video má vlastnú originálnu zvukovú
- *  stopu a je v public/ ako base64 text (snapshot push na GitHub
- *  berie len UTF-8 súbory), sťahuje sa až pri štarte hry. Hra sa
- *  rozbehne až po intre (serverová brána intro_until). Ťuknutím
- *  sa preskočí. */
+/** Intro Čo je to? realistické v3 (Daniel schválil video 13. 12. 2026)
+ *  — tyrkysový robot s jedným normálnym okom a objektívom namiesto
+ *  druhého, obrázok sa pomaly odhaľuje po dlaždiciach, názov hry
+ *  čitateľný 2+ sekundy celý bez orezania (object-fit: contain,
+ *  rozmazané pozadie z videa vyplní celú obrazovku).
+ *  Video má vlastnú originálnu zvukovú stopu a je v public/ ako
+ *  base64 text (snapshot push na GitHub berie len UTF-8 súbory),
+ *  sťahuje sa až pri otvorení hry z domovskej obrazovky.
+ *  Ťuknutím sa preskočí. */
 const CSS = `
 .ob-intro{position:fixed;inset:0;z-index:90;overflow:hidden;cursor:pointer;
  background:linear-gradient(180deg,#2dd4bf 0%,#14b8a6 45%,#0f766e 100%)}
@@ -22,7 +24,7 @@ const CSS = `
 let introUrlPromise: Promise<string> | null = null
 function loadIntroUrl() {
   if (!introUrlPromise) {
-    introUrlPromise = fetch('/intro-co-je-to-v1.b64.txt')
+    introUrlPromise = fetch('/intro-co-je-to-real.b64.txt')
       .then((r) => {
         if (!r.ok) throw new Error('intro')
         return r.text()

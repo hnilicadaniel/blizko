@@ -6063,3 +6063,39 @@ body{touch-action:manipulation}
 .game-tile-name,.game-tile-players{max-width:100%;overflow-wrap:break-word}
 @media (min-width:900px){.game-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
 @media (min-width:1400px){.game-grid{grid-template-columns:repeat(6,minmax(0,1fr))!important}}
+
+/* 👉 Kto z nás? (12. hra) — zlatý reflektor na tmavej scéne */
+.app.theme-ktoznas,.app.mode-ktoznas{background:radial-gradient(circle at 50% -10%,rgba(251,191,36,.55),transparent 55%),linear-gradient(165deg,#451a03 0%,#78350f 45%,#1c0a00 100%);--m-accent:#fbbf24}
+.theme-ktoznas .tagline,.theme-ktoznas .mode-note,.theme-ktoznas .mode-players,.theme-ktoznas .more-screen h2,.theme-ktoznas .carousel-hint{color:#fffbeb}
+.theme-ktoznas .home-cta.primary,.mode-ktoznas .btn.primary{background:#d97706;border-color:#92400e;color:#fff}
+.theme-ktoznas .pill.active,.mode-ktoznas .pill.active{background:#d97706;border-color:#92400e;color:#fff}
+.theme-ktoznas .rule-top{background:#fffbeb;border-color:#d97706}
+.theme-ktoznas .rule-num{background:#d97706;border-color:#92400e;color:#fff}
+.ktoznas-logo,.theme-ktoznas .hero h1.ktoznas-logo{color:#fffbeb;text-shadow:0 3px 0 #92400e,0 0 30px rgba(251,191,36,.9)}
+.mode-ktoznas .card{border-color:#f59e0b}
+.rules-banner-ktoznas{background:linear-gradient(160deg,#f59e0b,#78350f 70%,#1c0a00)}
+.rules-banner-ktoznas .rules-eyebrow,.rules-banner-ktoznas .rules-players,.rules-banner-ktoznas .ktoznas-logo{color:#fffbeb}
+.rules-pill-ktoznas{border-color:#d97706;color:#92400e}
+.rules-pill-ktoznas.active{background:#d97706;border-color:#d97706;color:#fff}
+.game-tile-ktoznas{background:linear-gradient(160deg,#f59e0b 0%,#b45309 55%,#451a03 100%);border-color:rgba(251,191,36,.9);box-shadow:0 8px 22px rgba(120,53,15,.55),0 0 18px rgba(251,191,36,.5);color:#fff}
+.game-tile-ktoznas .game-tile-badge{position:absolute;top:8px;right:8px;margin-top:0;background:rgba(69,26,3,.8)}
+.kto-question{font-size:1.7rem;line-height:1.25;text-align:center;animation:kto-pop .45s ease both}
+@keyframes kto-pop{from{transform:scale(.85);opacity:0}to{transform:scale(1);opacity:1}}
+.kto-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:14px 0}
+.kto-player{display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 8px;border-radius:18px;border:2px solid #f59e0b;background:#fffbeb;font:inherit;font-weight:700;cursor:pointer;transition:transform .15s}
+.kto-player:active{transform:scale(.94)}
+.kto-player:disabled{opacity:.55}
+.kto-avatar{font-size:30px}
+.kto-top{text-align:center;font-size:1.15rem;animation:kto-pop .5s ease both}
+.kto-results li{display:flex;align-items:center;gap:10px}
+.kto-result-top{background:#fef3c7;border-radius:12px}
+.kto-bar-wrap{flex:1;height:12px;background:#fde68a;border-radius:99px;overflow:hidden}
+.kto-bar{display:block;height:100%;background:linear-gradient(90deg,#f59e0b,#d97706);border-radius:99px;animation:kto-bar .7s ease both}
+@keyframes kto-bar{from{width:0}}
+.kto-intro{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(circle at 50% 20%,rgba(251,191,36,.5),transparent 60%),linear-gradient(180deg,#1c0a00,#451a03);color:#fffbeb;text-align:center;cursor:pointer;overflow:hidden}
+.kto-intro-beam{position:absolute;top:-10%;left:50%;width:70vw;height:80vh;transform:translateX(-50%);background:conic-gradient(from 180deg at 50% 0,transparent 42%,rgba(251,191,36,.35) 50%,transparent 58%);animation:kto-sweep 2.4s ease-in-out infinite alternate}
+@keyframes kto-sweep{from{transform:translateX(-65%) rotate(-6deg)}to{transform:translateX(-35%) rotate(6deg)}}
+.kto-intro-mascot{animation:kto-bounce 1s ease-in-out infinite alternate;z-index:1}
+@keyframes kto-bounce{from{transform:translateY(0) rotate(-3deg)}to{transform:translateY(-16px) rotate(3deg)}}
+.kto-intro-title{font-size:3rem;margin:0;text-shadow:0 3px 0 #92400e,0 0 34px rgba(251,191,36,.95);z-index:1;animation:kto-pop .6s ease both}
+@media (prefers-reduced-motion:reduce){.kto-intro-beam,.kto-intro-mascot,.kto-question,.kto-top{animation:none}}

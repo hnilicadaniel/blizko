@@ -560,6 +560,8 @@ export interface AsociacieState {
   /** Hostiteľ v odhalení uznal bod navyše (poznámka Daniela k A5). */
   hostAwardedTo: string | null
   winnerIds: string[]
+  /** 12. hra Kto z nás? (13. 12. 2026) — beží v asociacie_state. */
+  kto?: KtoState | null
   /** Zmrazený časovač písania pri pozastavení pod minimom. */
   pausedRemainingMs?: number | null
 }
@@ -586,6 +588,35 @@ export interface AsociacieView {
   mostOriginalCount: number
   biggestMatch: { word: string; answer: string; count: number } | null
   winnerNames: string[]
+  kto: KtoView | null
+}
+export interface KtoState {
+  phase: 'lobby' | 'voting' | 'reveal' | 'finished'
+  round: number
+  totalRounds: number
+  question: string
+  used: string[]
+  votes: Record<string, string>
+  counts: Record<string, number>
+  lastPoints: Record<string, number>
+  topIds: string[]
+  winnerIds: string[]
+  titles: Record<string, number>
+}
+export interface KtoView {
+  phase: KtoState['phase']
+  round: number
+  totalRounds: number
+  question: string
+  myVoteName: string | null
+  votedCount: number
+  votedNames: string[]
+  results: { name: string; votes: number; top: boolean; mine: boolean }[]
+  lastPoints: { name: string; points: number }[]
+  topNames: string[]
+  winnerNames: string[]
+  mostTitlesName: string | null
+  mostTitlesCount: number
 }
 
 export type NeprezradPhase = 'lobby' | 'turn' | 'turnEnd' | 'finished'
@@ -2931,7 +2962,8 @@ export async function startGame(code: string, token: string): Promise<void> {
     if (players.length < 3) throw new Error('Na Asociácie treba aspoň 3 hráčov.')
     const prev = parseModeState<AsociacieState>(game.asociacie_state)
     if (!prev) throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
-    await startAsociacieGame(game, players, prev, introDelayMs)
+    if (prev.kto) await startKtoGame(game, players, prev)
+    else await startAsociacieGame(game, players, prev, introDelayMs)
   } else if (game.mode === 'neprezrad') {
     if (players.length < 4) throw new Error('Na Neprezraď! treba aspoň 4 hráčov (dva tímy).')
     const prev = parseModeState<NeprezradState>(game.neprezrad_state)
@@ -3106,7 +3138,10 @@ export async function rematch(code: string, token: string): Promise<void> {
       fresh.totalRounds = prev.totalRounds
       fresh.writeSeconds = prev.writeSeconds
       fresh.version = prev.version
-      await startAsociacieGame(game, players, fresh, introDelayMs)
+      if (prev.kto) {
+        fresh.kto = { ...emptyKtoState(), totalRounds: prev.kto.totalRounds }
+        await startKtoGame(game, players, fresh)
+      } else await startAsociacieGame(game, players, fresh, introDelayMs)
     } else if (game.mode === 'neprezrad') {
       if (players.length < 4) throw new Error('Na Neprezraď! treba aspoň 4 hráčov (dva tímy).')
       const prev = parseModeState<NeprezradState>(game.neprezrad_state)
@@ -6112,6 +6147,7 @@ function asociacieView(
     mostOriginalCount: mostUnique?.[1] ?? 0,
     biggestMatch: state.biggestMatch ?? null,
     winnerNames: (state.winnerIds ?? []).map(nameOf),
+    kto: ktoView(state, me, players),
   }
 }
 
@@ -6287,6 +6323,246 @@ export async function nextAsociacieRound(code: string, token: string): Promise<v
   if (finished) {
     await supabase.from('games').update({ status: 'finished' }).eq('id', game.id)
   }
+}
+
+
+// --- 👉 Kto z nás? (12. hra, Pivko 13. 12. 2026) -------------------------
+const KTO_QUESTIONS = [
+  'Kto z nás najčastejšie mešká?',
+  'Kto z nás by prežil najdlhšie na opustenom ostrove?',
+  'Kto z nás najhlasnejšie spieva v sprche?',
+  'Kto z nás by si ako prvý objednal ďalšie kolo?',
+  'Kto z nás najčastejšie stratí telefón?',
+  'Kto z nás by vyhral v jedení halušiek?',
+  'Kto z nás sa najrýchlejšie urazí?',
+  'Kto z nás by bol najlepší prezident?',
+  'Kto z nás najčastejšie zabudne narodeniny?',
+  'Kto z nás by sa stratil aj s navigáciou?',
+  'Kto z nás najdlhšie vydrží bez telefónu?',
+  'Kto z nás by ako prvý zaspal na párty?',
+  'Kto z nás má najväčší neporiadok v aute?',
+  'Kto z nás by vyhral tanečnú súťaž?',
+  'Kto z nás najčastejšie hovorí „ešte jedno a idem“?',
+  'Kto z nás by bol najlepší barman?',
+  'Kto z nás sa najčastejšie smeje na vlastných vtipoch?',
+  'Kto z nás by prežil týždeň bez kávy?',
+  'Kto z nás najrýchlejšie minie výplatu?',
+  'Kto z nás by ako prvý skočil do studenej vody?',
+  'Kto z nás najčastejšie kontroluje chladničku?',
+  'Kto z nás by vyhral v pretláčaní rukou?',
+  'Kto z nás má najhorší hudobný vkus?',
+  'Kto z nás by bol najlepší detektív?',
+  'Kto z nás najčastejšie zaspí pri filme?',
+  'Kto z nás by sa stal milionárom?',
+  'Kto z nás najdlhšie rozpráva príbeh?',
+  'Kto z nás by ako prvý zabudol, prečo prišiel do miestnosti?',
+  'Kto z nás najčastejšie povie „to bola moja posledná“?',
+  'Kto z nás by vyhral súťaž v karaoke?',
+  'Kto z nás má najväčšiu zbierku zbytočností?',
+  'Kto z nás by bol najlepší kuchár?',
+  'Kto z nás najčastejšie mešká do práce?',
+  'Kto z nás by sa ako prvý pohádal s navigáciou?',
+  'Kto z nás najdlhšie vydrží mlčať?',
+  'Kto z nás by vyhral v hádaní pesničiek?',
+  'Kto z nás najčastejšie zje posledný kúsok?',
+  'Kto z nás by bol najhorší šofér na dlhej ceste?',
+  'Kto z nás sa najrýchlejšie spriatelí s cudzím človekom?',
+  'Kto z nás by ako prvý stratil kľúče?',
+  'Kto z nás najčastejšie pozerá do telefónu pri stole?',
+  'Kto z nás by vyhral v jedení pálivého?',
+  'Kto z nás má najdivnejšie sny?',
+  'Kto z nás by bol najlepší učiteľ?',
+  'Kto z nás najčastejšie zabudne dáždnik?',
+  'Kto z nás by prežil hororový film ako prvý?',
+  'Kto z nás najhlasnejšie kýcha?',
+  'Kto z nás by ako prvý začal tancovať na stole?',
+  'Kto z nás najčastejšie kupuje veci, čo nepotrebuje?',
+  'Kto z nás by vyhral v behu na autobus?',
+  'Kto z nás má najlepšie výhovorky?',
+  'Kto z nás by bol najprísnejší rodič?',
+  'Kto z nás najčastejšie zaspí na gauči?',
+  'Kto z nás by sa ako prvý priznal k chybe?',
+  'Kto z nás najdlhšie vyberá film na večer?',
+  'Kto z nás by vyhral v stolnom futbale?',
+  'Kto z nás najčastejšie hovorí „ja som to hovoril“?',
+  'Kto z nás by bol najlepší sprievodca po meste?',
+  'Kto z nás má najväčší apetít po polnoci?',
+  'Kto z nás by ako prvý vyskúšal extrémny šport?',
+  'Kto z nás najčastejšie zabúda mená ľudí?',
+  'Kto z nás by vyhral súťaž o najhorší vtip?',
+  'Kto z nás sa najrýchlejšie červená?',
+  'Kto z nás by bol najlepší kamarát do dažďa?',
+  'Kto z nás najčastejšie prejedá nervy?',
+  'Kto z nás by ako prvý objednal pizzu o tretej ráno?',
+  'Kto z nás má najdlhší spánok cez víkend?',
+  'Kto z nás by vyhral v pamätaní si textov pesničiek?',
+  'Kto z nás najčastejšie stratí ponožku?',
+  'Kto z nás by bol najhorší spolubývajúci?',
+  'Kto z nás sa najčastejšie smeje v nevhodnej chvíli?',
+  'Kto z nás by ako prvý vyhral v lotérii a hneď to minul?',
+  'Kto z nás najdlhšie vydrží v saune?',
+  'Kto z nás by bol najlepší moderátor kvízu?',
+  'Kto z nás najčastejšie kontroluje počasie?',
+  'Kto z nás by sa ako prvý stratil v nákupnom centre?',
+  'Kto z nás má najväčšie srdce?',
+  'Kto z nás by vyhral v jedení citróna bez grimasy?',
+  'Kto z nás najčastejšie hovorí nahlas svoje myšlienky?',
+  'Kto z nás by bol najlepší kapitán lode?',
+  'Kto z nás najrýchlejšie zje celú čokoládu?',
+  'Kto z nás by ako prvý začal spievať ľudovky?',
+  'Kto z nás má najhoršiu orientáciu v priestore?',
+  'Kto z nás by vyhral v pretekoch na kolobežke?',
+  'Kto z nás najčastejšie zabudne vypnúť svetlo?',
+  'Kto z nás by bol najvtipnejší stand-up komik?',
+  'Kto z nás sa najdlhšie sprchuje?',
+  'Kto z nás by ako prvý vyskúšal nové jedlo?',
+  'Kto z nás najčastejšie pije vodu z cudzieho pohára?',
+  'Kto z nás by vyhral v hode šípkami?',
+  'Kto z nás má najväčšiu trpezlivosť?',
+  'Kto z nás by bol najlepší hasič?',
+  'Kto z nás najčastejšie zaspí s telefónom v ruke?',
+  'Kto z nás by ako prvý začal plánovať dovolenku?',
+  'Kto z nás najdlhšie rozpráva po telefóne?',
+  'Kto z nás by vyhral v jedení zmrzliny?',
+  'Kto z nás sa najrýchlejšie nahnevá v zápche?',
+  'Kto z nás by bol najhorší kaderník?',
+  'Kto z nás najčastejšie zabudne, kde zaparkoval?',
+  'Kto z nás by ako prvý skočil do bazéna oblečený?',
+  'Kto z nás má najväčší talent na napodobňovanie?',
+  'Kto z nás by vyhral v súťaži o najdlhší smiech?',
+  'Kto z nás najčastejšie hovorí „počkaj, ešte niečo“?',
+  'Kto z nás by bol najlepší sprievodca v krčme?',
+  'Kto z nás sa najčastejšie budí pred budíkom?',
+  'Kto z nás by ako prvý zjedol posledný chips?',
+  'Kto z nás má najlepšiu pamäť na tváre?',
+  'Kto z nás by vyhral v pretekoch v jedení langoša?',
+  'Kto z nás najčastejšie mešká na stretnutie s nami?',
+  'Kto z nás by bol najodvážnejší v tme?',
+  'Kto z nás sa najčastejšie ospravedlňuje?',
+  'Kto z nás by ako prvý začal hrať na gitare pri ohni?',
+  'Kto z nás má najväčší poriadok v taške?',
+  'Kto z nás by vyhral v hádaní filmových hlášok?',
+  'Kto z nás najčastejšie zabudne nabíjačku?',
+  'Kto z nás by bol najlepší rozhodca?',
+  'Kto z nás sa najdlhšie rozhoduje v reštaurácii?',
+  'Kto z nás by ako prvý prišiel na pomoc o polnoci?',
+  'Kto z nás má najväčší smiech v miestnosti?',
+  'Kto z nás by vyhral v súťaži o najlepšiu grimasu?',
+  'Kto z nás najčastejšie hovorí pravdu, aj keď bolí?',
+  'Kto z nás by bol kráľom alebo kráľovnou večera?',
+]
+function emptyKtoState(): KtoState {
+  return { phase: 'lobby', round: 0, totalRounds: 10, question: '', used: [], votes: {}, counts: {}, lastPoints: {}, topIds: [], winnerIds: [], titles: {} }
+}
+function setupKtoRound(k: KtoState): void {
+  const pool = KTO_QUESTIONS.filter((x) => !k.used.includes(x))
+  k.question = pickRandom(pool.length ? pool : KTO_QUESTIONS)
+  k.used = [...k.used, k.question]
+  k.votes = {}; k.counts = {}; k.lastPoints = {}; k.topIds = []
+  k.phase = 'voting'
+}
+function revealKto(k: KtoState): Record<string, number> {
+  const counts: Record<string, number> = {}
+  for (const t of Object.values(k.votes)) counts[t] = (counts[t] ?? 0) + 1
+  k.counts = counts
+  const max = Math.max(0, ...Object.values(counts))
+  k.topIds = Object.entries(counts).filter(([, c]) => c === max && max > 0).map(([id]) => id)
+  const points: Record<string, number> = {}
+  for (const [voter, target] of Object.entries(k.votes)) {
+    if (k.topIds.includes(target)) points[voter] = (points[voter] ?? 0) + 1
+  }
+  for (const id of k.topIds) {
+    points[id] = (points[id] ?? 0) + 2
+    k.titles = { ...k.titles, [id]: (k.titles[id] ?? 0) + 1 }
+  }
+  k.lastPoints = points
+  k.phase = 'reveal'
+  return points
+}
+function ktoView(state: AsociacieState | null, me: Player, players: Player[]): KtoView | null {
+  const k = state?.kto
+  if (!k) return null
+  const names = nameMap(players)
+  const nameOf = (id: string) => names.get(id) ?? '???'
+  const revealed = k.phase === 'reveal' || k.phase === 'finished'
+  const titleEntries = Object.entries(k.titles ?? {}).sort((a, b) => b[1] - a[1])
+  return {
+    phase: k.phase, round: k.round, totalRounds: k.totalRounds, question: k.question,
+    myVoteName: k.votes?.[me.id] ? nameOf(k.votes[me.id]) : null,
+    votedCount: Object.keys(k.votes ?? {}).length,
+    votedNames: Object.keys(k.votes ?? {}).map(nameOf),
+    results: revealed ? Object.entries(k.counts ?? {}).map(([id, votes]) => ({ name: nameOf(id), votes, top: k.topIds.includes(id), mine: k.votes?.[me.id] === id })).sort((a, b) => b.votes - a.votes) : [],
+    lastPoints: revealed ? Object.entries(k.lastPoints ?? {}).map(([id, points]) => ({ name: nameOf(id), points })) : [],
+    topNames: revealed ? k.topIds.map(nameOf) : [],
+    winnerNames: (k.winnerIds ?? []).map(nameOf),
+    mostTitlesName: titleEntries[0] ? nameOf(titleEntries[0][0]) : null,
+    mostTitlesCount: titleEntries[0]?.[1] ?? 0,
+  }
+}
+async function startKtoGame(game: Game, players: Player[], prev: AsociacieState): Promise<void> {
+  const state = cloneModeState(prev)
+  const total = prev.kto?.totalRounds ?? 10
+  state.kto = { ...emptyKtoState(), totalRounds: total, round: 1 }
+  setupKtoRound(state.kto)
+  state.phase = 'writing'; state.round = 1
+  state.version = prev.version + 1
+  await writeModeState(game.id, 'asociacie_state', state)
+  void players
+}
+export async function initKto(code: string, token: string): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (!me.is_host) throw new Error('Hru zakladá hostiteľ.')
+  if (game.mode !== 'asociacie' || game.status !== 'lobby') throw new Error('Kto z nás? sa zakladá pred štartom.')
+  await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => { s.kto = emptyKtoState(); return s })
+}
+export async function updateKtoSettings(code: string, token: string, opts: { totalRounds?: number }): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (!me.is_host) throw new Error('Nastavenia mení len hostiteľ.')
+  if (game.status !== 'lobby') throw new Error('Nastavenia sa dajú meniť len pred štartom.')
+  await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
+    if (!s.kto) return null
+    if (opts.totalRounds !== undefined) {
+      if (![5, 10, 15].includes(opts.totalRounds)) throw new Error('Počet kôl je 5, 10 alebo 15.')
+      s.kto.totalRounds = opts.totalRounds
+    }
+    return s
+  })
+}
+export async function voteKto(code: string, token: string, targetId: string): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (game.status !== 'playing' || game.mode !== 'asociacie') throw new Error('Hra práve nebeží.')
+  const players = await fetchPlayers(game.id)
+  if (players.length < 3) throw new Error(WAITING_MSG)
+  if (!players.some((p) => p.id === targetId)) throw new Error('Taký hráč tu nie je.')
+  let points: Record<string, number> = {}
+  const { changed } = await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
+    if (!s.kto || s.kto.phase !== 'voting' || s.kto.votes[me.id]) return null
+    s.kto.votes = { ...s.kto.votes, [me.id]: targetId }
+    if (players.every((p) => s.kto!.votes[p.id])) points = revealKto(s.kto)
+    return s
+  })
+  if (!changed) throw new Error('Už si hlasoval, alebo kolo práve nebeží.')
+  await applyPoints(points)
+}
+export async function nextKtoRound(code: string, token: string): Promise<void> {
+  const { game } = await loadGame(code, token)
+  if (game.status !== 'playing' || game.mode !== 'asociacie') throw new Error('Hra práve nebeží.')
+  const players = await fetchPlayers(game.id)
+  let finished = false
+  const { changed } = await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
+    if (!s.kto || s.kto.phase !== 'reveal') return null
+    if (s.kto.round >= s.kto.totalRounds) {
+      s.kto.phase = 'finished'; s.phase = 'finished'
+      s.kto.winnerIds = leadersOf(players); s.winnerIds = s.kto.winnerIds
+      finished = true
+    } else {
+      s.kto.round += 1; s.round = s.kto.round
+      setupKtoRound(s.kto)
+    }
+    return s
+  })
+  if (!changed) throw new Error('Kolo ešte neskončilo.')
+  if (finished) await supabase.from('games').update({ status: 'finished' }).eq('id', game.id)
 }
 
 // --- 🤐 Neprezraď! ---------------------------------------------------------

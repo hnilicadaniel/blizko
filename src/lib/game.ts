@@ -689,6 +689,22 @@ export interface AsociacieView {
   mostOriginalCount: number
   biggestMatch: { word: string; answer: string; count: number } | null
   winnerNames: string[]
+  kto: KtoView | null
+}
+export interface KtoView {
+  phase: 'lobby' | 'voting' | 'reveal' | 'finished'
+  round: number
+  totalRounds: number
+  question: string
+  myVoteName: string | null
+  votedCount: number
+  votedNames: string[]
+  results: { name: string; votes: number; top: boolean; mine: boolean }[]
+  lastPoints: { name: string; points: number }[]
+  topNames: string[]
+  winnerNames: string[]
+  mostTitlesName: string | null
+  mostTitlesCount: number
 }
 
 export type NeprezradPhase = 'lobby' | 'turn' | 'turnEnd' | 'finished'
@@ -1449,6 +1465,18 @@ export async function awardAsociaciePoint(code: string,
 }
 export async function nextAsociacieRound(code: string, token: string): Promise<void> {
   await callGameApi('nextAsociacieRound', [code, token])
+}
+export async function initKto(code: string, token: string): Promise<void> {
+  await callGameApi('initKto', [code, token])
+}
+export async function updateKtoSettings(code: string, token: string, opts: { totalRounds?: number }): Promise<void> {
+  await callGameApi('updateKtoSettings', [code, token, opts])
+}
+export async function voteKto(code: string, token: string, targetId: string): Promise<void> {
+  await callGameApi('voteKto', [code, token, targetId])
+}
+export async function nextKtoRound(code: string, token: string): Promise<void> {
+  await callGameApi('nextKtoRound', [code, token])
 }
 export async function updateNeprezradSettings(code: string,
   token: string,

@@ -96,6 +96,8 @@ import { HadajKtoIntro } from './components/HadajKtoIntro'
 import { AsociacieIntro } from './components/AsociacieIntro'
 import { NeprezradIntro } from './components/NeprezradIntro'
 import { ObrazokIntro } from './components/ObrazokIntro'
+import { KtoPanel } from './components/KtoPanel'
+import { playKtoIntro } from './lib/sounds'
 
 const DOODLE_CHARS = [
   '❓', '⭐', '🍺', '🍷', '🎲', '🃏', '🎵', '🎸', '🍕', '🎉', '😂', '🔥', '👀', '🤫',
@@ -142,6 +144,7 @@ const PESNICKA_DOODLE_CHARS = [
 const OBRAZOK_DOODLE_CHARS = [
   '📸', '🤖', '❓', '🖼️', '🔍', '⭐', '✨', '👀', '🎯', '💡', '🧩', '❔',
 ]
+const KTO_DOODLE_CHARS = ['👉', '🔦', '⭐', '✨', '👀', '❓', '🎭', '👑', '💡', '🎯', '😂', '🍺']
 
 // Krčmový kvíz (KD2 + poznámky Daniela 11. 12. 2026): pozadie ako pivo
 // v pohári — hrubá pena hore, husté stúpajúce bublinky, žiadne doodles.
@@ -236,6 +239,7 @@ export type HomeMode =
   | 'kviz'
   | 'pesnicka'
   | 'obrazok'
+  | 'ktoznas'
 
 const HOME_MODE_KEY = 'blizko-home-mode'
 
@@ -252,7 +256,8 @@ function readHomeMode(): HomeMode {
       v === 'neprezrad' ||
       v === 'kviz' ||
       v === 'pesnicka' ||
-      v === 'obrazok'
+      v === 'obrazok' ||
+      v === 'ktoznas'
     )
       return v
   } catch {
@@ -319,6 +324,24 @@ function ChameleonSvg({ variant = 0, size = 40 }: { variant?: number; size?: num
   )
 }
 
+/** Intro Kto z nás? — reflektor + maskot, fanfára, ťuknutím preskočí. */
+function KtoIntro({ onDone }: { onDone: () => void }) {
+  useEffect(() => {
+    playKtoIntro()
+    const t = window.setTimeout(onDone, 3600)
+    return () => window.clearTimeout(t)
+  }, [onDone])
+  return (
+    <div className="kto-intro" role="dialog" aria-label="Kto z nás?" onClick={onDone}>
+      <div className="kto-intro-beam" />
+      <div className="kto-intro-mascot"><MascotImg mode="ktoznas" size={220} /></div>
+      <h1 className="kto-intro-title">👉 Kto z nás?</h1>
+      <p>Na koho to najviac sedí?</p>
+      <span className="muted small">Ťuknutím preskočiť</span>
+    </div>
+  )
+}
+
 /** Úvodná animácia pri otvorení stránky hry z domova (Daniel 13. 12. 2026); pri štarte hry sa už neprehráva (Daniel 11. 12. 2026): celá obrazovka
  *  v téme hry, maskot v pohybe, nápis s odrazom, asi 3,6 s, ťuknutím sa
  *  preskočí. Len vizuálna vrstva nad hrou — hra pod ňou už beží. */
@@ -335,6 +358,7 @@ function GameIntro({ mode, onDone }: { mode: HomeMode; onDone: () => void }) {
   if (mode === 'chameleon') return <ChameleonIntro onDone={onDone} />
   if (mode === 'cmaranica') return <CmaranicaIntro onDone={onDone} />
   if (mode === 'obrazok') return <ObrazokIntro onDone={onDone} />
+  if (mode === 'ktoznas') return <KtoIntro onDone={onDone} />
   return null
 }
 
@@ -501,6 +525,8 @@ function Doodles({ variant = 'blizko' }: { variant?: HomeMode }) {
                     ? PESNICKA_DOODLE_CHARS
                     : variant === 'obrazok'
                       ? OBRAZOK_DOODLE_CHARS
+                      : variant === 'ktoznas'
+                        ? KTO_DOODLE_CHARS
                       : DOODLE_CHARS
   const items = useMemo(
     () =>
@@ -570,6 +596,7 @@ const MASCOT_FILES: Partial<Record<HomeMode, string>> = {
   kviz: 'sova',
   pesnicka: 'vinyl',
   obrazok: 'robot-objektiv',
+  ktoznas: 'reflektor',
 }
 const mascotUrlCache = new Map<string, Promise<string>>()
 function loadMascotUrl(name: string): Promise<string> {
@@ -857,6 +884,7 @@ const PROFILE_MASCOT_AVATARS = [
   { id: 'maskot:vinyl', file: 'vinyl', label: 'Vinyl' },
   { id: 'maskot:pivko-plast', file: 'pivko-plast', label: 'Pivko v plášti' },
   { id: 'maskot:robot-objektiv', file: 'robot-objektiv', label: 'Robot' },
+  { id: 'maskot:reflektor', file: 'reflektor', label: 'Reflektor' },
 ]
 const PROFILE_AVATARS = [
   '🦎', '🦉', '🍺', '🕵️', '🎨', '🧠', '🔒', '✏️', '💭', '🤐', '⭐', '🎲',
@@ -1289,6 +1317,13 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
       text: 'Hostiteľ v lobby zvolí rýchlosť odkrývania, obtiažnosť (rastie počas hry), kategórie a počet kôl alebo cieľové skóre. Pri remíze rozhodne rozstrel. Sólo si môžeš dať dennú výzvu — rovnakých 5 obrázkov pre všetkých.',
     },
   ],
+  ktoznas: [
+    { title: 'Otázka o vašej partii', text: 'Appka ukáže otázku typu „Kto z nás najčastejšie mešká?“' },
+    { title: 'Tajne hlasuj za hráča', text: 'Ťukni na hráča, na ktorého to podľa teba najviac sedí. Hlasovať môžeš aj za seba.' },
+    { title: 'Reflektor a body', text: 'Hráč s najviac hlasmi je v reflektore a dostane +2 body. Kto za neho hlasoval, má +1 bod.' },
+    { title: '5, 10 alebo 15 kôl', text: 'Hostiteľ v lobby zvolí počet kôl. Otázky sa neopakujú.' },
+    { title: 'Víťaz večera', text: 'Po poslednom kole vyhráva hráč s najviac bodmi. Appka ukáže aj to, kto bol najčastejšie v reflektore.' },
+  ],
   kviz: [
     {
       title: 'Každý odpovedá sám za seba',
@@ -1327,6 +1362,7 @@ const RULES_ORDER: HomeMode[] = [
   'kviz',
   'pesnicka',
   'obrazok',
+  'ktoznas',
 ]
 
 const RULES_META: Record<HomeMode, { title: string; players: string; icon: string }> = {
@@ -1341,6 +1377,7 @@ const RULES_META: Record<HomeMode, { title: string; players: string; icon: strin
   kviz: { title: 'Krčmový kvíz', players: '1–10 hráčov', icon: '🧠' },
   pesnicka: { title: 'Hádaj pesničku', players: '1–10 hráčov', icon: '🎵' },
   obrazok: { title: 'Čo je to?', players: '1–10 hráčov', icon: '🤖📸' },
+  ktoznas: { title: 'Kto z nás?', players: '3–10 hráčov', icon: '👉' },
 }
 
 /** Pravidlá jednej hry — 5 pravidiel, prvé 3 zakrúžkované navrchu;
@@ -5831,7 +5868,7 @@ export default function App() {
       homeMode === 'neprezrad' ||
       homeMode === 'kviz' ||
       homeMode === 'pesnicka' ||
-      homeMode === 'obrazok'
+      homeMode === 'obrazok' || homeMode === 'ktoznas'
         ? null
         : duration === 'none'
           ? null
@@ -5853,8 +5890,8 @@ export default function App() {
                     ? 'kviz'
                     : homeMode === 'pesnicka'
                       ? 'pesnicka'
-                      : homeMode === 'obrazok'
-                        ? 'obrazok'
+                      : homeMode === 'obrazok' || homeMode === 'ktoznas'
+                        ? homeMode === 'ktoznas' ? 'asociacie' : 'obrazok'
                         : 'classic'
     void runAction(async () => {
       const res = await game.createGame(
@@ -5881,6 +5918,9 @@ export default function App() {
         await game
           .updateKvizSettings(res.code, res.token, { daily: true })
           .catch(() => undefined)
+      }
+      if (homeMode === 'ktoznas') {
+        await game.initKto(res.code, res.token)
       }
       if (mode === 'obrazok' && obrazokDailyCreate) {
         await game
@@ -6364,6 +6404,18 @@ export default function App() {
     })
   }
 
+  const voteKto = (playerId: string) => {
+    if (!session) return
+    void runAction(async () => { await game.voteKto(session.code, session.token, playerId) })
+  }
+  const nextKtoRound = () => {
+    if (!session) return
+    void runAction(async () => { await game.nextKtoRound(session.code, session.token) })
+  }
+  const updateKtoSettings = (totalRounds: number) => {
+    if (!session) return
+    void runAction(async () => { await game.updateKtoSettings(session.code, session.token, { totalRounds }) })
+  }
   const updateAsociacieSettings = (opts: Parameters<typeof game.updateAsociacieSettings>[2]) => {
     if (!session) return
     void runAction(async () => {
@@ -6855,8 +6907,20 @@ export default function App() {
       ),
       name: 'Čo je to?',
       players: '1–10 hráčov',
-      cls: 'game-tile-wide game-tile-obrazok',
+      cls: 'game-tile-obrazok',
       mode: 'obrazok',
+    },
+    {
+      key: 'ktoznas',
+      icon: (
+        <span className="game-tile-mascot">
+          <MascotImg mode="ktoznas" size={56} />
+        </span>
+      ),
+      name: 'Kto z nás?',
+      players: '3–10 hráčov',
+      cls: 'game-tile-ktoznas',
+      mode: 'ktoznas',
       badge: 'Nová hra',
     },
   ]
@@ -6909,6 +6973,8 @@ export default function App() {
                       ? 'Pol sekundy pesničky. Kto ju spozná prvý?'
                       : homeMode === 'obrazok'
                         ? 'Obrázok sa odkrýva po dlaždiciach — kto prvý spozná, čo je to, boduje.'
+                        : homeMode === 'ktoznas'
+                          ? 'Na koho z partie to najviac sedí? Tajne hlasujte!'
                         : 'Jeden z vás je chameleón — nájdite ho skôr, ako uhádne slovo.'
 
   const rulesTitle = RULES_META[rulesMode].title
@@ -7001,7 +7067,9 @@ export default function App() {
                       ? 'app theme-pesnicka'
                       : effMode === 'obrazok'
                         ? 'app theme-obrazok'
-                        : 'app'
+                        : effMode === 'ktoznas'
+                          ? 'app theme-ktoznas'
+                          : 'app'
     // D2: pripojenie kódom priamo na stránke režimu aj na domove.
     const joinForm = (
                     <section className="form-card">
@@ -7146,6 +7214,8 @@ export default function App() {
                   <h1 className="pesnicka-logo">🎵 Hádaj pesničku</h1>
                 ) : effMode === 'obrazok' ? (
                   <h1 className="obrazok-logo">🤖📸 Čo je to?</h1>
+                ) : effMode === 'ktoznas' ? (
+                  <h1 className="ktoznas-logo">👉 Kto z nás?</h1>
                 ) : (
                   <h1>
                     <span className="q-mark">?</span>BLIZKO<span className="q-excl">!</span>
@@ -7172,6 +7242,8 @@ export default function App() {
                                     ? 'Hudobná hádanka pre partiu pri stole.'
                                     : effMode === 'obrazok'
                                       ? 'Obrázková hádanka pre partiu pri stole.'
+                                      : effMode === 'ktoznas'
+                                        ? 'Hlasovacia párty hra o vašej partii.'
                                       : 'Tajná párty hra pre partiu pri stole v krčme.'}
                 </p>
               </header>
@@ -7284,6 +7356,11 @@ export default function App() {
               {homeView === 'game' && homeMode === 'obrazok' && (
                 <div className="newgame-mascot mascot-bounce" aria-hidden="true">
                   <MascotImg mode="obrazok" size={110} />
+                </div>
+              )}
+              {homeView === 'game' && homeMode === 'ktoznas' && (
+                <div className="newgame-mascot mascot-bounce" aria-hidden="true">
+                  <MascotImg mode="ktoznas" size={110} />
                 </div>
               )}
               {homeView === 'game' && homeMode === 'blizko' && (
@@ -7725,6 +7802,9 @@ export default function App() {
                     )}
                     {rulesMode === 'obrazok' && (
                       <span className="obrazok-logo rules-logo-new">🤖📸 Čo je to?</span>
+                    )}
+                    {rulesMode === 'ktoznas' && (
+                      <span className="ktoznas-logo rules-logo-new">👉 Kto z nás?</span>
                     )}
                   </h2>
                   <p className="rules-players">{RULES_META[rulesMode].players}</p>
@@ -8388,7 +8468,9 @@ export default function App() {
       state.tiebreak.phase === 'quiz')
   // Režim hry ako HomeMode (pre pravidlá v lobby).
   const lobbyHomeMode: HomeMode =
-    state?.mode === 'guess'
+    state?.asociacie?.kto
+      ? 'ktoznas'
+      : state?.mode === 'guess'
       ? 'hadaj'
       : state?.mode === 'kresli'
         ? 'cmaranica'
@@ -8426,7 +8508,9 @@ export default function App() {
               ? 'app mode-cmaranica'
               : state?.mode === 'hadajkto'
             ? 'app mode-hadajkto'
-            : state?.mode === 'asociacie'
+            : state?.asociacie?.kto
+              ? 'app mode-ktoznas'
+              : state?.mode === 'asociacie'
               ? 'app mode-asociacie'
               : state?.mode === 'neprezrad'
                 ? 'app mode-neprezrad'
@@ -8449,7 +8533,9 @@ export default function App() {
                 ? 'cmaranica'
                 : state?.mode === 'hadajkto'
                   ? 'hadajkto'
-                  : state?.mode === 'asociacie'
+                  : state?.asociacie?.kto
+                    ? 'ktoznas'
+                    : state?.mode === 'asociacie'
                     ? 'asociacie'
                     : state?.mode === 'neprezrad'
                       ? 'neprezrad'
@@ -8977,7 +9063,23 @@ export default function App() {
             )}
 
 
-            {state.mode === 'asociacie' && (
+            {state.mode === 'asociacie' && state.asociacie?.kto && (
+              <section className="card">
+                <p className="muted">👉 Otázka o partii, tajné hlasovanie, reflektor na víťaza kola.</p>
+                <div className="chameleon-settings">
+                  <p className="label">Počet kôl</p>
+                  <div className="pills">
+                    {[5, 10, 15].map((v) => (
+                      <button key={v} type="button" className={`pill ${state.asociacie?.kto?.totalRounds === v ? 'active' : ''}`}
+                        aria-pressed={state.asociacie?.kto?.totalRounds === v} disabled={!state.me.isHost || acting}
+                        onClick={() => updateKtoSettings(v)}>{v} kôl</button>
+                    ))}
+                  </div>
+                  {!state.me.isHost && <p className="muted small">Nastavenia mení hostiteľ.</p>}
+                </div>
+              </section>
+            )}
+            {state.mode === 'asociacie' && !state.asociacie?.kto && (
               <section className="card">
                 <p className="muted">
                   Appka ukáže slovo a všetci tajne napíšete prvú asociáciu. Bod máš za
@@ -9909,7 +10011,11 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
               ))}
 
 
-            {state.mode === 'asociacie' &&
+            {state.mode === 'asociacie' && state.asociacie?.kto && (
+              <KtoPanel view={state.asociacie.kto} players={state.players} acting={acting}
+                isHost={state.me.isHost} onVote={voteKto} onNext={nextKtoRound} onRematch={rematchGame} />
+            )}
+            {state.mode === 'asociacie' && !state.asociacie?.kto &&
               (state.asociacie ? (
                 <AsociaciePanel
                   view={state.asociacie}
@@ -10395,7 +10501,11 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
                 onRematch={rematchGame}
               />
             )}
-            {state.mode === 'asociacie' && state.asociacie?.phase === 'finished' && (
+            {state.mode === 'asociacie' && state.asociacie?.kto?.phase === 'finished' && (
+              <KtoPanel view={state.asociacie.kto} players={state.players} acting={acting}
+                isHost={state.me.isHost} onVote={voteKto} onNext={nextKtoRound} onRematch={rematchGame} />
+            )}
+            {state.mode === 'asociacie' && !state.asociacie?.kto && state.asociacie?.phase === 'finished' && (
               <AsociaciePanel
                 view={state.asociacie}
                 players={state.players}

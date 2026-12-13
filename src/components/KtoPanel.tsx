@@ -1,0 +1,85 @@
+import { useEffect, useRef } from 'react'
+import type { KtoView, PlayerView } from '../lib/game'
+import { playFinale, playKtoReveal, playKtoVote } from '../lib/sounds'
+
+export function KtoPanel({ view, players, acting, isHost, onVote, onNext, onRematch }: {
+  view: KtoView
+  players: PlayerView[]
+  acting: boolean
+  isHost: boolean
+  onVote: (playerId: string) => void
+  onNext: () => void
+  onRematch: () => void
+}) {
+  const phaseRef = useRef(view.phase)
+  useEffect(() => {
+    if (phaseRef.current !== view.phase) {
+      if (view.phase === 'reveal') playKtoReveal()
+      if (view.phase === 'finished') playFinale()
+      phaseRef.current = view.phase
+    }
+  }, [view.phase])
+  const sorted = [...players].sort((a, b) => b.score - a.score)
+  return (
+    <section className="card kto-panel">
+      <p className="muted">👉 Kto z nás? · kolo {view.round}/{view.totalRounds}</p>
+      {view.phase === 'voting' && (
+        <>
+          <h2 className="kto-question">{view.question}</h2>
+          <p className="muted">Ťukni na hráča, na ktorého to najviac sedí. Hlas je tajný.</p>
+          <div className="kto-grid">
+            {players.map((p) => (
+              <button key={p.id} type="button" className="kto-player" disabled={acting || !!view.myVoteName}
+                onClick={() => { playKtoVote(); onVote(p.id) }}>
+                <span className="kto-avatar">👉</span>
+                <span>{p.name}{p.isMe ? ' (ty)' : ''}</span>
+              </button>
+            ))}
+          </div>
+          <p className="muted small">
+            {view.myVoteName ? `Hlasoval si za: ${view.myVoteName}. ` : ''}
+            Hlasovalo {view.votedCount}/{players.length}
+            {view.votedNames.length ? ` (${view.votedNames.join(', ')})` : ''}
+          </p>
+        </>
+      )}
+      {(view.phase === 'reveal' || view.phase === 'finished') && (
+        <>
+          <h2 className="kto-question">{view.question}</h2>
+          {view.topNames.length > 0 && (
+            <p className="kto-top">🔦 Reflektor svieti na: <strong>{view.topNames.join(' a ')}</strong></p>
+          )}
+          <ul className="players kto-results">
+            {view.results.map((r) => (
+              <li key={r.name} className={r.top ? 'kto-result-top' : ''}>
+                <span>{r.top ? '👑 ' : ''}{r.name}{r.mine ? ' ← tvoj hlas' : ''}</span>
+                <span className="kto-bar-wrap"><span className="kto-bar" style={{ width: `${Math.max(8, (r.votes / Math.max(1, players.length)) * 100)}%` }} /></span>
+                <strong>{r.votes}×</strong>
+              </li>
+            ))}
+          </ul>
+          {view.lastPoints.length > 0 && (
+            <p className="muted small">Body: {view.lastPoints.map((x) => `${x.name} +${x.points}`).join(' · ')}</p>
+          )}
+          {view.phase === 'reveal' && (
+            <button type="button" className="btn primary big" disabled={acting} onClick={onNext}>
+              {view.round >= view.totalRounds ? '🏆 Finále' : '➡️ Ďalšia otázka'}
+            </button>
+          )}
+        </>
+      )}
+      {view.phase === 'finished' && (
+        <>
+          <h2>🎉 {view.winnerNames.length ? `Vyhráva ${view.winnerNames.join(' a ')}!` : 'Koniec hry!'}</h2>
+          {view.mostTitlesName && <p className="muted">🔦 Najčastejšie v reflektore: {view.mostTitlesName} ({view.mostTitlesCount}×)</p>}
+          <ul className="players">
+            {sorted.map((p, i) => (
+              <li key={p.id}><span>{i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}.`} {p.name}</span><strong>{p.score} b.</strong></li>
+            ))}
+          </ul>
+          {isHost && <button type="button" className="btn primary big" disabled={acting} onClick={onRematch}>🔁 Ešte raz</button>}
+        </>
+      )}
+    </section>
+  )
+}

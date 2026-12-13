@@ -91,6 +91,7 @@ import { SchodyIntro } from './components/SchodyIntro'
 import { HadajKtoIntro } from './components/HadajKtoIntro'
 import { AsociacieIntro } from './components/AsociacieIntro'
 import { NeprezradIntro } from './components/NeprezradIntro'
+import { ObrazokIntro } from './components/ObrazokIntro'
 
 const DOODLE_CHARS = [
   '❓', '⭐', '🍺', '🍷', '🎲', '🃏', '🎵', '🎸', '🍕', '🎉', '😂', '🔥', '👀', '🤫',
@@ -345,8 +346,7 @@ function GameIntro({ mode, onDone }: { mode: HomeMode; onDone: () => void }) {
   if (mode === 'pesnicka') return <PesnickaIntro onDone={onDone} />
   if (mode === 'chameleon') return <ChameleonIntro onDone={onDone} />
   if (mode === 'cmaranica') return <CmaranicaIntro onDone={onDone} />
-  // Čo je to?: intro animácia až po Danielovom schválení videa (R9) —
-  // do hry sa zatiaľ nedáva žiadna.
+  if (mode === 'obrazok') return <ObrazokIntro onDone={onDone} />
   return null
 }
 
@@ -571,6 +571,7 @@ function Doodles({ variant = 'blizko' }: { variant?: HomeMode }) {
  *  Obrázky sú v public/maskoti/ ako base64 text (snapshot push na GitHub
  *  berie len UTF-8 súbory), priehľadné pozadie, načítajú sa raz. */
 const MASCOT_FILES: Partial<Record<HomeMode, string>> = {
+  blizko: 'pivko',
   hadaj: 'papagaj',
   chameleon: 'chameleon',
   cmaranica: 'ceruzka',
@@ -580,6 +581,7 @@ const MASCOT_FILES: Partial<Record<HomeMode, string>> = {
   neprezrad: 'zamok',
   kviz: 'sova',
   pesnicka: 'vinyl',
+  obrazok: 'robot',
 }
 const mascotUrlCache = new Map<string, Promise<string>>()
 function loadMascotUrl(name: string): Promise<string> {
@@ -657,16 +659,11 @@ function ProfileAvatarFace({ avatar, size = 32 }: { avatar: string; size?: numbe
 /** Maskot hry pobehuje hore po obrazovke (Daniel 12. 12. 2026) —
  *  na stránke režimu aj v hre, stále, neblokuje ťuknutia. */
 function MascotRunner({ mode }: { mode: HomeMode }) {
-  // Čo je to?: maskot robot s kamerou zatiaľ ako emoji (N2 C) —
-  // čistý maskot sa dorobí po schválení.
-  const face =
-    mode === 'obrazok' ? (
-      '🤖📸'
-    ) : MASCOT_FILES[mode] ? (
-      <MascotImg mode={mode} size={46} />
-    ) : (
-      '🍺'
-    )
+  const face = MASCOT_FILES[mode] ? (
+    <MascotImg mode={mode} size={46} />
+  ) : (
+    '🍺'
+  )
   return (
     <div className="mascot-runner" aria-hidden="true">
       <span className="mascot-runner-track">
@@ -829,6 +826,8 @@ const PROFILE_MASCOT_AVATARS = [
   { id: 'maskot:zamok', file: 'zamok', label: 'Zámok' },
   { id: 'maskot:sova', file: 'sova', label: 'Sova s krígľom' },
   { id: 'maskot:vinyl', file: 'vinyl', label: 'Vinyl' },
+  { id: 'maskot:pivko', file: 'pivko', label: 'Pivko' },
+  { id: 'maskot:robot', file: 'robot', label: 'Robot' },
 ]
 const PROFILE_AVATARS = [
   '🦎', '🦉', '🍺', '🕵️', '🎨', '🧠', '🔒', '✏️', '💭', '🤐', '⭐', '🎲',
@@ -6732,7 +6731,11 @@ export default function App() {
   }[] = [
     {
       key: 'blizko',
-      icon: '❓',
+      icon: (
+        <span className="game-tile-mascot">
+          <MascotImg mode="blizko" size={56} />
+        </span>
+      ),
       name: (
         <span className="mini-logo-sm">
           <span className="q-mark">?</span>BLIZKO<span className="q-excl">!</span>
@@ -6765,11 +6768,8 @@ export default function App() {
     {
       key: 'obrazok',
       icon: (
-        <span className="obrazok-tile-icon">
-          <span className="obrazok-pixel-q" aria-hidden="true">
-            ?
-          </span>
-          <span aria-hidden="true">🤖📸</span>
+        <span className="game-tile-mascot">
+          <MascotImg mode="obrazok" size={56} />
         </span>
       ),
       name: 'Čo je to?',
@@ -7185,8 +7185,13 @@ export default function App() {
               })()}
 
               {homeView === 'game' && homeMode === 'obrazok' && (
-                <div className="newgame-mascot mascot-bounce obrazok-mascot-emoji" aria-hidden="true">
-                  🤖📸
+                <div className="newgame-mascot mascot-bounce" aria-hidden="true">
+                  <MascotImg mode="obrazok" size={110} />
+                </div>
+              )}
+              {homeView === 'game' && homeMode === 'blizko' && (
+                <div className="newgame-mascot mascot-bounce" aria-hidden="true">
+                  <MascotImg mode="blizko" size={110} />
                 </div>
               )}
               {homeView === 'game' && homeMode === 'obrazok' && (() => {

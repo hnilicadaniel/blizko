@@ -53,7 +53,7 @@ export const MAX_PLAYERS = 10
 export const INTRO_DELAY_MS: Record<GameMode, number> = {
   classic: 12000, // video intro s Pivkom 10 s + rezerva
   guess: 12000, // video intro s papagájom 10 s + rezerva
-  chameleon: 9000,
+  chameleon: 12000, // video intro v5 10 s + rezerva
   kresli: 9000,
   hadajkto: 9000,
   asociacie: 9000,

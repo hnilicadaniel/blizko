@@ -107,7 +107,7 @@ export function HadajSlovoIntro({ onDone }: { onDone: () => void }) {
           onError={finish}
         />
       ) : (
-        <div className="loading">🦜</div>
+        <div className="loading" />
       )}
       <p className="skip">Ťuknutím preskočiť</p>
     </div>

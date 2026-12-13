@@ -109,7 +109,7 @@ export function ObrazokIntro({ onDone }: { onDone: () => void }) {
           onError={finish}
         />
       ) : (
-        <div className="loading">🤖📸</div>
+        <div className="loading" />
       )}
       <p className="skip">Ťuknutím preskočiť</p>
     </div>

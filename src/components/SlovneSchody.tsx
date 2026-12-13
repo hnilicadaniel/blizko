@@ -161,8 +161,11 @@ function fmtTime(totalSeconds: number): string {
 
 export default function SlovneSchody({
   onPlayingChange,
+  introPaused = false,
 }: {
   onPlayingChange?: (playing: boolean) => void
+  /** Intro beží — úloha sa rozbehne až po ňom (13. 12. 2026). */
+  introPaused?: boolean
 }) {
   const [settings, setSettings] = useState<Settings>(() => loadSettings())
   // Rozrobená úloha z pred obnovenia stránky (13. 12. 2026).
@@ -218,14 +221,26 @@ export default function SlovneSchody({
     saveSettings(settings)
   }, [settings])
 
-  // Časomiera: odpočítava len počas hrania.
+  // Časomiera: odpočítava len počas hrania a nie počas intra.
   useEffect(() => {
-    if (screen !== 'play' || !task || settings.timeLimit === 'off') return
+    if (screen !== 'play' || !task || settings.timeLimit === 'off' || introPaused) return
     const id = window.setInterval(() => {
       setSecondsLeft((prev) => (prev === null ? prev : Math.max(0, prev - 1)))
     }, 1000)
     return () => window.clearInterval(id)
-  }, [screen, task?.ladder.start, settings.timeLimit])
+  }, [screen, task?.ladder.start, settings.timeLimit, introPaused])
+
+  // Čas strávený v intre sa do úlohy neráta.
+  const introPausedAtRef = useRef<number | null>(null)
+  useEffect(() => {
+    if (introPaused) {
+      introPausedAtRef.current = Date.now()
+    } else if (introPausedAtRef.current !== null) {
+      const shift = Date.now() - introPausedAtRef.current
+      introPausedAtRef.current = null
+      setTask((t) => (t ? { ...t, startedAt: t.startedAt + shift } : t))
+    }
+  }, [introPaused])
 
   // Vypršanie limitu rieši samostatný efekt (nie v updateri setState).
   useEffect(() => {

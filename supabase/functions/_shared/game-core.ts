@@ -48,6 +48,21 @@ export type { GameMode } from './db.ts'
 /** Maximálny počet hráčov v jednej hre (od 10. 12. 2026: 10, predtým 12). */
 export const MAX_PLAYERS = 10
 
+/** Dĺžka intra + rezerva na polling hostí (ms) — hra sa rozbehne
+ *  až po intre, preskočenie nedá náskok (Daniel 13. 12. 2026). */
+export const INTRO_DELAY_MS: Record<GameMode, number> = {
+  classic: 9000,
+  guess: 9000,
+  chameleon: 9000,
+  kresli: 9000,
+  hadajkto: 9000,
+  asociacie: 9000,
+  neprezrad: 9000,
+  kviz: 9500,
+  pesnicka: 6500,
+  obrazok: 12000,
+}
+
 /** Časový limit na jednu vedomostnú otázku v rozstrele (sekundy). */
 export const TIEBREAK_QUIZ_SECONDS = 20
 
@@ -157,6 +172,10 @@ export interface GameState {
   createdAt: string
   durationSeconds: number | null
   endsAt: string | null
+  /** Hra začne až po intre (Daniel 13. 12. 2026, všetky hry):
+   *  dovtedy server odmieta herné akcie a časovače stoja. */
+  introUntil: string | null
+  serverNow: string
   round: number
   /** Cieľové skóre režimu Hádaj slovo (null = bez cieľa). */
   targetScore: number | null
@@ -1257,6 +1276,16 @@ interface LoadedGame {
 async function loadGame(code: string, token: string, expire = true): Promise<LoadedGame> {
   let game = await fetchGame(code)
   if (expire) game = await expireIfNeeded(game)
+  // Brána intra: počas intra žiadne herné akcie (odchod/ukončenie
+  // idú mimo loadGame alebo so statusom mimo 'playing').
+  if (
+    expire &&
+    game.status === 'playing' &&
+    game.intro_until &&
+    Date.now() < Date.parse(game.intro_until)
+  ) {
+    throw new Error('Hra začne, až keď skončí intro.')
+  }
   const me = await fetchMe(game.id, token)
   return { game, me }
 }
@@ -2805,6 +2834,8 @@ export async function getState(code: string, token: string): Promise<GameState> 
     createdAt: game.created_at,
     durationSeconds: game.duration_seconds,
     endsAt: game.ends_at,
+    introUntil: game.intro_until ?? null,
+    serverNow: new Date().toISOString(),
     round: game.round,
     targetScore: game.target_score ?? null,
     me: { id: me.id, name: me.name, isHost: me.is_host, score: meScore },
@@ -2873,6 +2904,7 @@ export async function startGame(code: string, token: string): Promise<void> {
   if (!me.is_host) throw new Error('Hru môže spustiť len hostiteľ.')
   if (game.status !== 'lobby') throw new Error('Hra už beží.')
   const players = await fetchPlayers(game.id)
+  const introDelayMs = INTRO_DELAY_MS[game.mode] ?? 9000
   // Krčmový kvíz, Hádaj pesničku a Čo je to? sa dajú hrať aj sám (1–10).
   if (game.mode !== 'kviz' && game.mode !== 'pesnicka' && game.mode !== 'obrazok' && players.length < 2) throw new Error('Na hru treba aspoň 2 hráčov.')
   if (game.mode === 'chameleon') {
@@ -2885,7 +2917,7 @@ export async function startGame(code: string, token: string): Promise<void> {
   } else if (game.mode === 'kresli') {
     const prev = parseKresli(game.kresli_state)
     if (!prev) throw new Error(KRESLI_MISSING_MIGRATION_MSG)
-    await startKresliRound(game, players, prev)
+    await startKresliRound(game, players, prev, { introDelayMs })
   } else if (game.mode === 'hadajkto') {
     if (players.length !== 2) {
       throw new Error('Hádaj kto hrajú presne dvaja hráči — počkaj na súpera.')
@@ -2900,16 +2932,16 @@ export async function startGame(code: string, token: string): Promise<void> {
     if (players.length < 3) throw new Error('Na Asociácie treba aspoň 3 hráčov.')
     const prev = parseModeState<AsociacieState>(game.asociacie_state)
     if (!prev) throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
-    await startAsociacieGame(game, players, prev)
+    await startAsociacieGame(game, players, prev, introDelayMs)
   } else if (game.mode === 'neprezrad') {
     if (players.length < 4) throw new Error('Na Neprezraď! treba aspoň 4 hráčov (dva tímy).')
     const prev = parseModeState<NeprezradState>(game.neprezrad_state)
     if (!prev) throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
-    await startNeprezradGame(game, players, prev)
+    await startNeprezradGame(game, players, prev, introDelayMs)
   } else if (game.mode === 'kviz') {
     const prev = parseModeState<KvizState>(game.kviz_state)
     if (!prev) throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
-    await startKvizGame(game, players, prev)
+    await startKvizGame(game, players, prev, introDelayMs)
   } else if (game.mode === 'pesnicka') {
     const prev = parseModeState<PesnickaState>(game.pesnicka_state)
     if (!prev) throw new Error(PESNICKA_MISSING_MIGRATION_MSG)
@@ -2925,12 +2957,20 @@ export async function startGame(code: string, token: string): Promise<void> {
   }
   const endsAt =
     game.duration_seconds != null
-      ? new Date(Date.now() + game.duration_seconds * 1000).toISOString()
+      ? new Date(Date.now() + introDelayMs + game.duration_seconds * 1000).toISOString()
       : null
-  const { error } = await supabase
+  const introUntil = new Date(Date.now() + introDelayMs).toISOString()
+  let { error } = await supabase
     .from('games')
-    .update({ status: 'playing', ends_at: endsAt })
+    .update({ status: 'playing', ends_at: endsAt, intro_until: introUntil })
     .eq('id', game.id)
+  if (error) {
+    // Bez migrácie 0026 stĺpec intro_until neexistuje — hra beží ako predtým.
+    ;({ error } = await supabase
+      .from('games')
+      .update({ status: 'playing', ends_at: endsAt })
+      .eq('id', game.id))
+  }
   if (error) throw new Error('Hru sa nepodarilo spustiť.')
 }
 
@@ -2947,6 +2987,7 @@ export async function rematch(code: string, token: string): Promise<void> {
   // Poistka denného rebríčka: zapíš výsledok, kým odveta vynuluje body
   // (zvyčajne už zapísaný z finále cez getState, vtedy je to no-op).
   await recordFinishedGame(game, players, await fetchMissions(game.id))
+  const introDelayMs = INTRO_DELAY_MS[game.mode] ?? 9000
   const nextRound = game.round + 1
   if (game.mode === 'chameleon') {
     if (players.length < 3) throw new Error('Na Chameleóna treba aspoň 3 hráčov.')
@@ -2984,7 +3025,7 @@ export async function rematch(code: string, token: string): Promise<void> {
     // Reset na 0 by nové kolá zrazil so starými kľúčmi a na plátno by sa
     // obnovili kresby z predchádzajúcej hry (hlásené 11. 12. 2026).
     fresh.roundSeq = prev.roundSeq ?? 0
-    await startKresliRound(game, players, fresh)
+    await startKresliRound(game, players, fresh, { introDelayMs })
   } else if (game.mode === 'hadajkto') {
     // Odveta (F9 A): rovnaká dvojica, body aj štatistiky na nulu,
     // tematická sada ostáva, nová zostava postáv, začína náhodne (R7 A).
@@ -3065,7 +3106,7 @@ export async function rematch(code: string, token: string): Promise<void> {
       fresh.totalRounds = prev.totalRounds
       fresh.writeSeconds = prev.writeSeconds
       fresh.version = prev.version
-      await startAsociacieGame(game, players, fresh)
+      await startAsociacieGame(game, players, fresh, introDelayMs)
     } else if (game.mode === 'neprezrad') {
       if (players.length < 4) throw new Error('Na Neprezraď! treba aspoň 4 hráčov (dva tímy).')
       const prev = parseModeState<NeprezradState>(game.neprezrad_state)
@@ -3077,7 +3118,7 @@ export async function rematch(code: string, token: string): Promise<void> {
       fresh.turnSeconds = prev.turnSeconds
       fresh.difficulty = prev.difficulty
       fresh.version = prev.version
-      await startNeprezradGame(game, players, fresh)
+      await startNeprezradGame(game, players, fresh, introDelayMs)
     } else {
       const prev = parseModeState<KvizState>(game.kviz_state)
       if (!prev) throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
@@ -3090,7 +3131,7 @@ export async function rematch(code: string, token: string): Promise<void> {
       fresh.seenIds = [...(prev.seenIds ?? []), ...(prev.questionIds ?? [])].slice(-300)
       fresh.daily = prev.daily
       fresh.version = prev.version
-      await startKvizGame(game, players, fresh)
+      await startKvizGame(game, players, fresh, introDelayMs)
     }
   } else if (game.mode === 'guess') {
     // Nový večer: body na nulu (B2 — ako v Chameleónovi), starý stav aj
@@ -3115,12 +3156,21 @@ export async function rematch(code: string, token: string): Promise<void> {
   }
   const endsAt =
     game.duration_seconds != null
-      ? new Date(Date.now() + game.duration_seconds * 1000).toISOString()
+      ? new Date(Date.now() + introDelayMs + game.duration_seconds * 1000).toISOString()
       : null
   // Stav rozstrelu sa pri odvete vymaže — len keď stĺpec existuje (tb !== null).
-  const patch: Record<string, unknown> = { status: 'playing', round: nextRound, ends_at: endsAt }
+  const patch: Record<string, unknown> = {
+    status: 'playing',
+    round: nextRound,
+    ends_at: endsAt,
+    intro_until: new Date(Date.now() + introDelayMs).toISOString(),
+  }
   if (tb) patch.tiebreak_state = null
-  const { error } = await supabase.from('games').update(patch).eq('id', game.id)
+  let { error } = await supabase.from('games').update(patch).eq('id', game.id)
+  if (error) {
+    delete patch.intro_until
+    ;({ error } = await supabase.from('games').update(patch).eq('id', game.id))
+  }
   if (error) throw new Error('Novú hru sa nepodarilo spustiť.')
 }
 
@@ -4712,7 +4762,7 @@ async function startKresliRound(
   game: Game,
   players: Player[],
   prev: KresliState,
-  opts: { decisive?: boolean; tiedIds?: string[]; sameRound?: boolean } = {},
+  opts: { decisive?: boolean; tiedIds?: string[]; sameRound?: boolean; introDelayMs?: number } = {},
 ): Promise<KresliState> {
   const state = cloneKresli(prev)
   // Tímy (F8): len pri 6+ hráčoch; rozdelenie striedavo podľa poradia
@@ -4755,7 +4805,7 @@ async function startKresliRound(
   state.word = null
   state.category = null
   state.points = 0
-  state.pickEndsAt = new Date(Date.now() + 15000).toISOString()
+  state.pickEndsAt = new Date(Date.now() + (opts.introDelayMs ?? 0) + 15000).toISOString()
   state.startedAt = null
   state.endsAt = null
   state.lockouts = {}
@@ -5895,7 +5945,7 @@ function pickAsociacieWord(used: string[]): string {
   return pickRandom(pool.length > 0 ? pool : WORD_TRAPS)
 }
 
-function setupAsociacieRound(s: AsociacieState): void {
+function setupAsociacieRound(s: AsociacieState, delayMs = 0): void {
   s.phase = 'writing'
   s.word = pickAsociacieWord(s.usedWords)
   s.usedWords = [...s.usedWords, s.word]
@@ -5903,7 +5953,7 @@ function setupAsociacieRound(s: AsociacieState): void {
   s.groups = []
   s.lastPoints = {}
   s.hostAwardedTo = null
-  s.endsAt = new Date(Date.now() + s.writeSeconds * 1000).toISOString()
+  s.endsAt = new Date(Date.now() + delayMs + s.writeSeconds * 1000).toISOString()
 }
 
 /** Uzavrie kolo do odhalenia a vráti body na pripísanie (A1 B). */
@@ -6010,6 +6060,7 @@ async function startAsociacieGame(
   game: Game,
   players: Player[],
   prev: AsociacieState,
+  delayMs = 0,
 ): Promise<void> {
   const state = cloneModeState(prev)
   state.round = 1
@@ -6019,7 +6070,7 @@ async function startAsociacieGame(
   state.decisive = false
   state.tiedIds = []
   state.winnerIds = []
-  setupAsociacieRound(state)
+  setupAsociacieRound(state, delayMs)
   state.version = prev.version + 1
   await writeModeState(game.id, 'asociacie_state', state)
   void players
@@ -6238,7 +6289,7 @@ function drawNeprezradCard(s: NeprezradState): void {
   s.cardStartedAt = new Date().toISOString()
 }
 
-function setupNeprezradTurn(s: NeprezradState, players: Player[]): void {
+function setupNeprezradTurn(s: NeprezradState, players: Player[], delayMs = 0): void {
   const team = players.filter((p) => (s.teamOf[p.id] ?? 0) === s.turnTeam)
   const other = players.filter((p) => (s.teamOf[p.id] ?? 0) !== s.turnTeam)
   const describer = fairPick(team, s.describerCounts)
@@ -6254,7 +6305,7 @@ function setupNeprezradTurn(s: NeprezradState, players: Player[]): void {
   s.turnCards = []
   s.skipsUsed = 0
   s.turnScore = 0
-  s.endsAt = new Date(Date.now() + (s.decisive ? 30 : s.turnSeconds) * 1000).toISOString()
+  s.endsAt = new Date(Date.now() + delayMs + (s.decisive ? 30 : s.turnSeconds) * 1000).toISOString()
   drawNeprezradCard(s)
 }
 
@@ -6331,6 +6382,7 @@ async function startNeprezradGame(
   game: Game,
   players: Player[],
   prev: NeprezradState,
+  delayMs = 0,
 ): Promise<void> {
   const state = cloneModeState(prev)
   // Nerozdelení hráči sa doplnia striedavo do menšieho tímu.
@@ -6365,7 +6417,7 @@ async function startNeprezradGame(
   state.annulled = false
   state.reaction = null
   state.turnTeam = Math.random() < 0.5 ? 0 : 1
-  setupNeprezradTurn(state, players)
+  setupNeprezradTurn(state, players, delayMs)
   state.version = prev.version + 1
   await writeModeState(game.id, 'neprezrad_state', state)
 }
@@ -6638,13 +6690,13 @@ function kvizQuestionById(id: number) {
   return KVIZ_QUESTIONS.find((q) => q.id === id) ?? null
 }
 
-function setupKvizQuestion(s: KvizState): void {
+function setupKvizQuestion(s: KvizState, delayMs = 0): void {
   s.phase = 'question'
   s.answers = {}
   s.fiftyHidden = {}
   s.lastPoints = {}
-  s.questionStartedAt = new Date().toISOString()
-  s.endsAt = new Date(Date.now() + s.questionSeconds * 1000).toISOString()
+  s.questionStartedAt = new Date(Date.now() + delayMs).toISOString()
+  s.endsAt = new Date(Date.now() + delayMs + s.questionSeconds * 1000).toISOString()
 }
 
 /** Uzavrie otázku do odhalenia a vráti body na pripísanie (K1 B: 1 bod). */
@@ -6764,6 +6816,7 @@ async function startKvizGame(
   game: Game,
   players: Player[],
   prev: KvizState,
+  delayMs = 0,
 ): Promise<void> {
   const state = cloneModeState(prev)
   // Denná výzva je sólo — s partiou sa hrá bežný kvíz. Otázky sú
@@ -6784,7 +6837,7 @@ async function startKvizGame(
     state.tiedIds = []
     state.winnerIds = []
     state.answerMs = {}
-    setupKvizQuestion(state)
+    setupKvizQuestion(state, delayMs)
     state.version = prev.version + 1
     await writeModeState(game.id, 'kviz_state', state)
     return
@@ -6813,7 +6866,7 @@ async function startKvizGame(
   state.tiedIds = []
   state.winnerIds = []
   state.answerMs = {}
-  setupKvizQuestion(state)
+  setupKvizQuestion(state, delayMs)
   state.version = prev.version + 1
   await writeModeState(game.id, 'kviz_state', state)
   void players

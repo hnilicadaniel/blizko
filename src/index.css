@@ -5722,3 +5722,9 @@ html[data-theme] .app .home-grid-hint, html[data-theme] .app .grid-hint { color:
   .obrazok-tile { transition: none; }
   .obrazok-buzz-timer.low .obrazok-buzz-timer-text { animation: none !important; }
 }
+
+/* Čakanie na štart hry po intre (všetky hry, 13. 12. 2026) */
+.intro-wait{position:fixed;inset:0;z-index:89;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:rgba(20,8,40,.88);color:#fff;text-align:center;padding:24px}
+.intro-wait-emoji{font-size:64px;margin:0}
+.intro-wait-text{font-size:30px;font-weight:900;margin:0}
+.intro-wait-sub{font-size:16px;font-weight:600;opacity:.85;margin:0}

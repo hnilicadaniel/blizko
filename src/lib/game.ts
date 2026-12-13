@@ -274,6 +274,9 @@ export interface GameState {
   createdAt?: string
   durationSeconds: number | null
   endsAt: string | null
+  /** Hra začne až po intre; starší server ju nemusí posielať. */
+  introUntil?: string | null
+  serverNow?: string
   round: number
   /** Cieľové skóre režimu Hádaj slovo (null = bez cieľa). */
   targetScore: number | null

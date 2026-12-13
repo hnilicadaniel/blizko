@@ -70,6 +70,8 @@ export interface Game {
   host_player_id: string | null
   duration_seconds: number | null
   ends_at: string | null
+  /** Hra začne až po intre (migrácia 0026); pred ňou undefined. */
+  intro_until?: string | null
   round: number
   /** Cieľové skóre režimu Hádaj slovo (null = bez cieľa); klasika ignoruje. */
   target_score: number | null

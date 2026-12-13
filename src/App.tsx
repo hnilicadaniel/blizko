@@ -4964,6 +4964,7 @@ export default function App() {
   // aby pôsobili prirodzene; funguje aj po obnovení stránky hostiteľa.
   const botKey =
     state?.mode === 'chameleon' && state.status === 'playing' && state.me.isHost &&
+    !(state.introUntil && Date.parse(state.introUntil) > Date.now()) &&
     state.players.some((p) => p.isBot) && state.chameleon
       ? `${state.code}:${state.chameleon.round}:${state.chameleon.phase}:${state.chameleon.clueRound}:${state.chameleon.clueIdx}:${state.chameleon.votedCount}:${state.chameleon.accusedName ?? ''}:${state.chameleon.guessResult ?? ''}`
       : null
@@ -5285,6 +5286,13 @@ export default function App() {
     const unsub = game.subscribeToGame(state.gameId, () => void refresh())
     return unsub
   }, [state?.gameId, session, refresh])
+
+  // Odpočet do štartu hry po intre (všetky hry, 13. 12. 2026).
+  useEffect(() => {
+    if (!state?.introUntil || Date.parse(state.introUntil) <= Date.now()) return
+    const t = window.setInterval(() => setNow(Date.now()), 250)
+    return () => window.clearInterval(t)
+  }, [state?.introUntil])
 
   // Tikanie časomiery (lokálne odpočítavanie každú sekundu).
   useEffect(() => {
@@ -7231,7 +7239,7 @@ export default function App() {
                       </p>
                     }
                   >
-                  <SlovneSchody onPlayingChange={setSchodyPlaying} />
+                  <SlovneSchody onPlayingChange={setSchodyPlaying} introPaused={introMode === 'schody'} />
                 </Suspense>
               )}
               {homeView === 'game' && homeMode !== 'schody' && (
@@ -8278,6 +8286,19 @@ export default function App() {
   // -------------------------------------------------------------------------
   const remainingMs =
     state?.status === 'playing' && state.endsAt ? Date.parse(state.endsAt) - now : null
+  // Hra začne až po intre: kto intro preskočí, počká na ostatných.
+  const introWaitLeft =
+    state?.status === 'playing' && state.introUntil && Date.parse(state.introUntil) > now
+      ? Math.ceil((Date.parse(state.introUntil) - now) / 1000)
+      : null
+  const introWaitOverlay =
+    introWaitLeft !== null && !introMode ? (
+      <div className="intro-wait" role="status" aria-live="polite">
+        <p className="intro-wait-emoji">🎬</p>
+        <p className="intro-wait-text">Hra začne o {introWaitLeft} s</p>
+        <p className="intro-wait-sub">Po intre sa všetci pustíte do hry naraz.</p>
+      </div>
+    ) : null
   const lastMinute = remainingMs != null && remainingMs <= 60000 && remainingMs > 0
   const expired = remainingMs != null && remainingMs <= 0
   // Aktívny rozstrel (výber / piškvorky / otázka) — vtedy sa namiesto
@@ -10460,6 +10481,7 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
         </div>
       )}
       {introMode && <GameIntro mode={introMode} onDone={closeIntro} />}
+      {introWaitOverlay}
       {bugModal}
     </div>
   )

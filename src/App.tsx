@@ -700,28 +700,86 @@ function ProfileAvatarFace({ avatar, size = 32 }: { avatar: string; size?: numbe
 
 /** AI avatar podľa popisu hráča (Daniel 13. 12. 2026): hráč napíše,
  *  čo chce byť (napr. „zelený spiderman") a AI vytvorí obrázok.
- *  Generuje verejná služba pollinations.ai bez kľúča; do profilu sa
- *  uloží len URL obrázka ako „ai:<url>". */
+ *  Generuje verejná služba pollinations.ai bez kľúča. POZOR: bezplatný
+ *  slot je 1 obrázok / 45 s na IP a pri limite služba vráti obrázok
+ *  „Free limit reached" (včela) so stavom 402 — preto sa obrázok
+ *  sťahuje cez fetch, stav sa kontroluje a pri limite sa automaticky
+ *  počká na ďalší slot a skúsi znova, limitný obrázok sa nikdy
+ *  nenastaví ako avatar. Hotový obrázok sa zmenší a uloží priamo
+ *  do profilu ako „ai:data:…" (žiadne opätovné sťahovanie). */
 function AiAvatarCreator({ onCreated }: { onCreated: (avatar: string) => void }) {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
+  const [waitLeft, setWaitLeft] = useState(0)
+  const [error, setError] = useState<string | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
-  const create = () => {
+  const create = async () => {
     const clean = text.trim()
-    if (clean.length < 3) return
-    const seed = Math.floor(Math.random() * 1000000)
-    const prompt = `cute 3d cartoon avatar portrait of ${clean}, centered head and shoulders, plain solid background, no text, friendly`
-    const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=512&height=512&seed=${seed}&nologo=true`
-    setBusy(true)
-    setPreview(null)
-    const img = new Image()
-    img.onload = () => {
-      setBusy(false)
-      setPreview(url)
-      onCreated(`ai:${url}`)
+    if (clean.length < 3 || busy) return
+    // Základný preklad farieb, model rozumie lepšie po anglicky.
+    const colors: Record<string, string> = {
+      'zelený': 'green', 'zelená': 'green', 'červený': 'red', 'červená': 'red',
+      'modrý': 'blue', 'modrá': 'blue', 'žltý': 'yellow', 'žltá': 'yellow',
+      'ružový': 'pink', 'ružová': 'pink', 'fialový': 'purple', 'fialová': 'purple',
+      'oranžový': 'orange', 'čierny': 'black', 'čierna': 'black',
+      'biely': 'white', 'biela': 'white', 'zlatý': 'golden', 'strieborný': 'silver',
     }
-    img.onerror = () => setBusy(false)
-    img.src = url
+    const subject = clean.split(/\s+/).map((w) => colors[w.toLowerCase()] ?? w).join(' ')
+    const prompt = `cute 3d cartoon avatar portrait of ${subject}, centered head and shoulders, plain solid background, no text, friendly`
+    setBusy(true)
+    setError(null)
+    setPreview(null)
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+    try {
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const seed = Math.floor(Math.random() * 1000000)
+        const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=512&height=512&seed=${seed}`
+        let res: Response
+        try {
+          res = await fetch(url)
+        } catch {
+          if (attempt === 3) throw new Error('network')
+          await sleep(5000)
+          continue
+        }
+        if (res.status === 402 || res.status === 429 || res.status === 503) {
+          // Limit / plná kapacita: počkať na ďalší voľný slot a znova.
+          const retryAfter = Number(res.headers.get('Retry-After'))
+          const waitSec = Math.min(65, Math.max(10, (Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : 45) + 2))
+          if (attempt === 3) throw new Error('limit')
+          for (let s = waitSec; s > 0; s--) {
+            setWaitLeft(s)
+            await sleep(1000)
+          }
+          setWaitLeft(0)
+          continue
+        }
+        if (!res.ok || !(res.headers.get('content-type') ?? '').startsWith('image/')) {
+          if (attempt === 3) throw new Error('bad')
+          await sleep(5000)
+          continue
+        }
+        const blob = await res.blob()
+        // Zmenšiť na 256×256 a uložiť ako data URL do profilu.
+        const bmp = await createImageBitmap(blob)
+        const canvas = document.createElement('canvas')
+        canvas.width = 256
+        canvas.height = 256
+        const ctx = canvas.getContext('2d')
+        if (!ctx) throw new Error('canvas')
+        const side = Math.min(bmp.width, bmp.height)
+        ctx.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 256, 256)
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.85)
+        setPreview(dataUrl)
+        onCreated(`ai:${dataUrl}`)
+        return
+      }
+    } catch {
+      setError('Avatar sa nepodarilo vytvoriť. Skús to o chvíľu znova.')
+    } finally {
+      setBusy(false)
+      setWaitLeft(0)
+    }
   }
   return (
     <div className="ai-avatar-creator">
@@ -739,8 +797,13 @@ function AiAvatarCreator({ onCreated }: { onCreated: (avatar: string) => void })
         />
       </label>
       <button type="button" className="btn primary big" disabled={busy || text.trim().length < 3} onClick={create}>
-        {busy ? '🎨 AI kreslí tvojho avatara…' : '✨ Vytvoriť AI avatara'}
+        {busy
+          ? waitLeft > 0
+            ? `🎨 AI kreslí… čakám na voľný slot (${waitLeft} s)`
+            : '🎨 AI kreslí tvojho avatara…'
+          : '✨ Vytvoriť AI avatara'}
       </button>
+      {error && <p className="center muted small">{error}</p>}
       {preview && (
         <p className="center">
           <img className="ai-avatar-preview" src={preview} alt="Tvoj AI avatar" />

@@ -304,6 +304,8 @@ export interface GameState {
   kviz: KvizView | null
   /** Pohľad na režim Hádaj pesničku — null mimo hry / bez migrácie 0021. */
   pesnicka: PesnickaView | null
+  /** Pohľad na režim Čo je to? — null mimo hry / bez migrácie 0025. */
+  obrazok: ObrazokView | null
   /** Hra je pozastavená pod minimom hráčov a čaká na návrat
    *  (13. 12. 2026). Starší server ju nemusí posielať. */
   waitingForPlayers?: { needed: number; current: number; min: number } | null
@@ -909,6 +911,107 @@ export interface PesnickaSearchResult {
   artworkUrl: string | null
 }
 
+// ---------------------------------------------------------------------------
+// 🤖📸 Čo je to? (13. 12. 2026) — banka aj tajný obrázok žijú len na
+// serveri; klient pred odhalením dostane len img, kategóriu a dlaždice.
+// Stav v games.obrazok_state (migrácia 0025).
+// ---------------------------------------------------------------------------
+
+export const OBRAZOK_COLS = 6
+export const OBRAZOK_ROWS = 5
+export const OBRAZOK_TILES = OBRAZOK_COLS * OBRAZOK_ROWS
+export const OBRAZOK_BUZZ_SECONDS = 10
+export const OBRAZOK_LAST_CHANCE_SECONDS = 5
+export const OBRAZOK_DAILY_ROUNDS = 5
+
+export type ObrazokSpeed = 'pomala' | 'stredna' | 'rychla'
+export type ObrazokDifficultyMode = 'lahke' | 'stredne' | 'tazke' | 'miesane'
+export type ObrazokKategoria =
+  | 'zvierata'
+  | 'jedla'
+  | 'miesta'
+  | 'veci'
+  | 'znami'
+  | 'historicke'
+  | 'slovenske'
+
+/** Kategórie banky (len popisky na lobby — obrázky sú na serveri). */
+export const OBRAZOK_CATEGORIES: { id: ObrazokKategoria; label: string; icon: string }[] = [
+  { id: 'zvierata', label: 'Zvieratá', icon: '🦁' },
+  { id: 'jedla', label: 'Jedlá', icon: '🍕' },
+  { id: 'miesta', label: 'Miesta', icon: '🗺️' },
+  { id: 'veci', label: 'Veci', icon: '🧸' },
+  { id: 'znami', label: 'Známi ľudia', icon: '⭐' },
+  { id: 'historicke', label: 'Historické', icon: '🏛️' },
+  { id: 'slovenske', label: 'Slovenské', icon: '🇸🇰' },
+]
+
+export type ObrazokPhase = 'lobby' | 'round' | 'last' | 'reveal' | 'finished'
+
+export interface ObrazokView {
+  phase: ObrazokPhase
+  speed: ObrazokSpeed
+  difficultyMode: ObrazokDifficultyMode
+  categories: ObrazokKategoria[]
+  category: ObrazokKategoria | null
+  categoryLabel: string | null
+  difficulty: number
+  difficultyLabel: string
+  lengthMode: 'rounds' | 'target'
+  totalRounds: number
+  targetScore: number
+  daily: boolean
+  dailyActive: boolean
+  dailyDay: string | null
+  round: number
+  img: string | null
+  cols: number
+  rows: number
+  totalTiles: number
+  tileOrder: number[]
+  startedAt: string | null
+  pausedMs: number
+  pauseStartedAt: string | null
+  revealTotalMs: number
+  serverNow: string
+  revealedCount: number
+  revealedPct: number
+  pointsNow: number
+  buzzQueueNames: string[]
+  buzzedByName: string | null
+  buzzedByMe: boolean
+  myQueuePosition: number | null
+  buzzEndsAt: string | null
+  eliminatedNames: string[]
+  eliminatedMe: boolean
+  lastChanceEndsAt: string | null
+  lastChanceGuessedMe: boolean
+  guesses: { name: string; text: string; correct: boolean; lastChance: boolean; timedOut: boolean }[]
+  streaks: { name: string; streak: number }[]
+  correctCounts: { name: string; count: number }[]
+  lastPoints: { name: string; points: number }[]
+  revealed: {
+    name: string
+    category: ObrazokKategoria
+    categoryLabel: string
+    img: string
+    byName: string | null
+    points: number
+    revealedPct: number
+  } | null
+  gallery: {
+    round: number
+    img: string
+    name: string
+    categoryLabel: string
+    byName: string | null
+    points: number
+    revealedPct: number
+  }[]
+  winnerNames: string[]
+  best: { name: string; points: number; revealedPct: number; title: string } | null
+}
+
 export type TiebreakPhase = 'choose' | 'tictactoe' | 'quiz' | 'done' | 'cancelled'
 export type TiebreakKind = 'tictactoe' | 'quiz'
 
@@ -1097,7 +1200,7 @@ export async function getTodayStats(): Promise<TodayStats | null> {
 }
 
 // --- Denný rebríček + denné výzvy (13. 12. 2026, migrácia 0024) ---
-export type DailyChallengeKind = 'schody' | 'kviz' | 'pesnicka'
+export type DailyChallengeKind = 'schody' | 'kviz' | 'pesnicka' | 'obrazok'
 
 export interface DailyLeaderboardEntry {
   rank: number
@@ -1136,7 +1239,7 @@ export async function getDailyLeaderboard(): Promise<DailyLeaderboard | null> {
       day: '',
       ready: false,
       overall: [],
-      challenges: { schody: [], kviz: [], pesnicka: [] },
+      challenges: { schody: [], kviz: [], pesnicka: [], obrazok: [] },
     }
   }
 }
@@ -1429,6 +1532,30 @@ token: string,
 }
 export async function nextPesnickaRound(code: string, token: string): Promise<void> {
   await callGameApi('nextPesnickaRound', [code, token])
+}
+export async function updateObrazokSettings(code: string,
+token: string,
+  opts: {
+    speed?: ObrazokSpeed
+    difficultyMode?: ObrazokDifficultyMode
+    categories?: ObrazokKategoria[]
+    lengthMode?: 'rounds' | 'target'
+    totalRounds?: number
+    targetScore?: number
+    daily?: boolean
+  },): Promise<void> {
+  await callGameApi('updateObrazokSettings', [code, token, opts])
+}
+export async function buzzObrazok(code: string, token: string): Promise<void> {
+  await callGameApi('buzzObrazok', [code, token])
+}
+export async function guessObrazok(code: string,
+token: string,
+  text: string,): Promise<'correct' | 'wrong'> {
+  return await callGameApi('guessObrazok', [code, token, text]) as 'correct' | 'wrong'
+}
+export async function nextObrazokRound(code: string, token: string): Promise<void> {
+  await callGameApi('nextObrazokRound', [code, token])
 }
 export async function claimMission(code: string, token: string): Promise<void> {
   await callGameApi('claimMission', [code, token])

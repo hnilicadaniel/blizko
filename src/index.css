@@ -5431,3 +5431,279 @@ html[data-theme] .app .home-grid-hint, html[data-theme] .app .grid-hint { color:
   border-radius: 999px;
   padding: 3px 10px;
 }
+
+/* ---------------------------------------------------------------------------
+   Režim 🤖📸 Čo je to? (od 13. 12. 2026, brožúrka 36× áno)
+   Tyrkysová (N3 A) + doodles, maskot robot s kamerou zatiaľ emoji.
+   Domov: 11 dlaždíc v mriežke 3×4 — pesnička v 4. rade vľavo,
+   Čo je to? široká cez stĺpce 2–3.
+   --------------------------------------------------------------------------- */
+.app.theme-obrazok,
+.app.mode-obrazok {
+  background:
+    radial-gradient(circle at 16% 8%, rgba(103, 232, 249, 0.45) 0 3px, transparent 4px),
+    radial-gradient(circle at 86% 14%, rgba(255, 255, 255, 0.85) 0 2px, transparent 3px),
+    radial-gradient(circle at 66% 4%, rgba(34, 211, 238, 0.55) 0 2px, transparent 3px),
+    linear-gradient(165deg, #0891b2 0%, #0e7490 45%, #164e63 100%);
+  --m-accent: #67e8f9;
+}
+.theme-obrazok .tagline { color: #ecfeff; }
+.theme-obrazok .mode-note { color: #ecfeff; }
+.theme-obrazok .mode-players { color: #ecfeff; text-shadow: none; }
+.theme-obrazok .home-cta.primary,
+.mode-obrazok .btn.primary {
+  background: #0891b2;
+  border-color: #155e75;
+  color: #fff;
+}
+.theme-obrazok .pill.active,
+.mode-obrazok .pill.active {
+  background: #0891b2;
+  border-color: #155e75;
+  color: #fff;
+}
+.theme-obrazok input:focus,
+.mode-obrazok input:focus { border-color: #0891b2; }
+.theme-obrazok .rule-top { background: #ecfeff; border-color: #0891b2; }
+.theme-obrazok .rule-num { background: #0891b2; border-color: #155e75; color: #fff; }
+.theme-obrazok .more-screen h2 { color: #ecfeff; }
+.theme-obrazok .carousel-hint { color: #ecfeff; text-shadow: none; }
+.theme-obrazok .carousel-dot { border-color: rgba(255, 255, 255, 0.75); }
+.theme-obrazok .carousel-dot.active { background: #67e8f9; }
+.obrazok-logo,
+.theme-obrazok .hero h1.obrazok-logo,
+.theme-obrazok .home-hero h1.obrazok-logo {
+  color: #ecfeff;
+  text-shadow: 0 3px 0 #155e75, 0 0 28px rgba(34, 211, 238, 0.85), 0 10px 28px rgba(22, 78, 99, 0.6);
+}
+.obrazok-mascot-emoji { font-size: 84px; line-height: 1.15; }
+.mode-obrazok .card { border-color: #22d3ee; }
+.rules-banner-obrazok { background: linear-gradient(160deg, #22d3ee, #0e7490 70%, #164e63); }
+.rules-banner-obrazok .rules-eyebrow,
+.rules-banner-obrazok .rules-players { color: #ecfeff; }
+.rules-banner-obrazok .obrazok-logo { color: #ecfeff; }
+.rules-pill-obrazok { border-color: #0891b2; color: #155e75; }
+.rules-pill-obrazok.active { background: #0891b2; border-color: #0891b2; color: #fff; }
+
+/* Dlaždice: pesnička už nie je centrovaná, Čo je to? je široká. */
+.game-tile-pesnicka { grid-column: auto; }
+.game-tile-wide { grid-column: span 2; }
+.game-tile-obrazok {
+  background: linear-gradient(160deg, #0891b2 0%, #0e7490 55%, #164e63 100%);
+  border-color: rgba(103, 232, 249, 0.85);
+  box-shadow: 0 8px 22px rgba(14, 116, 144, 0.55), 0 0 18px rgba(34, 211, 238, 0.45);
+  color: #fff;
+}
+.game-tile-obrazok .game-tile-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  margin-top: 0;
+  background: rgba(22, 78, 99, 0.78);
+}
+.obrazok-tile-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 56px;
+  font-size: 40px;
+}
+.obrazok-pixel-q {
+  font-weight: 900;
+  font-size: 52px;
+  line-height: 1;
+  color: #ecfeff;
+  text-shadow:
+    3px 0 0 #155e75, -3px 0 0 #155e75, 0 3px 0 #155e75, 0 -3px 0 #155e75,
+    6px 6px 0 rgba(22, 78, 99, 0.55);
+  image-rendering: pixelated;
+}
+
+/* Karusel: 11 hier sa musí zmestiť aj na 320/360 px. */
+.app .carousel-dot {
+  width: min(38px, 8vw);
+  padding: 15px calc((min(38px, 8vw) - 14px) / 2);
+}
+.app .carousel-dot.active {
+  padding: 13px calc((min(38px, 8vw) - 18px) / 2);
+}
+
+.obrazok-daily-note {
+  text-align: center;
+  font-weight: 700;
+  color: #ecfeff;
+  background: rgba(22, 78, 99, 0.5);
+  border: 1.5px solid rgba(103, 232, 249, 0.65);
+  border-radius: 14px;
+  padding: 10px 14px;
+  margin: 8px 0 0;
+}
+
+/* Herná obrazovka */
+.obrazok-meta {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 4px 0 10px;
+}
+.obrazok-chip {
+  background: #ecfeff;
+  border: 1.5px solid #67e8f9;
+  color: #155e75;
+  border-radius: 999px;
+  padding: 3px 12px;
+  font-weight: 800;
+  font-size: 14px;
+}
+.obrazok-chip-category {
+  background: linear-gradient(90deg, #0891b2, #0e7490);
+  border-color: #155e75;
+  color: #fff;
+  box-shadow: 0 0 12px rgba(34, 211, 238, 0.5);
+}
+.obrazok-stage {
+  position: relative;
+  width: 100%;
+  max-width: 520px;
+  margin: 6px auto 10px;
+  aspect-ratio: 4 / 3;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 3px solid #155e75;
+  box-shadow: 0 16px 36px rgba(22, 78, 99, 0.45), 0 0 24px rgba(34, 211, 238, 0.4);
+  background: #164e63;
+}
+.obrazok-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.obrazok-img-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 72px;
+  background: linear-gradient(160deg, #22d3ee, #164e63);
+}
+.obrazok-tiles {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  gap: 2px;
+  padding: 2px;
+  pointer-events: none;
+}
+.obrazok-tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: linear-gradient(150deg, #22d3ee 0%, #0891b2 55%, #155e75 100%);
+  border: 1px solid rgba(236, 254, 255, 0.55);
+  box-shadow: inset 0 0 0 2px rgba(22, 78, 99, 0.35);
+  opacity: 1;
+  transform: scale(1) rotateY(0deg);
+  transition: opacity 0.45s ease, transform 0.45s ease;
+}
+.obrazok-tile-q {
+  font-weight: 900;
+  font-size: clamp(18px, 6vw, 30px);
+  color: rgba(236, 254, 255, 0.9);
+  text-shadow: 2px 2px 0 rgba(22, 78, 99, 0.7);
+}
+.obrazok-tile.revealed {
+  opacity: 0;
+  transform: scale(0.6) rotateY(80deg);
+}
+.obrazok-progress {
+  height: 12px;
+  max-width: 520px;
+  margin: 0 auto;
+  border-radius: 999px;
+  background: #cffafe;
+  border: 1px solid #67e8f9;
+  overflow: hidden;
+}
+.obrazok-progress span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #22d3ee, #0891b2);
+  transition: width 0.3s linear;
+}
+.obrazok-points-chip {
+  display: inline-block;
+  margin: 10px 0 4px;
+  padding: 4px 16px;
+  border-radius: 999px;
+  background: #164e63;
+  color: #a5f3fc;
+  font-weight: 900;
+  font-size: 16px;
+}
+.obrazok-guesses { list-style: none; margin: 12px 0 4px; padding: 0; display: grid; gap: 5px; }
+.obrazok-guesses li {
+  padding: 7px 12px;
+  border-radius: 10px;
+  font-weight: 700;
+  background: #fef2f2;
+  color: #991b1b;
+}
+.obrazok-guesses li.correct { background: #dcfce7; color: #166534; }
+.obrazok-buzz-timer { margin: 12px auto 0; max-width: 420px; }
+.obrazok-buzz-timer-text { display: block; font-size: 22px; font-weight: 900; color: #155e75; }
+.obrazok-buzz-timer.low .obrazok-buzz-timer-text { color: #b91c1c; animation: kresli-pulse 0.5s ease-in-out infinite alternate; }
+.obrazok-buzz-timer-track { display: block; height: 10px; margin-top: 5px; border-radius: 999px; background: #cffafe; overflow: hidden; }
+.obrazok-buzz-timer-fill { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #22d3ee, #0891b2); transition: width 0.25s linear; }
+.obrazok-buzz-timer.low .obrazok-buzz-timer-fill { background: linear-gradient(90deg, #ef4444, #b91c1c); }
+.obrazok-buzzed { font-size: 19px; font-weight: 900; color: #155e75; margin: 12px 0 6px; }
+.obrazok-eliminated { color: #991b1b; }
+.obrazok-wrong { font-weight: 800; color: #b91c1c; }
+.obrazok-viem-wrap { margin-top: 12px; }
+.obrazok-viem { width: 100%; max-width: 420px; }
+.obrazok-guess-form { margin-top: 8px; }
+.obrazok-guess-row { gap: 8px; }
+.obrazok-guess-row input { flex: 1; min-width: 0; }
+.obrazok-revealed-name { font-size: 29px; font-weight: 900; color: #164e63; margin: 8px 0 2px; }
+.obrazok-revealed-meta { font-size: 17px; font-weight: 700; color: #0e7490; margin: 0 0 8px; }
+.obrazok-gallery-title { color: #155e75; margin: 16px 0 8px; }
+.obrazok-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+  text-align: left;
+}
+.obrazok-gallery-item {
+  margin: 0;
+  border: 2px solid #a5f3fc;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #ecfeff;
+}
+.obrazok-gallery-item img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  display: block;
+}
+.obrazok-gallery-item figcaption {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  color: #164e63;
+  font-size: 14px;
+}
+.obrazok-gallery-item figcaption span { color: #0e7490; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) {
+  .obrazok-tile { transition: none; }
+  .obrazok-buzz-timer.low .obrazok-buzz-timer-text { animation: none !important; }
+}

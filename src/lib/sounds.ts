@@ -364,3 +364,54 @@ export function playPesnickaBuzz(): void {
   tone(1567.98, t, 0.3, 'sine', 0.32)
   tone(2093, t + 0.08, 0.35, 'sine', 0.22)
 }
+
+// ---------------------------------------------------------------------------
+// 🤖📸 Čo je to? (Web Audio, žiadne súbory)
+// ---------------------------------------------------------------------------
+
+/** Jemné cvaknutie dlaždice pri odkrytí (R10). */
+export function playObrazokTile(): void {
+  const c = ensureCtx()
+  if (!c || !soundEnabled()) return
+  const t = c.currentTime + 0.02
+  tone(1180, t, 0.06, 'triangle', 0.08)
+  tone(1560, t + 0.04, 0.07, 'sine', 0.06)
+}
+
+/** „Viem!" — zvonček prihlásenia ako cvaknutie fotoaparátu. */
+export function playObrazokBuzz(): void {
+  const c = ensureCtx()
+  if (!c || !soundEnabled()) return
+  const t = c.currentTime + 0.02
+  tone(2093, t, 0.12, 'square', 0.1)
+  tone(1567.98, t + 0.07, 0.28, 'sine', 0.3)
+  tone(2093, t + 0.15, 0.32, 'sine', 0.2)
+}
+
+/** Správny tip — veselý akord. */
+export function playObrazokCorrect(): void {
+  const c = ensureCtx()
+  if (!c || !soundEnabled()) return
+  const t = c.currentTime + 0.03
+  ;[783.99, 987.77, 1174.66, 1567.98].forEach((f, i) =>
+    tone(f, t + i * 0.11, 0.35, 'triangle', 0.3),
+  )
+  tone(2093, t + 0.46, 0.8, 'triangle', 0.26)
+}
+
+/** Nesprávny tip — krátke „ééé". */
+export function playObrazokWrong(): void {
+  const c = ensureCtx()
+  if (!c || !soundEnabled()) return
+  const t = c.currentTime + 0.02
+  tone(246.94, t, 0.28, 'sawtooth', 0.15)
+  tone(220, t + 0.16, 0.4, 'sawtooth', 0.15)
+}
+
+/** Posledná šanca — rýchle pípnutie časomiery. */
+export function playObrazokLastChance(): void {
+  const c = ensureCtx()
+  if (!c || !soundEnabled()) return
+  const t = c.currentTime + 0.02
+  ;[0, 0.16, 0.32].forEach((d) => tone(1318.5, t + d, 0.1, 'square', 0.14))
+}

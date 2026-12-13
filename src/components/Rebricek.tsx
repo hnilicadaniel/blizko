@@ -1,6 +1,6 @@
 // Denný rebríček (Daniel 13. 12. 2026): celkové poradie hráčov, čo dnes
 // hrali, + umiestnenie v denných výzvach zvlášť pre Slovné schody,
-// Krčmový kvíz a Hádaj pesničku. Pri mene sa ukazuje aj séria dní po
+// Krčmový kvíz, Hádaj pesničku a Čo je to?. Pri mene sa ukazuje aj séria dní po
 // sebe s dennou výzvou (🔥). Dáta len mená a body — cez game-api.
 import { useCallback, useEffect, useState } from 'react'
 import {
@@ -35,6 +35,12 @@ const TABS: { id: Tab; label: string; mascot: string | null; hint: string }[] = 
     label: '🎵 Pesnička',
     mascot: 'vinyl',
     hint: 'Denná výzva Hádaj pesničku — jedna pesnička dňa, body podľa dĺžky ukážky.',
+  },
+  {
+    id: 'obrazok',
+    label: '🤖📸 Čo je to?',
+    mascot: null,
+    hint: 'Denná výzva Čo je to? — rovnakých 5 obrázkov pre všetkých, body podľa odkrytia.',
   },
 ]
 
@@ -175,11 +181,11 @@ export function Rebricek({ myName }: { myName: string }) {
       )}
 
       {data?.ready && tab !== 'celkovo' && (
-        data.challenges[tab].length === 0 ? (
+        (data.challenges[tab] ?? []).length === 0 ? (
           <p className="muted">Dnešnú dennú výzvu ešte nikto nesplnil — skús ju a budeš prvý! 📅</p>
         ) : (
           <ol className="rebricek-list">
-            {data.challenges[tab].map((e) => (
+            {(data.challenges[tab] ?? []).map((e) => (
               <li key={`${e.rank}-${e.name}`} className={`rebricek-row${isMe(e.name) ? ' me' : ''}`}>
                 <span className="rebricek-rank">{MEDALS[e.rank - 1] ?? `${e.rank}.`}</span>
                 <span className="rebricek-name">

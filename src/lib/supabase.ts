@@ -19,7 +19,7 @@ export const supabase = createClient(url ?? '', anonKey ?? '')
 /** Herný režim: 'classic' = tajné úlohy, 'guess' = Hádaj slovo,
  *  'chameleon' = Chameleón, 'kresli' = Čmáranica, 'hadajkto' = Hádaj kto,
  *  'asociacie' = Asociácie, 'neprezrad' = Neprezraď!, 'kviz' = Krčmový kvíz,
- *  'pesnicka' = Hádaj pesničku. */
+ *  'pesnicka' = Hádaj pesničku, 'obrazok' = Čo je to?. */
 export type GameMode =
   | 'classic'
   | 'guess'
@@ -30,3 +30,4 @@ export type GameMode =
   | 'neprezrad'
   | 'kviz'
   | 'pesnicka'
+  | 'obrazok'

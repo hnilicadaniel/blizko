@@ -6053,8 +6053,6 @@ html, body { background: #042416 !important; }
 .game-tile:active{transform:scale(.95) rotate(-1deg)}
 .kviz-option.correct{background:#dcfce7!important;border-color:#16a34a!important}
 @media (prefers-reduced-motion:reduce){.toast,.lobby-card,.lobby-card .big-code,.home-slide{animation:none}.timer-bar,.guess-word-hold{transition:none}}
-.ai-avatar-creator{display:grid;gap:10px;margin:14px 0}
-.ai-avatar-preview{width:96px;height:96px;object-fit:cover;border-radius:50%;display:block;margin:0 auto 6px;animation:screen-in .4s ease both}
 
 /* Dlaždice domov – poistka proti zoomu/rozbitiu na mobile (13. 12. 2026) */
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}

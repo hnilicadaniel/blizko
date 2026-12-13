@@ -5741,3 +5741,54 @@ html[data-theme] .app .home-grid-hint, html[data-theme] .app .grid-hint { color:
   height: 56px;
   object-fit: contain;
 }
+
+/* === Verzia pre počítače (13. 12. 2026) ===
+   Mobilná verzia ostáva bez zmeny; na širokej obrazovke sa obsah
+   roztiahne na celú šírku namiesto mobilného stĺpca v strede. */
+@media (min-width: 900px) {
+  .content {
+    max-width: 1180px;
+    padding: 32px 40px 64px;
+    gap: 20px;
+  }
+  .content.home-content { padding-bottom: 120px; }
+  .home-hero { padding-top: 24px; }
+  .home-hero h1 { font-size: 76px; }
+  .tagline { font-size: 19px; }
+  .game-grid {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 18px;
+  }
+  .game-tile { min-height: 168px; padding: 18px 10px 14px; border-radius: 24px; }
+  .game-tile:hover { transform: translateY(-3px); }
+  .game-tile-icon { font-size: 44px; }
+  .game-tile-mascot { min-height: 84px; }
+  .game-tile-mascot img, .game-tile-mascot svg { width: 84px; height: 84px; }
+  .game-tile-name { font-size: 19px; }
+  .game-tile-players { font-size: 14px; }
+  .card, .panel, .form-card { border-radius: 24px; }
+  .card { padding: 24px; }
+  .panel-body { padding: 24px; }
+  .btn.big { max-width: 640px; margin-left: auto; margin-right: auto; display: block; }
+  .lobby-sticky-bar .btn.big { max-width: none; }
+  .bottom-nav {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: min(760px, 94vw);
+    border-radius: 22px 22px 0 0;
+    border-left: 1px solid rgba(255,255,255,.22);
+    border-right: 1px solid rgba(255,255,255,.22);
+  }
+  .bottom-nav button { font-size: 15px; min-height: 62px; }
+  .copyright-footer { max-width: 1180px; }
+  /* Intrá na celú obrazovku aj na počítači: video vyplní plochu,
+     názov ostáva celý (contain) nad rozmazaným pozadím z videa. */
+  .kviz-intro .k-stage, .cham-intro .c-stage, .cm-intro .cm-stage { width: 100vw; }
+  .support-stage { width: min(80vw, 72dvh, 720px); }
+}
+@media (min-width: 1400px) {
+  .content { max-width: 1320px; }
+  .game-grid { grid-template-columns: repeat(6, 1fr); }
+  .game-tile { min-height: 150px; }
+}

@@ -21,7 +21,7 @@ export const TIEBREAK_QUESTIONS: TiebreakQuestion[] = [
   { id: 3, category: "Slovensko", question: "Aký je najvyšší vrch Slovenska?", options: ["Lomnický štít", "Rysy", "Kriváň", "Gerlachovský štít"], correct: 3 },
   { id: 4, category: "Slovensko", question: "Ktorý hrad je najväčší na Slovensku?", options: ["Spišský hrad", "Bratislavský hrad", "Trenčiansky hrad", "Bojnický zámok"], correct: 0 },
   { id: 5, category: "Slovensko", question: "Ktoré mesto je druhé najväčšie na Slovensku?", options: ["Žilina", "Košice", "Prešov", "Nitra"], correct: 1 },
-  { id: 6, category: "Slovensko", question: "Aká je mena na Slovensku?", options: ["Złotý", "Koruna", "Euro", "Forint"], correct: 2 },
+  { id: 6, category: "Slovensko", question: "Aká je mena na Slovensku?", options: ["Zlotý", "Koruna", "Euro", "Forint"], correct: 2 },
   { id: 7, category: "Slovensko", question: "Ktorá je najdlhšia rieka Slovenska?", options: ["Hron", "Dunaj", "Nitra", "Váh"], correct: 3 },
   { id: 8, category: "Slovensko", question: "Kedy vznikla samostatná Slovenská republika?", options: ["1. januára 1993", "1. januára 1990", "17. novembra 1989", "1. mája 2004"], correct: 0 },
   { id: 9, category: "Slovensko", question: "Ako sa volá národný park vo Vysokých Tatrách?", options: ["Muránska planina", "TANAP", "NAPANT", "Pieniny"], correct: 1 },

@@ -20,7 +20,7 @@ const CSS = `
 let introUrlPromise: Promise<string> | null = null
 function loadIntroUrl() {
   if (!introUrlPromise) {
-    introUrlPromise = fetch('/intro-co-je-to.b64.txt')
+    introUrlPromise = fetch('/intro-co-je-to-v1.b64.txt')
       .then((r) => {
         if (!r.ok) throw new Error('intro')
         return r.text()

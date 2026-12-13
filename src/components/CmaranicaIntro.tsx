@@ -1,29 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
 import { clearMediaSession, soundEnabled } from '../lib/sounds'
 
-/** Intro Čmáranica v2 (Daniel schválil video 13. 12. 2026) —
- *  ceruzka sa hýbe, tancuje a kreslí slnko, domček a mačku, na
- *  konci názov hry čitateľný 2+ sekundy celý bez orezania
- *  (object-fit: contain). Video má vlastnú originálnu zvukovú
- *  stopu a je v public/ ako base64 text (snapshot push na GitHub
- *  berie len UTF-8 súbory), sťahuje sa až pri štarte hry. Hra sa
- *  rozbehne až po intre (serverová brána intro_until). Ťuknutím
- *  sa preskočí. */
+/** Intro Čmáranica realistické (Daniel schválil video 13. 12. 2026)
+ *  — skutočná ruka s ceruzkou kreslí na papier na krčmovom stole,
+ *  na konci názov hry čitateľný 2+ sekundy celý bez orezania
+ *  (object-fit: contain, rozmazané pozadie z videa vyplní celú
+ *  obrazovku). Video má vlastnú originálnu zvukovú stopu a je
+ *  v public/ ako base64 text (snapshot push na GitHub berie len
+ *  UTF-8 súbory), sťahuje sa až pri otvorení hry z domovskej
+ *  obrazovky. Ťuknutím sa preskočí. */
 const CSS = `
 .cm-intro{position:fixed;inset:0;z-index:90;overflow:hidden;cursor:pointer;
- background:linear-gradient(180deg,#2dd4bf 0%,#0d9488 45%,#134e4a 100%)}
+ background:#2a1608}
 .cm-intro video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
 .cm-intro .bgvid{object-fit:cover;filter:blur(28px) brightness(.75) saturate(1.2);transform:scale(1.15)}
 .cm-intro .skip{position:absolute;bottom:26px;left:0;right:0;text-align:center;font-size:14px;
  font-weight:600;color:rgba(255,255,255,.85);text-shadow:0 1px 6px rgba(0,0,0,.6)}
 .cm-intro .loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
- font-size:64px;background:radial-gradient(120% 80% at 50% 30%,#5eead4 0%,#0d9488 45%,#04241f 100%)}
+ font-size:64px;background:radial-gradient(120% 80% at 50% 30%,#7c4a1e 0%,#4a2c10 48%,#2a1608 100%)}
 `
 
 let introUrlPromise: Promise<string> | null = null
 function loadIntroUrl() {
   if (!introUrlPromise) {
-    introUrlPromise = fetch('/intro-cmaranica.b64.txt')
+    introUrlPromise = fetch('/intro-cmaranica-real.b64.txt')
       .then((r) => {
         if (!r.ok) throw new Error('intro')
         return r.text()

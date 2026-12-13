@@ -2,7 +2,8 @@
 // Odvodené z kategorizovanej knižnice Chameleóna (chameleonWords.ts):
 // konkrétne podkategórie okrem osôb (povolanie, športovec, umelec…)
 // (konkrétne povolania/postavy sa kreslia aj hádajú ťažko) a slová bez
-// kategórie tiež. Spolu 2255 slov (459 + 648 + 603 + 545).
+// kategórie tiež. Spolu 2254 slov (2764 kategorizovaných − 510 osôb;
+// po audite 13. 12. 2026, pôvodný komentár uvádzal o 1 viac).
 import { CHAMELEON_WORDS, chameleonCategoryParent, type ChameleonCategory } from './chameleonWords.ts'
 
 export type KresliCategory = ChameleonCategory

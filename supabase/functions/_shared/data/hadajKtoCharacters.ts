@@ -205,16 +205,36 @@ function generateOnce(rng: () => number, theme: HadajKtoTheme): HadajKtoCharacte
       extra: extras[12 + i],
     })
   }
-  // Koruna (rozprávka, doplnok a) sa nekreslí cez pokrývku hlavy —
-  // vymeň pokrývku s postavou bez doplnku a bez pokrývky.
+  // Nekonzistentné kombinácie doplnkov (audit 13. 12. 2026):
+  // - mašľa vo vlasoch (rozprávka, doplnok b) nemôže padnúť na plešatého —
+  //   vymeň doplnok s postavou bez doplnku, ktorá vlasy má;
+  // - koruna a mašľa (rozprávka a/b) ani čelenka (šport a) sa nekreslia
+  //   cez pokrývku hlavy (čelenka by pod ňou nebola vidieť, mašľa by
+  //   sedela na pokrývke, nie vo vlasoch) — vymeň pokrývku s postavou
+  //   bez doplnku a bez pokrývky.
+  // Výmeny zachovávajú všetky kvóty, jedinečnosť kombinácií overí volajúci.
   if (theme === 'rozpravka') {
     for (const c of chars) {
-      if (c.extra === 'a' && c.hat !== 'ziadna') {
-        const donor = chars.find((o) => o.extra === 'ziadny' && o.hat === 'ziadna')
+      if (c.extra === 'b' && c.hairColor === 'plesaty') {
+        const donors = chars.filter((o) => o.extra === 'ziadny' && o.hairColor !== 'plesaty')
+        const donor = donors[Math.floor(rng() * donors.length)]
         if (donor) {
-          donor.hat = c.hat
-          c.hat = 'ziadna'
+          donor.extra = 'b'
+          c.extra = 'ziadny'
         }
+      }
+    }
+  }
+  const hatConflict = (c: HadajKtoCharacter) =>
+    (theme === 'rozpravka' && (c.extra === 'a' || c.extra === 'b')) ||
+    (theme === 'sport' && c.extra === 'a')
+  for (const c of chars) {
+    if (hatConflict(c) && c.hat !== 'ziadna') {
+      const donors = chars.filter((o) => o.extra === 'ziadny' && o.hat === 'ziadna')
+      const donor = donors[Math.floor(rng() * donors.length)]
+      if (donor) {
+        donor.hat = c.hat
+        c.hat = 'ziadna'
       }
     }
   }
@@ -275,7 +295,7 @@ export function describeHadajKtoCharacter(c: HadajKtoCharacter, theme: HadajKtoT
   parts.push(c.skin === 'tmavsia' ? 'tmavšia pleť' : 'svetlá pleť')
   parts.push(HADAJKTO_SHIRTS[theme][c.shirt]?.[1] ?? c.shirt)
   if (c.freckles) parts.push('pehy')
-  parts.push(c.teeth ? 'úsmev so zubami' : 'úsmev bez zubov')
+  parts.push(c.teeth ? 'úsmev so zubami' : 'úsmev bez viditeľných zubov')
   if (c.extra !== 'ziadny') parts.push(HADAJKTO_EXTRA_LABELS[theme][c.extra])
   return parts.join(' · ')
 }

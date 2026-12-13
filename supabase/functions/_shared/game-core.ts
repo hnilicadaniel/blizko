@@ -1398,19 +1398,37 @@ export async function getTodayStats(): Promise<TodayStats | null> {
   }
 }
 
-/** Nahlásenie chyby/problému — uloží sa do tabuľky bug_reports, vidí ho len Daniel. */
+/**
+ * Nahlásenie chyby/problému — uloží sa do tabuľky bug_reports, vidí ho
+ * len Daniel. Email je nepovinný (13. 12. 2026): ak ho hráč vyplní,
+ * Daniel mu môže odpovedať. Kým nie je aplikovaná migrácia 0023
+ * (stĺpec email), hlásenie sa uloží aj bez emailu, aby sa nestratilo.
+ */
 export async function reportBug(
   gameCode: string | null,
   playerName: string | null,
   message: string,
+  email?: string | null,
 ): Promise<boolean> {
   try {
-    const { error } = await supabase.from('bug_reports').insert({
+    const cleanEmail =
+      typeof email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+        ? email.trim().slice(0, 200)
+        : null
+    const row = {
       game_code: gameCode,
       player_name: playerName,
       message: String(message ?? '').trim().slice(0, 2000),
-    })
-    return !error
+    }
+    const { error } = await supabase
+      .from('bug_reports')
+      .insert(cleanEmail ? { ...row, email: cleanEmail } : row)
+    if (!error) return true
+    if (cleanEmail) {
+      const retry = await supabase.from('bug_reports').insert(row)
+      return !retry.error
+    }
+    return false
   } catch {
     return false
   }

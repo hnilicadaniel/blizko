@@ -1093,8 +1093,9 @@ export async function getTodayStats(): Promise<TodayStats | null> {
 }
 export async function reportBug(gameCode: string | null,
   playerName: string | null,
-  message: string,): Promise<boolean> {
-  return await callGameApi('reportBug', [gameCode, playerName, message]) as boolean
+  message: string,
+  email: string | null = null,): Promise<boolean> {
+  return await callGameApi('reportBug', [gameCode, playerName, message, email]) as boolean
 }
 export async function createGame(name: string,
   durationSeconds: number | null,

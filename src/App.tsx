@@ -4670,6 +4670,7 @@ export default function App() {
   const [todayVisitors, setTodayVisitors] = useState<number | null>(null)
   const [bugOpen, setBugOpen] = useState(false)
   const [bugText, setBugText] = useState('')
+  const [bugEmail, setBugEmail] = useState('')
   const [bugSent, setBugSent] = useState(false)
   const [bugSending, setBugSending] = useState(false)
   const [bugError, setBugError] = useState('')
@@ -4786,7 +4787,11 @@ export default function App() {
   const [rulesMode, setRulesMode] = useState<HomeMode>(readHomeMode)
   const [rulesDir, setRulesDir] = useState<1 | -1>(1)
   const [homeDir, setHomeDir] = useState<1 | -1>(1)
+  // Pravidlá sú predvolene zatvorené, hráč si ich rozklikne (13. 12. 2026).
+  // Výnimka: 3 zakrúžkované pravidlá na karte Pravidlá ostávajú viditeľné.
   const [modeRulesOpen, setModeRulesOpen] = useState(false)
+  const [rulesRestOpen, setRulesRestOpen] = useState(false)
+  const [lobbyRulesOpen, setLobbyRulesOpen] = useState(false)
   // Počas hrania Slovných schodov sa karusel nesmie prepnúť swipeom.
   const [schodyPlaying, setSchodyPlaying] = useState(false)
   // Úvodná animácia pri spustení hry — len vizuálna vrstva nad hrou,
@@ -6030,15 +6035,26 @@ export default function App() {
       setBugError('Napíš prosím, čo sa stalo.')
       return
     }
+    const email = bugEmail.trim()
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setBugError('Email nevyzerá správne — skontroluj ho, alebo ho nechaj prázdny.')
+      return
+    }
     setBugSending(true)
     setBugError('')
     void game
-      .reportBug(session?.code ?? null, (state?.me.name ?? joinName.trim()) || null, msg)
+      .reportBug(
+        session?.code ?? null,
+        (state?.me.name ?? joinName.trim()) || null,
+        msg,
+        email || null,
+      )
       .then((ok) => {
         setBugSending(false)
         if (ok) {
           setBugSent(true)
           setBugText('')
+          setBugEmail('')
         } else {
           setBugError('Hlásenie sa nepodarilo odoslať. Skús to znova.')
         }
@@ -6515,6 +6531,24 @@ export default function App() {
               rows={5}
               maxLength={2000}
             />
+            <label>
+              Tvoj email (nepovinné)
+              <input
+                type="email"
+                value={bugEmail}
+                onChange={(e) => setBugEmail(e.target.value)}
+                placeholder="Ak chceš odpoveď, napíš svoj email"
+                maxLength={200}
+                autoComplete="email"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+              />
+              <span className="muted small">
+                Ak chceš, aby sme ti na hlásenie odpovedali, nechaj nám svoj email.
+                Bez neho hlásenie odíde anonymne.
+              </span>
+            </label>
             {bugError && <p className="error">{bugError}</p>}
             <div className="row">
               <button type="button" className="btn primary big" disabled={bugSending} onClick={submitBug}>
@@ -6587,6 +6621,7 @@ export default function App() {
               setHomeView('game')
               setCreateOpen(false)
               setJoinOpen(false)
+              setModeRulesOpen(false)
             }
           }}
         >
@@ -6629,6 +6664,7 @@ export default function App() {
     setRulesDir(dir)
     setRulesMode(m)
     setFaqOpen(null)
+    setRulesRestOpen(false)
   }
   const stepRules = (dir: 1 | -1) => {
     const i = rulesOrder.indexOf(rulesMode)
@@ -6644,6 +6680,7 @@ export default function App() {
     setHomeDir(dir)
     setHomeMode(next)
     setFaqOpen(null)
+    setModeRulesOpen(false)
   }
   // Swipe do boku (zdieľaný pre Pravidlá aj karusel režimov): horizontálny
   // pohyb prepne hru, vertikálny patrí scrollovaniu (touch-action: pan-y
@@ -7218,11 +7255,10 @@ export default function App() {
                     </span>
                     <span>{modeRulesOpen ? '▲' : '▼'}</span>
                   </button>
-                  {/* D2: 3 zakrúžkované pravidlá sú vidieť stále, zvyšok
-                      (ďalšie pravidlá + FAQ) sa rozbalí tlačidlom vyššie. */}
-                  <RulesBody mode={homeMode} faqOpen={faqOpen} setFaqOpen={setFaqOpen} part="top" />
+                  {/* Pravidlá predvolene zatvorené (13. 12. 2026) —
+                      rozbalia sa celé až po ťuknutí na hlavičku. */}
                   {modeRulesOpen && (
-                    <RulesBody mode={homeMode} faqOpen={faqOpen} setFaqOpen={setFaqOpen} part="rest" />
+                    <RulesBody mode={homeMode} faqOpen={faqOpen} setFaqOpen={setFaqOpen} />
                   )}
                 </section>
               )}
@@ -7360,7 +7396,20 @@ export default function App() {
                 key={rulesMode}
                 className={rulesDir === 1 ? 'rules-slide-next' : 'rules-slide-prev'}
               >
-              <RulesBody mode={rulesMode} faqOpen={faqOpen} setFaqOpen={setFaqOpen} />
+              {/* 3 zakrúžkované pravidlá viditeľné stále, zvyšok
+                  (ďalšie pravidlá + FAQ) predvolene zatvorený. */}
+              <RulesBody mode={rulesMode} faqOpen={faqOpen} setFaqOpen={setFaqOpen} part="top" />
+              <button
+                type="button"
+                className="btn ghost big"
+                aria-expanded={rulesRestOpen}
+                onClick={() => setRulesRestOpen((o) => !o)}
+              >
+                {rulesRestOpen ? 'Skryť ďalšie pravidlá ▲' : 'Zobraziť všetky pravidlá ▼'}
+              </button>
+              {rulesRestOpen && (
+                <RulesBody mode={rulesMode} faqOpen={faqOpen} setFaqOpen={setFaqOpen} part="rest" />
+              )}
               </div>
             </section>
           )}
@@ -9012,18 +9061,28 @@ export default function App() {
 
             {!state.me.isHost && (
               <section className="card lobby-waiting-rules">
-                <h2>📖 Kým čakáš — {RULES_META[lobbyHomeMode].title}</h2>
-                <ol className="rules-list">
-                  {RULES[lobbyHomeMode].slice(0, 3).map((r, i) => (
-                    <li key={r.title} className="rule-top">
-                      <span className="rule-num">{i + 1}</span>
-                      <span className="rule-text">
-                        <strong>{r.title}</strong>
-                        <span>{r.text}</span>
-                      </span>
-                    </li>
-                  ))}
-                </ol>
+                <button
+                  type="button"
+                  className="mode-rules-head"
+                  aria-expanded={lobbyRulesOpen}
+                  onClick={() => setLobbyRulesOpen((o) => !o)}
+                >
+                  <span>📖 Kým čakáš — pravidlá: {RULES_META[lobbyHomeMode].title}</span>
+                  <span>{lobbyRulesOpen ? '▲' : '▼'}</span>
+                </button>
+                {lobbyRulesOpen && (
+                  <ol className="rules-list">
+                    {RULES[lobbyHomeMode].slice(0, 3).map((r, i) => (
+                      <li key={r.title} className="rule-top">
+                        <span className="rule-num">{i + 1}</span>
+                        <span className="rule-text">
+                          <strong>{r.title}</strong>
+                          <span>{r.text}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
               </section>
             )}
 

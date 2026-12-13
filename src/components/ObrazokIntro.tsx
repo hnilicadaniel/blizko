@@ -9,8 +9,9 @@ import { clearMediaSession, soundEnabled } from '../lib/sounds'
  *  rozbehne až po intre (serverová brána intro_until). Ťuknutím
  *  sa preskočí. */
 const CSS = `
-.ob-intro{position:fixed;inset:0;z-index:90;overflow:hidden;cursor:pointer;background:#042f2e}
-.ob-intro video{width:100%;height:100%;object-fit:cover;display:block}
+.ob-intro{position:fixed;inset:0;z-index:90;overflow:hidden;cursor:pointer;
+ background:linear-gradient(180deg,#2dd4bf 0%,#14b8a6 45%,#0f766e 100%)}
+.ob-intro video{width:100%;height:100%;object-fit:contain;display:block}
 .ob-intro .skip{position:absolute;bottom:26px;left:0;right:0;text-align:center;font-size:14px;
  font-weight:600;color:rgba(255,255,255,.85);text-shadow:0 1px 6px rgba(0,0,0,.6)}
 .ob-intro .loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;

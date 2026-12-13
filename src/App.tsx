@@ -4608,6 +4608,9 @@ export default function App() {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [acting, setActing] = useState(false)
+  const actingRef = useRef(false)
+  const actingFnRef = useRef<string | null>(null)
+  const pendingActionRef = useRef<(() => Promise<void>) | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const [soundOn, setSoundOn] = useState(soundEnabled())
   // Len svetlý dizajn C (Daniel 12. 12. 2026: tmavý režim odstránený).
@@ -5075,10 +5078,10 @@ export default function App() {
     }
   }, [session])
 
-  // Polling každé 3 s + Realtime.
+  // Polling každé 2 s + Realtime pingy (synchronizácia 13. 12. 2026).
   useEffect(() => {
     if (!session) return
-    const t = window.setInterval(() => void refresh(), 3000)
+    const t = window.setInterval(() => void refresh(), 2000)
     return () => window.clearInterval(t)
   }, [session, refresh])
 
@@ -5534,15 +5537,33 @@ export default function App() {
   }, [refreshPushState])
 
   async function runAction(fn: () => Promise<void>) {
-    if (acting) return
+    // Klik počas bežiacej akcie sa nezahadzuje (13. 12. 2026: „Ďalšie
+    // kolo“ reagovalo až na druhý klik, lebo prvý padol do refreshu
+    // predošlej akcie). Iná akcia sa zaradí a vykoná hneď po nej;
+    // dvojklik tej istej akcie sa ignoruje.
+    if (actingRef.current) {
+      if (actingFnRef.current !== fn.toString()) pendingActionRef.current = fn
+      return
+    }
+    actingRef.current = true
+    actingFnRef.current = fn.toString()
     setActing(true)
     try {
       await fn()
-      await refresh()
+      // Okamžitá aktualizácia po vlastnej akcii + ping ostatným
+      // telefónom; refresh neblokuje ďalšie kliknutie.
+      if (state?.gameId) game.sendChangedPing(state.gameId)
+      void refresh()
     } catch (e) {
       showToast(errMsg(e))
+      void refresh()
     } finally {
+      actingRef.current = false
+      actingFnRef.current = null
       setActing(false)
+      const pending = pendingActionRef.current
+      pendingActionRef.current = null
+      if (pending) void runAction(pending)
     }
   }
 
@@ -7840,7 +7861,20 @@ export default function App() {
                     if (!session) return
                     const s = session
                     void runAction(async () => {
-                      await game.leaveGame(s.code, s.token)
+                      try {
+                        await game.leaveGame(s.code, s.token)
+                      } catch (e) {
+                        // Telefón už v hre nie je (miesto prevzal iný
+                        // telefón / hra zanikla) — domov sa ide aj tak,
+                        // inak by hráč ostal zaseknutý na starej obrazovke.
+                        const msg = errMsg(e)
+                        if (
+                          !msg.includes('nie je prihlásený') &&
+                          !msg.includes('neexistuje')
+                        ) {
+                          throw e
+                        }
+                      }
                       goHome()
                     })
                   }}
@@ -7870,8 +7904,9 @@ export default function App() {
             <h2>Niečo sa nepodarilo</h2>
             <p>{loadError}</p>
             <p className="muted small">
-              Ak ťa hostiteľ vyhodil, domovská obrazovka je správna cesta. Ak ti len vypadlo
-              pripojenie, zadaj rovnaké meno a kód a vrátiš sa do hry.
+              Ak ťa hostiteľ vyhodil alebo tvoje miesto prevzal iný telefón s rovnakým menom,
+              domovská obrazovka je správna cesta. Ak ti len vypadlo pripojenie, zadaj rovnaké
+              meno a kód a vrátiš sa do hry.
             </p>
             <div className="row center-row">
               <button type="button" className="btn primary" onClick={() => void refresh()}>
@@ -8863,6 +8898,54 @@ export default function App() {
 
         {state && state.status === 'playing' && (
           <>
+            {state.waitingForPlayers && (
+              <section className="card center" role="status">
+                <h2>⏸️ Hra je pozastavená</h2>
+                <p>
+                  Pri stole {state.waitingForPlayers.current === 1 ? 'je' : 'sú'} teraz{' '}
+                  {state.waitingForPlayers.current}{' '}
+                  {state.waitingForPlayers.current === 1 ? 'hráč' : 'hráči'} — na pokračovanie
+                  treba aspoň {state.waitingForPlayers.min}. Hra neskončila: stačí, keď sa
+                  odídený hráč vráti kódom <strong>{state.code}</strong> a rovnakým menom,
+                  a pokračuje sa tam, kde sa prestalo.
+                </p>
+                {state.me.isHost &&
+                  (!endConfirm ? (
+                    <button
+                      type="button"
+                      className="btn danger small"
+                      onClick={() => setEndConfirm(true)}
+                    >
+                      Ukončiť hru a odhaliť výsledky
+                    </button>
+                  ) : (
+                    <div className="row center-row">
+                      <button
+                        type="button"
+                        className="btn danger small"
+                        disabled={acting}
+                        onClick={() => {
+                          if (!session) return
+                          const sess = session
+                          setEndConfirm(false)
+                          void runAction(async () => {
+                            await game.endGame(sess.code, sess.token)
+                          })
+                        }}
+                      >
+                        Áno, ukončiť
+                      </button>
+                      <button
+                        type="button"
+                        className="btn ghost small"
+                        onClick={() => setEndConfirm(false)}
+                      >
+                        Ešte čakať
+                      </button>
+                    </div>
+                  ))}
+              </section>
+            )}
 
             {state.mode === 'guess' &&
               (state.guess ? (

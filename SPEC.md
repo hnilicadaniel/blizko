@@ -88,10 +88,23 @@ a nová úloha. Kto má na konci najviac bodov, vyhráva večer.
 - **finished** — hra skončená, odhalia sa výsledky a celá história večera.
   Z `finished` sa dá ísť len do novej hry cez **rematch** (rovnaká partia,
   rovnaký kód, `round + 1`).
-- Ak počas hry klesne počet hráčov pod 2 (odchod/kick), hra sa **automaticky
-  ukončí** (`finished`).
-- Ak odídu všetci hráči, **hra sa úplne vymaže** z databázy (vrátane
-  `dealt_templates` a `custom_words`).
+- Ak počas hry klesne počet hráčov pod minimum režimu (odchod/kick),
+  hra sa **neukončí, ale pozastaví** (13. 12. 2026): časovače sa zmrazia,
+  stav kola ostáva, appka ukazuje „Hra je pozastavená“ a po návrate hráča
+  kódom+menom sa pokračuje. Hostiteľ môže pozastavenú hru ukončiť.
+  Minimum: klasika/Hádaj slovo/Čmáranica/Hádaj kto 2, Chameleón/Asociácie 3,
+  Neprezraď! 2+2 v tímoch, Kvíz/Pesnička 1 (sólo). Výnimky: Hádaj kto
+  odchod zápas ukončí (R10 B) a odchod remizujúceho v rozhodujúcom
+  kole Asociácií/Kvízu je kontumácia.
+- Ak odídu všetci ľudia, **hra sa úplne vymaže** z databázy (vrátane
+  `dealt_templates` a `custom_words`) — aj keď v nej ostal bot.
+  Bot nikdy nie je hostiteľ; hostiteľstvo vždy prechádza na najskôr
+  pripojeného človeka.
+- Duplicitné meno aktívneho hráča (13. 12. 2026, migrácia 0022):
+  `getState` obnovuje heartbeat `players.last_seen_at`; `rejoinGame`
+  odmietne prevzatie hráča, ktorého telefón bol aktívny pred menej než
+  30 s („je práve pripojený na inom telefóne“). Návrat po obnove stránky
+  (session token) ani návrat kódom+menom po dlhšej nečinnosti sa nemení.
 
 ### 3.2 Stavy misie (`missions.status`)
 
@@ -1167,8 +1180,9 @@ prebíjajú návrh v1 tam, kde sa líšia.
 - Bežný hráč odíde → kolo sa dohrá bez neho (nápoveda preskočená,
   hlas prepadne).
 - Hostiteľ odíde → hostiteľom najskôr pripojený zostávajúci.
-- Počet klesne pod 3 počas hry → hra sa ukončí, víťaz = najviac
-  bodov spomedzi zostávajúcich (remíza = zdieľaná výhra).
+- Počet klesne pod 3 počas hry → hra sa pozastaví a čaká na návrat
+  hráča (kolo vrátane hlasovania ostáva zachované); hostiteľ môže
+  hru ukončiť.
 - Odídu všetci → hra sa vymaže (existujúce správanie).
 
 ### 20.5 Dátový model
@@ -1366,7 +1380,8 @@ večera neopakujú (prefix `k:` v `dealt_words`).
 - Odchody: kresliaci odíde počas kola → kolo sa zruší bez bodov
   a kreslí ďalší (rovnaké číslo kola, nové `roundSeq` vyčistí plátna);
   hádajúci odíde → hrá sa ďalej, ak nemá kto hádať, kolo sa uzavrie
-  bez bodov; pod 2 hráčov hra končí. Hostiteľ má „Anulovať kolo".
+  bez bodov; pod 2 hráčov sa hra pozastaví (časovače zmrazené) a čaká
+  na návrat. Hostiteľ má „Anulovať kolo".
 - Body v `players.total_points` ako Hádaj slovo/Chameleón.
 
 ### 22.5 Dizajn
@@ -1552,8 +1567,9 @@ odhalení (D6 B), primárne tlačidlá **biele s ružovým textom**
   asociácií), najväčšia zhoda večera, zdieľanie výsledku ako obrázok
   (AF4), odveta (AF5). Bez vlastných slov partie (AF1 NIE) a bez dvojice
   na rovnakej vlne (AF2 NIE).
-- Odchod hráča: hra beží ďalej; pod 3 hráčmi sa ukončí s aktuálnym
-  poradím. Hostiteľ sa presúva na najskôr pripojeného.
+- Odchod hráča: hra beží ďalej; pod 3 hráčmi sa pozastaví (časovač
+  písania zmrazený) a čaká na návrat. Hostiteľ sa presúva na najskôr
+  pripojeného.
 
 ### 25.2 Technika a dizajn
 
@@ -1588,8 +1604,9 @@ odhalení (D6 B), primárne tlačidlá **biele s ružovým textom**
   istými tímami (NF6), emoji reakcie počas ťahu (NF7). Bez vlastných
   slov partie (NF1 NIE).
 - Odchod opisujúceho/strážcu počas ťahu: ťah sa anuluje bez bodov a
-  opisuje ďalší v rotácii. Ak tím klesne pod 2 hráčov, hra sa ukončí s
-  aktuálnym skóre.
+  opisuje ďalší v rotácii. Ak tím klesne pod 2 hráčov, hra sa pozastaví
+  (ťah, karta aj body ostávajú, časovač zmrazený) a čaká na návrat;
+  hostiteľ ju môže ukončiť.
 
 ### 26.2 Obsah, technika a dizajn
 

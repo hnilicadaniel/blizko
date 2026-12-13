@@ -304,6 +304,9 @@ export interface GameState {
   kviz: KvizView | null
   /** Pohľad na režim Hádaj pesničku — null mimo hry / bez migrácie 0021. */
   pesnicka: PesnickaView | null
+  /** Hra je pozastavená pod minimom hráčov a čaká na návrat
+   *  (13. 12. 2026). Starší server ju nemusí posielať. */
+  waitingForPlayers?: { needed: number; current: number; min: number } | null
 }
 
 /** Fázy chameleónového kola. */
@@ -1428,6 +1431,15 @@ export function onKresliBroadcast(
   return () => {
     set.delete(handler)
   }
+}
+
+/** Ping ostatným telefónom po vlastnej akcii, aby si hneď obnovili
+ *  stav (server posiela rovnaký ping, toto je poistka, keď serverový
+ *  broadcast nedorazí — synchronizácia 13. 12. 2026). */
+export function sendChangedPing(gameId: string): void {
+  const channel = gameChannels.get(gameId)
+  if (!channel) return
+  void channel.send({ type: 'broadcast', event: 'changed', payload: {} })
 }
 
 /** Odošle broadcast správu Čmáranice (ťahy v dávkach 50–100 ms). */

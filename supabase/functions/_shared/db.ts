@@ -73,6 +73,10 @@ export interface Game {
   /** Cieľové skóre režimu Hádaj slovo (null = bez cieľa); klasika ignoruje. */
   target_score: number | null
   created_at: string
+  /** Zvyšok časomiery pri pozastavení hry pod minimom hráčov
+   *  (migrácia 0022); null = časomiera beží / hra nie je pozastavená.
+   *  Pred migráciou stĺpec neexistuje — kód s tým počíta. */
+  paused_remaining_ms?: number | null
   /** Stav rozstrelu pri remíze (JSONB, migrácia 0009). null = žiadny rozstrel.
    *  Tvar: TiebreakState z game.ts. Pred migráciou stĺpec v DB neexistuje
    *  a select('*') ho nevráti — kód s tým počíta (undefined → null). */
@@ -113,6 +117,10 @@ export interface Player {
    *  Chýba, kým nie je migrácia aplikovaná — vtedy sa body kola počítajú z misií. */
   score?: number
   created_at: string
+  /** Posledná aktivita telefónu hráča (heartbeat z getState, migrácia
+   *  0022) — rejoinGame podľa nej odmietne prevzatie aktívneho hráča.
+   *  Pred migráciou stĺpec neexistuje — kód s tým počíta. */
+  last_seen_at?: string | null
 }
 
 export type MissionKind = 'word' | 'action'

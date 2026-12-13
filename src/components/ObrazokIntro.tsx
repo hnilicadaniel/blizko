@@ -1,15 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import {
-  clearMediaSession,
-  startObrazokIntroMusic,
-  stopObrazokIntroMusic,
-} from '../lib/sounds'
+import { clearMediaSession, soundEnabled } from '../lib/sounds'
 
 /** Intro Čo je to? (Daniel schválil video 13. 12. 2026) — robot
  *  s fotoaparátom, rozpixelovaný obrázok sa odkrýva, na konci názov
- *  hry čitateľný 2+ sekundy. Video je v public/ ako base64 text
- *  (snapshot push na GitHub berie len UTF-8 súbory), sťahuje sa až
- *  pri štarte hry. Ťuknutím sa preskočí. */
+ *  hry čitateľný 2+ sekundy. Video má vlastnú originálnu zvukovú
+ *  stopu a je v public/ ako base64 text (snapshot push na GitHub
+ *  berie len UTF-8 súbory), sťahuje sa až pri štarte hry. Hra sa
+ *  rozbehne až po intre (serverová brána intro_until). Ťuknutím
+ *  sa preskočí. */
 const CSS = `
 .ob-intro{position:fixed;inset:0;z-index:90;overflow:hidden;cursor:pointer;background:#042f2e}
 .ob-intro video{width:100%;height:100%;object-fit:cover;display:block}
@@ -47,7 +45,6 @@ export function ObrazokIntro({ onDone }: { onDone: () => void }) {
   const finish = () => {
     if (doneRef.current) return
     doneRef.current = true
-    stopObrazokIntroMusic()
     onDone()
   }
 
@@ -73,7 +70,6 @@ export function ObrazokIntro({ onDone }: { onDone: () => void }) {
         video.removeAttribute('src')
         video.load()
       }
-      stopObrazokIntroMusic()
       clearMediaSession()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -81,10 +77,16 @@ export function ObrazokIntro({ onDone }: { onDone: () => void }) {
 
   useEffect(() => {
     if (!url) return
-    // Veselá hudba k videu (Daniel 13. 12. 2026) — video samotné je
-    // bez zvukovej stopy, hudbu hrá WebAudio a rešpektuje profil.
-    startObrazokIntroMusic()
-    videoRef.current?.play().catch(() => finish())
+    const video = videoRef.current
+    if (!video) return
+    // Originálny zvuk videa rešpektuje vypnutie zvukov v profile;
+    // keby prehliadač prehrávanie so zvukom odmietol, video beží
+    // aspoň potichu.
+    video.muted = !soundEnabled()
+    video.play().catch(() => {
+      video.muted = true
+      video.play().catch(() => finish())
+    })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [url])
 
@@ -100,7 +102,6 @@ export function ObrazokIntro({ onDone }: { onDone: () => void }) {
         <video
           ref={videoRef}
           src={url}
-          muted
           playsInline
           preload="auto"
           onEnded={finish}

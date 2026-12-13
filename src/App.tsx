@@ -243,6 +243,10 @@ export type HomeMode =
 
 const HOME_MODE_KEY = 'blizko-home-mode'
 
+/** 12. hra Kto z nás? je zablokovaná ako „Už čoskoro“, kým ju Daniel
+ *  ráno nepotvrdí (13. 12. 2026). Po potvrdení stačí prepnúť na false. */
+const KTOZNAS_BLOCKED = true
+
 function readHomeMode(): HomeMode {
   try {
     const v = localStorage.getItem(HOME_MODE_KEY)
@@ -257,7 +261,7 @@ function readHomeMode(): HomeMode {
       v === 'kviz' ||
       v === 'pesnicka' ||
       v === 'obrazok' ||
-      v === 'ktoznas'
+      (v === 'ktoznas' && !KTOZNAS_BLOCKED)
     )
       return v
   } catch {
@@ -1362,7 +1366,7 @@ const RULES_ORDER: HomeMode[] = [
   'kviz',
   'pesnicka',
   'obrazok',
-  'ktoznas',
+  // 'ktoznas' — zablokovaná ako Už čoskoro, kým ju Daniel nepotvrdí.
 ]
 
 const RULES_META: Record<HomeMode, { title: string; players: string; icon: string }> = {
@@ -1377,7 +1381,7 @@ const RULES_META: Record<HomeMode, { title: string; players: string; icon: strin
   kviz: { title: 'Krčmový kvíz', players: '1–10 hráčov', icon: '🧠' },
   pesnicka: { title: 'Hádaj pesničku', players: '1–10 hráčov', icon: '🎵' },
   obrazok: { title: 'Čo je to?', players: '1–10 hráčov', icon: '🤖📸' },
-  ktoznas: { title: 'Kto z nás?', players: '3–10 hráčov', icon: '👉' },
+  ktoznas: { title: 'Kto z nás?', players: '2–10 hráčov', icon: '👉' },
 }
 
 /** Pravidlá jednej hry — 5 pravidiel, prvé 3 zakrúžkované navrchu;
@@ -6773,6 +6777,7 @@ export default function App() {
     cls: string
     mode?: HomeMode
     badge?: string
+    blocked?: boolean
   }[] = [
     {
       key: 'blizko',
@@ -6918,10 +6923,11 @@ export default function App() {
         </span>
       ),
       name: 'Kto z nás?',
-      players: '3–10 hráčov',
+      players: '2–10 hráčov',
       cls: 'game-tile-ktoznas',
       mode: 'ktoznas',
-      badge: 'Nová hra',
+      badge: KTOZNAS_BLOCKED ? 'Už čoskoro' : 'Nová hra',
+      blocked: KTOZNAS_BLOCKED,
     },
   ]
   const gameGrid = (
@@ -6932,6 +6938,10 @@ export default function App() {
           type="button"
           className={`game-tile ${t.cls}`}
           onClick={() => {
+            if (t.blocked) {
+              showToast('👉 Kto z nás? — už čoskoro!')
+              return
+            }
             if (t.mode) {
               setHomeMode(t.mode)
               setHomeView('game')
@@ -9831,7 +9841,7 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
               <button
                 type="button"
                 className="btn primary big"
-                disabled={(state.mode === 'kviz' || state.mode === 'pesnicka' || state.mode === 'obrazok' ? false : state.mode === 'chameleon' || state.mode === 'asociacie' ? state.players.length < 3 : state.mode === 'neprezrad' ? state.players.length < 4 : state.mode === 'hadajkto' ? state.players.length !== 2 : state.players.length < 2) || acting}
+                disabled={(state.mode === 'kviz' || state.mode === 'pesnicka' || state.mode === 'obrazok' ? false : state.mode === 'chameleon' || (state.mode === 'asociacie' && !state.asociacie?.kto) ? state.players.length < 3 : state.mode === 'neprezrad' ? state.players.length < 4 : state.mode === 'hadajkto' ? state.players.length !== 2 : state.players.length < 2) || acting}
                 onClick={() => {
                   if (!session) return
                   const s = session
@@ -9853,13 +9863,13 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
                 Hádaj kto hrajú presne dvaja — počkaj na súpera s kódom hry.
               </p>
             )}
-            {state.me.isHost && state.mode === 'asociacie' && state.players.length < 3 && (
+            {state.me.isHost && state.mode === 'asociacie' && !state.asociacie?.kto && state.players.length < 3 && (
               <p className="center muted small">Na hru Na jednej vlne treba aspoň 3 hráčov.</p>
             )}
             {state.me.isHost && state.mode === 'neprezrad' && state.players.length < 4 && (
               <p className="center muted small">Na Neprezraď! treba aspoň 4 hráčov (dva tímy).</p>
             )}
-            {state.me.isHost && state.mode !== 'chameleon' && state.mode !== 'hadajkto' && state.mode !== 'asociacie' && state.mode !== 'neprezrad' && state.mode !== 'kviz' && state.mode !== 'pesnicka' && state.mode !== 'obrazok' && state.players.length < 2 && (
+            {state.me.isHost && state.mode !== 'chameleon' && state.mode !== 'hadajkto' && !(state.mode === 'asociacie' && !state.asociacie?.kto) && state.mode !== 'neprezrad' && state.mode !== 'kviz' && state.mode !== 'pesnicka' && state.mode !== 'obrazok' && state.players.length < 2 && (
               <p className="center muted small">Na hru treba aspoň 2 hráčov.</p>
             )}
             </div>

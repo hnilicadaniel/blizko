@@ -1134,7 +1134,10 @@ async function touchLastSeen(playerId: string): Promise<void> {
 
 /** Minimum aktívnych hráčov (vrátane bota) na hranie režimu.
  *  Kvíz, pesnička a Čo je to? sa hrajú aj sólo, Hádaj kto je duel dvoch. */
-function minPlayersFor(mode: GameMode): number {
+function minPlayersFor(mode: GameMode, isKto = false): number {
+  // Kto z nás? beží v režime asociacie, ale hrá sa už od 2 hráčov
+  // (Daniel 13. 12. 2026); Na jednej vlne ostáva 3–10.
+  if (isKto) return 2
   switch (mode) {
     case 'chameleon':
     case 'asociacie':
@@ -1155,13 +1158,18 @@ function belowMinimum(
   mode: GameMode,
   players: Player[],
   teamOf?: Record<string, number> | null,
+  isKto = false,
 ): boolean {
-  if (players.length < minPlayersFor(mode)) return true
+  if (players.length < minPlayersFor(mode, isKto)) return true
   if (mode === 'neprezrad' && teamOf) {
     const sizes = [0, 1].map((t) => players.filter((p) => (teamOf[p.id] ?? 0) === t).length)
     if (sizes[0] < 2 || sizes[1] < 2) return true
   }
   return false
+}
+
+function isKtoGame(game: Game): boolean {
+  return game.mode === 'asociacie' && !!parseModeState<AsociacieState>(game.asociacie_state)?.kto
 }
 
 const WAITING_MSG =
@@ -1170,7 +1178,7 @@ const WAITING_MSG =
 /** Akcia, ktorá posúva hru, sa pod minimom hráčov nevykoná. */
 async function assertEnoughPlayers(game: Game): Promise<Player[]> {
   const players = await fetchPlayers(game.id)
-  if (belowMinimum(game.mode, players)) throw new Error(WAITING_MSG)
+  if (belowMinimum(game.mode, players, null, isKtoGame(game))) throw new Error(WAITING_MSG)
   return players
 }
 
@@ -1273,7 +1281,7 @@ async function expireIfNeeded(g: Game): Promise<Game> {
   if (g.status === 'playing' && g.ends_at && Date.now() >= Date.parse(g.ends_at)) {
     // Pozastavená hra pod minimom hráčov časomierou neskončí.
     const activeNow = await fetchPlayers(g.id).catch(() => [] as Player[])
-    if (activeNow.length > 0 && belowMinimum(g.mode, activeNow)) {
+    if (activeNow.length > 0 && belowMinimum(g.mode, activeNow, null, isKtoGame(g))) {
       await freezeGameTimer(g)
       return { ...g, ends_at: null }
     }
@@ -2393,7 +2401,7 @@ async function resumePausedTimers(game: Game): Promise<void> {
   if (game.mode === 'neprezrad') {
     const st = parseModeState<NeprezradState>(fresh.neprezrad_state)
     if (belowMinimum(game.mode, players, st?.teamOf)) return
-  } else if (belowMinimum(game.mode, players)) {
+  } else if (belowMinimum(game.mode, players, null, isKtoGame(fresh))) {
     return
   }
   await resumeGameTimer(fresh)
@@ -2848,11 +2856,11 @@ export async function getState(code: string, token: string): Promise<GameState> 
       if (needed > 0) {
         waitingForPlayers = { needed, current: players.length, min: 4 }
       }
-    } else if (players.length < minPlayersFor(game.mode)) {
+    } else if (players.length < minPlayersFor(game.mode, isKtoGame(game))) {
       waitingForPlayers = {
-        needed: minPlayersFor(game.mode) - players.length,
+        needed: minPlayersFor(game.mode, isKtoGame(game)) - players.length,
         current: players.length,
-        min: minPlayersFor(game.mode),
+        min: minPlayersFor(game.mode, isKtoGame(game)),
       }
     }
   }
@@ -2959,9 +2967,9 @@ export async function startGame(code: string, token: string): Promise<void> {
       starterId: pickRandom(players).id,
     })
   } else if (game.mode === 'asociacie') {
-    if (players.length < 3) throw new Error('Na Asociácie treba aspoň 3 hráčov.')
     const prev = parseModeState<AsociacieState>(game.asociacie_state)
     if (!prev) throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
+    if (!prev.kto && players.length < 3) throw new Error('Na hru Na jednej vlne treba aspoň 3 hráčov.')
     if (prev.kto) await startKtoGame(game, players, prev)
     else await startAsociacieGame(game, players, prev, introDelayMs)
   } else if (game.mode === 'neprezrad') {
@@ -3129,8 +3137,8 @@ export async function rematch(code: string, token: string): Promise<void> {
       /* stĺpce ešte nemusia existovať */
     }
     if (game.mode === 'asociacie') {
-      if (players.length < 3) throw new Error('Na Asociácie treba aspoň 3 hráčov.')
       const prev = parseModeState<AsociacieState>(game.asociacie_state)
+      if (!prev?.kto && players.length < 3) throw new Error('Na hru Na jednej vlne treba aspoň 3 hráčov.')
       if (!prev) throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
       const fresh = emptyAsociacieState()
       fresh.lengthMode = prev.lengthMode
@@ -6510,6 +6518,9 @@ async function startKtoGame(game: Game, players: Player[], prev: AsociacieState)
   void players
 }
 export async function initKto(code: string, token: string): Promise<void> {
+  // Zablokované ako „Už čoskoro“, kým Daniel 12. hru ráno nepotvrdí
+  // (13. 12. 2026). Po potvrdení tento riadok odstrániť.
+  throw new Error('Kto z nás? — už čoskoro!')
   const { game, me } = await loadGame(code, token)
   if (!me.is_host) throw new Error('Hru zakladá hostiteľ.')
   if (game.mode !== 'asociacie' || game.status !== 'lobby') throw new Error('Kto z nás? sa zakladá pred štartom.')
@@ -6532,7 +6543,7 @@ export async function voteKto(code: string, token: string, targetId: string): Pr
   const { game, me } = await loadGame(code, token)
   if (game.status !== 'playing' || game.mode !== 'asociacie') throw new Error('Hra práve nebeží.')
   const players = await fetchPlayers(game.id)
-  if (players.length < 3) throw new Error(WAITING_MSG)
+  if (players.length < 2) throw new Error(WAITING_MSG)
   if (!players.some((p) => p.id === targetId)) throw new Error('Taký hráč tu nie je.')
   let points: Record<string, number> = {}
   const { changed } = await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
@@ -9316,6 +9327,19 @@ async function handleNewGamesLeave(game: Game, player: Player): Promise<void> {
     let finished = false
     await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
       if (s.phase === 'finished') return null
+      if (s.kto) {
+        // Kto z nás? (2–10): hlas odídeného preč; ak už hlasovali všetci
+        // zostávajúci (aj dvaja), kolo sa odhalí. Pod 2 sa hra pozastaví.
+        delete s.kto.votes[player.id]
+        if (
+          s.kto.phase === 'voting' &&
+          remaining.length >= 2 &&
+          remaining.every((p) => s.kto!.votes[p.id])
+        ) {
+          points = revealKto(s.kto)
+        }
+        return s
+      }
       delete s.answers[player.id]
       const wasTied = s.tiedIds.includes(player.id)
       s.tiedIds = s.tiedIds.filter((id) => id !== player.id)

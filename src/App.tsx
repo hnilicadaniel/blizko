@@ -571,7 +571,7 @@ function Doodles({ variant = 'blizko' }: { variant?: HomeMode }) {
  *  Obrázky sú v public/maskoti/ ako base64 text (snapshot push na GitHub
  *  berie len UTF-8 súbory), priehľadné pozadie, načítajú sa raz. */
 const MASCOT_FILES: Partial<Record<HomeMode, string>> = {
-  blizko: 'pivko',
+  blizko: 'pivko-plast',
   hadaj: 'papagaj',
   chameleon: 'chameleon',
   cmaranica: 'ceruzka',
@@ -587,6 +587,8 @@ const mascotUrlCache = new Map<string, Promise<string>>()
 function loadMascotUrl(name: string): Promise<string> {
   // Starý robot (uložený v profile) → nový robot s objektívom (13. 12. 2026).
   if (name === 'robot') name = 'robot-objektiv'
+  // Staré Pivko (uložené v profile) → Pivko v plášti s obálkou (13. 12. 2026).
+  if (name === 'pivko') name = 'pivko-plast'
   let pr = mascotUrlCache.get(name)
   if (!pr) {
     pr = fetch(`/maskoti/${name}.b64.txt`)
@@ -828,7 +830,7 @@ const PROFILE_MASCOT_AVATARS = [
   { id: 'maskot:zamok', file: 'zamok', label: 'Zámok' },
   { id: 'maskot:sova', file: 'sova', label: 'Sova s krígľom' },
   { id: 'maskot:vinyl', file: 'vinyl', label: 'Vinyl' },
-  { id: 'maskot:pivko', file: 'pivko', label: 'Pivko' },
+  { id: 'maskot:pivko-plast', file: 'pivko-plast', label: 'Pivko v plášti' },
   { id: 'maskot:robot-objektiv', file: 'robot-objektiv', label: 'Robot' },
 ]
 const PROFILE_AVATARS = [

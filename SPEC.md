@@ -1796,8 +1796,15 @@ ostatné režimy bežia ďalej.
   **Skip** (len hostiteľ, v sólo hráč) ukážku predĺži na 1/2/5/10/15 s
   za 8/6/4/2/1 bodov. Na najdlhšom úseku Skip kolo uzavrie odhalením
   bez víťaza. Dĺžku úseku stráži klient (stop presne po segmente).
-- Kto vie, ťukne **„Viem!"** a tipuje **vyhľadávaním v appke**, bez
-  časového limitu; tipuje len prihlásený hráč, slova sa môže vzdať.
+- Kto vie, ťukne **„Viem!"** a tipuje **vyhľadávaním v appke**; na tip
+  má **30 sekúnd** (od 13. 12. 2026, Danielovo zadanie z večera
+  12. 12.). Čas stráži server (`buzzEndsAt` v stave, lenivé vypršanie
+  pri pollingu aj pred tipom/ďalším prihlásením); nesprávny tip čas
+  neresetuje. Po vypršaní sa tipovanie uvoľní ostatným a hráč, ktorému
+  čas vypršal, v tomto kole znova tipovať nemôže (`buzzTimedOutIds`,
+  reset pri novom kole); kolo pokračuje ďalej. Tipuje len prihlásený
+  hráč, slova sa môže vzdať (vzdanie čas neruší pre ostatných —
+  prihlásiť sa môže ktokoľvek vrátane neho, s novými 30 s).
   **Správny tip** = body podľa aktuálneho úseku + séria 🔥, odhalí sa
   názov, interpret, obal a odkaz na Apple Music a ukážka dohrá celá.
   **Nesprávny tip = −1 bod**, séria padá a hráč môže tipovať znova.

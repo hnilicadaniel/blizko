@@ -742,8 +742,13 @@ export interface PesnickaState {
   song: PesnickaSongState | null
   /** Index aktuálneho úseku ukážky (0 = 0,5 s … 5 = 15 s). */
   segmentIdx: number
-  /** Kto ťukol „Viem!" a tipuje (bez časového limitu). */
+  /** Kto ťukol „Viem!" a tipuje. */
   buzzedBy: string | null
+  /** Koniec 30 s na tip po ťuknutí „Viem!" (ISO, serverový čas). */
+  buzzEndsAt: string | null
+  /** Hráči, ktorým v tomto kole vypršal čas na tip — znova tipovať
+   *  v tomto kole nemôžu, kolo pokračuje pre ostatných. */
+  buzzTimedOutIds: string[]
   guesses: PesnickaGuess[]
   streaks: Record<string, number>
   correctCounts: Record<string, number>
@@ -773,6 +778,12 @@ export interface PesnickaView {
   previewUrl: string | null
   buzzedByName: string | null
   buzzedByMe: boolean
+  /** Koniec 30 s na tip (ISO) — null, keď nikto netipuje. */
+  buzzEndsAt: string | null
+  /** Mne v tomto kole vypršal čas — znova tipovať nemôžem. */
+  buzzBlockedMe: boolean
+  /** Mená hráčov, ktorým v tomto kole vypršal čas na tip. */
+  buzzTimedOutNames: string[]
   guesses: { name: string; title: string; artist: string; correct: boolean }[]
   streaks: { name: string; streak: number }[]
   correctCounts: { name: string; count: number }[]
@@ -1603,7 +1614,10 @@ export async function getState(code: string, token: string): Promise<GameState> 
   }
   // Nové hry: lenivé uzavretie kola/otázky/ťahu po vypršaní času.
   if (
-    (game.mode === 'asociacie' || game.mode === 'neprezrad' || game.mode === 'kviz') &&
+    (game.mode === 'asociacie' ||
+      game.mode === 'neprezrad' ||
+      game.mode === 'kviz' ||
+      game.mode === 'pesnicka') &&
     game.status === 'playing'
   ) {
     if (await expireNewGamesIfNeeded(game)) {
@@ -5898,6 +5912,8 @@ export async function nextKvizQuestion(code: string, token: string): Promise<voi
 // server podľa trackId (alebo normalizovaný názov+interpret).
 
 export const PESNICKA_SEGMENTS = [0.5, 1, 2, 5, 10, 15]
+/** Čas na tip po ťuknutí „Viem!" — Daniel 12. 12. 2026 večer (noc). */
+export const PESNICKA_BUZZ_SECONDS = 30
 export const PESNICKA_POINTS = [10, 8, 6, 4, 2, 1]
 export const PESNICKA_DIFFICULTY_LABELS = ['', 'Ľahké', 'Stredné', 'Ťažké', 'Expert', 'Nemožné']
 
@@ -5949,6 +5965,8 @@ function emptyPesnickaState(): PesnickaState {
     song: null,
     segmentIdx: 0,
     buzzedBy: null,
+    buzzEndsAt: null,
+    buzzTimedOutIds: [],
     guesses: [],
     streaks: {},
     correctCounts: {},
@@ -6078,6 +6096,8 @@ function setupPesnickaRound(s: PesnickaState, song: PesnickaSongState): void {
   s.song = song
   s.segmentIdx = 0
   s.buzzedBy = null
+  s.buzzEndsAt = null
+  s.buzzTimedOutIds = []
   s.guesses = []
   s.lastPoints = {}
   s.revealedBy = null
@@ -6093,6 +6113,19 @@ function pesnickaView(
   const nameOf = (id: string) => names.get(id) ?? '???'
   const revealed = state.phase === 'reveal' || state.phase === 'finished'
   const song = state.song ?? null
+  // Vypršaný tip sa ukazuje ako uvoľnený aj pred lenivým zápisom
+  // (getState ho zapíše cez expireNewGamesIfNeeded).
+  const buzzExpired =
+    state.phase === 'round' &&
+    !!state.buzzedBy &&
+    !!state.buzzEndsAt &&
+    Date.now() >= Date.parse(state.buzzEndsAt)
+  const timedOutIds = [
+    ...(state.buzzTimedOutIds ?? []),
+    ...(buzzExpired && state.buzzedBy && !(state.buzzTimedOutIds ?? []).includes(state.buzzedBy)
+      ? [state.buzzedBy]
+      : []),
+  ]
   const segmentIdx = Math.min(state.segmentIdx ?? 0, PESNICKA_SEGMENTS.length - 1)
   return {
     phase: state.phase,
@@ -6113,8 +6146,11 @@ function pesnickaView(
     // Pred odhalením ide klientovi len previewUrl + dĺžka úseku —
     // názov, interpret ani obal sa neposielajú.
     previewUrl: song && state.phase !== 'lobby' ? song.previewUrl : null,
-    buzzedByName: state.buzzedBy ? nameOf(state.buzzedBy) : null,
-    buzzedByMe: state.buzzedBy === me.id,
+    buzzedByName: state.buzzedBy && !buzzExpired ? nameOf(state.buzzedBy) : null,
+    buzzedByMe: state.buzzedBy === me.id && !buzzExpired,
+    buzzEndsAt: state.buzzedBy && !buzzExpired ? (state.buzzEndsAt ?? null) : null,
+    buzzBlockedMe: timedOutIds.includes(me.id),
+    buzzTimedOutNames: timedOutIds.map(nameOf),
     guesses: (state.guesses ?? []).map((g) => ({
       name: nameOf(g.playerId),
       title: g.title,
@@ -6225,16 +6261,41 @@ export async function updatePesnickaSettings(
   await writeModeState(game.id, 'pesnicka_state', next)
 }
 
-/** „Viem!" — prvý prihlásený tipuje, bez časového limitu. */
+/** Vypršanie 30 s na tip: tipovanie sa uvoľní ostatným a hráč,
+ *  ktorému čas vypršal, v tomto kole znova tipovať nemôže. */
+function expirePesnickaBuzz(s: PesnickaState, now = Date.now()): boolean {
+  if (s.phase !== 'round' || !s.buzzedBy || !s.buzzEndsAt) return false
+  if (now < Date.parse(s.buzzEndsAt)) return false
+  if (!(s.buzzTimedOutIds ?? []).includes(s.buzzedBy)) {
+    s.buzzTimedOutIds = [...(s.buzzTimedOutIds ?? []), s.buzzedBy]
+  }
+  s.buzzedBy = null
+  s.buzzEndsAt = null
+  return true
+}
+
+async function expirePesnickaBuzzIfNeeded(gameId: string): Promise<boolean> {
+  const { changed } = await updateModeState<PesnickaState>(gameId, 'pesnicka_state', (s) =>
+    expirePesnickaBuzz(s) ? s : null,
+  )
+  return changed
+}
+
+/** „Viem!" — prvý prihlásený tipuje, má na tip 30 sekúnd. */
 export async function buzzPesnicka(code: string, token: string): Promise<void> {
   const { game, me } = await loadGame(code, token)
   if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
   if (game.mode !== 'pesnicka') throw new Error('Toto nie je režim Hádaj pesničku.')
+  await expirePesnickaBuzzIfNeeded(game.id)
   const { changed } = await updateModeState<PesnickaState>(game.id, 'pesnicka_state', (s) => {
     if (s.phase !== 'round') return null
     if (s.buzzedBy === me.id) return null
+    if ((s.buzzTimedOutIds ?? []).includes(me.id)) {
+      throw new Error('Čas na tip ti v tomto kole už vypršal — tipovať môžu ostatní.')
+    }
     if (s.buzzedBy) throw new Error('Už tipuje niekto iný — počkaj, kým dotipuje.')
     s.buzzedBy = me.id
+    s.buzzEndsAt = new Date(Date.now() + PESNICKA_BUZZ_SECONDS * 1000).toISOString()
     return s
   })
   if (!changed) throw new Error('Kolo práve nebeží, alebo už tipuješ.')
@@ -6248,6 +6309,7 @@ export async function cancelPesnickaBuzz(code: string, token: string): Promise<v
   const { changed } = await updateModeState<PesnickaState>(game.id, 'pesnicka_state', (s) => {
     if (s.phase !== 'round' || s.buzzedBy !== me.id) return null
     s.buzzedBy = null
+    s.buzzEndsAt = null
     return s
   })
   if (!changed) throw new Error('Práve netipuješ.')
@@ -6270,6 +6332,7 @@ export async function skipPesnickaSegment(code: string, token: string): Promise<
       s.revealedBy = null
       s.lastPoints = {}
       s.buzzedBy = null
+      s.buzzEndsAt = null
     }
     return s
   })
@@ -6368,11 +6431,17 @@ export async function guessPesnicka(
   const cleanTitle = String(title ?? '').trim().slice(0, 120)
   const cleanArtist = String(artist ?? '').trim().slice(0, 120)
   if (!cleanTitle) throw new Error('Vyber pesničku z vyhľadávania.')
+  await expirePesnickaBuzzIfNeeded(game.id)
   let result: 'correct' | 'wrong' = 'wrong'
   let points: Record<string, number> = {}
   const { changed } = await updateModeState<PesnickaState>(game.id, 'pesnicka_state', (s) => {
     if (s.phase !== 'round' || !s.song) return null
     if (s.buzzedBy !== me.id) {
+      if ((s.buzzTimedOutIds ?? []).includes(me.id)) {
+        throw new Error(
+          `Čas na tip ti vypršal (${PESNICKA_BUZZ_SECONDS} s) — v tomto kole už tipovať nemôžeš.`,
+        )
+      }
       throw new Error('Najprv ťukni „Viem!" — tipuje len prihlásený hráč.')
     }
     const dup = (s.guesses ?? []).some(
@@ -6400,6 +6469,7 @@ export async function guessPesnicka(
       s.revealedBy = me.id
       s.phase = 'reveal'
       s.buzzedBy = null
+      s.buzzEndsAt = null
       s.streaks = { ...s.streaks, [me.id]: (s.streaks[me.id] ?? 0) + 1 }
       s.correctCounts = { ...s.correctCounts, [me.id]: (s.correctCounts[me.id] ?? 0) + 1 }
       if (!s.best || pts > s.best.points) {
@@ -6507,6 +6577,13 @@ async function expireNewGamesIfNeeded(game: Game): Promise<boolean> {
       })
       if (changed) await applyPoints(points)
       return changed
+    }
+    if (game.mode === 'pesnicka') {
+      const st = parseModeState<PesnickaState>(game.pesnicka_state)
+      if (!st || st.phase !== 'round' || !st.buzzedBy || !st.buzzEndsAt || Date.now() < Date.parse(st.buzzEndsAt)) {
+        return false
+      }
+      return await expirePesnickaBuzzIfNeeded(game.id)
     }
     if (game.mode === 'neprezrad') {
       const st = parseModeState<NeprezradState>(game.neprezrad_state)
@@ -6616,7 +6693,10 @@ async function handleNewGamesLeave(game: Game, player: Player): Promise<void> {
     // uvoľní slovo ostatným.
     await updateModeState<PesnickaState>(game.id, 'pesnicka_state', (s) => {
       if (s.phase === 'finished') return null
-      if (s.buzzedBy === player.id) s.buzzedBy = null
+      if (s.buzzedBy === player.id) {
+        s.buzzedBy = null
+        s.buzzEndsAt = null
+      }
       return s
     }).catch(() => null)
     return

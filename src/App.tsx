@@ -1133,7 +1133,7 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
     },
     {
       title: 'Kto vie, ťukne „Viem!"',
-      text: 'Prihlásený hráč tipuje vyhľadávaním v appke, bez časového limitu. Správny tip = body podľa dĺžky ukážky a séria 🔥.',
+      text: 'Prihlásený hráč tipuje vyhľadávaním v appke a má na tip 30 sekúnd. Keď čas vyprší, v tomto kole už tipovať nemôže a tipovať môžu ostatní. Správny tip = body podľa dĺžky ukážky a séria 🔥.',
     },
     {
       title: 'Nesprávny tip je −1 bod',
@@ -8672,7 +8672,8 @@ export default function App() {
               <section className="card">
                 <p className="muted">
                   Ukážka hrá na telefóne hostiteľa — najprv len 0,5 s za 10 bodov.
-                  Kto vie, ťukne „Viem!" a tipuje vyhľadávaním. Nesprávny tip −1 bod.
+                  Kto vie, ťukne „Viem!" a má 30 sekúnd na tip vyhľadávaním.
+                  Nesprávny tip −1 bod.
                 </p>
                 {state.pesnicka ? (
                   <div className="chameleon-settings">

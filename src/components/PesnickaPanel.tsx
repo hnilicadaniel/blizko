@@ -13,6 +13,8 @@ import {
   playPesnickaCorrect,
   playPesnickaScratch,
   playPesnickaWrong,
+  startTicking,
+  stopTicking,
 } from '../lib/sounds'
 
 const DAILY_KEY = 'blizko.pesnicka.daily.v1'
@@ -34,6 +36,19 @@ export function readPesnickaDaily(): PesnickaDailyRecord | null {
   } catch {
     return null
   }
+}
+
+/** Odpočet do konca 30 s na tip (vzor NewGames). */
+function useCountdown(endsAt: string | null): number | null {
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => {
+    if (!endsAt) return
+    setNow(Date.now())
+    const t = window.setInterval(() => setNow(Date.now()), 250)
+    return () => window.clearInterval(t)
+  }, [endsAt])
+  if (!endsAt) return null
+  return Math.max(0, Math.ceil((Date.parse(endsAt) - now) / 1000))
 }
 
 function bodWord(n: number): string {
@@ -127,6 +142,10 @@ export function PesnickaPanel({
   const [searchError, setSearchError] = useState('')
   const [wrongMsg, setWrongMsg] = useState('')
   const [sharing, setSharing] = useState(false)
+  const buzzLeft = useCountdown(
+    view.phase === 'round' ? (view.buzzEndsAt ?? null) : null,
+  )
+  const buzzExpiredLocal = buzzLeft !== null && buzzLeft <= 0
   const me = players.find((p) => p.isMe)
   const solo = players.length === 1
   const sorted = [...players].sort((a, b) => b.totalPoints - a.totalPoints)
@@ -235,6 +254,16 @@ export function PesnickaPanel({
     }
     prevBuzzed.current = view.buzzedByName
   }, [view.buzzedByName, view.buzzedByMe])
+
+  // Tikanie v posledných 5 sekundách tipu — len tipujúcemu.
+  useEffect(() => {
+    if (view.buzzedByMe && buzzLeft !== null && buzzLeft <= 5 && buzzLeft > 0) {
+      startTicking()
+    } else {
+      stopTicking()
+    }
+    return () => stopTicking()
+  }, [view.buzzedByMe, buzzLeft])
 
   // Vyhľadávanie tipu (debounce) — len keď tipujem ja.
   useEffect(() => {
@@ -522,12 +551,33 @@ export function PesnickaPanel({
             </ul>
           )}
 
+          {(view.buzzedByName || view.buzzedByMe) && buzzLeft !== null && (
+            <div
+              className={`pesnicka-buzz-timer${buzzLeft <= 5 ? ' low' : ''}`}
+              role="timer"
+              aria-label={`Na tip zostáva ${buzzLeft} sekúnd`}
+            >
+              <span className="pesnicka-buzz-timer-text">
+                ⏱ {buzzLeft} s{view.buzzedByMe ? ' na tvoj tip' : ' na tip'}
+              </span>
+              <span className="pesnicka-buzz-timer-track">
+                <span
+                  className="pesnicka-buzz-timer-fill"
+                  style={{
+                    width: `${Math.min(100, (buzzLeft / game.PESNICKA_BUZZ_SECONDS) * 100)}%`,
+                  }}
+                />
+              </span>
+            </div>
+          )}
+
           <div className="pesnicka-actions">
-          {view.buzzedByMe ? (
+          {view.buzzedByMe && !buzzExpiredLocal ? (
             <div className="pesnicka-search">
               <p className="pesnicka-buzzed">🙋 Tipuješ ty — nájdi pesničku:</p>
               {wrongMsg && <p className="pesnicka-wrong">{wrongMsg}</p>}
               <input
+                disabled={buzzExpiredLocal}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Názov pesničky alebo interpret…"
@@ -546,7 +596,7 @@ export function PesnickaPanel({
                     <button
                       type="button"
                       className="pesnicka-result"
-                      disabled={acting}
+                      disabled={acting || buzzExpiredLocal}
                       onClick={() => submitGuess(r)}
                     >
                       {r.artworkUrl ? (
@@ -571,17 +621,29 @@ export function PesnickaPanel({
                 Neviem — prenechať tipovanie ostatným
               </button>
             </div>
-          ) : view.buzzedByName ? (
+          ) : view.buzzedByName && !buzzExpiredLocal ? (
             <p className="pesnicka-buzzed">🙋 {view.buzzedByName} vie! Tipuje…</p>
+          ) : view.buzzBlockedMe || (view.buzzedByMe && buzzExpiredLocal) ? (
+            <p className="pesnicka-buzzed pesnicka-timed-out">
+              ⏰ Čas na tip ti vypršal — v tomto kole už tipovať nemôžeš.
+              {solo ? ' Skipom ukážku predĺž alebo pesničku odhaľ.' : ' Tipovať môžu ostatní.'}
+            </p>
           ) : (
-            <button
-              type="button"
-              className="btn primary big pesnicka-viem"
-              disabled={acting}
-              onClick={onBuzz}
-            >
-              🙋 Viem!
-            </button>
+            <div className="pesnicka-viem-wrap">
+              <button
+                type="button"
+                className="btn primary big pesnicka-viem"
+                disabled={acting}
+                onClick={onBuzz}
+              >
+                🙋 Viem!
+              </button>
+              <p className="muted small pesnicka-viem-note">
+                Po ťuknutí máš {game.PESNICKA_BUZZ_SECONDS} sekúnd na tip.
+                {(view.buzzTimedOutNames ?? []).length > 0 &&
+                  ` Čas už vypršal: ${(view.buzzTimedOutNames ?? []).join(', ')}.`}
+              </p>
+            </div>
           )}
 
           {isHost ? (

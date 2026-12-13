@@ -824,6 +824,8 @@ export interface KvizView {
 // ---------------------------------------------------------------------------
 
 export const PESNICKA_SEGMENTS = [0.5, 1, 2, 5, 10, 15]
+/** Čas na tip po ťuknutí „Viem!" (sekundy, stráži server). */
+export const PESNICKA_BUZZ_SECONDS = 30
 export const PESNICKA_POINTS = [10, 8, 6, 4, 2, 1]
 export const PESNICKA_DIFFICULTIES = [
   { v: 1, label: 'Ľahké' },
@@ -870,6 +872,12 @@ export interface PesnickaView {
   previewUrl: string | null
   buzzedByName: string | null
   buzzedByMe: boolean
+  /** Koniec 30 s na tip (ISO) — null, keď nikto netipuje. */
+  buzzEndsAt: string | null
+  /** Mne v tomto kole vypršal čas — znova tipovať nemôžem. */
+  buzzBlockedMe: boolean
+  /** Mená hráčov, ktorým v tomto kole vypršal čas na tip. */
+  buzzTimedOutNames: string[]
   guesses: { name: string; title: string; artist: string; correct: boolean }[]
   streaks: { name: string; streak: number }[]
   correctCounts: { name: string; count: number }[]

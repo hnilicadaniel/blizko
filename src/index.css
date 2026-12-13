@@ -5223,3 +5223,13 @@ html[data-theme] .app .home-grid-hint, html[data-theme] .app .grid-hint { color:
 .pesnicka-actions .pesnicka-buzzed { flex:1.6; }
 .pesnicka-skip { flex:1; display:flex; flex-direction:column; align-items:center; gap:0; line-height:1.15; }
 .pesnicka-skip small { font-size:11px; font-weight:700; opacity:.75; }
+.pesnicka-buzz-timer { margin:12px auto 0; max-width:420px; }
+.pesnicka-buzz-timer-text { display:block; font-size:22px; font-weight:900; color:#86198f; }
+.pesnicka-buzz-timer.low .pesnicka-buzz-timer-text { color:#b91c1c; animation:kresli-pulse .5s ease-in-out infinite alternate; }
+.pesnicka-buzz-timer-track { display:block; height:10px; margin-top:5px; border-radius:999px; background:#e9d5ff; overflow:hidden; }
+.pesnicka-buzz-timer-fill { display:block; height:100%; border-radius:999px; background:linear-gradient(90deg,#ec4899,#9333ea); transition:width .25s linear; }
+.pesnicka-buzz-timer.low .pesnicka-buzz-timer-fill { background:linear-gradient(90deg,#ef4444,#b91c1c); }
+.pesnicka-actions .pesnicka-viem-wrap { flex:1.4; min-width:0; }
+.pesnicka-actions .pesnicka-viem-wrap .pesnicka-viem { width:100%; }
+.pesnicka-viem-note { margin:6px 0 0; }
+.pesnicka-timed-out { color:#b91c1c; }

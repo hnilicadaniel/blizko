@@ -160,6 +160,31 @@ const CORS = {
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method === 'GET') {
+    // Proxy obrázkov Čo je to?: klient dostane len ?img=<id>, názov
+    // súboru na Wikimedia (odpoveď) sa do telefónu nedostane.
+    const imgId = new URL(req.url).searchParams.get('img')
+    if (imgId) {
+      const url = core.obrazokImgUrl(imgId)
+      if (!url) return new Response('Not found', { status: 404, headers: CORS })
+      try {
+        const upstream = await fetch(url, {
+          headers: { 'User-Agent': 'Blizko/1.0 (https://blizko.win)' },
+        })
+        if (!upstream.ok || !upstream.body) {
+          return new Response('Not found', { status: 404, headers: CORS })
+        }
+        return new Response(upstream.body, {
+          headers: {
+            ...CORS,
+            'Content-Type': upstream.headers.get('content-type') ?? 'image/jpeg',
+            'Cache-Control': 'public, max-age=86400',
+          },
+        })
+      } catch (e) {
+        console.error('obrazok proxy zlyhala:', e)
+        return new Response('Bad gateway', { status: 502, headers: CORS })
+      }
+    }
     return Response.json({ ok: true, function: 'game-api' }, { headers: CORS })
   }
   if (req.method !== 'POST') {

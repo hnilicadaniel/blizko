@@ -4449,11 +4449,26 @@ export function normalizeKresliGuess(w: string): string {
 /** Odsekne bežnú príponu variantu: windsurfing → windsurf,
  *  surfovanie → surf, windsurfer → windsurf. Krátky základ
  *  (pud z pudingu) sa neodsekáva. */
+// Základy, pri ktorých je anglická prípona -ing/-er/-arka bežný
+// variant (windsurfing = windsurf). Pri slovenských slovách sa
+// neodsekáva — ložiskoing ≠ ložisko (test 13. 12. 2026).
+const KRESLI_ING_BASES = new Set([
+  'windsurf', 'surf', 'skateboard', 'snowboard', 'paddleboard',
+  'kitesurf', 'bodyboard', 'longboard', 'roller', 'jogging',
+  'shopping', 'camping', 'rafting', 'kayak', 'boulder',
+])
+
 function kresliVariantBase(w: string): string {
-  const suffixes = ['ovanie', 'ovania', 'ovaniu', 'enie', 'ania', 'anie', 'ing', 'arka', 'er']
-  for (const suf of suffixes) {
-    if (w.length - suf.length >= 4 && w.endsWith(suf)) {
-      return w.slice(0, -suf.length)
+  for (const suf of ['ovanie', 'ovania', 'ovaniu']) {
+    if (w.endsWith(suf)) {
+      const base = w.slice(0, -suf.length)
+      if (KRESLI_ING_BASES.has(base)) return base
+    }
+  }
+  for (const suf of ['ing', 'arka', 'er']) {
+    if (w.endsWith(suf)) {
+      const base = w.slice(0, -suf.length)
+      if (KRESLI_ING_BASES.has(base)) return base
     }
   }
   return w
@@ -4473,9 +4488,14 @@ export function kresliGuessMatches(guess: string, word: string): boolean {
   if (!g || !c) return false
   if (g === c) return true
   if (kresliVariantBase(g) === kresliVariantBase(c)) return true
-  if (obrazokStem(g) === obrazokStem(c)) return true
+  // Gramatický tvar len pri dlhších slovách a dlhom kmene —
+  // rýľy ≠ rýľ, uchá ≠ ucháň (test 13. 12. 2026).
+  if (
+    obrazokStem(g).length >= 4 &&
+    obrazokStem(g) === obrazokStem(c)
+  ) return true
   if (obrazokVariantMatch(g, c)) return true
-  const tol = c.length <= 3 ? 0 : c.length <= 6 ? 1 : c.length <= 12 ? 2 : 3
+  const tol = c.length <= 5 ? 0 : c.length <= 9 ? 1 : 2
   return (
     tol > 0 &&
     g[0] === c[0] &&
@@ -8175,6 +8195,20 @@ async function expireObrazokIfNeeded(gameId: string): Promise<boolean> {
   return changed
 }
 
+/** Proxy URL obrázka: názov súboru na Wikimedia prezrádza odpoveď
+ *  (…/Ludovit_Stur.jpg), preto klient pred odhalením dostane len
+ *  nepriehľadné id a obrázok ťahá game-api (GET ?img=<id>). */
+export function obrazokProxyImg(id: string): string {
+  const base =
+    typeof Deno !== 'undefined' ? (Deno.env.get('SUPABASE_URL') ?? '') : ''
+  return `${base}/functions/v1/game-api?img=${encodeURIComponent(id)}`
+}
+
+/** Skutočná URL obrázka podľa id z banky — len pre proxy v game-api. */
+export function obrazokImgUrl(id: string): string | null {
+  return OBRAZKY.find((o) => String(o.id) === id)?.img ?? null
+}
+
 function obrazokView(
   state: ObrazokState | null,
   me: Player,
@@ -8227,7 +8261,7 @@ function obrazokView(
     round: state.round,
     // Pred odhalením ide klientovi len img + kategória + dlaždice —
     // názov ani aliasy sa neposielajú.
-    img: picture && phase !== 'lobby' ? picture.img : null,
+    img: picture && phase !== 'lobby' ? obrazokProxyImg(picture.id) : null,
     cols: OBRAZOK_COLS,
     rows: OBRAZOK_ROWS,
     totalTiles: OBRAZOK_TILES,
@@ -8278,7 +8312,7 @@ function obrazokView(
             category: picture.category,
             categoryLabel:
               OBRAZOK_CATEGORY_LABELS[picture.category] ?? picture.category,
-            img: picture.img,
+            img: obrazokProxyImg(picture.id),
             byName: state.revealedBy ? nameOf(state.revealedBy) : null,
             points: state.revealedBy ? (state.lastPoints?.[state.revealedBy] ?? 0) : 0,
             revealedPct: state.revealedPct ?? 100,

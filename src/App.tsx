@@ -6451,6 +6451,13 @@ export default function App() {
     })
   }
 
+  const revealPesnicka = () => {
+    if (!session) return
+    void runAction(async () => {
+      await game.revealPesnicka(session.code, session.token)
+    })
+  }
+
   const searchPesnicka = async (query: string) => {
     if (!session) return []
     return game.searchPesnicka(session.code, session.token, query)
@@ -9925,6 +9932,7 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
                   onBuzz={buzzPesnicka}
                   onCancelBuzz={cancelPesnickaBuzz}
                   onSkip={skipPesnickaSegment}
+                  onReveal={revealPesnicka}
                   onSearch={searchPesnicka}
                   onGuess={guessPesnicka}
                   onNext={nextPesnickaRound}
@@ -10412,6 +10420,7 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
                 onBuzz={buzzPesnicka}
                 onCancelBuzz={cancelPesnickaBuzz}
                 onSkip={skipPesnickaSegment}
+                  onReveal={revealPesnicka}
                 onSearch={searchPesnicka}
                 onGuess={guessPesnicka}
                 onNext={nextPesnickaRound}

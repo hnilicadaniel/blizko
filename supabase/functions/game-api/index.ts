@@ -75,6 +75,7 @@ const ACTIONS: Record<string, (...args: any[]) => Promise<any>> = {
   buzzPesnicka: core.buzzPesnicka,
   cancelPesnickaBuzz: core.cancelPesnickaBuzz,
   skipPesnickaSegment: core.skipPesnickaSegment,
+  revealPesnicka: core.revealPesnicka,
   searchPesnicka: core.searchPesnicka,
   guessPesnicka: core.guessPesnicka,
   nextPesnickaRound: core.nextPesnickaRound,

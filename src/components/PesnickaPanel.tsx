@@ -116,6 +116,7 @@ export function PesnickaPanel({
   onBuzz,
   onCancelBuzz,
   onSkip,
+  onReveal,
   onSearch,
   onGuess,
   onNext,
@@ -128,6 +129,7 @@ export function PesnickaPanel({
   onBuzz: () => void
   onCancelBuzz: () => void
   onSkip: () => void
+  onReveal: () => void
   onSearch: (query: string) => Promise<game.PesnickaSearchResult[]>
   onGuess: (track: game.PesnickaSearchResult) => Promise<'correct' | 'wrong' | null>
   onNext: () => void
@@ -624,10 +626,24 @@ export function PesnickaPanel({
           ) : view.buzzedByName && !buzzExpiredLocal ? (
             <p className="pesnicka-buzzed">🙋 {view.buzzedByName} vie! Tipuje…</p>
           ) : view.buzzBlockedMe || (view.buzzedByMe && buzzExpiredLocal) ? (
-            <p className="pesnicka-buzzed pesnicka-timed-out">
-              ⏰ Čas na tip ti vypršal — v tomto kole už tipovať nemôžeš.
-              {solo ? ' Skipom ukážku predĺž alebo pesničku odhaľ.' : ' Tipovať môžu ostatní.'}
-            </p>
+            <div>
+              <p className="pesnicka-buzzed pesnicka-timed-out">
+                ⏰ Čas na tip ti vypršal.
+                {solo
+                  ? ' Skipom predĺž ukážku a tipuj znova, alebo pesničku odhaľ.'
+                  : ' Tipovať môžu ostatní.'}
+              </p>
+              {isHost && (
+                <button
+                  type="button"
+                  className="btn primary big"
+                  disabled={acting}
+                  onClick={onReveal}
+                >
+                  👁 Odhaľ pesničku
+                </button>
+              )}
+            </div>
           ) : (
             <div className="pesnicka-viem-wrap">
               <button

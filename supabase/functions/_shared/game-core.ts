@@ -7449,6 +7449,11 @@ export async function skipPesnickaSegment(code: string, token: string): Promise<
     if (s.phase !== 'round') return null
     if (s.segmentIdx < pesnickaMaxSegmentIdx(s.difficulty)) {
       s.segmentIdx += 1
+      // Dlhšia ukážka = nová šanca tipovať aj pre toho, komu čas vypršal
+      // (inak by v sólo hre ostal zablokovaný celé kolo).
+      s.buzzedBy = null
+      s.buzzEndsAt = null
+      s.buzzTimedOutIds = []
     } else {
       // Najdlhšia ukážka je vonku a nikto neuhádol — odhalenie.
       s.phase = 'reveal'
@@ -7457,6 +7462,25 @@ export async function skipPesnickaSegment(code: string, token: string): Promise<
       s.buzzedBy = null
       s.buzzEndsAt = null
     }
+    return s
+  })
+  if (!changed) throw new Error('Kolo práve nebeží.')
+}
+
+/** Hostiteľ (v sólo hráč) pesničku rovno odhalí — napr. keď čas na tip
+ *  vypršal a nikto už tipovať nemôže/nemá. Kolo sa uzavrie bez víťaza. */
+export async function revealPesnicka(code: string, token: string): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (!me.is_host) throw new Error('Odhalit pesničku môže len hostiteľ.')
+  if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
+  if (game.mode !== 'pesnicka') throw new Error('Toto nie je režim Hádaj pesničku.')
+  const { changed } = await updateModeState<PesnickaState>(game.id, 'pesnicka_state', (s) => {
+    if (s.phase !== 'round') return null
+    s.phase = 'reveal'
+    s.revealedBy = null
+    s.lastPoints = {}
+    s.buzzedBy = null
+    s.buzzEndsAt = null
     return s
   })
   if (!changed) throw new Error('Kolo práve nebeží.')

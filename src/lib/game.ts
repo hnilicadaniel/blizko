@@ -1521,6 +1521,9 @@ export async function cancelPesnickaBuzz(code: string, token: string): Promise<v
 export async function skipPesnickaSegment(code: string, token: string): Promise<void> {
   await callGameApi('skipPesnickaSegment', [code, token])
 }
+export async function revealPesnicka(code: string, token: string): Promise<void> {
+  await callGameApi('revealPesnicka', [code, token])
+}
 export async function searchPesnicka(code: string,
 token: string,
   query: string,): Promise<PesnickaSearchResult[]> {

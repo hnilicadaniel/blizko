@@ -3869,8 +3869,10 @@ async function addChameleonPoints(playerId: string, points: number): Promise<voi
 
 /** Body na konci kola (jednotný vzorec) — čistý výpočet bez zápisu:
  *  chameleóni +1 za každého oklamaného (ne-chameleón, čo v žiadnom
- *  hlasovaní kola nehlasoval za chameleóna); správni hlasujúci +1
- *  LEN keď vyhrajú hlasujúci. */
+ *  hlasovaní kola nehlasoval za chameleóna), ale len keď chameleón
+ *  kolo vyhrá; správni hlasujúci +1 vždy — aj keď väčšina obviní
+ *  niekoho iného alebo chytený chameleón uhádne slovo (hlásenie
+ *  Mischell 13. 12. 2026: označila chameleóna a nedostala bod). */
 function chameleonRoundPoints(
   state: ChameleonState,
   players: Player[],
@@ -3881,10 +3883,9 @@ function chameleonRoundPoints(
   if (chameleonWon) {
     const fooled = players.filter((p) => !chams.has(p.id) && !state.votedForChameleon[p.id])
     for (const id of state.chameleonIds) points[id] = fooled.length
-  } else {
-    for (const p of players) {
-      if (!chams.has(p.id) && state.votedForChameleon[p.id]) points[p.id] = 1
-    }
+  }
+  for (const p of players) {
+    if (!chams.has(p.id) && state.votedForChameleon[p.id]) points[p.id] = 1
   }
   return points
 }

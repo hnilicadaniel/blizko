@@ -1189,7 +1189,7 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
     },
     {
       title: 'Body: oklamaní a správne hlasy',
-      text: 'Keď vyhrá chameleón, dostane +1 bod za každého oklamaného hráča. Keď vyhrá partia, +1 bod má každý, kto hlasoval za chameleóna. Chameleón sa losuje spravodlivo — každý je ním raz, kým sa neprejde celé kolo.',
+      text: 'Keď vyhrá chameleón, dostane +1 bod za každého oklamaného hráča. +1 bod má vždy každý, kto hlasoval za chameleóna — aj keď väčšina obviní niekoho iného. Chameleón sa losuje spravodlivo — každý je ním raz, kým sa neprejde celé kolo.',
     },
     {
       title: 'Hrá sa do cieľového skóre',

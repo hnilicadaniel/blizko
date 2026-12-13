@@ -9352,21 +9352,56 @@ export default function App() {
                 </p>
                 {state.pesnicka ? (
                   <div className="chameleon-settings">
-                    <p className="label">Kategória</p>
+                    <p className="label">Žánre (vyber aj viac)</p>
                     <div className="pills">
-                      {['mix', ...game.PESNICKA_CATEGORIES].map((c) => (
-                        <button
-                          key={c}
-                          type="button"
-                          className={`pill ${state.pesnicka?.category === c ? 'active' : ''}`}
-                          aria-pressed={state.pesnicka?.category === c}
-                          disabled={!state.me.isHost || acting}
-                          onClick={() => updatePesnickaSettings({ category: c })}
-                        >
-                          {c === 'mix' ? '🎲 Mix' : c}
-                        </button>
-                      ))}
+                      <button
+                        type="button"
+                        className={`pill ${
+                          (state.pesnicka?.categories?.length ?? 0) >=
+                          game.PESNICKA_CATEGORIES.length
+                            ? 'active'
+                            : ''
+                        }`}
+                        aria-pressed={
+                          (state.pesnicka?.categories?.length ?? 0) >=
+                          game.PESNICKA_CATEGORIES.length
+                        }
+                        disabled={!state.me.isHost || acting}
+                        onClick={() =>
+                          updatePesnickaSettings({
+                            categories: [...game.PESNICKA_CATEGORIES],
+                          })
+                        }
+                      >
+                        🎲 Mix
+                      </button>
+                      {game.PESNICKA_CATEGORIES.map((c) => {
+                        const on = state.pesnicka?.categories?.includes(c) ?? false
+                        return (
+                          <button
+                            key={c}
+                            type="button"
+                            className={`pill ${on ? 'active' : ''}`}
+                            aria-pressed={on}
+                            disabled={!state.me.isHost || acting}
+                            onClick={() => {
+                              const cur = state.pesnicka?.categories ?? []
+                              const next = on
+                                ? cur.filter((x) => x !== c)
+                                : [...cur, c]
+                              if (next.length === 0) return
+                              updatePesnickaSettings({ categories: next })
+                            }}
+                          >
+                            {c}
+                          </button>
+                        )
+                      })}
                     </div>
+                    <p className="muted small">
+                      Ťuknutím žáner zapneš alebo vypneš — aspoň jeden musí
+                      ostať zapnutý.
+                    </p>
                     <p className="label">Obtiažnosť</p>
                     <p className="muted small">
                       Rastie sama počas hry — prvé kolo Ľahké, posledné Nemožné

@@ -762,8 +762,12 @@ export interface PesnickaGuess {
 export interface PesnickaState {
   version: number
   phase: PesnickaPhase
-  /** Kategória z lobby: 'mix' alebo kategória z banky pesničiek. */
+  /** Kategória z lobby: 'mix' alebo kategória z banky pesničiek.
+   *  Starý formát — nový výber žánrov je v categories. */
   category: string
+  /** Zapnuté žánre z lobby (Daniel 13. 12. 2026: viac možností,
+   *  nie len jeden). Všetky zapnuté = mix. */
+  categories?: string[]
   /** Aktuálna obtiažnosť kola 1 (Ľahké) až 5 (Nemožné, max úsek 5 s) —
    *  rastie sama počas hry, v lobby sa nevyberá. */
   difficulty: number
@@ -798,6 +802,8 @@ export interface PesnickaState {
 export interface PesnickaView {
   phase: PesnickaPhase
   category: string
+  /** Zapnuté žánre z lobby. */
+  categories: string[]
   difficulty: number
   difficultyLabel: string
   lengthMode: 'rounds' | 'target'
@@ -3050,6 +3056,7 @@ export async function rematch(code: string, token: string): Promise<void> {
     if (!prev) throw new Error(PESNICKA_MISSING_MIGRATION_MSG)
     const fresh = emptyPesnickaState()
     fresh.category = prev.category
+    fresh.categories = prev.categories ? [...prev.categories] : undefined
     fresh.difficulty = prev.difficulty
     fresh.lengthMode = prev.lengthMode
     fresh.totalRounds = prev.totalRounds
@@ -7071,11 +7078,23 @@ export function pesnickaDifficultyForRound(
   return Math.min(5, 1 + Math.floor((round - 1) / 2))
 }
 
+/** Zapnuté žánre stavu — nový zoznam, inak starý jeden žáner,
+ *  inak všetky (mix). */
+function pesnickaCategories(s: PesnickaState): string[] {
+  const cats = (s.categories ?? []).filter((c) => PESNICKY_CATEGORIES.includes(c))
+  if (cats.length > 0) return cats
+  if (s.category && s.category !== 'mix' && PESNICKY_CATEGORIES.includes(s.category)) {
+    return [s.category]
+  }
+  return [...PESNICKY_CATEGORIES]
+}
+
 function emptyPesnickaState(): PesnickaState {
   return {
     version: 1,
     phase: 'lobby',
     category: 'mix',
+    categories: [...PESNICKY_CATEGORIES],
     difficulty: 1,
     lengthMode: 'rounds',
     totalRounds: 10,
@@ -7177,13 +7196,10 @@ async function pickPesnickaSong(s: PesnickaState): Promise<PesnickaSongState> {
     candidates = Array.from({ length: 10 }, (_, i) => sorted[(start + i) % sorted.length])
   } else {
     const used = new Set(s.usedIds ?? [])
+    const cats = new Set(pesnickaCategories(s))
     const pools = [
-      PESNICKY.filter(
-        (p) =>
-          (s.category === 'mix' || p.category === s.category) &&
-          p.difficulty === s.difficulty,
-      ),
-      PESNICKY.filter((p) => s.category === 'mix' || p.category === s.category),
+      PESNICKY.filter((p) => cats.has(p.category) && p.difficulty === s.difficulty),
+      PESNICKY.filter((p) => cats.has(p.category)),
       PESNICKY.filter((p) => p.difficulty === s.difficulty),
       PESNICKY,
     ]
@@ -7250,9 +7266,11 @@ function pesnickaView(
       : []),
   ]
   const segmentIdx = Math.min(state.segmentIdx ?? 0, PESNICKA_SEGMENTS.length - 1)
+  const cats = pesnickaCategories(state)
   return {
     phase: state.phase,
-    category: state.category,
+    category: cats.length >= PESNICKY_CATEGORIES.length ? 'mix' : cats.join(', '),
+    categories: cats,
     difficulty: state.difficulty,
     difficultyLabel: PESNICKA_DIFFICULTY_LABELS[state.difficulty] ?? '',
     lengthMode: state.lengthMode,
@@ -7344,6 +7362,7 @@ export async function updatePesnickaSettings(
   token: string,
   opts: {
     category?: string
+    categories?: string[]
     difficulty?: number
     lengthMode?: 'rounds' | 'target'
     totalRounds?: number
@@ -7358,11 +7377,20 @@ export async function updatePesnickaSettings(
   const prev = parseModeState<PesnickaState>(game.pesnicka_state)
   if (!prev) throw new Error(PESNICKA_MISSING_MIGRATION_MSG)
   const next = cloneModeState(prev)
-  if (opts.category !== undefined) {
+  if (opts.categories !== undefined) {
+    const cats = [...new Set(opts.categories)].filter((c) =>
+      PESNICKY_CATEGORIES.includes(c),
+    )
+    if (cats.length === 0) throw new Error('Zapnutý musí byť aspoň jeden žáner.')
+    next.categories = cats
+    next.category = cats.length >= PESNICKY_CATEGORIES.length ? 'mix' : cats[0]
+  } else if (opts.category !== undefined) {
     if (opts.category !== 'mix' && !PESNICKY_CATEGORIES.includes(opts.category)) {
       throw new Error('Neznáma kategória pesničiek.')
     }
     next.category = opts.category
+    next.categories =
+      opts.category === 'mix' ? [...PESNICKY_CATEGORIES] : [opts.category]
   }
   // Obtiažnosť sa v lobby nevyberá — rastie sama od Ľahkého po
   // Nemožné v rámci jednej hry (pesnickaDifficultyForRound).

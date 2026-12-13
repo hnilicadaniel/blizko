@@ -868,6 +868,8 @@ export type PesnickaPhase = 'lobby' | 'round' | 'reveal' | 'finished'
 export interface PesnickaView {
   phase: PesnickaPhase
   category: string
+  /** Zapnuté žánre z lobby (viac možností). */
+  categories: string[]
   difficulty: number
   difficultyLabel: string
   lengthMode: 'rounds' | 'target'
@@ -1504,6 +1506,7 @@ export async function updatePesnickaSettings(code: string,
 token: string,
   opts: {
     category?: string
+    categories?: string[]
     difficulty?: number
     lengthMode?: 'rounds' | 'target'
     totalRounds?: number

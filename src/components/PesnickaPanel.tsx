@@ -452,9 +452,9 @@ export function PesnickaPanel({
         <span>
           {view.dailyActive
             ? '📅 Denná výzva'
-            : view.category === 'mix'
+            : (view.categories?.length ?? 0) >= game.PESNICKA_CATEGORIES.length
               ? 'Mix kategórií'
-              : view.category}
+              : (view.categories ?? [view.category]).join(', ')}
         </span>
         {view.lengthMode === 'target' && !view.dailyActive && (
           <span>Cieľ {view.targetScore} bodov</span>

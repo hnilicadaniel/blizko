@@ -11,7 +11,8 @@ import { clearMediaSession, soundEnabled } from '../lib/sounds'
 const CSS = `
 .ss-intro{position:fixed;inset:0;z-index:90;overflow:hidden;cursor:pointer;
  background:linear-gradient(180deg,#fb923c 0%,#ea580c 45%,#431407 100%)}
-.ss-intro video{width:100%;height:100%;object-fit:contain;display:block}
+.ss-intro video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+.ss-intro .bgvid{object-fit:cover;filter:blur(28px) brightness(.75) saturate(1.2);transform:scale(1.15)}
 .ss-intro .skip{position:absolute;bottom:26px;left:0;right:0;text-align:center;font-size:14px;
  font-weight:600;color:rgba(255,255,255,.85);text-shadow:0 1px 6px rgba(0,0,0,.6)}
 .ss-intro .loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
@@ -100,6 +101,8 @@ export function SchodyIntro({ onDone }: { onDone: () => void }) {
     >
       <style>{CSS}</style>
       {url ? (
+        <>
+        <video className="bgvid" src={url} playsInline muted autoPlay preload="auto" aria-hidden="true" />
         <video
           ref={videoRef}
           src={url}
@@ -108,6 +111,7 @@ export function SchodyIntro({ onDone }: { onDone: () => void }) {
           onEnded={finish}
           onError={finish}
         />
+        </>
       ) : (
         <div className="loading" />
       )}

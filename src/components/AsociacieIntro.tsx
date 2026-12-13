@@ -1,7 +1,7 @@
 // @ts-nocheck
 import { useEffect, useRef } from 'react'
 
-/** Intro Asociácie v4 (Daniel schválil video 11. 12. 2026) — portované
+/** Intro Na jednej vlne v4 (Daniel schválil video 11. 12. 2026) — portované
  *  z preview intro-animacie-v4, CSS zapuzdrené pod .as4-intro, názov
  *  drží 2+ s, ťuknutím sa preskočí, animujú sa len transform a opacity. */
 const CSS = `.as4-intro .stage{position:relative;width:390px;height:844px;margin:0 auto;overflow:hidden;background:#1b0f3d}.as4-intro .fake-game{position:absolute;inset:0;background:linear-gradient(180deg,#ede9fe,#c4b5fd);padding:70px 24px;color:#2e1065}.as4-intro .fake-game .card{background:#fff;border-radius:24px;padding:22px;box-shadow:0 14px 30px rgba(46,16,101,.18);margin-bottom:16px;font-weight:800}.as4-intro .intro{position:absolute;inset:0;overflow:hidden;cursor:pointer;contain:strict;
@@ -15,12 +15,12 @@ const CSS = `.as4-intro .stage{position:relative;width:390px;height:844px;margin
  background:radial-gradient(ellipse,rgba(0,0,0,.45),transparent 70%);will-change:transform,opacity}.as4-intro .brainwrap{position:absolute;left:50%;top:150px;width:272px;margin-left:-136px;z-index:5;will-change:transform,opacity}.as4-intro .brainwrap svg{display:block;overflow:visible}.as4-intro .bulb{position:absolute;left:50%;top:34px;width:96px;margin-left:-48px;z-index:6;opacity:0;will-change:transform,opacity}.as4-intro .bulb svg{display:block;overflow:visible}.as4-intro .links{position:absolute;inset:0;z-index:3;pointer-events:none}.as4-intro .links path{fill:none;stroke:#ffd94d;stroke-width:4;stroke-linecap:round;stroke-dasharray:2 11;opacity:0}.as4-intro .bubble{position:absolute;z-index:6;background:#fff;color:#3a1f9e;font-weight:800;font-size:21px;
  padding:9px 17px;border-radius:999px;box-shadow:0 8px 22px rgba(10,0,60,.45),inset 0 -4px 0 rgba(120,80,255,.18);
  opacity:0;white-space:nowrap;will-change:transform,opacity}.as4-intro .bubble::after{content:"";position:absolute;width:14px;height:14px;background:#fff;border-radius:50%}.as4-intro .bubble::before{content:"";position:absolute;width:8px;height:8px;background:#fff;border-radius:50%}.as4-intro .bL::after{right:-4px;bottom:-7px}.as4-intro .bL::before{right:-13px;bottom:-15px}.as4-intro .bR::after{left:-4px;bottom:-7px}.as4-intro .bR::before{left:-13px;bottom:-15px}.as4-intro .bLb::after{right:-4px;top:-7px}.as4-intro .bLb::before{right:-13px;top:-15px}.as4-intro .bRb::after{left:-4px;top:-7px}.as4-intro .bRb::before{left:-13px;top:-15px}.as4-intro .ring{position:absolute;left:50%;top:330px;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;
- border:4px solid rgba(255,217,77,.95);pointer-events:none;will-change:transform,opacity;opacity:0;z-index:7}.as4-intro #as4-confetti{position:absolute;inset:0;pointer-events:none;z-index:7}.as4-intro #as4-confetti span{position:absolute;left:0;top:0;backface-visibility:hidden}.as4-intro .title{position:absolute;left:0;right:0;top:592px;text-align:center;z-index:8;will-change:transform,opacity}.as4-intro .title h1{font-size:60px;font-weight:900;letter-spacing:.01em;color:#fff;line-height:1.05;
+ border:4px solid rgba(255,217,77,.95);pointer-events:none;will-change:transform,opacity;opacity:0;z-index:7}.as4-intro #as4-confetti{position:absolute;inset:0;pointer-events:none;z-index:7}.as4-intro #as4-confetti span{position:absolute;left:0;top:0;backface-visibility:hidden}.as4-intro .title{position:absolute;left:0;right:0;top:592px;text-align:center;z-index:8;will-change:transform,opacity}.as4-intro .title h1{font-size:44px;font-weight:900;letter-spacing:.01em;color:#fff;line-height:1.05;
  text-shadow:0 4px 0 rgba(58,31,158,.55),0 10px 26px rgba(10,0,60,.5)}.as4-intro .title h1 span{display:inline-block;opacity:0;will-change:transform,opacity}.as4-intro .title .pk{color:#ff7ad9}.as4-intro .title .yl{color:#ffd94d}.as4-intro .title .cy{color:#5fe3ff}.as4-intro .sub{margin-top:14px;font-size:21px;font-weight:800;color:#e6dcff;opacity:0;will-change:transform,opacity;
  text-shadow:0 2px 0 rgba(58,31,158,.5)}.as4-intro .sweep{position:absolute;top:-25%;bottom:-25%;width:36%;left:0;pointer-events:none;will-change:transform,opacity;opacity:0;z-index:9;
  background:linear-gradient(100deg,transparent,rgba(255,255,255,.32),transparent)}.as4-intro .vignette{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 42%,transparent 52%,rgba(18,8,46,.55) 100%);pointer-events:none}.as4-intro .fadeblack{position:absolute;inset:0;background:#12082e;pointer-events:none;will-change:opacity;z-index:10}.as4-intro .skip{position:absolute;bottom:30px;left:0;right:0;text-align:center;font-size:14px;font-weight:600;color:#e6dcff;opacity:0;z-index:8}@media (prefers-reduced-motion:reduce){}`
 const HTML = `<div class="stage">
- <div class="fake-game"><div class="card">💭 Asociácie</div><div class="card">Lobby…</div></div>
+ <div class="fake-game"><div class="card">💭 Na jednej vlne</div><div class="card">Lobby…</div></div>
  <div class="intro" id="as4-intro">
   <div class="rays" id="as4-rays"></div>
   <div class="glow" id="as4-glow"></div>
@@ -177,10 +177,10 @@ for(let i=0;i<44;i++){
  confs.push({el,dx:Math.cos(ang)*dist,dy:Math.sin(ang)*dist*0.7,rot:((i*97)%540)-270,delay:(i%6)*0.02});
 }
 // názov po písmenkách
-const word='Asociácie';const cls=['pk','','yl','','cy','','pk','','yl'];
+const word='Na jednej vlne';const cls=['pk','','yl','','cy','','pk','','yl','','cy','','pk',''];
 const h1=$('h1');const letters=[];
 [...word].forEach((ch,i)=>{
- const s=document.createElement('span');s.textContent=ch;
+ const s=document.createElement('span');s.textContent=ch===' '?'\u00A0':ch;
  if(cls[i])s.className=cls[i];
  h1.appendChild(s);letters.push(s);
 });

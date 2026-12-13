@@ -92,10 +92,10 @@ a nová úloha. Kto má na konci najviac bodov, vyhráva večer.
   hra sa **neukončí, ale pozastaví** (13. 12. 2026): časovače sa zmrazia,
   stav kola ostáva, appka ukazuje „Hra je pozastavená“ a po návrate hráča
   kódom+menom sa pokračuje. Hostiteľ môže pozastavenú hru ukončiť.
-  Minimum: klasika/Hádaj slovo/Čmáranica/Hádaj kto 2, Chameleón/Asociácie 3,
+  Minimum: klasika/Hádaj slovo/Čmáranica/Hádaj kto 2, Chameleón/Na jednej vlne 3,
   Neprezraď! 2+2 v tímoch, Kvíz/Pesnička 1 (sólo). Výnimky: Hádaj kto
   odchod zápas ukončí (R10 B) a odchod remizujúceho v rozhodujúcom
-  kole Asociácií/Kvízu je kontumácia.
+  kole hry Na jednej vlne/Kvízu je kontumácia.
 - Ak odídu všetci ľudia, **hra sa úplne vymaže** z databázy (vrátane
   `dealt_templates` a `custom_words`) — aj keď v nej ostal bot.
   Bot nikdy nie je hostiteľ; hostiteľstvo vždy prechádza na najskôr
@@ -832,7 +832,7 @@ bez ohľadu na naposledy vybranú hru.
   ?BLIZKO! (fialová, 2–10), Hádaj slovo (svetlomodrá, 2–10),
   Chameleón (zelená, 3–10, 🦎 v svetlom kruhu), Slovné schody
   (oranžová s tmavým textom, 1 hráč), Hádaj kto (magenta, 2 hráči),
-  Čmáranica (tyrkysová, 2–10), Asociácie (3–10), Neprezraď! (4–10),
+  Čmáranica (tyrkysová, 2–10), Na jednej vlne (3–10), Neprezraď! (4–10),
   Krčmový kvíz (1–10, dá sa hrať aj sám). Žiadne „Už čoskoro" dlaždice. Nad mriežkou
   text „Ťukni na hru". Štatistiky na domove nie sú (len pod Viac).
 - **Stránka režimu:** ťuknutie na dlaždicu otvorí farebnú stránku hry
@@ -855,7 +855,7 @@ bez ohľadu na naposledy vybranú hru.
   (Bez limitu / 15 / 30 / 60 min — klasika a Hádaj slovo) a/alebo
   cieľové skóre (Hádaj slovo 5/10/15/Bez cieľa + veta „Hra skončí, čo
   príde skôr — cieľ alebo čas"; Chameleón 5/10/15/20; Čmáranica a
-  Hádaj kto 5/10/15; Asociácie/Neprezraď!/Kvíz nastavuje hostiteľ
+  Hádaj kto 5/10/15; Na jednej vlne/Neprezraď!/Kvíz nastavuje hostiteľ
   v lobby) + `Vytvoriť hru`.
 - **Pripojiť sa kódom** (formulár): kód hry (4 znaky, veľké písmená,
   bez autokorektúry) + skenovanie QR kódu + meno s počítadlom znakov.
@@ -913,7 +913,7 @@ bez ohľadu na naposledy vybranú hru.
 ### 15.4 Hra (playing)
 
 - Každý režim má vlastný panel (klasika: karta tajnej úlohy; Hádaj
-  slovo, Chameleón, Čmáranica, Hádaj kto, Asociácie, Neprezraď!,
+  slovo, Chameleón, Čmáranica, Hádaj kto, Na jednej vlne, Neprezraď!,
   Kvíz: vlastné panely podľa kapitol režimov); pod ním rebríček
   (okrem režimov s vlastným poradím) a v klasike feed.
 - **Rebríček:** medaily podľa skóre (rovnaké skóre = rovnaká medaila,
@@ -944,7 +944,7 @@ bez ohľadu na naposledy vybranú hru.
 ### 15.5 Koniec hry (finished)
 
 - Režimy s vlastným finále (Chameleón vrátane posledného kola
-  a najlepšieho chameleóna, Čmáranica, Hádaj kto, Asociácie,
+  a najlepšieho chameleóna, Čmáranica, Hádaj kto, Na jednej vlne,
   Neprezraď!, Kvíz) ukazujú len svoje finále so zdieľaním výsledku
   ako obrázok a odvetou — generická karta **ODHALENÉ** a druhé
   (textové) zdieľanie sa pri nich nezobrazujú.
@@ -1547,7 +1547,7 @@ odhalení (D6 B), primárne tlačidlá **biele s ružovým textom**
 - Oranžová téma podľa dlaždice (`#fdba74 → #ea580c`), logo
   🪜 Slovné schody, doodles písmená/schody.
 
-## 25. Režim 💭 Asociácie (od 11. 12. 2026)
+## 25. Režim 💭 Na jednej vlne (od 11. 12. 2026; do 13. 12. 2026 Asociácie)
 
 ### 25.1 Pravidlá (rozhodnutia Daniela z brožúry brozurka-nove-hry-2)
 
@@ -1746,7 +1746,7 @@ ostatné režimy bežia ďalej.
   hry", bez PINu) a zaradí späť do bežiacej hry: klasika = nová tajná
   úloha, Hádaj slovo = koniec poradia otázok, Chameleón = koniec
   poradia nápoved (hlasovať môže hneď, chameleónom aktuálneho kola
-  nie je), Čmáranica/Neprezraď! = menší tím, Asociácie/Kvíz =
+  nie je), Čmáranica/Neprezraď! = menší tím, Na jednej vlne/Kvíz =
   odpovedá hneď. Hostiteľstvo sa návratom nevracia. Do skončenej hry
   sa odídený vrátiť nedá a vo finále/archíve neostáva (E3). Plná hra
   (10 aktívnych, Hádaj kto 2) návrat odmietne. Bez migrácie.

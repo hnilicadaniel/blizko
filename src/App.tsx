@@ -119,7 +119,7 @@ const SCHODY_DOODLE_CHARS = [
   '🪜', '🔤', '📝', '⭐', '✨', '🧠', '💡', '🎯', '❓', '🪵', '🍊', '🔠',
 ]
 
-// Asociácie (AD2 C): modrofialová s hviezdami.
+// Na jednej vlne (AD2 C): modrofialová s hviezdami.
 const ASOCIACIE_DOODLE_CHARS = [
   '💭', '⭐', '✨', '🧠', '💡', '🌙', '🔮', '💬', '❓', '🌊', '🎯', '🫧',
 ]
@@ -1307,7 +1307,7 @@ const RULES_META: Record<HomeMode, { title: string; players: string; icon: strin
   cmaranica: { title: 'Čmáranica', players: '2–10 hráčov', icon: '🎨' },
   hadajkto: { title: 'Hádaj kto', players: '2 hráči', icon: '🕵️' },
   schody: { title: 'Slovné schody', players: '1 hráč', icon: '🪜' },
-  asociacie: { title: 'Asociácie', players: '3–10 hráčov', icon: '💭' },
+  asociacie: { title: 'Na jednej vlne', players: '3–10 hráčov', icon: '💭' },
   neprezrad: { title: 'Neprezraď!', players: '4–10 hráčov', icon: '🤐' },
   kviz: { title: 'Krčmový kvíz', players: '1–10 hráčov', icon: '🧠' },
   pesnicka: { title: 'Hádaj pesničku', players: '1–10 hráčov', icon: '🎵' },
@@ -1387,7 +1387,7 @@ const ARCHIVE_MODE_LABELS: Record<string, string> = {
   chameleon: 'Chameleón',
   kresli: 'Čmáranica',
   hadajkto: 'Hádaj kto',
-  asociacie: 'Asociácie',
+  asociacie: 'Na jednej vlne',
   neprezrad: 'Neprezraď!',
   kviz: 'Krčmový kvíz',
   pesnicka: 'Hádaj pesničku',
@@ -6770,7 +6770,7 @@ export default function App() {
           <MascotImg mode="asociacie" size={56} />
         </span>
       ),
-      name: 'Asociácie',
+      name: 'Na jednej vlne',
       players: '3–10 hráčov',
       cls: 'game-tile-asociacie',
       mode: 'asociacie',
@@ -7099,7 +7099,7 @@ export default function App() {
                 ) : effMode === 'schody' ? (
                   <h1 className="schody-logo">🪜 Slovné schody</h1>
                 ) : effMode === 'asociacie' ? (
-                  <h1 className="asociacie-logo">💭 Asociácie</h1>
+                  <h1 className="asociacie-logo">💭 Na jednej vlne</h1>
                 ) : effMode === 'neprezrad' ? (
                   <h1 className="neprezrad-logo">🤐 Neprezraď!</h1>
                 ) : effMode === 'kviz' ? (
@@ -7656,7 +7656,7 @@ export default function App() {
                     )}
                     {rulesMode === 'asociacie' && (
                       <span className="asociacie-logo rules-logo-new">
-                        <BrainSparkSvg size={44} /> Asociácie
+                        <BrainSparkSvg size={44} /> Na jednej vlne
                       </span>
                     )}
                     {rulesMode === 'neprezrad' && (
@@ -8095,8 +8095,8 @@ export default function App() {
                       (jeden opisuje, ostatní hádajú), Chameleóna (jeden nevie tajné slovo
                       a partia ho musí odhaliť), Slovné schody (sólo slovná hra pre
                       jedného), Hádaj kto (duel pre dvoch — uhádni tajnú postavu súpera),
-                      Čmáranicu (jeden kreslí, ostatní hádajú písaním v appke), Asociácie
-                      (všetci tajne napíšu prvú asociáciu, body za zhodu), Neprezraď!
+                      Čmáranicu (jeden kreslí, ostatní hádajú písaním v appke), Na jednej
+                      vlne (všetci tajne napíšu prvú asociáciu, body za zhodu), Neprezraď!
                       (opíš slovo svojmu tímu, ale zakázané slová nesmieš povedať), Krčmový
                       kvíz (vedomostné otázky pre celú partiu), Hádaj pesničku (pol sekundy
                       pesničky — kto ju spozná prvý?) a Čo je to? (obrázok sa odkrýva po
@@ -8536,7 +8536,7 @@ export default function App() {
                       : state.mode === 'hadajkto'
                         ? '🕵️ Režim: Hádaj kto'
                         : state.mode === 'asociacie'
-                          ? '💭 Režim: Asociácie'
+                          ? '💭 Režim: Na jednej vlne'
                           : state.mode === 'neprezrad'
                             ? '🤐 Režim: Neprezraď!'
                             : state.mode === 'kviz'
@@ -9008,7 +9008,7 @@ export default function App() {
                   </div>
                 ) : (
                   <p className="muted small">
-                    Asociácie ešte nie sú pripravené — v Supabase treba spustiť migráciu 0015
+                    Na jednej vlne ešte nie je pripravená — v Supabase treba spustiť migráciu 0015
                     (pozri SPEC). Hra sa nedá spustiť, kým migrácia nie je aplikovaná.
                   </p>
                 )}
@@ -9666,7 +9666,7 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
               </p>
             )}
             {state.me.isHost && state.mode === 'asociacie' && state.players.length < 3 && (
-              <p className="center muted small">Na Asociácie treba aspoň 3 hráčov.</p>
+              <p className="center muted small">Na hru Na jednej vlne treba aspoň 3 hráčov.</p>
             )}
             {state.me.isHost && state.mode === 'neprezrad' && state.players.length < 4 && (
               <p className="center muted small">Na Neprezraď! treba aspoň 4 hráčov (dva tímy).</p>
@@ -9837,7 +9837,7 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
                 />
               ) : (
                 <section className="card center">
-                  <h2>💭 Asociácie ešte nie sú pripravené</h2>
+                  <h2>💭 Na jednej vlne ešte nie je pripravená</h2>
                   <p className="muted">
                     V Supabase chýba migrácia 0015 — Daniel ju musí spustiť v dashboarde
                     (SQL Editor → súbor supabase/migrations/0015_nove_hry_state.sql → Run).

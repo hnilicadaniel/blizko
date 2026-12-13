@@ -1,4 +1,4 @@
-// Panely troch nových hier (11. 12. 2026): 💭 Asociácie, 🤐 Neprezraď!,
+// Panely troch nových hier (11. 12. 2026): 💭 Na jednej vlne, 🤐 Neprezraď!,
 // 🧠 Krčmový kvíz. Rozhodnutia Daniela z brožúry brozurka-nove-hry-2.
 import { useEffect, useRef, useState } from 'react'
 import * as game from '../lib/game'
@@ -141,7 +141,7 @@ export function OwlBeerSvg({ size = 84 }: { size?: number }) {
   )
 }
 
-// --- 💭 Asociácie ----------------------------------------------------------
+// --- 💭 Na jednej vlne ----------------------------------------------------------
 
 export function AsociaciePanel({
   view,
@@ -189,7 +189,7 @@ export function AsociaciePanel({
     return (
       <section className="card center newgame-panel">
         <BrainSparkSvg size={72} />
-        <h2>💭 Asociácie — finále</h2>
+        <h2>💭 Na jednej vlne — finále</h2>
         <p className="newgame-winner">
           {view.winnerNames.length > 0
             ? `🏆 Vyhráva ${view.winnerNames.join(' a ')}!`
@@ -229,14 +229,14 @@ export function AsociaciePanel({
             onClick={() => {
               setSharing(true)
               void shareResultImage({
-                title: '💭 Asociácie',
+                title: '💭 Na jednej vlne',
                 subtitle:
                   view.winnerNames.length > 0
                     ? `Vyhráva ${view.winnerNames.join(' a ')}!`
                     : 'Výsledky večera',
                 lines: sorted.map((p, i) => `${i + 1}. ${p.name} — ${p.totalPoints} ${bodWord(p.totalPoints)}`),
                 bg: ['#7c3aed', '#312e81'],
-                fileName: 'asociacie-vysledok.png',
+                fileName: 'na-jednej-vlne-vysledok.png',
               }).finally(() => setSharing(false))
             }}
           >
@@ -255,7 +255,7 @@ export function AsociaciePanel({
   return (
     <section className="card center newgame-panel">
       <h2>
-        💭 Asociácie — kolo {view.round}
+        💭 Na jednej vlne — kolo {view.round}
         {view.lengthMode === 'rounds' && !view.decisive ? `/${view.totalRounds}` : ''}
       </h2>
       {view.decisive && (

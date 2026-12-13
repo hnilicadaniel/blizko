@@ -1410,6 +1410,9 @@ export async function getTodayStats(): Promise<TodayStats | null> {
   }
 }
 
+/** Alias pre starší nasadený game-api index, ktorý volá core.getStats(). */
+export const getStats = getTodayStats
+
 // ---------------------------------------------------------------------------
 // Denný rebríček + denné výzvy (Daniel 13. 12. 2026, migrácia 0024)
 // ---------------------------------------------------------------------------

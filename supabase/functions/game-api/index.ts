@@ -19,6 +19,7 @@ const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
 const ACTIONS: Record<string, (...args: any[]) => Promise<any>> = {
   registerVisit: core.registerVisit,
   getTodayStats: core.getTodayStats,
+  getStats: core.getStats,
   getDailyLeaderboard: core.getDailyLeaderboard,
   submitSchodyDailyResult: core.submitSchodyDailyResult,
   reportBug: core.reportBug,
@@ -100,6 +101,7 @@ const ACTIONS: Record<string, (...args: any[]) => Promise<any>> = {
 const NO_PING = new Set([
   'registerVisit',
   'getTodayStats',
+  'getStats',
   'getDailyLeaderboard',
   'submitSchodyDailyResult',
   'reportBug',

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { clearMediaSession, soundEnabled } from '../lib/sounds'
 
-/** Intro Krčmový kvíz realistické v6 (Daniel schválil video 13. 12. 2026)
+/** Intro Krčmový kvíz realistické v7 (Daniel schválil video 13. 12. 2026)
  *  — skutočná sova s okrúhlymi okuliarmi pri zelenej školskej tabuli
  *  s rovnicami v teplej krčme, jedno drevené logo hry čitateľné 2+ sekundy celé
  *  bez orezania (object-fit: contain, rozmazané pozadie z videa
@@ -24,7 +24,7 @@ const CSS = `
 let introUrlPromise: Promise<string> | null = null
 function loadIntroUrl() {
   if (!introUrlPromise) {
-    introUrlPromise = fetch('/intro-krcmovy-kviz-v6.b64.txt')
+    introUrlPromise = fetch('/intro-krcmovy-kviz-v7.b64.txt')
       .then((r) => {
         if (!r.ok) throw new Error('intro')
         return r.text()

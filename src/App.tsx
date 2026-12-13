@@ -641,19 +641,7 @@ function KvizLogoImg() {
 /** Avatar z profilu: maskot hry („maskot:<súbor>") alebo emoji. */
 function ProfileAvatarFace({ avatar, size = 32 }: { avatar: string; size?: number }) {
   const [aiFailed, setAiFailed] = useState(false)
-  if (avatar.startsWith('ai:') && !aiFailed) {
-    return (
-      <img
-        className="profile-avatar-img ai-avatar-img"
-        src={avatar.slice(3)}
-        alt=""
-        aria-hidden="true"
-        draggable={false}
-        style={{ height: size, width: size, objectFit: 'cover', borderRadius: '50%' }}
-        onError={() => setAiFailed(true)}
-      />
-    )
-  }
+  useEffect(() => { setAiFailed(false) }, [avatar])
   const file = avatar.startsWith('maskot:') ? avatar.slice('maskot:'.length) : null
   const [url, setUrl] = useState<string | null>(null)
   useEffect(() => {
@@ -668,6 +656,21 @@ function ProfileAvatarFace({ avatar, size = 32 }: { avatar: string; size?: numbe
       alive = false
     }
   }, [file])
+  // Hooks musia byť vždy pred podmieneným návratom — inak po nastavení
+  // AI avatara (emoji -> ai:) React spadne na zmene počtu hookov.
+  if (avatar.startsWith('ai:') && !aiFailed) {
+    return (
+      <img
+        className="profile-avatar-img ai-avatar-img"
+        src={avatar.slice(3)}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        style={{ height: size, width: size, objectFit: 'cover', borderRadius: '50%' }}
+        onError={() => setAiFailed(true)}
+      />
+    )
+  }
   if (!file) return <>{avatar.startsWith('ai:') ? '⭐' : avatar}</>
   if (!url) return <>⭐</>
   return (

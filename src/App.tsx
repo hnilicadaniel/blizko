@@ -6728,6 +6728,8 @@ export default function App() {
   )
 
   // Mriežka hier na domove (3×4, jedenásť hier — posledná dlaždica je široká cez 2 stĺpce).
+  // Každá dlaždica má maskota svojej hry (13. 12. 2026): Pivko, papagáj,
+  // chameleón, veverička, detektív, ceruzka, mozog, zámok, sova, vinyl, robot.
   const gameTiles: {
     key: string
     icon: React.ReactNode
@@ -6753,14 +6755,102 @@ export default function App() {
       cls: 'game-tile-blizko',
       mode: 'blizko',
     },
-    { key: 'hadaj', icon: '💬', name: 'Hádaj slovo', players: '2–10 hráčov', cls: 'game-tile-hadaj', mode: 'hadaj' },
-    { key: 'chameleon', icon: '🦎', name: 'Chameleón', players: '3–10 hráčov', cls: 'game-tile-chameleon', mode: 'chameleon' },
-    { key: 'schody', icon: '🪜', name: 'Slovné schody', players: '1 hráč', cls: 'game-tile-schody', mode: 'schody' },
-    { key: 'hadajkto', icon: '🕵️', name: 'Hádaj kto', players: '2 hráči', cls: 'game-tile-dvaja', mode: 'hadajkto' },
-    { key: 'cmaranica', icon: '🎨', name: 'Čmáranica', players: '2–10 hráčov', cls: 'game-tile-cmaranica', mode: 'cmaranica' },
-    { key: 'asociacie', icon: '💭', name: 'Asociácie', players: '3–10 hráčov', cls: 'game-tile-asociacie', mode: 'asociacie' },
-    { key: 'neprezrad', icon: '🤐', name: 'Neprezraď!', players: '4–10 hráčov', cls: 'game-tile-neprezrad', mode: 'neprezrad' },
-    { key: 'kviz', icon: '🧠', name: 'Krčmový kvíz', players: '1–10 hráčov', cls: 'game-tile-kviz', mode: 'kviz' },
+    {
+      key: 'hadaj',
+      icon: (
+        <span className="game-tile-mascot">
+          <MascotImg mode="hadaj" size={56} />
+        </span>
+      ),
+      name: 'Hádaj slovo',
+      players: '2–10 hráčov',
+      cls: 'game-tile-hadaj',
+      mode: 'hadaj',
+    },
+    {
+      key: 'chameleon',
+      icon: (
+        <span className="game-tile-mascot">
+          <MascotImg mode="chameleon" size={56} />
+        </span>
+      ),
+      name: 'Chameleón',
+      players: '3–10 hráčov',
+      cls: 'game-tile-chameleon',
+      mode: 'chameleon',
+    },
+    {
+      key: 'schody',
+      icon: (
+        <span className="game-tile-mascot">
+          <MascotImg mode="schody" size={56} />
+        </span>
+      ),
+      name: 'Slovné schody',
+      players: '1 hráč',
+      cls: 'game-tile-schody',
+      mode: 'schody',
+    },
+    {
+      key: 'hadajkto',
+      icon: (
+        <span className="game-tile-mascot">
+          <MascotImg mode="hadajkto" size={56} />
+        </span>
+      ),
+      name: 'Hádaj kto',
+      players: '2 hráči',
+      cls: 'game-tile-dvaja',
+      mode: 'hadajkto',
+    },
+    {
+      key: 'cmaranica',
+      icon: (
+        <span className="game-tile-mascot">
+          <MascotImg mode="cmaranica" size={56} />
+        </span>
+      ),
+      name: 'Čmáranica',
+      players: '2–10 hráčov',
+      cls: 'game-tile-cmaranica',
+      mode: 'cmaranica',
+    },
+    {
+      key: 'asociacie',
+      icon: (
+        <span className="game-tile-mascot">
+          <MascotImg mode="asociacie" size={56} />
+        </span>
+      ),
+      name: 'Asociácie',
+      players: '3–10 hráčov',
+      cls: 'game-tile-asociacie',
+      mode: 'asociacie',
+    },
+    {
+      key: 'neprezrad',
+      icon: (
+        <span className="game-tile-mascot">
+          <MascotImg mode="neprezrad" size={56} />
+        </span>
+      ),
+      name: 'Neprezraď!',
+      players: '4–10 hráčov',
+      cls: 'game-tile-neprezrad',
+      mode: 'neprezrad',
+    },
+    {
+      key: 'kviz',
+      icon: (
+        <span className="game-tile-mascot">
+          <MascotImg mode="kviz" size={56} />
+        </span>
+      ),
+      name: 'Krčmový kvíz',
+      players: '1–10 hráčov',
+      cls: 'game-tile-kviz',
+      mode: 'kviz',
+    },
     {
       key: 'pesnicka',
       icon: (

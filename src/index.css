@@ -6005,3 +6005,9 @@ html[data-theme] .app .hero .muted,
   box-shadow: inset 0 5px 0 rgba(255,255,255,.9);
 }
 .app .more-screen, .app .rules-screen { margin-top: 16px; }
+
+/* Pätička vo vianočnom dizajne: pozadie dole pokračuje tmavozelenou
+   koncovou farbou gradientu, žiadny svetlý pás. Zmazať spolu
+   s vianočným blokom vyššie. */
+html, body { background: #042416 !important; }
+.copyright-footer { color: rgba(255, 255, 255, 0.85) !important; }

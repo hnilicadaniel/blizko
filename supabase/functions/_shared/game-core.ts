@@ -52,7 +52,7 @@ export const MAX_PLAYERS = 10
  *  až po intre, preskočenie nedá náskok (Daniel 13. 12. 2026). */
 export const INTRO_DELAY_MS: Record<GameMode, number> = {
   classic: 12000, // video intro s Pivkom 10 s + rezerva
-  guess: 9000,
+  guess: 12000, // video intro s papagájom 10 s + rezerva
   chameleon: 9000,
   kresli: 9000,
   hadajkto: 9000,

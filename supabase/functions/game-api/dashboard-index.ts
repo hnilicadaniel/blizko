@@ -5,4 +5,4 @@
 // Po každej zmene serverového kódu: node scripts/build-game-api-bundle.mjs,
 // pushnúť bundle, prepísať commit nižšie na nový a v dashboarde znova
 // vložiť tento krátky súbor + Deploy updates. Verify JWT musí byť vypnuté.
-import 'https://raw.githubusercontent.com/hnilicadaniel/blizko/10a25c021a6e5f3a4b43e7d796a186cd2f64cc3f/supabase/functions/_shared/game-api.bundle.mjs'
+import 'https://raw.githubusercontent.com/hnilicadaniel/blizko/46b1bce40b9b2bb2ca4384994ce23cae968b53ba/supabase/functions/_shared/game-api.bundle.mjs'

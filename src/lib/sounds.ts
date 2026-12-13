@@ -26,6 +26,7 @@ export function setSoundEnabled(on: boolean, opts?: { silent?: boolean }): void 
   if (!on) {
     stopHeartbeatLoop()
     stopTicking()
+    stopObrazokIntroMusic()
   } else if (!opts?.silent) {
     // Zapnutie prepínača je užívateľské gesto — odomkni audio a zahraj
     // krátke potvrdenie, nech hráč hneď počuje, že zvuky bežia.
@@ -133,6 +134,7 @@ function tone(
   duration: number,
   type: OscillatorType = 'sine',
   gain = 0.3,
+  dest?: GainNode,
 ): void {
   if (!ctx || !master) return
   if (ctx.state !== 'running') {
@@ -140,7 +142,7 @@ function tone(
     // tón až po rozbehnutí, inak sa stratí.
     const delay = Math.max(startAt - ctx.currentTime, 0.02)
     void ctx.resume().then(() => {
-      if (ctx) tone(freq, ctx.currentTime + delay, duration, type, gain)
+      if (ctx) tone(freq, ctx.currentTime + delay, duration, type, gain, dest)
     })
     return
   }
@@ -152,7 +154,7 @@ function tone(
   g.gain.linearRampToValueAtTime(gain, startAt + 0.02)
   g.gain.exponentialRampToValueAtTime(0.001, startAt + duration)
   osc.connect(g)
-  g.connect(master)
+  g.connect(dest ?? master)
   osc.start(startAt)
   osc.stop(startAt + duration + 0.05)
 }
@@ -414,4 +416,64 @@ export function playObrazokLastChance(): void {
   if (!c || !soundEnabled()) return
   const t = c.currentTime + 0.02
   ;[0, 0.16, 0.32].forEach((d) => tone(1318.5, t + d, 0.1, 'square', 0.14))
+}
+
+/** Veselá hudba k intro videu Čo je to? (~10 s, Daniel 13. 12. 2026).
+ *  Syntetizovaná cez WebAudio ako ostatné zvuky, rešpektuje
+ *  vypnutie zvukov v profile. stopObrazokIntroMusic() ju okamžite
+ *  stlmí (preskočenie intra ťuknutím). */
+let introMusicGain: GainNode | null = null
+
+export function startObrazokIntroMusic(): void {
+  const c = ensureCtx()
+  if (!c || !master || !soundEnabled()) return
+  stopObrazokIntroMusic()
+  const out = c.createGain()
+  out.gain.value = 0.9
+  out.connect(master)
+  introMusicGain = out
+  const t = c.currentTime + 0.05
+  const beat = 0.42
+  // Xylofónová melódia v C dur — robot pribehne a fotí.
+  const melody: [number, number][] = [
+    [523.25, 0], [659.25, 1], [783.99, 2], [1046.5, 3],
+    [783.99, 4], [880, 5], [783.99, 6], [659.25, 7],
+    [587.33, 8], [659.25, 9], [698.46, 10], [880, 11],
+    [783.99, 12], [659.25, 13], [587.33, 14], [523.25, 15],
+    [659.25, 16], [783.99, 17], [1046.5, 18], [1318.5, 19],
+  ]
+  for (const [f, i] of melody) {
+    tone(f, t + i * beat, 0.38, 'triangle', 0.26, out)
+    tone(f * 2, t + i * beat, 0.18, 'sine', 0.07, out)
+  }
+  // Basová linka každé dva údery.
+  const bass = [130.81, 196, 146.83, 196, 174.61, 196, 130.81, 196, 130.81, 196]
+  bass.forEach((f, i) => tone(f, t + i * beat * 2, 0.7, 'sine', 0.3, out))
+  // Cvaknutia fotoaparátu počas odkrývania obrázka.
+  ;[2.2, 3.6, 5.0].forEach((d) => {
+    tone(2093, t + d, 0.07, 'square', 0.1, out)
+    tone(1567.98, t + d + 0.09, 0.1, 'square', 0.08, out)
+  })
+  // Fanfára pri názve hry na konci intra (~8,4 s).
+  ;[523.25, 659.25, 783.99, 1046.5].forEach((f, i) =>
+    tone(f, t + 8.4 + i * 0.14, 0.5, 'triangle', 0.28, out),
+  )
+  tone(1318.5, t + 9.0, 0.9, 'triangle', 0.26, out)
+  tone(783.99, t + 9.0, 0.9, 'sine', 0.14, out)
+}
+
+export function stopObrazokIntroMusic(): void {
+  if (!introMusicGain || !ctx) {
+    introMusicGain = null
+    return
+  }
+  const out = introMusicGain
+  introMusicGain = null
+  try {
+    out.gain.setValueAtTime(out.gain.value, ctx.currentTime)
+    out.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.12)
+    window.setTimeout(() => out.disconnect(), 200)
+  } catch {
+    out.disconnect()
+  }
 }

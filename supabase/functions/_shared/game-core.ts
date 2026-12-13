@@ -7647,6 +7647,11 @@ export const OBRAZOK_REVEAL_MS: Record<ObrazokSpeed, number> = {
 export const OBRAZOK_BUZZ_SECONDS = 10
 /** Posledná šanca po úplnom odkrytí (O4 + Danielova poznámka). */
 export const OBRAZOK_LAST_CHANCE_SECONDS = 5
+/** Intro video trvá 10 s — prvé kolo sa rozbehne až po ňom
+ *  (Daniel 13. 12. 2026: hra začne, až keď intro skončí).
+ *  12 s = video + načítanie/polling u hostí; dovtedy 0 dlaždíc
+ *  a „Viem!" server odmietne, preskočenie intra nedá náskok. */
+export const OBRAZOK_INTRO_DELAY_MS = 12_000
 /** Denná výzva = sada 5 obrázkov, rovnaká pre všetkých (R3). */
 export const OBRAZOK_DAILY_ROUNDS = 5
 
@@ -7870,14 +7875,19 @@ function pickObrazok(s: ObrazokState): ObrazokPictureState {
   }
 }
 
-function setupObrazokRound(s: ObrazokState, picture: ObrazokPictureState): void {
+function setupObrazokRound(
+  s: ObrazokState,
+  picture: ObrazokPictureState,
+  delayMs = 0,
+): void {
   s.phase = 'round'
   s.picture = picture
   s.difficulty = picture.difficulty
   s.tileOrder = obrazokShuffledTiles(
     s.dailyActive && s.dailyDay ? `obrazok-tiles-${s.dailyDay}-${s.round}` : null,
   )
-  s.startedAt = new Date().toISOString()
+  // Prvé kolo: startedAt je až po intre, odkrývanie dovtedy stojí.
+  s.startedAt = new Date(Date.now() + delayMs).toISOString()
   s.pausedMs = 0
   s.pauseStartedAt = null
   s.buzzQueue = []
@@ -8179,7 +8189,7 @@ async function startObrazokGame(
     ? 1
     : obrazokDifficultyForRound(state.difficultyMode, state.lengthMode, state.totalRounds, 1)
   const picture = pickObrazok(state)
-  setupObrazokRound(state, picture)
+  setupObrazokRound(state, picture, OBRAZOK_INTRO_DELAY_MS)
   state.version = prev.version + 1
   await writeModeState(game.id, 'obrazok_state', state)
 }
@@ -8254,6 +8264,9 @@ export async function buzzObrazok(code: string, token: string): Promise<void> {
       throw new Error('Obrázok je celý odkrytý — posledná šanca: tipuj rovno písaním!')
     }
     if (s.phase !== 'round') return null
+    if (s.startedAt && Date.now() < Date.parse(s.startedAt)) {
+      throw new Error('Hra začne, až keď skončí intro.')
+    }
     if ((s.buzzQueue ?? []).some((q) => q.playerId === me.id)) {
       throw new Error('Už si prihlásený — čakáš vo fronte.')
     }

@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { clearMediaSession } from '../lib/sounds'
+import {
+  clearMediaSession,
+  startObrazokIntroMusic,
+  stopObrazokIntroMusic,
+} from '../lib/sounds'
 
 /** Intro Čo je to? (Daniel schválil video 13. 12. 2026) — robot
  *  s fotoaparátom, rozpixelovaný obrázok sa odkrýva, na konci názov
@@ -43,6 +47,7 @@ export function ObrazokIntro({ onDone }: { onDone: () => void }) {
   const finish = () => {
     if (doneRef.current) return
     doneRef.current = true
+    stopObrazokIntroMusic()
     onDone()
   }
 
@@ -68,6 +73,7 @@ export function ObrazokIntro({ onDone }: { onDone: () => void }) {
         video.removeAttribute('src')
         video.load()
       }
+      stopObrazokIntroMusic()
       clearMediaSession()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -75,6 +81,9 @@ export function ObrazokIntro({ onDone }: { onDone: () => void }) {
 
   useEffect(() => {
     if (!url) return
+    // Veselá hudba k videu (Daniel 13. 12. 2026) — video samotné je
+    // bez zvukovej stopy, hudbu hrá WebAudio a rešpektuje profil.
+    startObrazokIntroMusic()
     videoRef.current?.play().catch(() => finish())
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [url])

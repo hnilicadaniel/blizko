@@ -180,6 +180,12 @@ export function ObrazokPanel({
   const buzzLeft = view.buzzEndsAt
     ? Math.max(0, Math.ceil((Date.parse(view.buzzEndsAt) - serverNow) / 1000))
     : null
+  // Prvé kolo čaká na koniec intra (Daniel 13. 12. 2026) — server
+  // posunul startedAt, dovtedy sa nič neodkrýva a nedá sa buzznúť.
+  const introWaitLeft =
+    view.phase === 'round' && view.startedAt && serverNow < Date.parse(view.startedAt)
+      ? Math.ceil((Date.parse(view.startedAt) - serverNow) / 1000)
+      : null
 
   // Nové kolo: vyčisti tip aj chybu obrázka.
   useEffect(() => {
@@ -579,6 +585,10 @@ export function ObrazokPanel({
               🙋 {view.buzzedByName} vie! Tipuje…
               {view.buzzQueueNames.length > 1 &&
                 ` Vo fronte: ${view.buzzQueueNames.slice(1).join(', ')}.`}
+            </p>
+          ) : introWaitLeft !== null ? (
+            <p className="obrazok-buzzed">
+              🎬 Hra začne o {introWaitLeft} s — po intre sa obrázok začne odkrývať.
             </p>
           ) : (
             <div className="obrazok-viem-wrap">

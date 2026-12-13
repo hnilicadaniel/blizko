@@ -1037,8 +1037,40 @@ export function validateName(name: string): string {
   return clean
 }
 
+/**
+ * Testovací režim (Daniel 13. 12. 2026): testy sa nesmú rátať do
+ * štatistík (partie, hráči, návštevníci). Zapne sa otvorením
+ * https://blizko.win/?test=1 — príznak sa uloží do localStorage
+ * ('blizko-test-mode') a platí pre celé zariadenie/kontext, kým sa
+ * nevypne cez ?test=0. Klient príznak posiela serveru pri vytvorení
+ * hry a pripojení (game-api vtedy nepočíta daily_stats) a návštevu
+ * v testovacom režime vôbec neregistruje (daily_visitors).
+ * Poistka navyše: server nepočíta ani hráčov s menom začínajúcim
+ * na „Zz" (konvencia testovacích mien).
+ */
+export const TEST_MODE_KEY = 'blizko-test-mode'
+
+export function isTestMode(): boolean {
+  try {
+    const param = new URLSearchParams(window.location.search).get('test')
+    if (param === '1') {
+      localStorage.setItem(TEST_MODE_KEY, '1')
+      return true
+    }
+    if (param === '0') {
+      localStorage.removeItem(TEST_MODE_KEY)
+      return false
+    }
+    return localStorage.getItem(TEST_MODE_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
 /** Počítadlo návštevníkov: náhodné ID zariadenia z localStorage, zápis robí server. */
 export async function registerVisit(): Promise<number | null> {
+  // Testovací režim: návšteva sa vôbec neregistruje.
+  if (isTestMode()) return null
   try {
     const KEY = 'blizko.visitor.v1'
     let id = localStorage.getItem(KEY)
@@ -1068,13 +1100,13 @@ export async function createGame(name: string,
   durationSeconds: number | null,
   mode: GameMode = 'classic',
   targetScore: number | null = null,): Promise<{ code: string; token: string; playerId: string }> {
-  const result = await callGameApi('createGame', [name, durationSeconds, mode, targetScore]) as { code: string; token: string; playerId: string }
+  const result = await callGameApi('createGame', [name, durationSeconds, mode, targetScore, isTestMode()]) as { code: string; token: string; playerId: string }
   saveSession({ code: result.code, token: result.token })
   return result
 }
 export async function joinGame(code: string,
   name: string,): Promise<{ code: string; token: string; playerId: string }> {
-  const result = await callGameApi('joinGame', [code, name]) as { code: string; token: string; playerId: string }
+  const result = await callGameApi('joinGame', [code, name, isTestMode()]) as { code: string; token: string; playerId: string }
   saveSession({ code: result.code, token: result.token })
   return result
 }

@@ -1872,3 +1872,24 @@ ostatné režimy bežia ďalej.
   režimov aj pravidiel.
 - Bez migrácie 0021 hra pri vytvorení ukáže zrozumiteľnú hlášku
   a ostatné režimy bežia ďalej.
+
+## 35. Testovací režim — testy sa nerátajú do štatistík (13. 12. 2026)
+
+- Daniel: automatické testy nesmú zvyšovať štatistiky (partie, hráči,
+  návštevníci). Zapnutie: otvoriť **`https://blizko.win/?test=1`** —
+  príznak sa uloží do localStorage (`blizko-test-mode` = `1`), parameter
+  sa vyčistí z adresy a režim platí pre celý prehliadač/kontext, kým sa
+  nevypne cez **`?test=0`**. V Playwright testoch stačí prvý `goto` na
+  `https://blizko.win/?test=1` (alebo pred načítaním nastaviť
+  localStorage `blizko-test-mode` = `1`).
+- Klient v testovacom režime: návštevu vôbec neregistruje
+  (`registerVisit` nevolá server → `daily_visitors` nerastie) a pri
+  vytvorení hry / pripojení posiela serveru príznak `testMode`
+  (game-api vtedy nepočíta `daily_stats`).
+- Poistka na serveri: nepočíta sa ani hráč s menom začínajúcim na
+  **„Zz"** (konvencia vymyslených testovacích mien), aj keby test
+  príznak zabudol zapnúť.
+- Serverová časť je v `supabase/functions/_shared/game-core.ts`
+  (`isTestPlayer`, `createGame`/`joinGame`/`registerVisit`) — platí až
+  po redeployi game-api. Klientská časť (návštevníci) platí hneď po
+  nasadení klienta.

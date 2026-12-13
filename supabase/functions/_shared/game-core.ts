@@ -1321,6 +1321,16 @@ function bratislavaDayString(now = new Date()): string {
  * vymazanie hry (keď poslední hráči odídu), takže štatistiky už neklesajú.
  * Nikdy nevyhodí chybu — štatistika nesmie pokaziť vytvorenie hry ani pripojenie.
  */
+/**
+ * Testovací režim (Daniel 13. 12. 2026): testy sa nesmú rátať do
+ * štatistík. Klient posiela príznak testMode (zapína sa cez ?test=1,
+ * uložený v localStorage 'blizko-test-mode'); poistkou navyše je
+ * konvencia testovacích mien začínajúcich na „Zz".
+ */
+function isTestPlayer(testMode: unknown, name: string): boolean {
+  return testMode === true || /^zz/i.test(name.trim())
+}
+
 async function bumpDailyStats(games: number, players: number): Promise<void> {
   try {
     await supabase.rpc('increment_daily_stats', {
@@ -1340,9 +1350,20 @@ export interface TodayStats {
 
 /** Počítadlo návštevníkov (migrácia 0016): ID zariadenia posiela klient,
  *  RPC zapíše návštevu raz za deň a vráti dnešný počet. Pri chybe null. */
-export async function registerVisit(visitorId: string): Promise<number | null> {
+export async function registerVisit(
+  visitorId: string,
+  testMode?: boolean,
+): Promise<number | null> {
   try {
     if (typeof visitorId !== 'string' || visitorId.length < 4 || visitorId.length > 100) return null
+    if (testMode === true) {
+      // Testovací režim: návšteva sa nezapíše, vráti sa len dnešný počet.
+      const { count, error } = await supabase
+        .from('daily_visitors')
+        .select('visitor_id', { count: 'exact', head: true })
+        .eq('day', bratislavaDayString())
+      return error ? null : (count ?? 0)
+    }
     const { data, error } = await supabase.rpc('register_visit', { p_visitor_id: visitorId })
     if (error || typeof data !== 'number') return null
     return data
@@ -1400,6 +1421,7 @@ export async function createGame(
   durationSeconds: number | null,
   mode: GameMode = 'classic',
   targetScore: number | null = null,
+  testMode?: boolean,
 ): Promise<{ code: string; token: string; playerId: string }> {
   const clean = validateName(name)
   let code = ''
@@ -1525,13 +1547,14 @@ export async function createGame(
   if (playerError || !player) throw new Error('Hráča sa nepodarilo pridať.')
   await supabase.from('games').update({ host_player_id: (player as Player).id }).eq('id', game.id)
   await touchLastSeen((player as Player).id)
-  await bumpDailyStats(1, 1)
+  if (!isTestPlayer(testMode, clean)) await bumpDailyStats(1, 1)
   return { code, token, playerId: (player as Player).id }
 }
 
 export async function joinGame(
   code: string,
   name: string,
+  testMode?: boolean,
 ): Promise<{ code: string; token: string; playerId: string }> {
   const clean = validateName(name)
   const game = await fetchGame(code)
@@ -1565,7 +1588,7 @@ export async function joinGame(
   // Stará zaseknutá hra, kde hostiteľom ostal bot: nový hráč (človek)
   // hostiteľstvo prevezme, aby mohol štartovať / bota odobrať.
   await ensureHumanHost(game.id, [...players, player as Player])
-  await bumpDailyStats(0, 1)
+  if (!isTestPlayer(testMode, clean)) await bumpDailyStats(0, 1)
   const upper = normalizeCode(code)
   return { code: upper, token, playerId: (player as Player).id }
 }

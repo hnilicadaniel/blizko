@@ -5233,3 +5233,99 @@ html[data-theme] .app .home-grid-hint, html[data-theme] .app .grid-hint { color:
 .pesnicka-actions .pesnicka-viem-wrap .pesnicka-viem { width:100%; }
 .pesnicka-viem-note { margin:6px 0 0; }
 .pesnicka-timed-out { color:#b91c1c; }
+
+/* =====================================================================
+   Opravy z celkového testu 13. 12. 2026 (klientské chyby 3 a 9)
+   ===================================================================== */
+
+/* 3. Copyright pätička: pevne na konci stránky (nie fixed, neprekrýva
+   obsah pri scrollovaní ani hraní) a čitateľná na krémovom pozadí —
+   predtým biely 11px text, kontrast 1,05:1. Teraz tmavohnedý text,
+   kontrast ~6,3:1. */
+.copyright-footer,
+.app .copyright-footer,
+.theme-kviz .copyright-footer,
+.mode-kviz .copyright-footer {
+  position: static;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  z-index: auto;
+  width: auto;
+  max-width: 430px;
+  margin: 6px auto calc(96px + max(0px, env(safe-area-inset-bottom)));
+  padding: 4px 16px;
+  background: transparent;
+  color: #6b5a4a;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  text-shadow: none;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* 9. Bodky karuselu sa musia zmestiť aj na 320/360 px — predtým
+   10 × 38 px pretekalo a krajné bodky boli odrezané. Šírka bodky sa
+   na úzkych obrazovkách zmenší, vizuálna bodka ostáva 14 px
+   (aktívna 18 px), dotyková výška 44 px. */
+.carousel-dots {
+  max-width: 100%;
+}
+.app .carousel-dot {
+  flex: 0 1 auto;
+  width: min(38px, 8.6vw);
+  height: 44px;
+  padding: 15px calc((min(38px, 8.6vw) - 14px) / 2);
+  background-clip: content-box !important;
+}
+.app .carousel-dot.active {
+  padding: 13px calc((min(38px, 8.6vw) - 18px) / 2);
+}
+
+/* 9. Dlaždice hier: rovnaká výška všetkých riadkov a lepší kontrast
+   bieleho textu — svetlé konce gradientov stmavené (predtým ~2:1,
+   teraz najhorší koniec ~3,6:1, väčšina nad 4,5:1). */
+.game-grid {
+  grid-auto-rows: 134px;
+}
+.game-tile {
+  height: 100%;
+  min-height: 0;
+  padding: 12px 6px 10px;
+}
+.game-tile-name,
+.game-tile-players {
+  opacity: 1;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+.game-tile-players {
+  font-weight: 700;
+}
+.game-tile-mascot {
+  min-height: 44px;
+}
+.game-tile-mascot img,
+.game-tile-mascot svg {
+  width: 44px;
+  height: 44px;
+}
+.game-tile-pesnicka .game-tile-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  margin-top: 0;
+}
+.game-tile-blizko { background: linear-gradient(140deg, #7c3aed, #db2777); }
+.game-tile-hadaj { background: linear-gradient(140deg, #1d4ed8, #0284c7); color: #fff; }
+.game-tile-chameleon { background: linear-gradient(140deg, #15803d, #4d7c0f); color: #fff; }
+.game-tile-schody { background: linear-gradient(140deg, #c2410c, #ea580c); color: #fff; }
+.game-tile-dvaja { background: linear-gradient(140deg, #c026d3, #7c3aed); color: #fff; }
+.game-tile-cmaranica { background: linear-gradient(140deg, #e11d48, #ea580c); color: #fff; }
+.game-tile-asociacie { background: linear-gradient(140deg, #4f46e5, #9333ea); color: #fff; }
+.game-tile-neprezrad { background: linear-gradient(140deg, #b91c1c, #ea580c); color: #fff; }
+.game-tile-kviz { background: linear-gradient(140deg, #b45309, #d97706); color: #fff; }
+.game-tile-pesnicka {
+  background: linear-gradient(160deg, #db2777 0%, #c026d3 55%, #6d28d9 100%);
+  color: #fff;
+}

@@ -247,6 +247,22 @@ function readHomeMode(): HomeMode {
   return 'blizko'
 }
 
+// Rozrobená úloha Slovných schodov (ukladá SlovneSchody.tsx do
+// localStorage). Po obnove stránky sa appka otvorí rovno na stránke
+// Slovných schodov a hráč pokračuje tam, kde skončil (13. 12. 2026).
+const SCHODY_PROGRESS_KEY = 'blizko.schody.progress.v1'
+
+function hasSchodyProgress(): boolean {
+  try {
+    const raw = localStorage.getItem(SCHODY_PROGRESS_KEY)
+    if (!raw) return false
+    const p = JSON.parse(raw) as { task?: { chain?: unknown } }
+    return Array.isArray(p.task?.chain) && p.task.chain.length > 0
+  } catch {
+    return false
+  }
+}
+
 /** Originálne ploché SVG chameleóny, nakreslené pre ?BLIZKO! (nie kopírované
     z obrázkov). V téme Chameleón lietajú len tieto — žiadne iné doodles. */
 function ChameleonSvg({ variant = 0, size = 40 }: { variant?: number; size?: number }) {
@@ -766,7 +782,8 @@ function readProfile(): PlayerProfile {
     if (!raw) return { ...fallback, name: localStorage.getItem(LAST_NAME_KEY) ?? '' }
     const p = JSON.parse(raw) as Partial<PlayerProfile>
     return {
-      name: typeof p.name === 'string' ? p.name : '',
+      // Meno len z medzier sa nesmie uložiť ani predvyplniť (13. 12. 2026).
+      name: typeof p.name === 'string' && p.name.trim() ? p.name : '',
       avatar: typeof p.avatar === 'string' && p.avatar ? p.avatar : fallback.avatar,
       color: typeof p.color === 'string' && p.color ? p.color : fallback.color,
     }
@@ -777,8 +794,10 @@ function readProfile(): PlayerProfile {
 
 function saveProfile(p: PlayerProfile): void {
   try {
-    localStorage.setItem(PROFILE_KEY, JSON.stringify(p))
-    if (p.name.trim()) localStorage.setItem(LAST_NAME_KEY, p.name.trim())
+    // Meno len z medzier = prázdne meno, nikdy sa neuloží (13. 12. 2026).
+    const clean: PlayerProfile = { ...p, name: p.name.trim() ? p.name : '' }
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(clean))
+    if (clean.name.trim()) localStorage.setItem(LAST_NAME_KEY, clean.name.trim())
   } catch {
     /* ignore */
   }
@@ -4629,8 +4648,9 @@ export default function App() {
       const next = { ...prev, ...patch }
       saveProfile(next)
       if (patch.name !== undefined) {
-        setName(patch.name)
-        setJoinName(patch.name)
+        const cleanName = patch.name.trim() ? patch.name : ''
+        setName(cleanName)
+        setJoinName(cleanName)
       }
       return next
     })
@@ -4746,14 +4766,20 @@ export default function App() {
   // Automatické pripojenie po naskenovaní QR (definované nižšie pri handleJoin).
   const autoJoinRef = useRef<(code: string) => void>(() => {})
   const [homeTab, setHomeTab] = useState<'domov' | 'pravidla' | 'viac'>('domov')
-  // Domov: 'grid' = mriežka hier (vždy po načítaní), 'game' = farebná stránka vybranej hry.
-  const [homeView, setHomeView] = useState<'grid' | 'game'>('grid')
+  // Domov: 'grid' = mriežka hier, 'game' = farebná stránka vybranej hry.
+  // Výnimka: rozrobená úloha Slovných schodov sa po obnove stránky
+  // otvorí rovno tam, kde hráč skončil (13. 12. 2026).
+  const [homeView, setHomeView] = useState<'grid' | 'game'>(() =>
+    hasSchodyProgress() ? 'game' : 'grid',
+  )
   const [moreOpen, setMoreOpen] = useState<string | null>(null)
   // Celoobrazovková animácia podpory po kliknutí na „Páči sa ti hra?".
   const [supportOpen, setSupportOpen] = useState(false)
   const [faqOpen, setFaqOpen] = useState<number | null>(null)
   const rulesOrder: HomeMode[] = RULES_ORDER
-  const [homeMode, setHomeModeState] = useState<HomeMode>(readHomeMode)
+  const [homeMode, setHomeModeState] = useState<HomeMode>(() =>
+    hasSchodyProgress() ? 'schody' : readHomeMode(),
+  )
   // Hra zobrazená na obrazovke Pravidlá — vlastný stav, aby listovanie
   // pravidlami nemenilo vybranú hru na domove ani localStorage.
   // Pri otvorení Pravidiel sa nastaví na posledný vybraný režim (homeMode).
@@ -4812,10 +4838,18 @@ export default function App() {
       showIntro(introModeForGame(state.mode))
     }
   }, [state, showIntro])
+  // Obnovená úloha Slovných schodov po reloade intro neprehráva znova.
+  const schodyRestoredRef = useRef(hasSchodyProgress())
   useEffect(() => {
     const was = prevSchodyPlayingRef.current
     prevSchodyPlayingRef.current = schodyPlaying
-    if (!was && schodyPlaying) showIntro('schody')
+    if (!was && schodyPlaying) {
+      if (schodyRestoredRef.current) {
+        schodyRestoredRef.current = false
+        return
+      }
+      showIntro('schody')
+    }
   }, [schodyPlaying, showIntro])
   // Bot v Chameleónovi: ťahy vykonáva hostiteľov telefón s oneskorením,
   // aby pôsobili prirodzene; funguje aj po obnovení stránky hostiteľa.
@@ -4914,7 +4948,12 @@ export default function App() {
 
   useEffect(() => {
     if (!toast) return
-    const t = window.setTimeout(() => setToast(null), 2500)
+    // Toast musí stihnúť prečítať aj pomalší čitateľ — dlhšie správy
+    // držia dlhšie (13. 12. 2026, predtým mizli po ~1,5–2,5 s).
+    const t = window.setTimeout(
+      () => setToast(null),
+      Math.min(8000, Math.max(4500, toast.length * 90)),
+    )
     return () => window.clearTimeout(t)
   }, [toast])
 
@@ -4980,15 +5019,22 @@ export default function App() {
   // len na meno. Keď už beží session, parameter sa len vyčistí z adresy.
   useEffect(() => {
     try {
+      // Testovací režim ?test=1 / ?test=0 (13. 12. 2026): príznak sa
+      // uloží do localStorage a parameter sa vyčistí z adresy.
+      game.isTestMode()
       const params = new URLSearchParams(window.location.search)
       const raw = params.get('code')
-      if (!raw) return
-      const code = raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4)
+      const hadTest = params.has('test')
+      if (!raw && !hadTest) return
       params.delete('code')
+      params.delete('test')
       const rest = params.toString()
       window.history.replaceState(null, '', window.location.pathname + (rest ? `?${rest}` : ''))
-      if (code.length === 4 && !game.loadSession()) {
-        autoJoinRef.current(code)
+      if (raw) {
+        const code = raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4)
+        if (code.length === 4 && !game.loadSession()) {
+          autoJoinRef.current(code)
+        }
       }
     } catch {
       /* deep link nesmie pokaziť načítanie */
@@ -5535,6 +5581,116 @@ export default function App() {
     stopHeartbeatLoop()
     stopTicking()
   }, [refreshPushState])
+
+  // Tlačidlo Späť (13. 12. 2026): appka si vkladá history záznamy pre
+  // obrazovky (domov / stránka režimu / Pravidlá / Viac / hra), aby Späť
+  // išlo o krok späť v appke, nie von z webu. Listovanie karuselom
+  // (len zmena režimu na tej istej obrazovke) záznam len prepíše.
+  // Späť počas hry hráča nevyhodí — ukáže potvrdenie odchodu.
+  interface NavEntry {
+    blizkoNav: true
+    tab: 'domov' | 'pravidla' | 'viac'
+    view: 'grid' | 'game'
+    mode: HomeMode
+    rulesMode: HomeMode
+    inGame: boolean
+  }
+  const navLastRef = useRef<NavEntry | null>(null)
+  const navApplyingRef = useRef(false)
+  const navCurrentRef = useRef<NavEntry | null>(null)
+  const navEntry: NavEntry = {
+    blizkoNav: true,
+    tab: homeTab,
+    view: homeView,
+    mode: homeMode,
+    rulesMode,
+    inGame: session !== null,
+  }
+  navCurrentRef.current = navEntry
+  const navKey = `${navEntry.tab}|${navEntry.view}|${navEntry.mode}|${navEntry.rulesMode}|${navEntry.inGame ? 1 : 0}`
+  useEffect(() => {
+    const entry = navCurrentRef.current
+    if (!entry) return
+    if (navApplyingRef.current) {
+      navApplyingRef.current = false
+      navLastRef.current = entry
+      return
+    }
+    const prev = navLastRef.current
+    navLastRef.current = entry
+    try {
+      if (!prev) {
+        window.history.replaceState(entry, '', window.location.href)
+      } else if (
+        prev.tab === entry.tab &&
+        prev.view === entry.view &&
+        prev.inGame === entry.inGame
+      ) {
+        // Len listovanie karuselom/pravidlami — prepísať, nie pridávať.
+        window.history.replaceState(entry, '', window.location.href)
+      } else {
+        window.history.pushState(entry, '', window.location.href)
+      }
+    } catch {
+      /* history nesmie rozbiť appku */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [navKey])
+  useEffect(() => {
+    const onPop = (e: PopStateEvent) => {
+      const entry = e.state as NavEntry | null
+      if (!entry || entry.blizkoNav !== true) return
+      const cur = navCurrentRef.current
+      if (sessionRef.current && !entry.inGame) {
+        // Späť počas hry: ostať v hre a opýtať sa na odchod.
+        try {
+          if (cur) window.history.pushState(cur, '', window.location.href)
+        } catch {
+          /* ignore */
+        }
+        setLeaveConfirm(true)
+        return
+      }
+      if (entry.inGame && !sessionRef.current) {
+        // Záznam hry po odchode z nej — hra sa nevzkriesi, ide sa domov.
+        const home: NavEntry = { ...entry, tab: 'domov', view: 'grid', inGame: false }
+        try {
+          window.history.replaceState(home, '', window.location.href)
+        } catch {
+          /* ignore */
+        }
+        if (cur && cur.tab === 'domov' && cur.view === 'grid' && !cur.inGame) return
+        navApplyingRef.current = true
+        setHomeTab('domov')
+        setHomeView('grid')
+        return
+      }
+      if (
+        cur &&
+        cur.tab === entry.tab &&
+        cur.view === entry.view &&
+        cur.mode === entry.mode &&
+        cur.rulesMode === entry.rulesMode &&
+        cur.inGame === entry.inGame
+      ) {
+        return
+      }
+      navApplyingRef.current = true
+      setHomeTab(entry.tab)
+      setHomeView(entry.view)
+      setHomeMode(entry.mode)
+      setRulesMode(entry.rulesMode)
+      setCreateOpen(false)
+      setJoinOpen(false)
+      setQrJoin(false)
+      setSupportOpen(false)
+      setBugOpen(false)
+      setScanOpen(false)
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   async function runAction(fn: () => Promise<void>) {
     // Klik počas bežiacej akcie sa nezahadzuje (13. 12. 2026: „Ďalšie
@@ -6564,9 +6720,19 @@ export default function App() {
                           Kód hry
                           <input
                             value={joinCode}
-                            onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                            onChange={(e) =>
+                              // Bez maxLength: vložený kód s medzerami okolo
+                              // („ NXTA ") sa najprv vyčistí, až potom oreže
+                              // na 4 znaky (13. 12. 2026).
+                              setJoinCode(
+                                e.target.value
+                                  .trim()
+                                  .toUpperCase()
+                                  .replace(/[^A-Z0-9]/g, '')
+                                  .slice(0, 4),
+                              )
+                            }
                             placeholder="XXXX"
-                            maxLength={4}
                             className="code-input"
                             autoCapitalize="characters"
                             autoCorrect="off"
@@ -7526,10 +7692,16 @@ export default function App() {
                   <div className="more-body">
                     <p className="muted">
                       ?BLIZKO! je tajná párty hra pre partiu pri stole — každý dostane
-                      tajnú úlohu na niekoho pri stole a nikto nevie, kto loví jeho. Okrem klasiky si môžete zahrať aj
-                      Hádaj slovo (jeden opisuje, ostatní hádajú), Chameleóna (jeden nevie
-                      tajné slovo a partia ho musí odhaliť) a Čmáranicu (jeden kreslí,
-                      ostatní hádajú písaním v appke) a Hádaj kto (duel pre dvoch — uhádni tajnú postavu súpera) a Slovné schody (sólo slovná hra pre jedného). Vznikla v decembri 2026.
+                      tajnú úlohu na niekoho pri stole a nikto nevie, kto loví jeho. V appke
+                      nájdete 10 hier: klasiku ?BLIZKO! (tajné úlohy pri stole), Hádaj slovo
+                      (jeden opisuje, ostatní hádajú), Chameleóna (jeden nevie tajné slovo
+                      a partia ho musí odhaliť), Slovné schody (sólo slovná hra pre
+                      jedného), Hádaj kto (duel pre dvoch — uhádni tajnú postavu súpera),
+                      Čmáranicu (jeden kreslí, ostatní hádajú písaním v appke), Asociácie
+                      (všetci tajne napíšu prvú asociáciu, body za zhodu), Neprezraď!
+                      (opíš slovo svojmu tímu, ale zakázané slová nesmieš povedať), Krčmový
+                      kvíz (vedomostné otázky pre celú partiu) a Hádaj pesničku (pol sekundy
+                      pesničky — kto ju spozná prvý?). Vznikla v decembri 2026.
                     </p>
                     <p className="muted">
                       Hra, jej názov, logo a obsah patria tímu BLIZKO a nesmú sa kopírovať,

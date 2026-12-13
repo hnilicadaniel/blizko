@@ -59,6 +59,77 @@ interface ActiveTask {
   hintShown: string | null
 }
 
+// Rozrobená úloha sa ukladá do localStorage, aby po obnove stránky
+// hráč pokračoval tam, kde skončil (13. 12. 2026). Kľúč číta aj
+// App.tsx (SCHODY_PROGRESS_KEY) — po obnove otvorí rovno túto stránku.
+const PROGRESS_KEY = 'blizko.schody.progress.v1'
+
+interface SavedProgress {
+  task: ActiveTask
+  sessionLadders: Ladder[]
+  sessionIndex: number
+  sessionResults: TaskResult[]
+  secondsLeft: number | null
+  input: string
+  savedAt: number
+  dateKey: string
+}
+
+function loadProgress(): SavedProgress | null {
+  try {
+    const raw = localStorage.getItem(PROGRESS_KEY)
+    if (!raw) return null
+    const p = JSON.parse(raw) as Partial<SavedProgress>
+    const t = p.task
+    if (
+      !t ||
+      !t.ladder ||
+      typeof t.ladder.start !== 'string' ||
+      typeof t.ladder.goal !== 'string' ||
+      !Array.isArray(t.chain) ||
+      t.chain.length === 0 ||
+      !t.chain.every((w) => typeof w === 'string') ||
+      (t.mode !== 'session' && t.mode !== 'daily' && t.mode !== 'free')
+    ) {
+      return null
+    }
+    // Včerajšia denná úloha sa neobnovuje.
+    if (t.mode === 'daily' && p.dateKey !== todayKey()) {
+      localStorage.removeItem(PROGRESS_KEY)
+      return null
+    }
+    const savedAt = typeof p.savedAt === 'number' ? p.savedAt : Date.now()
+    return {
+      task: {
+        ...t,
+        hintsUsed: typeof t.hintsUsed === 'number' ? t.hintsUsed : 0,
+        hintShown: typeof t.hintShown === 'string' ? t.hintShown : null,
+        // Čas strávený mimo stránky sa do úlohy nepočíta.
+        startedAt:
+          (typeof t.startedAt === 'number' ? t.startedAt : savedAt) +
+          Math.max(0, Date.now() - savedAt),
+      },
+      sessionLadders: Array.isArray(p.sessionLadders) ? p.sessionLadders : [],
+      sessionIndex: typeof p.sessionIndex === 'number' ? p.sessionIndex : 0,
+      sessionResults: Array.isArray(p.sessionResults) ? p.sessionResults : [],
+      secondsLeft: typeof p.secondsLeft === 'number' ? p.secondsLeft : null,
+      input: typeof p.input === 'string' ? p.input : '',
+      savedAt,
+      dateKey: typeof p.dateKey === 'string' ? p.dateKey : todayKey(),
+    }
+  } catch {
+    return null
+  }
+}
+
+function clearProgress(): void {
+  try {
+    localStorage.removeItem(PROGRESS_KEY)
+  } catch {
+    /* ignore */
+  }
+}
+
 const DIFF_LABEL: Record<Obtiaznost, string> = {
   lahke: 'Ľahká',
   stredne: 'Stredná',
@@ -82,19 +153,27 @@ export default function SlovneSchody({
   onPlayingChange?: (playing: boolean) => void
 }) {
   const [settings, setSettings] = useState<Settings>(() => loadSettings())
-  const [screen, setScreen] = useState<Screen>('home')
+  // Rozrobená úloha z pred obnovenia stránky (13. 12. 2026).
+  const [restored] = useState<SavedProgress | null>(() => loadProgress())
+  const [screen, setScreen] = useState<Screen>(() => (restored ? 'play' : 'home'))
   const [history, setHistory] = useState<TaskResult[]>(() => loadHistory())
   const [dailyDoneMap, setDailyDoneMap] = useState<Record<string, boolean>>(() =>
     loadDailyDone(),
   )
-  const [sessionLadders, setSessionLadders] = useState<Ladder[]>([])
-  const [sessionIndex, setSessionIndex] = useState(0)
-  const [sessionResults, setSessionResults] = useState<TaskResult[]>([])
-  const [task, setTask] = useState<ActiveTask | null>(null)
+  const [sessionLadders, setSessionLadders] = useState<Ladder[]>(
+    () => restored?.sessionLadders ?? [],
+  )
+  const [sessionIndex, setSessionIndex] = useState(() => restored?.sessionIndex ?? 0)
+  const [sessionResults, setSessionResults] = useState<TaskResult[]>(
+    () => restored?.sessionResults ?? [],
+  )
+  const [task, setTask] = useState<ActiveTask | null>(() => restored?.task ?? null)
   const [lastResult, setLastResult] = useState<TaskResult | null>(null)
-  const [input, setInput] = useState('')
+  const [input, setInput] = useState(() => restored?.input ?? '')
   const [error, setError] = useState<string | null>(null)
-  const [secondsLeft, setSecondsLeft] = useState<number | null>(null)
+  const [secondsLeft, setSecondsLeft] = useState<number | null>(
+    () => restored?.secondsLeft ?? null,
+  )
   const [freeStart, setFreeStart] = useState('')
   const [freeGoal, setFreeGoal] = useState('')
   const [freeError, setFreeError] = useState<string | null>(null)
@@ -143,6 +222,26 @@ export default function SlovneSchody({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [secondsLeft])
+
+  // Rozrobená úloha sa priebežne ukladá — obnova stránky ju nestratí.
+  useEffect(() => {
+    if (screen !== 'play' || !task) return
+    try {
+      const saved: SavedProgress = {
+        task,
+        sessionLadders,
+        sessionIndex,
+        sessionResults,
+        secondsLeft,
+        input,
+        savedAt: Date.now(),
+        dateKey: todayKey(),
+      }
+      localStorage.setItem(PROGRESS_KEY, JSON.stringify(saved))
+    } catch {
+      /* ignore */
+    }
+  }, [screen, task, sessionLadders, sessionIndex, sessionResults, secondsLeft, input])
 
   function updateSettings(patch: Partial<Settings>) {
     setSettings((s) => ({ ...s, ...patch }))
@@ -216,6 +315,7 @@ export default function SlovneSchody({
       setDailyDoneMap(loadDailyDone())
     }
     if (completed) playFinale()
+    clearProgress()
     setLastResult(result)
     setTask(null)
     setSecondsLeft(null)
@@ -570,6 +670,7 @@ export default function SlovneSchody({
               type="button"
               className="btn sc-quit"
               onClick={() => {
+                clearProgress()
                 setTask(null)
                 setScreen('home')
               }}

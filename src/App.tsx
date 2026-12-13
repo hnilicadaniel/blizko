@@ -630,6 +630,26 @@ function MascotImg({ mode, size = 92 }: { mode: HomeMode; size?: number }) {
   )
 }
 
+
+/** Logo Krčmový kvíz č. 3 — drevené s tabuľou (Daniel vybral 13. 12. 2026). */
+let kvizLogoPromise: Promise<string> | null = null
+function KvizLogoImg() {
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    if (!kvizLogoPromise) {
+      kvizLogoPromise = fetch('/logo/krcmovy-kviz.b64.txt')
+        .then((r) => { if (!r.ok) throw new Error('logo'); return r.text() })
+        .then((t) => `data:image/webp;base64,${t.replace(/\s/g, '')}`)
+      kvizLogoPromise.catch(() => { kvizLogoPromise = null })
+    }
+    let alive = true
+    kvizLogoPromise.then((u) => { if (alive) setUrl(u) }).catch(() => {})
+    return () => { alive = false }
+  }, [])
+  if (!url) return <h1 className="kviz-logo">🧠 Krčmový kvíz</h1>
+  return <h1 className="kviz-logo-wrap"><img className="kviz-logo-img" src={url} alt="Krčmový kvíz" draggable={false} /></h1>
+}
+
 /** Avatar z profilu: maskot hry („maskot:<súbor>") alebo emoji. */
 function ProfileAvatarFace({ avatar, size = 32 }: { avatar: string; size?: number }) {
   const file = avatar.startsWith('maskot:') ? avatar.slice('maskot:'.length) : null
@@ -7107,7 +7127,7 @@ export default function App() {
                 ) : effMode === 'neprezrad' ? (
                   <h1 className="neprezrad-logo">🤐 Neprezraď!</h1>
                 ) : effMode === 'kviz' ? (
-                  <h1 className="kviz-logo">🧠 Krčmový kvíz</h1>
+                  <KvizLogoImg />
                 ) : effMode === 'pesnicka' ? (
                   <h1 className="pesnicka-logo">🎵 Hádaj pesničku</h1>
                 ) : effMode === 'obrazok' ? (

@@ -15,6 +15,11 @@ const CSS = `
  background:linear-gradient(180deg,#451a03 0%,#2b1202 45%,#1c0a00 100%)}
 .kvz-intro video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
 .kvz-intro .bgvid{object-fit:cover;filter:blur(28px) brightness(.75) saturate(1.2);transform:scale(1.15)}
+.kvz-intro .kvz-logo{position:absolute;left:50%;bottom:7%;transform:translateX(-50%);
+ width:min(94vw,560px);height:auto;opacity:0;pointer-events:none;
+ filter:drop-shadow(0 14px 30px rgba(0,0,0,.65));animation:kvz-logo-in .8s ease 4.6s forwards}
+@keyframes kvz-logo-in{from{opacity:0;transform:translateX(-50%) translateY(24px) scale(.94)}
+ to{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}}
 .kvz-intro .skip{position:absolute;bottom:26px;left:0;right:0;text-align:center;font-size:14px;
  font-weight:600;color:rgba(255,255,255,.85);text-shadow:0 1px 6px rgba(0,0,0,.6)}
 .kvz-intro .loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
@@ -44,6 +49,7 @@ function loadIntroUrl() {
 
 export function KvizIntro({ onDone }: { onDone: () => void }) {
   const [url, setUrl] = useState<string | null>(null)
+  const [logoUrl, setLogoUrl] = useState<string | null>(null)
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const doneRef = useRef(false)
   const finish = () => {
@@ -58,6 +64,10 @@ export function KvizIntro({ onDone }: { onDone: () => void }) {
       return
     }
     let alive = true
+    fetch('/logo/krcmovy-kviz.b64.txt')
+      .then((r) => (r.ok ? r.text() : Promise.reject(new Error('logo'))))
+      .then((t) => { if (alive) setLogoUrl(`data:image/webp;base64,${t.replace(/\s/g, '')}`) })
+      .catch(() => {})
     loadIntroUrl()
       .then((u) => {
         if (alive) setUrl(u)
@@ -117,6 +127,7 @@ export function KvizIntro({ onDone }: { onDone: () => void }) {
       ) : (
         <div className="loading" />
       )}
+      {logoUrl && <img className="kvz-logo" src={logoUrl} alt="" aria-hidden="true" draggable={false} />}
       <p className="skip">Ťuknutím preskočiť</p>
     </div>
   )

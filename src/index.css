@@ -6011,3 +6011,7 @@ html[data-theme] .app .hero .muted,
    s vianočným blokom vyššie. */
 html, body { background: #042416 !important; }
 .copyright-footer { color: rgba(255, 255, 255, 0.85) !important; }
+
+/* Logo Krčmový kvíz č. 3 (drevené s tabuľou) na stránke hry. */
+.kviz-logo-wrap { margin: 0; line-height: 0; }
+.kviz-logo-img { width: min(88vw, 430px); height: auto; filter: drop-shadow(0 10px 24px rgba(0,0,0,.45)); }

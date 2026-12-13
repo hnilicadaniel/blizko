@@ -818,6 +818,10 @@ export interface KvizView {
   winnerNames: string[]
   bestCategory: { name: string; category: string; count: number } | null
   fastest: { name: string; seconds: number; question: string } | null
+  /** Denná výzva (sólo): zapnutá v lobby / práve aktívna / jej deň. */
+  daily: boolean
+  dailyActive: boolean
+  dailyDay: string | null
 }
 
 // ---------------------------------------------------------------------------
@@ -1091,6 +1095,70 @@ export async function registerVisit(): Promise<number | null> {
 export async function getTodayStats(): Promise<TodayStats | null> {
   return await callGameApi('getTodayStats', []) as TodayStats | null
 }
+
+// --- Denný rebríček + denné výzvy (13. 12. 2026, migrácia 0024) ---
+export type DailyChallengeKind = 'schody' | 'kviz' | 'pesnicka'
+
+export interface DailyLeaderboardEntry {
+  rank: number
+  name: string
+  points: number
+  wins: number
+  games: number
+  /** Séria dní po sebe s dennou výzvou (0 = žiadna). */
+  streak: number
+}
+
+export interface DailyChallengeEntry {
+  rank: number
+  name: string
+  points: number
+  seconds: number | null
+  detail: string | null
+  streak: number
+}
+
+export interface DailyLeaderboard {
+  day: string
+  /** false = rebríček sa ešte pripravuje (migrácia 0024 v Supabase). */
+  ready: boolean
+  overall: DailyLeaderboardEntry[]
+  challenges: Record<DailyChallengeKind, DailyChallengeEntry[]>
+}
+
+export async function getDailyLeaderboard(): Promise<DailyLeaderboard | null> {
+  try {
+    return (await callGameApi('getDailyLeaderboard', [])) as DailyLeaderboard
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Výsledok dennej úlohy Slovných schodov do rebríčka dennej výzvy.
+ * Body počíta server; v testovacom režime sa nič neposiela.
+ */
+export async function submitSchodyDailyResult(
+  name: string,
+  completed: boolean,
+  stepsUsed: number,
+  hintsUsed: number,
+  seconds: number,
+): Promise<boolean> {
+  if (isTestMode() || !name.trim()) return false
+  try {
+    return (await callGameApi('submitSchodyDailyResult', [
+      name.trim(),
+      completed,
+      stepsUsed,
+      hintsUsed,
+      seconds,
+      false,
+    ])) as boolean
+  } catch {
+    return false
+  }
+}
 export async function reportBug(gameCode: string | null,
   playerName: string | null,
   message: string,
@@ -1304,6 +1372,7 @@ export async function updateKvizSettings(code: string,
     questionSeconds?: number
     difficulty?: ChameleonDifficulty
     seenIds?: number[]
+    daily?: boolean
   },): Promise<void> {
   await callGameApi('updateKvizSettings', [code, token, opts])
 }

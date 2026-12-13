@@ -734,6 +734,11 @@ export function KvizPanel({
       <section className="card center newgame-panel">
         <OwlBeerSvg size={72} />
         <h2>🧠 Krčmový kvíz — finále</h2>
+        {view.dailyActive && (
+          <p className="muted">
+            📅 Denná výzva splnená — umiestnenie nájdeš vo Viac → Rebríček → Kvíz. 🔥
+          </p>
+        )}
         <p className="newgame-winner">
           {view.winnerNames.length > 0
             ? `🏆 Vyhráva ${view.winnerNames.join(' a ')}!`
@@ -816,6 +821,11 @@ export function KvizPanel({
         🧠 Krčmový kvíz — otázka {view.qNumber}
         {view.lengthMode === 'questions' && !view.decisive ? `/${view.totalQuestions}` : ''}
       </h2>
+      {view.dailyActive && (
+        <p className="muted small">
+          📅 Denná výzva — rovnaké otázky pre všetkých dnes, umiestnenie vo Viac → Rebríček.
+        </p>
+      )}
       {view.decisive && (
         <p className="newgame-decisive">
           ⚔️ Rozhodujúca otázka — prvá správna odpoveď remizujúcich ({view.tiedNames.join(' a ')})

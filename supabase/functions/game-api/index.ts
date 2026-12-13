@@ -19,6 +19,8 @@ const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
 const ACTIONS: Record<string, (...args: any[]) => Promise<any>> = {
   registerVisit: core.registerVisit,
   getTodayStats: core.getTodayStats,
+  getDailyLeaderboard: core.getDailyLeaderboard,
+  submitSchodyDailyResult: core.submitSchodyDailyResult,
   reportBug: core.reportBug,
   createGame: core.createGame,
   joinGame: core.joinGame,
@@ -98,6 +100,8 @@ const ACTIONS: Record<string, (...args: any[]) => Promise<any>> = {
 const NO_PING = new Set([
   'registerVisit',
   'getTodayStats',
+  'getDailyLeaderboard',
+  'submitSchodyDailyResult',
   'reportBug',
   'getState',
   'searchPesnicka',
@@ -173,6 +177,15 @@ Deno.serve(async (req: Request) => {
   if (
     (action === 'joinGame' || action === 'rejoinGame') &&
     rateLimited(`join:${ip}`, 60, 60_000)
+  ) {
+    return Response.json(
+      { error: 'Príliš veľa pokusov — počkaj chvíľu a skús znova.' },
+      { status: 429, headers: CORS },
+    )
+  }
+  if (
+    action === 'submitSchodyDailyResult' &&
+    rateLimited(`schody-daily:${ip}`, 20, 60_000)
   ) {
     return Response.json(
       { error: 'Príliš veľa pokusov — počkaj chvíľu a skús znova.' },

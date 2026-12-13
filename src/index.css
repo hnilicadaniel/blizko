@@ -5329,3 +5329,94 @@ html[data-theme] .app .home-grid-hint, html[data-theme] .app .grid-hint { color:
   background: linear-gradient(160deg, #db2777 0%, #c026d3 55%, #6d28d9 100%);
   color: #fff;
 }
+
+/* Denný rebríček (Viac → Rebríček, 13. 12. 2026) */
+.rebricek-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.rebricek-head > div {
+  flex: 1;
+}
+.rebricek-head p {
+  margin: 2px 0 0;
+}
+.rebricek-mascot {
+  height: 54px;
+  width: auto;
+  animation: rebricek-bob 1.6s ease-in-out infinite;
+}
+@keyframes rebricek-bob {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-5px) rotate(2deg); }
+}
+.rebricek-streak {
+  font-weight: 700;
+  color: #ea580c;
+}
+.rebricek-tabs {
+  margin: 10px 0;
+  flex-wrap: wrap;
+}
+.rebricek-list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rebricek-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 10px 12px;
+  color: var(--ink);
+}
+.rebricek-row:nth-child(1) {
+  background: linear-gradient(120deg, #fef3c7, #fde68a);
+  border-color: #f59e0b;
+}
+.rebricek-row:nth-child(2) {
+  background: linear-gradient(120deg, #f8fafc, #e2e8f0);
+}
+.rebricek-row:nth-child(3) {
+  background: linear-gradient(120deg, #fff7ed, #fed7aa);
+}
+.rebricek-row.me {
+  outline: 2px solid var(--pink);
+  outline-offset: -2px;
+}
+.rebricek-rank {
+  font-size: 18px;
+  min-width: 34px;
+  text-align: center;
+  font-weight: 800;
+}
+.rebricek-name {
+  font-weight: 700;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rebricek-fire {
+  font-size: 13px;
+  font-weight: 800;
+  color: #ea580c;
+}
+.rebricek-meta {
+  text-align: right;
+}
+.rebricek-points {
+  font-weight: 800;
+  white-space: nowrap;
+  background: var(--surface-soft);
+  border-radius: 999px;
+  padding: 3px 10px;
+}

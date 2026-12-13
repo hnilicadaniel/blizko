@@ -80,6 +80,7 @@ import {
 } from './components/NewGames'
 import { KvizIntro } from './components/KvizIntro'
 import { PesnickaPanel, readPesnickaDaily } from './components/PesnickaPanel'
+import { Rebricek } from './components/Rebricek'
 import { PesnickaIntro } from './components/PesnickaIntro'
 import { ChameleonIntro } from './components/ChameleonIntro'
 import { CmaranicaIntro } from './components/CmaranicaIntro'
@@ -4761,6 +4762,7 @@ export default function App() {
   const [createOpen, setCreateOpen] = useState(false)
   // Hádaj pesničku: denná výzva sa dá zapnúť už pri vytvorení hry.
   const [pesnickaDailyCreate, setPesnickaDailyCreate] = useState(false)
+  const [kvizDailyCreate, setKvizDailyCreate] = useState(false)
   const [joinOpen, setJoinOpen] = useState(false)
   // Pripojenie cez QR/deep link: bez uloženého mena sa pýtame len na meno.
   const [qrJoin, setQrJoin] = useState(false)
@@ -5783,6 +5785,11 @@ export default function App() {
       if (mode === 'pesnicka' && pesnickaDailyCreate) {
         await game
           .updatePesnickaSettings(res.code, res.token, { daily: true })
+          .catch(() => undefined)
+      }
+      if (mode === 'kviz' && kvizDailyCreate) {
+        await game
+          .updateKvizSettings(res.code, res.token, { daily: true })
           .catch(() => undefined)
       }
       enterGame({ code: res.code, token: res.token })
@@ -7190,6 +7197,33 @@ export default function App() {
                             </div>
                           </>
                         )}
+                        {homeMode === 'kviz' && (
+                          <>
+                            <p className="label">Denná výzva (sólo, rovnakých 15 otázok pre všetkých)</p>
+                            <div className="pills">
+                              {[
+                                { v: false, label: 'Bežná hra' },
+                                { v: true, label: '📅 Denná výzva' },
+                              ].map((opt) => (
+                                <button
+                                  key={opt.label}
+                                  type="button"
+                                  className={`pill ${kvizDailyCreate === opt.v ? 'active' : ''}`}
+                                  aria-pressed={kvizDailyCreate === opt.v}
+                                  onClick={() => setKvizDailyCreate(opt.v)}
+                                >
+                                  {opt.label}
+                                </button>
+                              ))}
+                            </div>
+                            {kvizDailyCreate && (
+                              <p className="muted small">
+                                Dnes majú všetci rovnaké otázky — umiestnenie nájdeš vo
+                                Viac → Rebríček → Kvíz.
+                              </p>
+                            )}
+                          </>
+                        )}
                         {homeMode === 'hadaj' && (
                           <>
                             <p className="label">Cieľové skóre — kto prvý dosiahne cieľ, vyhráva večer</p>
@@ -7721,6 +7755,25 @@ export default function App() {
                             : 'návštevníkov'}
                       </p>
                     )}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  className="more-row"
+                  aria-expanded={moreOpen === 'rebricek'}
+                  onClick={() => setMoreOpen(moreOpen === 'rebricek' ? null : 'rebricek')}
+                >
+                  <span className="more-icon">🏆</span>
+                  <span className="more-text">
+                    <strong>Rebríček</strong>
+                    <span>Dnešné poradie hráčov a denné výzvy</span>
+                  </span>
+                  <span className="more-chevron">›</span>
+                </button>
+                {moreOpen === 'rebricek' && (
+                  <div className="more-body">
+                    <Rebricek myName={profile.name} />
                   </div>
                 )}
 
@@ -8822,6 +8875,35 @@ export default function App() {
                 </p>
                 {state.kviz ? (
                   <div className="chameleon-settings">
+                    <p className="label">Denná výzva (sólo)</p>
+                    <div className="pills">
+                      {[
+                        { v: false, label: 'Bežná hra' },
+                        { v: true, label: '📅 Denná výzva' },
+                      ].map((opt) => (
+                        <button
+                          key={opt.label}
+                          type="button"
+                          className={`pill ${state.kviz?.daily === opt.v ? 'active' : ''}`}
+                          aria-pressed={state.kviz?.daily === opt.v}
+                          disabled={!state.me.isHost || acting}
+                          onClick={() => updateKvizSettings({ daily: opt.v })}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                    {state.kviz.daily && state.players.length > 1 && (
+                      <p className="muted small">
+                        Denná výzva platí len sólo — s partiou sa hrá bežný kvíz.
+                      </p>
+                    )}
+                    {state.kviz.daily && state.players.length === 1 && (
+                      <p className="muted small">
+                        Rovnakých 15 otázok pre všetkých dnes — umiestnenie vo Viac →
+                        Rebríček → Kvíz.
+                      </p>
+                    )}
                     <p className="label">Dĺžka hry</p>
                     <div className="pills">
                       {[

@@ -39,6 +39,18 @@ import {
   setSoundEnabled,
   unlockAudio,
 } from '../lib/sounds'
+import { submitSchodyDailyResult } from '../lib/game'
+
+/** Meno hráča z profilu (Viac → Profil), záloha posledné použité meno. */
+function profileName(): string {
+  try {
+    const raw = localStorage.getItem('blizko-profile')
+    const name = raw ? (JSON.parse(raw) as { name?: string }).name : ''
+    return (name ?? '').trim() || (localStorage.getItem('blizko-last-name') ?? '').trim()
+  } catch {
+    return ''
+  }
+}
 
 type Screen =
   | 'home'
@@ -314,6 +326,20 @@ export default function SlovneSchody({
       markDailyDone(todayKey())
       setDailyDoneMap(loadDailyDone())
     }
+    if (task.mode === 'daily') {
+      // Denný rebríček: výsledok dennej úlohy na server (body počíta
+      // server; bez mena v profile / offline sa ticho preskočí).
+      const name = profileName()
+      if (name) {
+        void submitSchodyDailyResult(
+          name,
+          completed,
+          result.stepsUsed,
+          result.hintsUsed,
+          result.seconds,
+        )
+      }
+    }
     if (completed) playFinale()
     clearProgress()
     setLastResult(result)
@@ -500,6 +526,10 @@ export default function SlovneSchody({
                 📊 Štatistiky
               </button>
             </div>
+            <p className="sc-foot">
+              📅 Denná úloha sa ráta do rebríčka (Viac → Rebríček → Schody) aj do
+              série dní po sebe 🔥.
+            </p>
             <p className="sc-foot">
               Sólo hra ?BLIZKO! — funguje aj offline, všetko ostáva v tvojom telefóne.
             </p>

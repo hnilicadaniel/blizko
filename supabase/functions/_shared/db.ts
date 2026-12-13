@@ -73,6 +73,9 @@ export interface Game {
   /** Cieľové skóre režimu Hádaj slovo (null = bez cieľa); klasika ignoruje. */
   target_score: number | null
   created_at: string
+  /** Testovacia hra (?test=1, migrácia 0024) — neráta sa do denného
+   *  rebríčka. Pred migráciou stĺpec neexistuje (undefined). */
+  is_test?: boolean
   /** Zvyšok časomiery pri pozastavení hry pod minimom hráčov
    *  (migrácia 0022); null = časomiera beží / hra nie je pozastavená.
    *  Pred migráciou stĺpec neexistuje — kód s tým počíta. */

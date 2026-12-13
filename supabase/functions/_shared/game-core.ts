@@ -678,6 +678,14 @@ export interface KvizState {
   /** Id otázok, ktoré hostiteľ nedávno videl (KF6) — pri výbere sa vynechajú. */
   seenIds: number[]
   pausedRemainingMs?: number | null
+  /** Denná výzva zapnutá v lobby (platí len sólo, 13. 12. 2026):
+   *  rovnakých 15 otázok pre všetkých v daný deň. */
+  daily?: boolean
+  dailyActive?: boolean
+  dailyDay?: string | null
+  /** Súčet časov odpovedí hráča (ms) — rozhoduje pri rovnosti bodov
+   *  v rebríčku dennej výzvy. */
+  answerMs?: Record<string, number>
 }
 
 export interface KvizView {
@@ -708,6 +716,10 @@ export interface KvizView {
   winnerNames: string[]
   bestCategory: { name: string; category: string; count: number } | null
   fastest: { name: string; seconds: number; question: string } | null
+  /** Denná výzva (sólo): zapnutá v lobby / práve aktívna / jej deň. */
+  daily: boolean
+  dailyActive: boolean
+  dailyDay: string | null
 }
 
 export type PesnickaPhase = 'lobby' | 'round' | 'reveal' | 'finished'
@@ -1398,6 +1410,401 @@ export async function getTodayStats(): Promise<TodayStats | null> {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Denný rebríček + denné výzvy (Daniel 13. 12. 2026, migrácia 0024)
+// ---------------------------------------------------------------------------
+// Rebríček dňa: body a výhry zo všetkých skončených hier dnešného dňa
+// (Europe/Bratislava) + body z dennej úlohy Slovných schodov (sólo hra
+// bez serverovej partie). Denné výzvy majú vlastné umiestnenie zvlášť:
+// Slovné schody, Krčmový kvíz a Hádaj pesničku. Streak = počet dní po
+// sebe (končiac dnes, prípadne včera), v ktorých hráč splnil aspoň
+// jednu dennú výzvu. Len mená hráčov — žiadne osobné údaje ani kódy
+// hier. Testovacie hry (is_test) a mená „Zz…" sa nikdy nezapisujú.
+// Kým nie je migrácia 0024 aplikovaná, zápisy ticho zlyhajú a
+// getDailyLeaderboard vráti ready=false — hry bežia ďalej.
+
+export type DailyChallengeKind = 'schody' | 'kviz' | 'pesnicka'
+
+export interface DailyLeaderboardEntry {
+  rank: number
+  name: string
+  points: number
+  wins: number
+  games: number
+  /** Séria dní po sebe s dennou výzvou (0 = žiadna). */
+  streak: number
+}
+
+export interface DailyChallengeEntry {
+  rank: number
+  name: string
+  points: number
+  seconds: number | null
+  detail: string | null
+  streak: number
+}
+
+export interface DailyLeaderboard {
+  day: string
+  /** false = migrácia 0024 ešte nie je v Supabase (rebríček sa pripravuje). */
+  ready: boolean
+  overall: DailyLeaderboardEntry[]
+  challenges: Record<DailyChallengeKind, DailyChallengeEntry[]>
+}
+
+function leaderboardNameKey(name: string): string {
+  return name.trim().replace(/\s+/g, ' ').toLowerCase()
+}
+
+/** Je výsledok a lepší než b? Viac bodov, pri rovnosti rýchlejší čas. */
+function challengeResultBetter(
+  a: { points: number; seconds: number | null },
+  b: { points: number; seconds: number | null },
+): boolean {
+  if (a.points !== b.points) return a.points > b.points
+  return (a.seconds ?? Number.POSITIVE_INFINITY) < (b.seconds ?? Number.POSITIVE_INFINITY)
+}
+
+/** Zapíše najlepší výsledok dennej výzvy hráča (keep-best, ticho pri chybe). */
+async function recordDailyChallengeResult(
+  kind: DailyChallengeKind,
+  name: string,
+  points: number,
+  seconds: number | null,
+  detail: string | null,
+  day: string = bratislavaDayString(),
+): Promise<void> {
+  try {
+    const clean = name.trim().slice(0, 20)
+    if (clean.length < 2 || /^zz/i.test(clean)) return
+    const key = leaderboardNameKey(clean)
+    const { data: existing, error } = await supabase
+      .from('daily_challenge_results')
+      .select('id, points, seconds')
+      .eq('day', day)
+      .eq('kind', kind)
+      .eq('name_key', key)
+      .maybeSingle()
+    if (error) return
+    const next = { points: Math.round(points), seconds }
+    if (existing) {
+      if (
+        challengeResultBetter(next, {
+          points: existing.points ?? 0,
+          seconds: existing.seconds != null ? Number(existing.seconds) : null,
+        })
+      ) {
+        await supabase
+          .from('daily_challenge_results')
+          .update({ ...next, name: clean, detail, updated_at: new Date().toISOString() })
+          .eq('id', existing.id)
+      }
+      return
+    }
+    await supabase.from('daily_challenge_results').insert({
+      day,
+      kind,
+      name: clean,
+      name_key: key,
+      points: next.points,
+      seconds,
+      detail,
+    })
+  } catch {
+    // Rebríček je doplnok — nikdy nesmie pokaziť hru.
+  }
+}
+
+// Hry, ktorých výsledok už tento izolát zapísal (gameId:round) —
+// polling finále potom nerobí žiadne ďalšie dotazy.
+const recordedDailyGames = new Set<string>()
+const dailyRecordRetryAt = new Map<string, number>()
+
+/**
+ * Zapíše výsledok skončenej hry do denného rebríčka (raz na hru a kolo,
+ * idempotentne cez unikátny kľúč). Volá sa lenivo z getState pri finále
+ * a poistne z rematch pred vynulovaním bodov. Pri prebiehajúcom
+ * rozstrele čaká na víťaza. Denná výzva kvízu/pesničky sa zapíše aj do
+ * svojho rebríčka umiestnenia.
+ */
+async function recordFinishedGame(
+  game: Game,
+  players: Player[],
+  missions: Mission[],
+): Promise<void> {
+  try {
+    if (game.status !== 'finished') return
+    if ((game as { is_test?: boolean }).is_test) return
+    const cacheKey = `${game.id}:${game.round}`
+    if (recordedDailyGames.has(cacheKey)) return
+    if ((dailyRecordRetryAt.get(cacheKey) ?? 0) > Date.now()) return
+    const tb = parseTiebreak(game.tiebreak_state)
+    if (tb && tb.phase !== 'done' && tb.phase !== 'cancelled') return
+
+    const humans = players.filter((p) => !p.is_bot && !/^zz/i.test(p.name.trim()))
+    if (humans.length === 0) {
+      recordedDailyGames.add(cacheKey)
+      return
+    }
+    const scoreOf = (p: Player): number =>
+      game.mode === 'classic'
+        ? Math.max(p.score ?? 0, computeStats(p.id, missions, game.round).score)
+        : (p.total_points ?? 0)
+    const scores = new Map(humans.map((p) => [p.id, scoreOf(p)]))
+    const max = Math.max(...scores.values())
+    const winnerIds =
+      tb?.phase === 'done' && tb.winnerId
+        ? new Set([tb.winnerId])
+        : new Set(max > 0 ? humans.filter((p) => scores.get(p.id) === max).map((p) => p.id) : [])
+
+    const { data: existing, error: existError } = await supabase
+      .from('daily_results')
+      .select('id')
+      .eq('game_id', game.id)
+      .eq('round_no', game.round)
+      .limit(1)
+    if (existError) {
+      // Bez migrácie 0024 skúšaj znova najskôr o minútu.
+      dailyRecordRetryAt.set(cacheKey, Date.now() + 60_000)
+      return
+    }
+    if (!existing || existing.length === 0) {
+      const day = bratislavaDayString()
+      const rows = humans.map((p) => ({
+        day,
+        game_id: game.id,
+        player_id: p.id,
+        round_no: game.round,
+        mode: game.mode,
+        name: p.name,
+        name_key: leaderboardNameKey(p.name),
+        points: scores.get(p.id) ?? 0,
+        is_winner: winnerIds.has(p.id),
+      }))
+      const { error } = await supabase
+        .from('daily_results')
+        .upsert(rows, { onConflict: 'game_id,player_id,round_no', ignoreDuplicates: true })
+      if (error) {
+        dailyRecordRetryAt.set(cacheKey, Date.now() + 60_000)
+        return
+      }
+    }
+    recordedDailyGames.add(cacheKey)
+
+    // Denné výzvy zo serverových hier (sólo): kvíz a pesnička.
+    const solo = humans.length === 1 ? humans[0] : null
+    if (solo && game.mode === 'kviz') {
+      const st = parseModeState<KvizState>(game.kviz_state)
+      if (st?.dailyActive && st.dailyDay) {
+        const correct = st.correctCounts?.[solo.id] ?? scores.get(solo.id) ?? 0
+        const ms = st.answerMs?.[solo.id]
+        await recordDailyChallengeResult(
+          'kviz',
+          solo.name,
+          scores.get(solo.id) ?? 0,
+          typeof ms === 'number' && ms > 0 ? Math.round(ms / 100) / 10 : null,
+          `${correct}/${st.totalQuestions} správne`,
+          st.dailyDay,
+        )
+      }
+    }
+    if (solo && game.mode === 'pesnicka') {
+      const st = parseModeState<PesnickaState>(game.pesnicka_state)
+      if (st?.dailyActive && st.dailyDay) {
+        const points = scores.get(solo.id) ?? 0
+        const segment = PESNICKA_SEGMENTS[st.segmentIdx] ?? null
+        await recordDailyChallengeResult(
+          'pesnicka',
+          solo.name,
+          points,
+          points > 0 ? segment : null,
+          points > 0 && segment != null
+            ? `uhádnuté z ${String(segment).replace('.', ',')} s ukážky`
+            : 'neuhádnuté',
+          st.dailyDay,
+        )
+      }
+    }
+  } catch {
+    // Rebríček je doplnok — nikdy nesmie pokaziť hru.
+  }
+}
+
+/**
+ * Výsledok dennej úlohy Slovných schodov (sólo hra na telefóne, bez
+ * serverovej partie). Body počíta server z krokov a nápoved, aby sa
+ * nedali nafúknuť: 100 − 5 za krok − 10 za nápovedu, min. 10.
+ * V testovacom režime a pri mene „Zz…" sa nič nezapíše.
+ */
+export async function submitSchodyDailyResult(
+  name: string,
+  completed: boolean,
+  stepsUsed: number,
+  hintsUsed: number,
+  seconds: number,
+  testMode?: boolean,
+): Promise<boolean> {
+  try {
+    const clean = validateName(String(name ?? ''))
+    if (isTestPlayer(testMode, clean)) return false
+    const steps = Math.max(0, Math.min(200, Math.round(stepsUsed) || 0))
+    const hints = Math.max(0, Math.min(50, Math.round(hintsUsed) || 0))
+    const secs = Math.max(0, Math.min(86400, Math.round(seconds) || 0))
+    const points = completed ? Math.max(10, 100 - steps * 5 - hints * 10) : 0
+    await recordDailyChallengeResult(
+      'schody',
+      clean,
+      points,
+      completed ? secs : null,
+      completed
+        ? `${steps} ${steps === 1 ? 'krok' : steps >= 2 && steps <= 4 ? 'kroky' : 'krokov'}${
+            hints > 0 ? `, ${hints} ${hints === 1 ? 'nápoveda' : 'nápovedy'}` : ', bez nápovedy'
+          }`
+        : 'nedokončené',
+    )
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Dátum YYYY-MM-DD posunutý o dni (čistá kalendárna aritmetika v UTC). */
+function shiftDayString(day: string, deltaDays: number): string {
+  const [y, m, d] = day.split('-').map(Number)
+  const dt = new Date(Date.UTC(y, m - 1, d + deltaDays))
+  return dt.toISOString().slice(0, 10)
+}
+
+/**
+ * Denný rebríček: celkové poradie dnešných hráčov + umiestnenia v
+ * denných výzvach (schody/kviz/pesnicka) + streaky. Len mená a body.
+ */
+export async function getDailyLeaderboard(): Promise<DailyLeaderboard> {
+  const day = bratislavaDayString()
+  const empty: DailyLeaderboard = {
+    day,
+    ready: false,
+    overall: [],
+    challenges: { schody: [], kviz: [], pesnicka: [] },
+  }
+  try {
+    const since = shiftDayString(day, -59)
+    const [resultsRes, challengesRes, historyRes] = await Promise.all([
+      supabase
+        .from('daily_results')
+        .select('name, name_key, points, is_winner, created_at')
+        .eq('day', day)
+        .order('created_at', { ascending: true })
+        .limit(2000),
+      supabase
+        .from('daily_challenge_results')
+        .select('kind, name, name_key, points, seconds, detail, updated_at')
+        .eq('day', day)
+        .limit(2000),
+      supabase
+        .from('daily_challenge_results')
+        .select('name_key, day')
+        .gte('day', since)
+        .lte('day', day)
+        .limit(10000),
+    ])
+    if (resultsRes.error || challengesRes.error || historyRes.error) return empty
+
+    // Streak: dni po sebe s aspoň jednou dennou výzvou, končiac dnes
+    // alebo včera (dnešná výzva ešte môže prísť, séria sa netrhá).
+    const daysByName = new Map<string, Set<string>>()
+    for (const row of historyRes.data ?? []) {
+      const set = daysByName.get(row.name_key) ?? new Set<string>()
+      set.add(row.day)
+      daysByName.set(row.name_key, set)
+    }
+    const streakOf = (key: string): number => {
+      const days = daysByName.get(key)
+      if (!days || days.size === 0) return 0
+      let cursor = days.has(day) ? day : shiftDayString(day, -1)
+      if (!days.has(cursor)) return 0
+      let streak = 0
+      while (days.has(cursor)) {
+        streak++
+        cursor = shiftDayString(cursor, -1)
+      }
+      return streak
+    }
+
+    // Celkové poradie: body a výhry zo skončených hier + body z denných
+    // schodov (sólo hra nemá serverovú partiu, kvíz/pesnička už v hrách sú).
+    const overallMap = new Map<
+      string,
+      { name: string; points: number; wins: number; games: number }
+    >()
+    for (const row of resultsRes.data ?? []) {
+      const entry =
+        overallMap.get(row.name_key) ?? { name: row.name, points: 0, wins: 0, games: 0 }
+      entry.name = row.name
+      entry.points += row.points ?? 0
+      entry.wins += row.is_winner ? 1 : 0
+      entry.games += 1
+      overallMap.set(row.name_key, entry)
+    }
+    const challenges: Record<DailyChallengeKind, DailyChallengeEntry[]> = {
+      schody: [],
+      kviz: [],
+      pesnicka: [],
+    }
+    const challengeRows = [...(challengesRes.data ?? [])].sort((a, b) => {
+      if (b.points !== a.points) return b.points - a.points
+      const sa = a.seconds != null ? Number(a.seconds) : Number.POSITIVE_INFINITY
+      const sb = b.seconds != null ? Number(b.seconds) : Number.POSITIVE_INFINITY
+      if (sa !== sb) return sa - sb
+      return String(a.updated_at ?? '').localeCompare(String(b.updated_at ?? ''))
+    })
+    for (const row of challengeRows) {
+      const kind = row.kind as DailyChallengeKind
+      if (!challenges[kind]) continue
+      challenges[kind].push({
+        rank: 0,
+        name: row.name,
+        points: row.points ?? 0,
+        seconds: row.seconds != null ? Number(row.seconds) : null,
+        detail: row.detail ?? null,
+        streak: streakOf(row.name_key),
+      })
+      if (kind === 'schody' && (row.points ?? 0) > 0) {
+        const entry =
+          overallMap.get(row.name_key) ?? { name: row.name, points: 0, wins: 0, games: 0 }
+        entry.name = row.name
+        entry.points += row.points ?? 0
+        entry.games += 1
+        overallMap.set(row.name_key, entry)
+      }
+    }
+    for (const kind of Object.keys(challenges) as DailyChallengeKind[]) {
+      challenges[kind] = challenges[kind].slice(0, 50)
+      challenges[kind].forEach((e, i) => {
+        e.rank =
+          i > 0 &&
+          e.points === challenges[kind][i - 1].points &&
+          e.seconds === challenges[kind][i - 1].seconds
+            ? challenges[kind][i - 1].rank
+            : i + 1
+      })
+    }
+    const overall = [...overallMap.entries()]
+      .map(([key, e]) => ({ ...e, streak: streakOf(key), rank: 0 }))
+      .sort((a, b) => b.points - a.points || b.wins - a.wins || b.games - a.games || a.name.localeCompare(b.name, 'sk'))
+      .slice(0, 50)
+    overall.forEach((e, i) => {
+      e.rank =
+        i > 0 && e.points === overall[i - 1].points && e.wins === overall[i - 1].wins
+          ? overall[i - 1].rank
+          : i + 1
+    })
+    return { day, ready: true, overall, challenges }
+  } catch {
+    return empty
+  }
+}
+
 /**
  * Nahlásenie chyby/problému — uloží sa do tabuľky bug_reports, vidí ho
  * len Daniel. Email je nepovinný (13. 12. 2026): ak ho hráč vyplní,
@@ -1565,7 +1972,13 @@ export async function createGame(
   if (playerError || !player) throw new Error('Hráča sa nepodarilo pridať.')
   await supabase.from('games').update({ host_player_id: (player as Player).id }).eq('id', game.id)
   await touchLastSeen((player as Player).id)
-  if (!isTestPlayer(testMode, clean)) await bumpDailyStats(1, 1)
+  if (isTestPlayer(testMode, clean)) {
+    // Testovacia hra sa neráta do denného rebríčka (migrácia 0024;
+    // pred ňou update ticho zlyhá a poistkou ostávajú mená „Zz…").
+    await supabase.from('games').update({ is_test: true }).eq('id', game.id)
+  } else {
+    await bumpDailyStats(1, 1)
+  }
   return { code, token, playerId: (player as Player).id }
 }
 
@@ -1606,6 +2019,9 @@ export async function joinGame(
   // Stará zaseknutá hra, kde hostiteľom ostal bot: nový hráč (človek)
   // hostiteľstvo prevezme, aby mohol štartovať / bota odobrať.
   await ensureHumanHost(game.id, [...players, player as Player])
+  if (testMode === true) {
+    await supabase.from('games').update({ is_test: true }).eq('id', game.id)
+  }
   if (!isTestPlayer(testMode, clean)) await bumpDailyStats(0, 1)
   const upper = normalizeCode(code)
   return { code: upper, token, playerId: (player as Player).id }
@@ -1975,6 +2391,12 @@ export async function getState(code: string, token: string): Promise<GameState> 
       return (pa?.created_at ?? '').localeCompare(pb?.created_at ?? '')
     })
 
+  // Denný rebríček: výsledok skončenej hry sa zapíše raz (idempotentne)
+  // pri prvom načítaní finále; testovacie hry sa nezapisujú.
+  if (game.status === 'finished') {
+    await recordFinishedGame(game, players, missions)
+  }
+
   const customWordSet = new Set(customWords.map((w) => w.word.toLowerCase()))
   const customWordViews: CustomWordView[] = customWords.map((w) => ({
     id: w.id,
@@ -2314,6 +2736,9 @@ export async function rematch(code: string, token: string): Promise<void> {
   }
   const players = await fetchPlayers(game.id)
   if (game.mode !== 'kviz' && game.mode !== 'pesnicka' && players.length < 2) throw new Error('Na hru treba aspoň 2 hráčov.')
+  // Poistka denného rebríčka: zapíš výsledok, kým odveta vynuluje body
+  // (zvyčajne už zapísaný z finále cez getState, vtedy je to no-op).
+  await recordFinishedGame(game, players, await fetchMissions(game.id))
   const nextRound = game.round + 1
   if (game.mode === 'chameleon') {
     if (players.length < 3) throw new Error('Na Chameleóna treba aspoň 3 hráčov.')
@@ -2436,6 +2861,7 @@ export async function rematch(code: string, token: string): Promise<void> {
       fresh.questionSeconds = prev.questionSeconds
       fresh.difficulty = prev.difficulty
       fresh.seenIds = [...(prev.seenIds ?? []), ...(prev.questionIds ?? [])].slice(-300)
+      fresh.daily = prev.daily
       fresh.version = prev.version
       await startKvizGame(game, players, fresh)
     }
@@ -5949,7 +6375,33 @@ function emptyKvizState(): KvizState {
     tiedIds: [],
     winnerIds: [],
     seenIds: [],
+    daily: false,
+    dailyActive: false,
+    dailyDay: null,
+    answerMs: {},
   }
+}
+
+/** Počet otázok dennej výzvy Krčmového kvízu. */
+export const KVIZ_DAILY_QUESTIONS = 15
+
+/**
+ * Otázky dennej výzvy kvízu — deterministicky podľa dňa
+ * (Europe/Bratislava), rovnaké pre všetkých hráčov v daný deň
+ * a v rovnakom poradí, bez ohľadu na nastavenia lobby.
+ */
+function kvizDailyQuestionIds(day: string): number[] {
+  let seed = hashSeed(`kviz-daily-${day}`)
+  const rand = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+  const ids = KVIZ_QUESTIONS.map((q) => q.id).sort((a, b) => a - b)
+  for (let i = ids.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1))
+    ;[ids[i], ids[j]] = [ids[j], ids[i]]
+  }
+  return ids.slice(0, KVIZ_DAILY_QUESTIONS)
 }
 
 function kvizQuestionById(id: number) {
@@ -5972,6 +6424,13 @@ function revealKviz(s: KvizState, players: Player[]): Record<string, number> {
   if (q) {
     for (const p of players) {
       const ans = s.answers[p.id]
+      if (ans && s.questionStartedAt) {
+        const ms = Math.max(
+          0,
+          Math.min(s.questionSeconds * 1000, Date.parse(ans.at) - Date.parse(s.questionStartedAt)),
+        )
+        s.answerMs = { ...(s.answerMs ?? {}), [p.id]: (s.answerMs?.[p.id] ?? 0) + ms }
+      }
       const correct = !!ans && ans.choice === q.correct
       if (correct) {
         points[p.id] = 1
@@ -6065,6 +6524,9 @@ function kvizView(
           question: state.fastest.question,
         }
       : null,
+    daily: !!state.daily,
+    dailyActive: !!state.dailyActive,
+    dailyDay: state.dailyDay ?? null,
   }
 }
 
@@ -6074,6 +6536,29 @@ async function startKvizGame(
   prev: KvizState,
 ): Promise<void> {
   const state = cloneModeState(prev)
+  // Denná výzva je sólo — s partiou sa hrá bežný kvíz. Otázky sú
+  // rovnaké pre všetkých v daný deň (deterministicky podľa dátumu).
+  state.dailyActive = !!state.daily && players.length === 1
+  state.dailyDay = state.dailyActive ? bratislavaDayString() : null
+  if (state.dailyActive && state.dailyDay) {
+    state.lengthMode = 'questions'
+    state.totalQuestions = KVIZ_DAILY_QUESTIONS
+    state.questionIds = kvizDailyQuestionIds(state.dailyDay)
+    state.qIndex = 0
+    state.fiftyUsed = {}
+    state.streaks = {}
+    state.correctCounts = {}
+    state.categoryCorrect = {}
+    state.fastest = null
+    state.decisive = false
+    state.tiedIds = []
+    state.winnerIds = []
+    state.answerMs = {}
+    setupKvizQuestion(state)
+    state.version = prev.version + 1
+    await writeModeState(game.id, 'kviz_state', state)
+    return
+  }
   let pool = KVIZ_QUESTIONS.filter((q) =>
     state.difficulty === 'lahke'
       ? q.difficulty === 1
@@ -6097,6 +6582,7 @@ async function startKvizGame(
   state.decisive = false
   state.tiedIds = []
   state.winnerIds = []
+  state.answerMs = {}
   setupKvizQuestion(state)
   state.version = prev.version + 1
   await writeModeState(game.id, 'kviz_state', state)
@@ -6113,6 +6599,7 @@ export async function updateKvizSettings(
     questionSeconds?: number
     difficulty?: ChameleonDifficulty
     seenIds?: number[]
+    daily?: boolean
   },
 ): Promise<void> {
   const { game, me } = await loadGame(code, token)
@@ -6143,6 +6630,7 @@ export async function updateKvizSettings(
   if (opts.seenIds) {
     next.seenIds = [...new Set([...(next.seenIds ?? []), ...opts.seenIds])].slice(-300)
   }
+  if (opts.daily !== undefined) next.daily = !!opts.daily
   next.version = prev.version + 1
   await writeModeState(game.id, 'kviz_state', next)
 }
@@ -6233,6 +6721,14 @@ export async function nextKvizQuestion(code: string, token: string): Promise<voi
       s.lengthMode === 'questions'
         ? s.qIndex + 1 >= s.totalQuestions
         : max >= s.targetScore
+    if (s.dailyActive && endReached) {
+      // Denná výzva: koniec po všetkých otázkach aj s 0 bodmi,
+      // rozhodujúca otázka sa nehrá (umiestnenie rieši rebríček).
+      s.phase = 'finished'
+      s.winnerIds = max > 0 ? leaders : []
+      finished = true
+      return s
+    }
     if (endReached && max > 0) {
       if (leaders.length === 1) {
         s.phase = 'finished'

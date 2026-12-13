@@ -1893,3 +1893,39 @@ ostatné režimy bežia ďalej.
   (`isTestPlayer`, `createGame`/`joinGame`/`registerVisit`) — platí až
   po redeployi game-api. Klientská časť (návštevníci) platí hneď po
   nasadení klienta.
+
+## 36. Denný rebríček + denné výzvy (13. 12. 2026)
+
+- Daniel: „Sprav ešte aj denný rebríček všetkých hráčov čo dnes hrali
+  a taký rebríček umiestnenia na dennej hre" + denná výzva aj do
+  Krčmového kvízu + séria dní po sebe (streak).
+- **Viac → Rebríček** (`src/components/Rebricek.tsx`): záložky
+  🏆 Celkovo (body a výhry zo všetkých skončených hier dnešného dňa
+  Europe/Bratislava + body z denných schodov) a umiestnenie v denných
+  výzvach zvlášť: 🐿️ Slovné schody, 🦉 Krčmový kvíz, 🎵 Hádaj
+  pesničku. Medaily, zvýraznenie vlastného mena z profilu, maskoti
+  hier, pri mene **🔥 streak** = dni po sebe s aspoň jednou dennou
+  výzvou (končiac dnes alebo včera; vlastná séria aj v hlavičke).
+  Rebríček sa o polnoci vynuluje (deň podľa Europe/Bratislava).
+- **Tri denné výzvy** (všetky sólo, rovnaké pre všetkých v daný deň):
+  Slovné schody denná úloha (body počíta server: 100 − 5/krok
+  − 10/nápoveda, min. 10; výsledok posiela klient po dohraní pod menom
+  z profilu), Krčmový kvíz denná výzva (nová: prepínač pri vytvorení
+  aj v lobby, rovnakých **15 otázok** deterministicky podľa dátumu,
+  koniec aj s 0 bodmi, pri rovnosti bodov rozhoduje súčet časov
+  odpovedí) a Hádaj pesničku denná výzva (jedna pesnička dňa, body
+  podľa úseku ukážky). Umiestnenie = najlepší výsledok dňa (keep-best).
+- Zápis výsledkov robí server (`recordFinishedGame` v game-core):
+  lenivo pri prvom načítaní finále cez getState, poistne v rematch
+  pred vynulovaním bodov; idempotentne cez unikátny kľúč
+  (game_id, player_id, round_no), pri rozstrele čaká na víťaza.
+  Akcie game-api: `getDailyLeaderboard`, `submitSchodyDailyResult`
+  (rate-limit na IP). Len mená a body — žiadne osobné údaje ani kódy
+  hier; tajné dáta sa neposielajú.
+- Testy sa nerátajú: mená „Zz…" ani hry z testovacieho režimu
+  (`games.is_test`, nastavuje createGame/joinGame pri `?test=1`).
+- **Migrácia 0024** (`0024_denny_rebricek.sql`): tabuľky
+  `daily_results` a `daily_challenge_results` (RLS bez policy, len
+  service role cez game-api) + `games.is_test`. Kým nie je aplikovaná
+  a game-api redeploynutá, rebríček ukazuje „pripravuje sa" a hry
+  bežia ďalej (kód je voči chýbajúcej migrácii tolerantný).

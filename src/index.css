@@ -6055,3 +6055,13 @@ html, body { background: #042416 !important; }
 @media (prefers-reduced-motion:reduce){.toast,.lobby-card,.lobby-card .big-code,.home-slide{animation:none}.timer-bar,.guess-word-hold{transition:none}}
 .ai-avatar-creator{display:grid;gap:10px;margin:14px 0}
 .ai-avatar-preview{width:96px;height:96px;object-fit:cover;border-radius:50%;display:block;margin:0 auto 6px;animation:screen-in .4s ease both}
+
+/* Dlaždice domov – poistka proti zoomu/rozbitiu na mobile (13. 12. 2026) */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{touch-action:manipulation}
+.content{width:100%;box-sizing:border-box}
+.game-grid{width:100%;grid-template-columns:repeat(3,minmax(0,1fr))!important}
+.game-tile{min-width:0;max-width:100%;box-sizing:border-box;overflow:hidden}
+.game-tile-name,.game-tile-players{max-width:100%;overflow-wrap:break-word}
+@media (min-width:900px){.game-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
+@media (min-width:1400px){.game-grid{grid-template-columns:repeat(6,minmax(0,1fr))!important}}

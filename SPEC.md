@@ -1934,3 +1934,62 @@ ostatné režimy bežia ďalej.
   service role cez game-api) + `games.is_test`. Kým nie je aplikovaná
   a game-api redeploynutá, rebríček ukazuje „pripravuje sa" a hry
   bežia ďalej (kód je voči chýbajúcej migrácii tolerantný).
+
+## 37. Režim 🤖📸 Čo je to? (od 13. 12. 2026)
+
+- Postavené podľa Danielových rozhodnutí z brožúrky (36× áno, 0× nie).
+  Názov **Čo je to?**, maskot robot s kamerou namiesto hlavy (zatiaľ
+  emoji 🤖📸, čistý maskot sa dorobí po schválení), tyrkysová farba
+  a doodles fotoaparátov/otáznikov, dlaždica s rozpixelovaným otáznikom
+  a maskotom (11. dlaždica, široká cez 2 stĺpce v mriežke 3×4),
+  logo režimu vo farbe hry, pravidlá predvolene zatvorené.
+- **Pravidlá:** obrázok sa odkrýva po dlaždiciach mriežky 6×5
+  v náhodnom poradí, kategória je viditeľná od začiatku (pri osobách
+  len kategória). Hostiteľ v lobby zvolí rýchlosť odkrývania
+  pomalá/stredná/rýchla (celé odkrytie 75/45/30 s). Bez limitu, kým
+  nie je celý obrázok; po úplnom odkrytí beží ešte viditeľná posledná
+  časomiera **5 sekúnd** — posledná šanca pre všetkých naraz vrátane
+  vypadnutých, správne za 1 bod.
+- **Tipovanie len písaním** v appke (bez výberu možností): kto vie,
+  ťukne „Viem!", odkrývanie sa zastaví a má **10 sekúnd** na tip;
+  vypršanie = nesprávny tip. Body **5→1** podľa podielu odkrytia
+  v momente buzzu (do 20 % = 5, …, nad 80 % = 1). Nesprávny tip bez
+  bodu a hráč v kole už neháda. Prvého rozhodne server; keď ťuknú
+  viacerí, vznikne **fronta buzzov** — ak prvý tipne zle, možnosť
+  dostane ďalší prihlásený. Appka uzná tip bez diakritiky, s drobným
+  preklepom aj v inom gramatickom tvare (fuzzy porovnanie:
+  normalizácia diakritiky, Levenshtein tolerancia podľa dĺžky,
+  aliasy; pri osobách stačí priezvisko).
+- **Kategórie** (všetky, hostiteľ ich v lobby zapína/vypína, aspoň
+  jedna): Zvieratá, Jedlá, Miesta, Veci, Známi ľudia, Historické,
+  Slovenské. **Obtiažnosť rastie počas hry**; hostiteľ zvolí
+  Ľahké/Stredné/Ťažké/Miešané. Banka 1000+ obrázkov je len na serveri
+  (`supabase/functions/_shared/data/obrazky.ts`).
+- **Režim:** 1–10 hráčov, synchronizované odkrývanie, pripojenie
+  kódom; sólo. Koniec podľa počtu kôl (5/10/15) alebo cieľového
+  skóre (10/20/30) — vyberá hostiteľ. Remíza = rozstrel ako ostatné
+  hry. Séria 🔥 + bonusový bod za každú ďalšiu správnu v sérii.
+  Finále s galériou obrázkov (čo to bolo, kto uhádol, body, %
+  odkrytia) a zdieľanie výsledku ako obrázok.
+- **Denná výzva** (sólo): rovnaká sada **5 obrázkov** pre všetkých
+  (deterministicky podľa dňa, obtiažnosti 1,1,2,2,3, stredná
+  rýchlosť), umiestnenie v rebríčku (Viac → Rebríček → 🤖📸 Čo je
+  to?), séria dní; zápis do `daily_challenge_results`
+  kind `'obrazok'` cez `recordFinishedGame` (testovací režim a mená
+  „Zz…" sa nerátajú).
+- **Zvuky:** odkrytie dlaždice, „Viem!", správne/nesprávne, posledná
+  šanca — vypínateľné v profile ako ostatné.
+- **Intro animácia zatiaľ NIE je v hre** — pridá sa až po Danielovom
+  schválení videa. Čistý obrázok maskota sa dorobí po schválení.
+- **Technika:** mode `'obrazok'`, stav v `games.obrazok_state` JSONB,
+  **migrácia 0025** (`0025_obrazok_state.sql`: stĺpec +
+  `games_mode_check` vrátane `'obrazok'` + kind check denných výziev
+  rozšírený o `'obrazok'` + granty service_role). Server
+  v `game-core.ts`, akcie game-api: `updateObrazokSettings`,
+  `buzzObrazok`, `guessObrazok`, `nextObrazokRound`. Klient
+  `src/components/ObrazokPanel.tsx`. Tajnosť: názov a aliasy obrázka
+  sa pred odhalením klientom neposielajú — len img URL, kategória,
+  poradie dlaždíc, fáza a časy; odkrývanie riadi server časom
+  (`startedAt` + rýchlosť + pauzy pri buzz). Kým migrácia 0025 nie je
+  aplikovaná a game-api redeploynutá, lobby ukazuje „ešte nie je
+  pripravené" a ostatné hry bežia ďalej.

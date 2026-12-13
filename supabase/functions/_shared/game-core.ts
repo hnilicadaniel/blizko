@@ -31,6 +31,7 @@ import { KRESLI_WORDS, kresliWordDifficulty, type KresliCategory } from './data/
 import { NEPREZRAD_CARDS } from './data/neprezradCards.ts'
 import { KVIZ_QUESTIONS } from './data/kvizQuestions.ts'
 import { PESNICKY, PESNICKY_CATEGORIES, type Pesnicka } from './data/pesnicky.ts'
+import { OBRAZKY, type Obrazok, type ObrazokKategoria } from './data/obrazky.ts'
 import {
   generateHadajKtoRoster,
   HADAJKTO_THEME_LABELS,
@@ -186,6 +187,8 @@ export interface GameState {
   kviz: KvizView | null
   /** Pohľad na režim Hádaj pesničku — null mimo hry / bez migrácie 0021. */
   pesnicka: PesnickaView | null
+  /** Pohľad na režim Čo je to? — null mimo hry / bez migrácie 0025. */
+  obrazok: ObrazokView | null
   /** Hra beží, ale počet hráčov klesol pod minimum režimu — hra je
    *  pozastavená a čaká na návrat hráča (13. 12. 2026). null = hrá sa. */
   waitingForPlayers: { needed: number; current: number; min: number } | null
@@ -825,6 +828,171 @@ export interface PesnickaView {
   best: { name: string; points: number; segmentSeconds: number; title: string } | null
 }
 
+export type ObrazokPhase = 'lobby' | 'round' | 'last' | 'reveal' | 'finished'
+
+/** Rýchlosť odkrývania dlaždíc z lobby (O2 C). */
+export type ObrazokSpeed = 'pomala' | 'stredna' | 'rychla'
+
+/** Profil obtiažnosti z lobby (K8) — obtiažnosť počas hry rastie. */
+export type ObrazokDifficultyMode = 'lahke' | 'stredne' | 'tazke' | 'miesane'
+
+/** Tajný obrázok kola — žije len v serverovom stave, klientovi sa
+ *  pred odhalením posiela len img + kategória + poradie dlaždíc
+ *  (pozri obrazokView). Názov ani aliasy nikdy. */
+export interface ObrazokPictureState {
+  id: string
+  name: string
+  aliases: string[]
+  category: ObrazokKategoria
+  difficulty: number
+  img: string
+}
+
+export interface ObrazokGuess {
+  playerId: string
+  text: string
+  correct: boolean
+  at: string
+  /** Tip v poslednej šanci (5 s po úplnom odkrytí, B5). */
+  lastChance: boolean
+  /** Čas na tip vypršal (B4) — text je vtedy prázdny. */
+  timedOut?: boolean
+}
+
+export interface ObrazokGalleryItem {
+  round: number
+  img: string
+  name: string
+  category: ObrazokKategoria
+  byId: string | null
+  points: number
+  /** Koľko % obrázka bolo odkrytých pri uhádnutí (100 = nikto). */
+  revealedPct: number
+}
+
+export interface ObrazokState {
+  version: number
+  phase: ObrazokPhase
+  speed: ObrazokSpeed
+  difficultyMode: ObrazokDifficultyMode
+  /** Zapnuté kategórie z lobby (K8) — aspoň jedna. */
+  categories: ObrazokKategoria[]
+  lengthMode: 'rounds' | 'target'
+  totalRounds: number
+  targetScore: number
+  /** Denná výzva zapnutá v lobby (platí len sólo, R3). */
+  daily: boolean
+  dailyActive: boolean
+  dailyDay: string | null
+  round: number
+  usedIds: string[]
+  picture: ObrazokPictureState | null
+  /** Obtiažnosť aktuálneho kola 1–3 (rastie počas hry, K8). */
+  difficulty: number
+  /** Náhodné poradie odkrývania dlaždíc (permutácia 0..29, O5 A). */
+  tileOrder: number[]
+  /** Štart odkrývania kola (ISO, serverový čas). */
+  startedAt: string | null
+  /** Súčet pauz odkrývania (buzz fronta, O3) v ms. */
+  pausedMs: number
+  /** Začiatok bežiacej pauzy (ISO) — null, keď sa odkrýva. */
+  pauseStartedAt: string | null
+  /** Fronta prihlásených „Viem!" (B6): prvý tipuje, ďalší čakajú.
+   *  revealedCount = odkryté dlaždice v momente buzzu (body 5→1). */
+  buzzQueue: { playerId: string; at: string; revealedCount: number }[]
+  /** Koniec 10 s na tip aktívneho hráča (ISO, serverový čas, B4). */
+  buzzEndsAt: string | null
+  /** Hráči, čo v kole tipovali zle / vypršal im čas — v kole už
+   *  nehádajú (B3), v poslednej šanci áno (B5). */
+  eliminatedIds: string[]
+  /** Koniec 5 s poslednej šance po úplnom odkrytí (ISO, O4+B5). */
+  lastChanceEndsAt: string | null
+  /** Kto už v poslednej šanci tipoval (jeden pokus). */
+  lastChanceGuessedIds: string[]
+  guesses: ObrazokGuess[]
+  streaks: Record<string, number>
+  correctCounts: Record<string, number>
+  lastPoints: Record<string, number>
+  revealedBy: string | null
+  revealedPct: number | null
+  best: { playerId: string; points: number; revealedPct: number; name: string } | null
+  gallery: ObrazokGalleryItem[]
+  winnerIds: string[]
+  /** Súčet časov kôl dennej výzvy (ms) — tiebreak umiestnenia. */
+  dailyMs: number
+}
+
+export interface ObrazokView {
+  phase: ObrazokPhase
+  speed: ObrazokSpeed
+  difficultyMode: ObrazokDifficultyMode
+  categories: ObrazokKategoria[]
+  /** Kategória aktuálneho obrázka — viditeľná od začiatku (O6). */
+  category: ObrazokKategoria | null
+  categoryLabel: string | null
+  difficulty: number
+  difficultyLabel: string
+  lengthMode: 'rounds' | 'target'
+  totalRounds: number
+  targetScore: number
+  daily: boolean
+  dailyActive: boolean
+  dailyDay: string | null
+  round: number
+  /** URL obrázka — pred odhalením len toto + kategória + dlaždice. */
+  img: string | null
+  cols: number
+  rows: number
+  totalTiles: number
+  tileOrder: number[]
+  /** Časy odkrývania (server): klient z nich počíta odkryté dlaždice
+   *  synchronizovane; serverNow slúži na korekciu hodín telefónu. */
+  startedAt: string | null
+  pausedMs: number
+  pauseStartedAt: string | null
+  revealTotalMs: number
+  serverNow: string
+  revealedCount: number
+  revealedPct: number
+  /** Body za správny tip pri buzznutí práve teraz (5→1, B2). */
+  pointsNow: number
+  buzzQueueNames: string[]
+  buzzedByName: string | null
+  buzzedByMe: boolean
+  /** Moja pozícia vo fronte: 0 = tipujem, >0 = čakám, null = nie som. */
+  myQueuePosition: number | null
+  buzzEndsAt: string | null
+  eliminatedNames: string[]
+  eliminatedMe: boolean
+  lastChanceEndsAt: string | null
+  lastChanceGuessedMe: boolean
+  guesses: { name: string; text: string; correct: boolean; lastChance: boolean; timedOut: boolean }[]
+  streaks: { name: string; streak: number }[]
+  correctCounts: { name: string; count: number }[]
+  lastPoints: { name: string; points: number }[]
+  /** Odhalený obrázok — len v reveal/finished. */
+  revealed: {
+    name: string
+    category: ObrazokKategoria
+    categoryLabel: string
+    img: string
+    byName: string | null
+    points: number
+    revealedPct: number
+  } | null
+  gallery: {
+    round: number
+    img: string
+    name: string
+    categoryLabel: string
+    byName: string | null
+    points: number
+    revealedPct: number
+  }[]
+  winnerNames: string[]
+  best: { name: string; points: number; revealedPct: number; title: string } | null
+}
+
 // ---------------------------------------------------------------------------
 // Pomocky
 // ---------------------------------------------------------------------------
@@ -916,7 +1084,7 @@ async function touchLastSeen(playerId: string): Promise<void> {
 }
 
 /** Minimum aktívnych hráčov (vrátane bota) na hranie režimu.
- *  Kvíz a pesnička sa hrajú aj sólo, Hádaj kto je duel presne dvoch. */
+ *  Kvíz, pesnička a Čo je to? sa hrajú aj sólo, Hádaj kto je duel dvoch. */
 function minPlayersFor(mode: GameMode): number {
   switch (mode) {
     case 'chameleon':
@@ -926,6 +1094,7 @@ function minPlayersFor(mode: GameMode): number {
       return 4
     case 'kviz':
     case 'pesnicka':
+    case 'obrazok':
       return 1
     default:
       return 2
@@ -1426,7 +1595,7 @@ export const getStats = getTodayStats
 // Kým nie je migrácia 0024 aplikovaná, zápisy ticho zlyhajú a
 // getDailyLeaderboard vráti ready=false — hry bežia ďalej.
 
-export type DailyChallengeKind = 'schody' | 'kviz' | 'pesnicka'
+export type DailyChallengeKind = 'schody' | 'kviz' | 'pesnicka' | 'obrazok'
 
 export interface DailyLeaderboardEntry {
   rank: number
@@ -1528,7 +1697,7 @@ const dailyRecordRetryAt = new Map<string, number>()
  * idempotentne cez unikátny kľúč). Volá sa lenivo z getState pri finále
  * a poistne z rematch pred vynulovaním bodov. Pri prebiehajúcom
  * rozstrele čaká na víťaza. Denná výzva kvízu/pesničky sa zapíše aj do
- * svojho rebríčka umiestnenia.
+ * svojho rebríčka umiestnenia (aj Čo je to?).
  */
 async function recordFinishedGame(
   game: Game,
@@ -1628,6 +1797,22 @@ async function recordFinishedGame(
         )
       }
     }
+    if (solo && game.mode === 'obrazok') {
+      const st = parseModeState<ObrazokState>(game.obrazok_state)
+      if (st?.dailyActive && st.dailyDay) {
+        const correct = st.correctCounts?.[solo.id] ?? 0
+        await recordDailyChallengeResult(
+          'obrazok',
+          solo.name,
+          scores.get(solo.id) ?? 0,
+          typeof st.dailyMs === 'number' && st.dailyMs > 0
+            ? Math.round(st.dailyMs / 100) / 10
+            : null,
+          `${correct}/${OBRAZOK_DAILY_ROUNDS} uhádnuté`,
+          st.dailyDay,
+        )
+      }
+    }
   } catch {
     // Rebríček je doplnok — nikdy nesmie pokaziť hru.
   }
@@ -1688,7 +1873,7 @@ export async function getDailyLeaderboard(): Promise<DailyLeaderboard> {
     day,
     ready: false,
     overall: [],
-    challenges: { schody: [], kviz: [], pesnicka: [] },
+    challenges: { schody: [], kviz: [], pesnicka: [], obrazok: [] },
   }
   try {
     const since = shiftDayString(day, -59)
@@ -1753,6 +1938,7 @@ export async function getDailyLeaderboard(): Promise<DailyLeaderboard> {
       schody: [],
       kviz: [],
       pesnicka: [],
+      obrazok: [],
     }
     const challengeRows = [...(challengesRes.data ?? [])].sort((a, b) => {
       if (b.points !== a.points) return b.points - a.points
@@ -1864,7 +2050,7 @@ export async function createGame(
         mode,
         // Hádaj kto je bez časomiery (R9 A) bez ohľadu na vstup.
         duration_seconds:
-          mode === 'hadajkto' || mode === 'asociacie' || mode === 'neprezrad' || mode === 'kviz' || mode === 'pesnicka'
+          mode === 'hadajkto' || mode === 'asociacie' || mode === 'neprezrad' || mode === 'kviz' || mode === 'pesnicka' || mode === 'obrazok'
             ? null
             : durationSeconds,
         ends_at: null,
@@ -1905,6 +2091,9 @@ export async function createGame(
         // Hádaj pesničku (migrácia 0021): stav hneď pri vytvorení,
         // aby lobby zobrazila nastavenia.
         ...(mode === 'pesnicka' ? { pesnicka_state: emptyPesnickaState() } : {}),
+        // Čo je to? (migrácia 0025): stav hneď pri vytvorení,
+        // aby lobby zobrazila nastavenia.
+        ...(mode === 'obrazok' ? { obrazok_state: emptyObrazokState() } : {}),
       })
       .select()
       .single()
@@ -1952,6 +2141,12 @@ export async function createGame(
         ((error as { code?: string }).code === '23514' || isMissingPesnickaColumn(error))
       ) {
         throw new Error(PESNICKA_MISSING_MIGRATION_MSG)
+      }
+      if (
+        mode === 'obrazok' &&
+        ((error as { code?: string }).code === '23514' || isMissingObrazokColumn(error))
+      ) {
+        throw new Error(OBRAZOK_MISSING_MIGRATION_MSG)
       }
       console.error('createGame insert games zlyhal:', JSON.stringify(error))
       throw new Error('Hru sa nepodarilo vytvoriť.')
@@ -2306,7 +2501,8 @@ export async function getState(code: string, token: string): Promise<GameState> 
     (game.mode === 'asociacie' ||
       game.mode === 'neprezrad' ||
       game.mode === 'kviz' ||
-      game.mode === 'pesnicka') &&
+      game.mode === 'pesnicka' ||
+      game.mode === 'obrazok') &&
     game.status === 'playing'
   ) {
     if (await expireNewGamesIfNeeded(game)) {
@@ -2361,11 +2557,11 @@ export async function getState(code: string, token: string): Promise<GameState> 
       // poistka pre hry rozohrané pred migráciou 0010 — ich stĺpce sú 0
       // a body sa dovtedy počítajú z misií ako doteraz.
       const score =
-        game.mode === 'guess' || game.mode === 'chameleon' || game.mode === 'kresli' || game.mode === 'hadajkto' || game.mode === 'asociacie' || game.mode === 'neprezrad' || game.mode === 'kviz' || game.mode === 'pesnicka'
+        game.mode === 'guess' || game.mode === 'chameleon' || game.mode === 'kresli' || game.mode === 'hadajkto' || game.mode === 'asociacie' || game.mode === 'neprezrad' || game.mode === 'kviz' || game.mode === 'pesnicka' || game.mode === 'obrazok'
           ? p.total_points
           : Math.max(p.score ?? 0, s.score)
       const totalPoints =
-        game.mode === 'guess' || game.mode === 'chameleon' || game.mode === 'kresli' || game.mode === 'hadajkto' || game.mode === 'asociacie' || game.mode === 'neprezrad' || game.mode === 'kviz' || game.mode === 'pesnicka'
+        game.mode === 'guess' || game.mode === 'chameleon' || game.mode === 'kresli' || game.mode === 'hadajkto' || game.mode === 'asociacie' || game.mode === 'neprezrad' || game.mode === 'kviz' || game.mode === 'pesnicka' || game.mode === 'obrazok'
           ? p.total_points
           : Math.max(p.total_points ?? 0, s.totalPoints)
       return {
@@ -2546,7 +2742,7 @@ export async function getState(code: string, token: string): Promise<GameState> 
     )
   }
   const meScore =
-    game.mode === 'guess' || game.mode === 'chameleon' || game.mode === 'kresli' || game.mode === 'hadajkto' || game.mode === 'asociacie' || game.mode === 'neprezrad' || game.mode === 'kviz' || game.mode === 'pesnicka'
+    game.mode === 'guess' || game.mode === 'chameleon' || game.mode === 'kresli' || game.mode === 'hadajkto' || game.mode === 'asociacie' || game.mode === 'neprezrad' || game.mode === 'kviz' || game.mode === 'pesnicka' || game.mode === 'obrazok'
       ? me.total_points
       : Math.max(me.score ?? 0, meStats.score)
   // Režim Čmáranica: slovo aj ponuku vidí len kresliaci (kresliView).
@@ -2575,6 +2771,10 @@ export async function getState(code: string, token: string): Promise<GameState> 
   let pesnicka: PesnickaView | null = null
   if (game.mode === 'pesnicka') {
     pesnicka = pesnickaView(parseModeState<PesnickaState>(game.pesnicka_state), me, allPlayers)
+  }
+  let obrazok: ObrazokView | null = null
+  if (game.mode === 'obrazok') {
+    obrazok = obrazokView(parseModeState<ObrazokState>(game.obrazok_state), me, allPlayers)
   }
   // Pozastavenie pod minimom hráčov (13. 12. 2026): hra neskončila,
   // čaká na návrat. Neprezraď! počíta chýbajúcich do tímov.
@@ -2639,6 +2839,7 @@ export async function getState(code: string, token: string): Promise<GameState> 
     neprezrad,
     kviz,
     pesnicka,
+    obrazok,
     waitingForPlayers,
   }
 }
@@ -2672,8 +2873,8 @@ export async function startGame(code: string, token: string): Promise<void> {
   if (!me.is_host) throw new Error('Hru môže spustiť len hostiteľ.')
   if (game.status !== 'lobby') throw new Error('Hra už beží.')
   const players = await fetchPlayers(game.id)
-  // Krčmový kvíz a Hádaj pesničku sa dajú hrať aj sám (1–10 hráčov).
-  if (game.mode !== 'kviz' && game.mode !== 'pesnicka' && players.length < 2) throw new Error('Na hru treba aspoň 2 hráčov.')
+  // Krčmový kvíz, Hádaj pesničku a Čo je to? sa dajú hrať aj sám (1–10).
+  if (game.mode !== 'kviz' && game.mode !== 'pesnicka' && game.mode !== 'obrazok' && players.length < 2) throw new Error('Na hru treba aspoň 2 hráčov.')
   if (game.mode === 'chameleon') {
     if (players.length < 3) throw new Error('Na Chameleóna treba aspoň 3 hráčov.')
     const prev = parseChameleon(game.chameleon_state)
@@ -2713,6 +2914,10 @@ export async function startGame(code: string, token: string): Promise<void> {
     const prev = parseModeState<PesnickaState>(game.pesnicka_state)
     if (!prev) throw new Error(PESNICKA_MISSING_MIGRATION_MSG)
     await startPesnickaGame(game, players, prev)
+  } else if (game.mode === 'obrazok') {
+    const prev = parseModeState<ObrazokState>(game.obrazok_state)
+    if (!prev) throw new Error(OBRAZOK_MISSING_MIGRATION_MSG)
+    await startObrazokGame(game, players, prev)
   } else if (game.mode === 'guess') {
     await startGuessWord(game.id, players)
   } else {
@@ -2738,7 +2943,7 @@ export async function rematch(code: string, token: string): Promise<void> {
     throw new Error('Najprv dokončite rozstrel.')
   }
   const players = await fetchPlayers(game.id)
-  if (game.mode !== 'kviz' && game.mode !== 'pesnicka' && players.length < 2) throw new Error('Na hru treba aspoň 2 hráčov.')
+  if (game.mode !== 'kviz' && game.mode !== 'pesnicka' && game.mode !== 'obrazok' && players.length < 2) throw new Error('Na hru treba aspoň 2 hráčov.')
   // Poistka denného rebríčka: zapíš výsledok, kým odveta vynuluje body
   // (zvyčajne už zapísaný z finále cez getState, vtedy je to no-op).
   await recordFinishedGame(game, players, await fetchMissions(game.id))
@@ -2819,6 +3024,25 @@ export async function rematch(code: string, token: string): Promise<void> {
     fresh.daily = prev.daily
     fresh.version = prev.version
     await startPesnickaGame(game, players, fresh)
+  } else if (game.mode === 'obrazok') {
+    // Odveta: body na nulu, nastavenia z lobby ostávajú.
+    try {
+      await supabase.from('players').update({ total_points: 0, score: 0 }).eq('game_id', game.id)
+    } catch {
+      /* stĺpce ešte nemusia existovať */
+    }
+    const prev = parseModeState<ObrazokState>(game.obrazok_state)
+    if (!prev) throw new Error(OBRAZOK_MISSING_MIGRATION_MSG)
+    const fresh = emptyObrazokState()
+    fresh.speed = prev.speed
+    fresh.difficultyMode = prev.difficultyMode
+    fresh.categories = [...prev.categories]
+    fresh.lengthMode = prev.lengthMode
+    fresh.totalRounds = prev.totalRounds
+    fresh.targetScore = prev.targetScore
+    fresh.daily = prev.daily
+    fresh.version = prev.version
+    await startObrazokGame(game, players, fresh)
   } else if (
     game.mode === 'asociacie' ||
     game.mode === 'neprezrad' ||
@@ -5472,7 +5696,7 @@ function isMissingNewGamesColumn(e: unknown): boolean {
   )
 }
 
-type ModeStateColumn = 'asociacie_state' | 'neprezrad_state' | 'kviz_state' | 'pesnicka_state'
+type ModeStateColumn = 'asociacie_state' | 'neprezrad_state' | 'kviz_state' | 'pesnicka_state' | 'obrazok_state'
 
 function parseModeState<T extends { version: number; phase: string }>(raw: unknown): T | null {
   if (!raw || typeof raw !== 'object') return null
@@ -5523,7 +5747,7 @@ async function updateModeState<T extends { version: number; phase: string }>(
       .select(column)
       .maybeSingle()
     if (upErr) {
-      if (isMissingNewGamesColumn(upErr) || isMissingPesnickaColumn(upErr)) {
+      if (isMissingNewGamesColumn(upErr) || isMissingPesnickaColumn(upErr) || isMissingObrazokColumn(upErr)) {
         return { state: null, changed: false }
       }
       throw upErr
@@ -5550,6 +5774,9 @@ async function writeModeState(
   if (error) {
     if (column === 'pesnicka_state' && isMissingPesnickaColumn(error)) {
       throw new Error(PESNICKA_MISSING_MIGRATION_MSG)
+    }
+    if (column === 'obrazok_state' && isMissingObrazokColumn(error)) {
+      throw new Error(OBRAZOK_MISSING_MIGRATION_MSG)
     }
     if (isMissingNewGamesColumn(error)) throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
     throw new Error('Hru sa nepodarilo rozdávať.')
@@ -7390,6 +7617,977 @@ export async function nextPesnickaRound(code: string, token: string): Promise<vo
   if (!changed) throw new Error('Ďalšia pesnička už beží.')
 }
 
+// --- 🤖📸 Čo je to? --------------------------------------------------------
+// Rozhodnutia Daniela z brožúrky (13. 12. 2026): 36× áno, 0× nie.
+// Obrázok sa odkrýva po dlaždiciach mriežky v náhodnom poradí (O1 C,
+// O5 A), rýchlosť volí hostiteľ v lobby (O2 C), pri „Viem!" sa
+// odkrývanie pauzne (O3) a fronta buzzov čaká (B6). Bez limitu, kým
+// nie je obrázok celý + 5 s posledná šanca pre všetkých (O4 + poznámka,
+// B5). Tipuje sa len písaním, appka uzná diakritiku, preklepy aj
+// gramatiku, pri osobách stačí priezvisko (B1, B7). Body 5→1 podľa
+// odkrytia (B2), nesprávny tip = v kole koniec (B3), 10 s na tip (B4),
+// séria 🔥 + bonusový bod za každú ďalšiu správnu (R6), finále
+// s galériou (R7), denná výzva sólo (R3), rozstrel pri remíze (R5).
+// Intro animácia sa do hry nedáva, kým ju Daniel neschváli ako video
+// (R9); maskot je zatiaľ emoji 🤖📸 (N2 C).
+// Banka obrázkov žije len na serveri (data/obrazky.ts); klient pred
+// odhalením dostane len img URL, kategóriu a časy/poradie dlaždíc —
+// názov ani aliasy sa neposielajú (obrazokView).
+
+export const OBRAZOK_COLS = 6
+export const OBRAZOK_ROWS = 5
+export const OBRAZOK_TILES = OBRAZOK_COLS * OBRAZOK_ROWS
+/** Celkový čas odkrytia celého obrázka podľa rýchlosti (O2 C). */
+export const OBRAZOK_REVEAL_MS: Record<ObrazokSpeed, number> = {
+  pomala: 75_000,
+  stredna: 45_000,
+  rychla: 30_000,
+}
+/** Čas na tip po ťuknutí „Viem!" (B4 A). */
+export const OBRAZOK_BUZZ_SECONDS = 10
+/** Posledná šanca po úplnom odkrytí (O4 + Danielova poznámka). */
+export const OBRAZOK_LAST_CHANCE_SECONDS = 5
+/** Denná výzva = sada 5 obrázkov, rovnaká pre všetkých (R3). */
+export const OBRAZOK_DAILY_ROUNDS = 5
+
+export const OBRAZOK_CATEGORY_LABELS: Record<ObrazokKategoria, string> = {
+  zvierata: 'Zvieratá',
+  jedla: 'Jedlá',
+  miesta: 'Miesta',
+  veci: 'Veci',
+  znami: 'Známi ľudia',
+  historicke: 'Historické',
+  slovenske: 'Slovenské',
+}
+export const OBRAZOK_CATEGORIES = Object.keys(
+  OBRAZOK_CATEGORY_LABELS,
+) as ObrazokKategoria[]
+
+export const OBRAZOK_MISSING_MIGRATION_MSG =
+  'Čo je to? ešte nie je pripravené — v Supabase treba spustiť migráciu 0025: v dashboarde Supabase otvor SQL Editor, vlož obsah súboru supabase/migrations/0025_obrazok_state.sql a stlač Run, potom redeployni game-api. Ostatné hry fungujú ďalej.'
+
+function isMissingObrazokColumn(e: unknown): boolean {
+  const msg = e instanceof Error ? e.message : String(e ?? '')
+  const code = (e as { code?: string })?.code ?? ''
+  return code === 'PGRST204' || code === '42703' || msg.includes('obrazok_state')
+}
+
+/** Body 5→1 podľa podielu odkrytia v momente buzzu (B2 B). */
+export function obrazokPointsForRevealed(revealedCount: number): number {
+  const pct = revealedCount / OBRAZOK_TILES
+  if (pct <= 0.2) return 5
+  if (pct <= 0.4) return 4
+  if (pct <= 0.6) return 3
+  if (pct <= 0.8) return 2
+  return 1
+}
+
+/**
+ * Obtiažnosť kola 1–3 — rastie počas hry (K8). Profil z lobby:
+ * Ľahké pritvrdí až ku koncu (1→2), Stredné začína na 2 a končí na 3,
+ * Ťažké je ťažké od začiatku, Miešané rastie 1→2→3 cez celú hru.
+ */
+export function obrazokDifficultyForRound(
+  mode: ObrazokDifficultyMode,
+  lengthMode: 'rounds' | 'target',
+  totalRounds: number,
+  round: number,
+): number {
+  const frac =
+    lengthMode === 'rounds'
+      ? totalRounds > 1
+        ? (round - 1) / (totalRounds - 1)
+        : 0
+      : Math.min(1, (round - 1) / 8)
+  switch (mode) {
+    case 'lahke':
+      return frac < 2 / 3 ? 1 : 2
+    case 'stredne':
+      return frac < 0.6 ? 2 : 3
+    case 'tazke':
+      return 3
+    case 'miesane':
+      return frac < 1 / 3 ? 1 : frac < 2 / 3 ? 2 : 3
+  }
+}
+
+function emptyObrazokState(): ObrazokState {
+  return {
+    version: 1,
+    phase: 'lobby',
+    speed: 'stredna',
+    difficultyMode: 'miesane',
+    categories: [...OBRAZOK_CATEGORIES],
+    lengthMode: 'rounds',
+    totalRounds: 10,
+    targetScore: 20,
+    daily: false,
+    dailyActive: false,
+    dailyDay: null,
+    round: 0,
+    usedIds: [],
+    picture: null,
+    difficulty: 1,
+    tileOrder: [],
+    startedAt: null,
+    pausedMs: 0,
+    pauseStartedAt: null,
+    buzzQueue: [],
+    buzzEndsAt: null,
+    eliminatedIds: [],
+    lastChanceEndsAt: null,
+    lastChanceGuessedIds: [],
+    guesses: [],
+    streaks: {},
+    correctCounts: {},
+    lastPoints: {},
+    revealedBy: null,
+    revealedPct: null,
+    best: null,
+    gallery: [],
+    winnerIds: [],
+    dailyMs: 0,
+  }
+}
+
+/** Efektívna rýchlosť — denná výzva má pre všetkých strednú (R3). */
+function obrazokSpeed(s: ObrazokState): ObrazokSpeed {
+  return s.dailyActive ? 'stredna' : s.speed
+}
+
+function obrazokRevealTotalMs(s: ObrazokState): number {
+  return OBRAZOK_REVEAL_MS[obrazokSpeed(s)]
+}
+
+/** Aktívny (nepozastavený) čas odkrývania v ms. */
+function obrazokActiveMs(s: ObrazokState, now = Date.now()): number {
+  if (!s.startedAt) return 0
+  const end = s.pauseStartedAt ? Date.parse(s.pauseStartedAt) : now
+  return Math.max(0, end - Date.parse(s.startedAt) - (s.pausedMs ?? 0))
+}
+
+/** Koľko dlaždíc je odkrytých — riadi server časom (startedAt +
+ *  rýchlosť + pauzy), klient si to len zobrazuje. */
+export function obrazokRevealedCount(s: ObrazokState, now = Date.now()): number {
+  if (s.phase === 'last' || s.phase === 'reveal' || s.phase === 'finished') {
+    return OBRAZOK_TILES
+  }
+  if (s.phase !== 'round' || !s.startedAt) return 0
+  const perTile = obrazokRevealTotalMs(s) / OBRAZOK_TILES
+  return Math.min(OBRAZOK_TILES, Math.floor(obrazokActiveMs(s, now) / perTile))
+}
+
+/** Kedy bude obrázok celý odkrytý (ms epoch), ak sa práve odkrýva. */
+function obrazokFullRevealAt(s: ObrazokState): number | null {
+  if (!s.startedAt || s.pauseStartedAt) return null
+  return Date.parse(s.startedAt) + (s.pausedMs ?? 0) + obrazokRevealTotalMs(s)
+}
+
+/** Deterministický generátor pre dennú výzvu (rovnaká sada aj poradie
+ *  dlaždíc pre všetkých v daný deň). */
+function obrazokRng(seed: string): () => number {
+  let h = hashSeed(seed) || 1
+  return () => {
+    h = (Math.imul(h, 1664525) + 1013904223) >>> 0
+    return h / 4294967296
+  }
+}
+
+function obrazokShuffledTiles(seed: string | null): number[] {
+  const tiles = Array.from({ length: OBRAZOK_TILES }, (_, i) => i)
+  const rand = seed ? obrazokRng(seed) : Math.random
+  for (let i = tiles.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1))
+    ;[tiles[i], tiles[j]] = [tiles[j], tiles[i]]
+  }
+  return tiles
+}
+
+/** Sada dennej výzvy: 5 obrázkov, obtiažnosť 1,1,2,2,3 (R3 + K8). */
+function obrazokDailyPictures(day: string): Obrazok[] {
+  const sorted = [...OBRAZKY].sort((a, b) => String(a.id).localeCompare(String(b.id)))
+  const rand = obrazokRng(`obrazok-daily-${day}`)
+  const used = new Set<string>()
+  const out: Obrazok[] = []
+  for (const difficulty of [1, 1, 2, 2, 3]) {
+    const pool = sorted.filter(
+      (o) => o.difficulty === difficulty && !used.has(String(o.id)),
+    )
+    const fallback = sorted.filter((o) => !used.has(String(o.id)))
+    const pickFrom = pool.length > 0 ? pool : fallback
+    if (pickFrom.length === 0) break
+    const pick = pickFrom[Math.floor(rand() * pickFrom.length)]
+    used.add(String(pick.id))
+    out.push(pick)
+  }
+  return out
+}
+
+/**
+ * Vyberie obrázok kola. Pool sa postupne rozširuje (zapnuté kategórie
+ * + obtiažnosť kola → kategórie → obtiažnosť → všetko), použité
+ * obrázky sa v rámci hry neopakujú.
+ */
+function pickObrazok(s: ObrazokState): ObrazokPictureState {
+  if (OBRAZKY.length === 0) {
+    throw new Error('Banka obrázkov je prázdna — Čo je to? sa nedá spustiť.')
+  }
+  let pick: Obrazok
+  if (s.dailyActive && s.dailyDay) {
+    const set = obrazokDailyPictures(s.dailyDay)
+    pick = set[Math.min(s.round - 1, set.length - 1)] ?? set[0]
+  } else {
+    const used = new Set(s.usedIds ?? [])
+    const cats = new Set(s.categories ?? OBRAZOK_CATEGORIES)
+    const pools = [
+      OBRAZKY.filter((o) => cats.has(o.category) && o.difficulty === s.difficulty),
+      OBRAZKY.filter((o) => cats.has(o.category)),
+      OBRAZKY.filter((o) => o.difficulty === s.difficulty),
+      OBRAZKY,
+    ]
+    let pool: Obrazok[] = []
+    for (const p of pools) {
+      const fresh = p.filter((o) => !used.has(String(o.id)))
+      if (fresh.length > 0) {
+        pool = fresh
+        break
+      }
+    }
+    if (pool.length === 0) {
+      s.usedIds = []
+      pool = pools[pools.length - 1]
+    }
+    pick = pickRandom(pool)
+  }
+  s.usedIds = [...(s.usedIds ?? []), String(pick.id)]
+  return {
+    id: String(pick.id),
+    name: pick.name,
+    aliases: [...(pick.aliases ?? [])],
+    category: pick.category,
+    difficulty: pick.difficulty,
+    img: pick.img,
+  }
+}
+
+function setupObrazokRound(s: ObrazokState, picture: ObrazokPictureState): void {
+  s.phase = 'round'
+  s.picture = picture
+  s.difficulty = picture.difficulty
+  s.tileOrder = obrazokShuffledTiles(
+    s.dailyActive && s.dailyDay ? `obrazok-tiles-${s.dailyDay}-${s.round}` : null,
+  )
+  s.startedAt = new Date().toISOString()
+  s.pausedMs = 0
+  s.pauseStartedAt = null
+  s.buzzQueue = []
+  s.buzzEndsAt = null
+  s.eliminatedIds = []
+  s.lastChanceEndsAt = null
+  s.lastChanceGuessedIds = []
+  s.guesses = []
+  s.lastPoints = {}
+  s.revealedBy = null
+  s.revealedPct = null
+}
+
+/** Uzavrie kolo odhalením: body (základ + bonus za sériu 🔥 R6),
+ *  galéria (R7), série ostatných padajú. Vráti udelené body. */
+function finalizeObrazokRound(
+  s: ObrazokState,
+  winnerId: string | null,
+  basePoints: number,
+  revealedPct: number,
+  elapsedMs: number,
+): Record<string, number> {
+  const streakBefore = winnerId ? (s.streaks[winnerId] ?? 0) : 0
+  const points = winnerId ? basePoints + streakBefore : 0
+  const awarded: Record<string, number> = winnerId ? { [winnerId]: points } : {}
+  s.phase = 'reveal'
+  s.revealedBy = winnerId
+  s.revealedPct = revealedPct
+  s.lastPoints = awarded
+  s.buzzQueue = []
+  s.buzzEndsAt = null
+  s.pauseStartedAt = null
+  s.lastChanceEndsAt = null
+  const streaks: Record<string, number> = {}
+  for (const id of Object.keys(s.streaks ?? {})) streaks[id] = 0
+  if (winnerId) {
+    streaks[winnerId] = streakBefore + 1
+    s.correctCounts = {
+      ...s.correctCounts,
+      [winnerId]: (s.correctCounts[winnerId] ?? 0) + 1,
+    }
+    if (
+      !s.best ||
+      revealedPct < s.best.revealedPct ||
+      (revealedPct === s.best.revealedPct && points > s.best.points)
+    ) {
+      s.best = {
+        playerId: winnerId,
+        points,
+        revealedPct,
+        name: s.picture?.name ?? '',
+      }
+    }
+  }
+  s.streaks = streaks
+  if (s.picture && !(s.gallery ?? []).some((g) => g.round === s.round)) {
+    s.gallery = [
+      ...(s.gallery ?? []),
+      {
+        round: s.round,
+        img: s.picture.img,
+        name: s.picture.name,
+        category: s.picture.category,
+        byId: winnerId,
+        points,
+        revealedPct,
+      },
+    ]
+  }
+  if (s.dailyActive) s.dailyMs = (s.dailyMs ?? 0) + Math.max(0, Math.round(elapsedMs))
+  return awarded
+}
+
+/**
+ * Lenivé uzavretie časov kola (polling všetkých hráčov):
+ * vypršaný tip (B4) posunie frontu (B6), úplné odkrytie otvorí
+ * 5 s poslednú šancu (O4), jej vypršanie kolo odhalí bez víťaza.
+ * Mutuje klon stavu; vráti true, keď sa niečo zmenilo.
+ */
+function expireObrazokState(s: ObrazokState, now = Date.now()): boolean {
+  if (s.phase === 'round') {
+    const active = (s.buzzQueue ?? [])[0]
+    if (active && s.buzzEndsAt && now >= Date.parse(s.buzzEndsAt)) {
+      // Čas na tip vypršal = nesprávny tip (B4): hráč v kole končí,
+      // možnosť dostane ďalší prihlásený z fronty (B6).
+      s.guesses = [
+        ...(s.guesses ?? []),
+        {
+          playerId: active.playerId,
+          text: '',
+          correct: false,
+          at: new Date(now).toISOString(),
+          lastChance: false,
+          timedOut: true,
+        },
+      ]
+      if (!(s.eliminatedIds ?? []).includes(active.playerId)) {
+        s.eliminatedIds = [...(s.eliminatedIds ?? []), active.playerId]
+      }
+      s.streaks = { ...s.streaks, [active.playerId]: 0 }
+      s.buzzQueue = (s.buzzQueue ?? []).slice(1)
+      if (s.buzzQueue.length > 0) {
+        s.buzzEndsAt = new Date(now + OBRAZOK_BUZZ_SECONDS * 1000).toISOString()
+      } else {
+        // Fronta prázdna — odkrývanie pokračuje (pauza O3 končí).
+        s.buzzEndsAt = null
+        if (s.pauseStartedAt) {
+          s.pausedMs = (s.pausedMs ?? 0) + Math.max(0, now - Date.parse(s.pauseStartedAt))
+          s.pauseStartedAt = null
+        }
+      }
+      return true
+    }
+    if ((s.buzzQueue ?? []).length === 0 && obrazokRevealedCount(s, now) >= OBRAZOK_TILES) {
+      const fullAt = obrazokFullRevealAt(s) ?? now
+      const lastEnds = fullAt + OBRAZOK_LAST_CHANCE_SECONDS * 1000
+      if (now >= lastEnds) {
+        finalizeObrazokRound(
+          s,
+          null,
+          0,
+          100,
+          obrazokRevealTotalMs(s) + OBRAZOK_LAST_CHANCE_SECONDS * 1000,
+        )
+      } else {
+        s.phase = 'last'
+        s.lastChanceEndsAt = new Date(lastEnds).toISOString()
+      }
+      return true
+    }
+    return false
+  }
+  if (s.phase === 'last' && s.lastChanceEndsAt && now >= Date.parse(s.lastChanceEndsAt)) {
+    finalizeObrazokRound(
+      s,
+      null,
+      0,
+      100,
+      obrazokRevealTotalMs(s) + OBRAZOK_LAST_CHANCE_SECONDS * 1000,
+    )
+    return true
+  }
+  return false
+}
+
+async function expireObrazokIfNeeded(gameId: string): Promise<boolean> {
+  const { changed } = await updateModeState<ObrazokState>(gameId, 'obrazok_state', (s) =>
+    expireObrazokState(s) ? s : null,
+  )
+  return changed
+}
+
+function obrazokView(
+  state: ObrazokState | null,
+  me: Player,
+  players: Player[],
+): ObrazokView | null {
+  if (!state) return null
+  const names = nameMap(players)
+  const nameOf = (id: string) => names.get(id) ?? '???'
+  const now = Date.now()
+  // Efektívna posledná šanca aj pred lenivým zápisom (getState ho
+  // zapíše cez expireNewGamesIfNeeded) — 5 s okno sa nesmie stratiť
+  // čakaním na polling.
+  let phase = state.phase
+  let lastChanceEndsAt = state.lastChanceEndsAt ?? null
+  if (
+    phase === 'round' &&
+    (state.buzzQueue ?? []).length === 0 &&
+    obrazokRevealedCount(state, now) >= OBRAZOK_TILES
+  ) {
+    const fullAt = obrazokFullRevealAt(state) ?? now
+    const lastEnds = fullAt + OBRAZOK_LAST_CHANCE_SECONDS * 1000
+    if (now < lastEnds) {
+      phase = 'last'
+      lastChanceEndsAt = new Date(lastEnds).toISOString()
+    }
+  }
+  const revealed = phase === 'reveal' || phase === 'finished'
+  const picture = state.picture ?? null
+  const revealedCount = obrazokRevealedCount(state, now)
+  const queue = state.buzzQueue ?? []
+  const myQueueIdx = queue.findIndex((q) => q.playerId === me.id)
+  return {
+    phase,
+    speed: obrazokSpeed(state),
+    difficultyMode: state.difficultyMode,
+    categories: [...(state.categories ?? OBRAZOK_CATEGORIES)],
+    category: picture && phase !== 'lobby' ? picture.category : null,
+    categoryLabel:
+      picture && phase !== 'lobby'
+        ? (OBRAZOK_CATEGORY_LABELS[picture.category] ?? picture.category)
+        : null,
+    difficulty: state.difficulty,
+    difficultyLabel: ['', 'Ľahké', 'Stredné', 'Ťažké'][state.difficulty] ?? '',
+    lengthMode: state.lengthMode,
+    totalRounds: state.totalRounds,
+    targetScore: state.targetScore,
+    daily: !!state.daily,
+    dailyActive: !!state.dailyActive,
+    dailyDay: state.dailyDay ?? null,
+    round: state.round,
+    // Pred odhalením ide klientovi len img + kategória + dlaždice —
+    // názov ani aliasy sa neposielajú.
+    img: picture && phase !== 'lobby' ? picture.img : null,
+    cols: OBRAZOK_COLS,
+    rows: OBRAZOK_ROWS,
+    totalTiles: OBRAZOK_TILES,
+    tileOrder: [...(state.tileOrder ?? [])],
+    startedAt: state.startedAt ?? null,
+    pausedMs: state.pausedMs ?? 0,
+    pauseStartedAt: state.pauseStartedAt ?? null,
+    revealTotalMs: obrazokRevealTotalMs(state),
+    serverNow: new Date(now).toISOString(),
+    revealedCount,
+    revealedPct: Math.round((revealedCount / OBRAZOK_TILES) * 100),
+    pointsNow:
+      queue.length > 0
+        ? obrazokPointsForRevealed(queue[0].revealedCount)
+        : obrazokPointsForRevealed(revealedCount),
+    buzzQueueNames: queue.map((q) => nameOf(q.playerId)),
+    buzzedByName: queue.length > 0 ? nameOf(queue[0].playerId) : null,
+    buzzedByMe: queue.length > 0 && queue[0].playerId === me.id,
+    myQueuePosition: myQueueIdx >= 0 ? myQueueIdx : null,
+    buzzEndsAt: queue.length > 0 ? (state.buzzEndsAt ?? null) : null,
+    eliminatedNames: (state.eliminatedIds ?? []).map(nameOf),
+    eliminatedMe: (state.eliminatedIds ?? []).includes(me.id),
+    lastChanceEndsAt: phase === 'last' ? lastChanceEndsAt : null,
+    lastChanceGuessedMe: (state.lastChanceGuessedIds ?? []).includes(me.id),
+    guesses: (state.guesses ?? []).map((g) => ({
+      name: nameOf(g.playerId),
+      text: g.text,
+      correct: g.correct,
+      lastChance: !!g.lastChance,
+      timedOut: !!g.timedOut,
+    })),
+    streaks: Object.entries(state.streaks ?? {})
+      .filter(([, n]) => n >= 2)
+      .map(([id, streak]) => ({ name: nameOf(id), streak })),
+    correctCounts: Object.entries(state.correctCounts ?? {})
+      .filter(([, n]) => n > 0)
+      .map(([id, count]) => ({ name: nameOf(id), count })),
+    lastPoints: revealed
+      ? Object.entries(state.lastPoints ?? {}).map(([id, points]) => ({
+          name: nameOf(id),
+          points,
+        }))
+      : [],
+    revealed:
+      revealed && picture
+        ? {
+            name: picture.name,
+            category: picture.category,
+            categoryLabel:
+              OBRAZOK_CATEGORY_LABELS[picture.category] ?? picture.category,
+            img: picture.img,
+            byName: state.revealedBy ? nameOf(state.revealedBy) : null,
+            points: state.revealedBy ? (state.lastPoints?.[state.revealedBy] ?? 0) : 0,
+            revealedPct: state.revealedPct ?? 100,
+          }
+        : null,
+    gallery: (state.gallery ?? []).map((g) => ({
+      round: g.round,
+      img: g.img,
+      name: g.name,
+      categoryLabel: OBRAZOK_CATEGORY_LABELS[g.category] ?? g.category,
+      byName: g.byId ? nameOf(g.byId) : null,
+      points: g.points,
+      revealedPct: g.revealedPct,
+    })),
+    winnerNames: (state.winnerIds ?? []).map(nameOf),
+    best: state.best
+      ? {
+          name: nameOf(state.best.playerId),
+          points: state.best.points,
+          revealedPct: state.best.revealedPct,
+          title: state.best.name,
+        }
+      : null,
+  }
+}
+
+async function startObrazokGame(
+  game: Game,
+  players: Player[],
+  prev: ObrazokState,
+): Promise<void> {
+  const state = cloneModeState(prev)
+  state.round = 1
+  state.usedIds = []
+  state.streaks = {}
+  state.correctCounts = {}
+  state.best = null
+  state.gallery = []
+  state.winnerIds = []
+  state.dailyMs = 0
+  // Denná výzva je sólo — s partiou sa hrá bežná hra.
+  state.dailyActive = !!state.daily && players.length === 1
+  state.dailyDay = state.dailyActive ? bratislavaDayString() : null
+  state.difficulty = state.dailyActive
+    ? 1
+    : obrazokDifficultyForRound(state.difficultyMode, state.lengthMode, state.totalRounds, 1)
+  const picture = pickObrazok(state)
+  setupObrazokRound(state, picture)
+  state.version = prev.version + 1
+  await writeModeState(game.id, 'obrazok_state', state)
+}
+
+export async function updateObrazokSettings(
+  code: string,
+  token: string,
+  opts: {
+    speed?: ObrazokSpeed
+    difficultyMode?: ObrazokDifficultyMode
+    categories?: string[]
+    lengthMode?: 'rounds' | 'target'
+    totalRounds?: number
+    targetScore?: number
+    daily?: boolean
+  },
+): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (!me.is_host) throw new Error('Nastavenia mení len hostiteľ.')
+  if (game.status !== 'lobby') throw new Error('Nastavenia sa dajú meniť len pred štartom.')
+  if (game.mode !== 'obrazok') throw new Error('Toto nie je režim Čo je to?.')
+  const prev = parseModeState<ObrazokState>(game.obrazok_state)
+  if (!prev) throw new Error(OBRAZOK_MISSING_MIGRATION_MSG)
+  const next = cloneModeState(prev)
+  if (opts.speed !== undefined) {
+    if (!['pomala', 'stredna', 'rychla'].includes(opts.speed)) {
+      throw new Error('Neznáma rýchlosť odkrývania.')
+    }
+    next.speed = opts.speed
+  }
+  if (opts.difficultyMode !== undefined) {
+    if (!['lahke', 'stredne', 'tazke', 'miesane'].includes(opts.difficultyMode)) {
+      throw new Error('Neznáma obtiažnosť.')
+    }
+    next.difficultyMode = opts.difficultyMode
+  }
+  if (opts.categories !== undefined) {
+    const cats = [...new Set(opts.categories)].filter((c) =>
+      (OBRAZOK_CATEGORIES as string[]).includes(c),
+    ) as ObrazokKategoria[]
+    if (cats.length === 0) throw new Error('Zapnutá musí byť aspoň jedna kategória.')
+    next.categories = cats
+  }
+  if (opts.lengthMode) next.lengthMode = opts.lengthMode
+  if (opts.totalRounds !== undefined) {
+    if (![5, 10, 15].includes(opts.totalRounds)) {
+      throw new Error('Počet kôl je 5, 10 alebo 15.')
+    }
+    next.totalRounds = opts.totalRounds
+  }
+  if (opts.targetScore !== undefined) {
+    if (![10, 20, 30].includes(opts.targetScore)) {
+      throw new Error('Cieľ je 10, 20 alebo 30 bodov.')
+    }
+    next.targetScore = opts.targetScore
+  }
+  if (opts.daily !== undefined) next.daily = !!opts.daily
+  next.version = prev.version + 1
+  await writeModeState(game.id, 'obrazok_state', next)
+}
+
+/** „Viem!" — server rozhodne poradie, ďalší čakajú vo fronte (B6).
+ *  Odkrývanie sa pauzne, kým fronta nie je prázdna (O3). */
+export async function buzzObrazok(code: string, token: string): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
+  if (game.mode !== 'obrazok') throw new Error('Toto nie je režim Čo je to?.')
+  await expireObrazokIfNeeded(game.id)
+  const { changed } = await updateModeState<ObrazokState>(game.id, 'obrazok_state', (s) => {
+    expireObrazokState(s)
+    if (s.phase === 'last') {
+      throw new Error('Obrázok je celý odkrytý — posledná šanca: tipuj rovno písaním!')
+    }
+    if (s.phase !== 'round') return null
+    if ((s.eliminatedIds ?? []).includes(me.id)) {
+      throw new Error('V tomto kole si už tipoval zle — počkaj na poslednú šancu.')
+    }
+    if ((s.buzzQueue ?? []).some((q) => q.playerId === me.id)) {
+      throw new Error('Už si prihlásený — čakáš vo fronte.')
+    }
+    const now = Date.now()
+    const first = (s.buzzQueue ?? []).length === 0
+    s.buzzQueue = [
+      ...(s.buzzQueue ?? []),
+      { playerId: me.id, at: new Date(now).toISOString(), revealedCount: obrazokRevealedCount(s, now) },
+    ]
+    if (first) {
+      s.pauseStartedAt = new Date(now).toISOString()
+      s.buzzEndsAt = new Date(now + OBRAZOK_BUZZ_SECONDS * 1000).toISOString()
+    }
+    return s
+  })
+  if (!changed) throw new Error('Kolo práve nebeží.')
+}
+
+/** Normalizácia tipu: bez diakritiky a interpunkcie (B7). */
+export function obrazokNormalize(raw: string): string {
+  return String(raw ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\[[^\]]*\]/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .replace(/\s+/g, ' ')
+}
+
+/** Hrubý slovenský kmeň slova — gramatické tvary (B1): Eiffelovej
+ *  veže ≈ Eiffelova veža, hradu ≈ hrad. */
+function obrazokStem(word: string): string {
+  let w = word
+  const suffixes = [
+    'ovej', 'ovho', 'ovmu', 'ovych', 'ovym', 'ovu', 'ova', 'ove', 'ovy',
+    'eho', 'emu', 'ych', 'ym', 'ej', 'om', 'ou', 'ach', 'ami', 'ov',
+    'u', 'a', 'e', 'i', 'o', 'y',
+  ]
+  for (const suf of suffixes) {
+    if (w.length - suf.length >= 3 && w.endsWith(suf)) {
+      w = w.slice(0, -suf.length)
+      break
+    }
+  }
+  return w
+}
+
+function obrazokStemmed(normalized: string): string {
+  return normalized.split(' ').map(obrazokStem).join(' ')
+}
+
+function levenshtein(a: string, b: string): number {
+  if (a === b) return 0
+  const dp = Array.from({ length: b.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= a.length; i++) {
+    let prev = dp[0]
+    dp[0] = i
+    for (let j = 1; j <= b.length; j++) {
+      const tmp = dp[j]
+      dp[j] = Math.min(
+        dp[j] + 1,
+        dp[j - 1] + 1,
+        prev + (a[i - 1] === b[j - 1] ? 0 : 1),
+      )
+      prev = tmp
+    }
+  }
+  return dp[b.length]
+}
+
+/**
+ * Sedí písaný tip na tajný obrázok? (B1 + B7) Bez diakritiky,
+ * drobný preklep podľa dĺžky (Levenshtein), gramatické tvary cez
+ * kmene, aliasy a pri osobách (známi/historické) stačí priezvisko.
+ */
+export function obrazokGuessMatches(
+  picture: { name: string; aliases: string[]; category: string },
+  guess: string,
+): boolean {
+  const g = obrazokNormalize(guess)
+  if (!g) return false
+  const candidates = [picture.name, ...(picture.aliases ?? [])]
+  // Pri osobách stačí priezvisko (posledné slovo mena aj aliasov).
+  if (picture.category === 'znami' || picture.category === 'historicke') {
+    for (const c of [...candidates]) {
+      const words = obrazokNormalize(c).split(' ')
+      if (words.length >= 2) candidates.push(words[words.length - 1])
+    }
+  }
+  const gStem = obrazokStemmed(g)
+  const gTokens = new Set(g.split(' '))
+  for (const raw of candidates) {
+    const c = obrazokNormalize(raw)
+    if (!c) continue
+    if (g === c || gStem === obrazokStemmed(c)) return true
+    // Tip obsahuje celé meno aj s doplnkom („Eiffelova veža v Paríži").
+    const cTokens = c.split(' ')
+    if (cTokens.length >= 2 && cTokens.every((t) => gTokens.has(t))) return true
+    // Drobný preklep: tolerancia podľa dĺžky, prvé písmeno sedí.
+    const gc = g.replace(/ /g, '')
+    const cc = c.replace(/ /g, '')
+    const tol = cc.length <= 3 ? 0 : cc.length <= 6 ? 1 : cc.length <= 12 ? 2 : 3
+    if (
+      tol > 0 &&
+      gc[0] === cc[0] &&
+      Math.abs(gc.length - cc.length) <= tol &&
+      levenshtein(gc, cc) <= tol
+    ) {
+      return true
+    }
+    const gs = gStem.replace(/ /g, '')
+    const cs = obrazokStemmed(c).replace(/ /g, '')
+    if (
+      tol > 0 &&
+      gs[0] === cs[0] &&
+      Math.abs(gs.length - cs.length) <= tol &&
+      levenshtein(gs, cs) <= tol
+    ) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * Písaný tip. V kole tipuje aktívny z fronty (10 s, B4); nesprávny
+ * tip hráča z kola vyradí a možnosť dostane ďalší vo fronte (B3+B6).
+ * V poslednej šanci tipujú všetci naraz vrátane vypadnutých, správne
+ * je za 1 bod (B5). Správny tip kolo odhalí.
+ */
+export async function guessObrazok(
+  code: string,
+  token: string,
+  text: string,
+): Promise<'correct' | 'wrong'> {
+  const { game, me } = await loadGame(code, token)
+  if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
+  if (game.mode !== 'obrazok') throw new Error('Toto nie je režim Čo je to?.')
+  const clean = String(text ?? '').trim().slice(0, 60)
+  if (!clean) throw new Error('Napíš tip — čo je na obrázku?')
+  await expireObrazokIfNeeded(game.id)
+  const players = await fetchPlayers(game.id)
+  const activeIds = players.map((p) => p.id)
+  let result: 'correct' | 'wrong' = 'wrong'
+  let points: Record<string, number> = {}
+  const { changed } = await updateModeState<ObrazokState>(game.id, 'obrazok_state', (s) => {
+    const now = Date.now()
+    expireObrazokState(s, now)
+    if (!s.picture) return null
+    if (s.phase === 'last') {
+      if ((s.lastChanceGuessedIds ?? []).includes(me.id)) {
+        throw new Error('V poslednej šanci máš jeden pokus — už si tipoval.')
+      }
+      s.lastChanceGuessedIds = [...(s.lastChanceGuessedIds ?? []), me.id]
+      const correct = obrazokGuessMatches(s.picture, clean)
+      s.guesses = [
+        ...(s.guesses ?? []),
+        { playerId: me.id, text: clean, correct, at: new Date(now).toISOString(), lastChance: true },
+      ]
+      const lastElapsed =
+        obrazokRevealTotalMs(s) +
+        Math.max(
+          0,
+          OBRAZOK_LAST_CHANCE_SECONDS * 1000 -
+            (s.lastChanceEndsAt ? Date.parse(s.lastChanceEndsAt) - now : 0),
+        )
+      if (correct) {
+        points = finalizeObrazokRound(s, me.id, 1, 100, lastElapsed)
+        result = 'correct'
+      } else {
+        s.streaks = { ...s.streaks, [me.id]: 0 }
+        result = 'wrong'
+        // Všetci aktívni už v poslednej šanci tipovali — odhalenie hneď.
+        if (activeIds.every((id) => (s.lastChanceGuessedIds ?? []).includes(id))) {
+          finalizeObrazokRound(s, null, 0, 100, lastElapsed)
+        }
+      }
+      return s
+    }
+    if (s.phase !== 'round') return null
+    const active = (s.buzzQueue ?? [])[0]
+    if (!active || active.playerId !== me.id) {
+      if ((s.eliminatedIds ?? []).includes(me.id)) {
+        throw new Error('V tomto kole si už tipoval zle — počkaj na poslednú šancu.')
+      }
+      if ((s.buzzQueue ?? []).some((q) => q.playerId === me.id)) {
+        throw new Error('Čakáš vo fronte — tipuje hráč pred tebou.')
+      }
+      throw new Error('Najprv ťukni „Viem!" — tipuje len prihlásený hráč.')
+    }
+    const correct = obrazokGuessMatches(s.picture, clean)
+    s.guesses = [
+      ...(s.guesses ?? []),
+      { playerId: me.id, text: clean, correct, at: new Date(now).toISOString(), lastChance: false },
+    ]
+    if (correct) {
+      const pct = Math.round((active.revealedCount / OBRAZOK_TILES) * 100)
+      const elapsed = (active.revealedCount / OBRAZOK_TILES) * obrazokRevealTotalMs(s)
+      points = finalizeObrazokRound(
+        s,
+        me.id,
+        obrazokPointsForRevealed(active.revealedCount),
+        pct,
+        elapsed,
+      )
+      result = 'correct'
+    } else {
+      // Nesprávny tip: bez bodu a v kole už neháda (B3); možnosť
+      // dostane ďalší prihlásený z fronty (B6), pauza pokračuje.
+      if (!(s.eliminatedIds ?? []).includes(me.id)) {
+        s.eliminatedIds = [...(s.eliminatedIds ?? []), me.id]
+      }
+      s.streaks = { ...s.streaks, [me.id]: 0 }
+      s.buzzQueue = (s.buzzQueue ?? []).slice(1)
+      if (s.buzzQueue.length > 0) {
+        s.buzzEndsAt = new Date(now + OBRAZOK_BUZZ_SECONDS * 1000).toISOString()
+      } else {
+        s.buzzEndsAt = null
+        if (s.pauseStartedAt) {
+          s.pausedMs = (s.pausedMs ?? 0) + Math.max(0, now - Date.parse(s.pauseStartedAt))
+          s.pauseStartedAt = null
+        }
+      }
+      result = 'wrong'
+    }
+    return s
+  })
+  if (!changed) throw new Error('Kolo práve nebeží.')
+  await applyPoints(points)
+  return result
+}
+
+/** Rozstrel pri remíze na konci Čo je to? (R5) — rovnaké minihry
+ *  ako klasika (piškvorky / vedomostná otázka, vyberá hostiteľ). */
+async function tryStartObrazokTiebreak(game: Game, players: Player[]): Promise<boolean> {
+  try {
+    if (players.length < 2) return false
+    const max = Math.max(...players.map((p) => p.total_points))
+    if (max <= 0) return false
+    const tied = players.filter((p) => p.total_points === max)
+    if (tied.length < 2) return false
+    const state: TiebreakState = {
+      version: 1,
+      tiedIds: tied.map((p) => p.id),
+      tiedScore: max,
+      phase: 'choose',
+      kind: null,
+      winnerId: null,
+      winDetail: null,
+      bracket: null,
+      duel: null,
+      quiz: null,
+    }
+    const { error } = await supabase
+      .from('games')
+      .update({ status: 'finished', tiebreak_state: state })
+      .eq('id', game.id)
+    if (error) {
+      if (isMissingTiebreakColumn(error)) return false
+      throw error
+    }
+    return true
+  } catch (e) {
+    console.warn('Rozstrel Čo je to? sa nepodarilo spustiť:', e)
+    return false
+  }
+}
+
+/** Ďalší obrázok, alebo finále (kolá / cieľ / denná výzva).
+ *  Pri remíze nasleduje rozstrel (R5). */
+export async function nextObrazokRound(code: string, token: string): Promise<void> {
+  const { game } = await loadGame(code, token)
+  if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
+  if (game.mode !== 'obrazok') throw new Error('Toto nie je režim Čo je to?.')
+  await expireObrazokIfNeeded(game.id)
+  const prev = parseModeState<ObrazokState>(
+    (await fetchGame(code)).obrazok_state,
+  )
+  if (!prev) throw new Error(OBRAZOK_MISSING_MIGRATION_MSG)
+  if (prev.phase !== 'reveal') throw new Error('Obrázok ešte nie je odhalený.')
+  const players = await fetchPlayers(game.id)
+  const max = players.length > 0 ? Math.max(...players.map((p) => p.total_points)) : 0
+  const endReached = prev.dailyActive
+    ? prev.round >= OBRAZOK_DAILY_ROUNDS
+    : prev.lengthMode === 'rounds'
+      ? prev.round >= prev.totalRounds
+      : max >= prev.targetScore
+  if (endReached) {
+    let finished = false
+    const { changed } = await updateModeState<ObrazokState>(game.id, 'obrazok_state', (s) => {
+      if (s.phase !== 'reveal') return null
+      s.phase = 'finished'
+      s.winnerIds = leadersOf(players)
+      finished = true
+      return s
+    })
+    if (!changed) throw new Error('Obrázok ešte nie je odhalený.')
+    if (finished) {
+      // Remíza (nie denná sólo výzva) → rozstrel ako ostatné hry (R5).
+      if (!prev.dailyActive && (await tryStartObrazokTiebreak(game, players))) return
+      await supabase.from('games').update({ status: 'finished' }).eq('id', game.id)
+    }
+    return
+  }
+  const draft = cloneModeState(prev)
+  draft.round = prev.round + 1
+  draft.difficulty = draft.dailyActive
+    ? [1, 1, 2, 2, 3][Math.min(draft.round - 1, OBRAZOK_DAILY_ROUNDS - 1)]
+    : obrazokDifficultyForRound(
+        draft.difficultyMode,
+        draft.lengthMode,
+        draft.totalRounds,
+        draft.round,
+      )
+  const picture = pickObrazok(draft)
+  const { changed } = await updateModeState<ObrazokState>(game.id, 'obrazok_state', (s) => {
+    if (s.phase !== 'reveal') return null
+    s.usedIds = draft.usedIds
+    s.round += 1
+    s.difficulty = draft.difficulty
+    setupObrazokRound(s, picture)
+    return s
+  })
+  if (!changed) throw new Error('Ďalší obrázok už beží.')
+}
+
+
 // --- Spoločné: lenivé uzavretie časov + odchod hráča ----------------------
 
 async function expireNewGamesIfNeeded(game: Game): Promise<boolean> {
@@ -7436,6 +8634,15 @@ async function expireNewGamesIfNeeded(game: Game): Promise<boolean> {
         return false
       }
       return await expirePesnickaBuzzIfNeeded(game.id)
+    }
+    if (game.mode === 'obrazok') {
+      const st = parseModeState<ObrazokState>(game.obrazok_state)
+      if (!st || (st.phase !== 'round' && st.phase !== 'last')) return false
+      // Lenivé uzavretie: vypršaný tip, úplné odkrytie → posledná
+      // šanca, jej vypršanie → odhalenie (expireObrazokState).
+      const probe = cloneModeState(st)
+      if (!expireObrazokState(probe)) return false
+      return await expireObrazokIfNeeded(game.id)
     }
     if (game.mode === 'neprezrad') {
       const st = parseModeState<NeprezradState>(game.neprezrad_state)
@@ -7549,6 +8756,46 @@ async function handleNewGamesLeave(game: Game, player: Player): Promise<void> {
       if (s.buzzedBy === player.id) {
         s.buzzedBy = null
         s.buzzEndsAt = null
+      }
+      return s
+    }).catch(() => null)
+    return
+  }
+
+  if (game.mode === 'obrazok') {
+    // Hra beží ďalej aj pre jedného hráča (sólo, minimum 1); odídený
+    // vypadne z fronty buzzov — ak tipoval, možnosť dostane ďalší,
+    // ak fronta ostane prázdna, odkrývanie pokračuje.
+    await updateModeState<ObrazokState>(game.id, 'obrazok_state', (s) => {
+      if (s.phase === 'finished') return null
+      const now = Date.now()
+      expireObrazokState(s, now)
+      const wasActive = (s.buzzQueue ?? [])[0]?.playerId === player.id
+      s.buzzQueue = (s.buzzQueue ?? []).filter((q) => q.playerId !== player.id)
+      if (wasActive && s.phase === 'round') {
+        if (s.buzzQueue.length > 0) {
+          s.buzzEndsAt = new Date(now + OBRAZOK_BUZZ_SECONDS * 1000).toISOString()
+        } else {
+          s.buzzEndsAt = null
+          if (s.pauseStartedAt) {
+            s.pausedMs = (s.pausedMs ?? 0) + Math.max(0, now - Date.parse(s.pauseStartedAt))
+            s.pauseStartedAt = null
+          }
+        }
+      }
+      // Posledná šanca: ak už tipovali všetci zostávajúci, odhalenie.
+      if (
+        s.phase === 'last' &&
+        remaining.length > 0 &&
+        remaining.every((p) => (s.lastChanceGuessedIds ?? []).includes(p.id))
+      ) {
+        finalizeObrazokRound(
+          s,
+          null,
+          0,
+          100,
+          obrazokRevealTotalMs(s) + OBRAZOK_LAST_CHANCE_SECONDS * 1000,
+        )
       }
       return s
     }).catch(() => null)
@@ -7837,6 +9084,20 @@ export async function endGame(code: string, token: string): Promise<void> {
       s.winnerIds = leadersOf(playersNow)
       return s
     }).catch(() => null)
+  }
+  if (game.mode === 'obrazok') {
+    // Predčasný koniec hostiteľom: odhalí obrázok do galérie, víťaz
+    // podľa skóre; pri remíze rozstrel (R5).
+    const playersNow = await fetchPlayers(game.id)
+    await updateModeState<ObrazokState>(game.id, 'obrazok_state', (s) => {
+      if ((s.phase === 'round' || s.phase === 'last') && s.picture) {
+        finalizeObrazokRound(s, null, 0, 100, obrazokRevealTotalMs(s))
+      }
+      s.phase = 'finished'
+      s.winnerIds = leadersOf(playersNow)
+      return s
+    }).catch(() => null)
+    if (await tryStartObrazokTiebreak(game, playersNow)) return
   }
   if (game.mode === 'asociacie' || game.mode === 'neprezrad' || game.mode === 'kviz') {
     // Predčasný koniec hostiteľom: fáza finished odhalí stav; víťaz podľa
@@ -8464,8 +9725,8 @@ async function removePlayerFromGame(game: Game, player: Player): Promise<void> {
     await handleHadajKtoLeave(game, player)
     return
   }
-  // Tri nové hry a Hádaj pesničku majú vlastnú logiku odchodu — misie tu nie sú.
-  if (game.mode === 'asociacie' || game.mode === 'neprezrad' || game.mode === 'kviz' || game.mode === 'pesnicka') {
+  // Tri nové hry, Hádaj pesničku a Čo je to? majú vlastnú logiku odchodu.
+  if (game.mode === 'asociacie' || game.mode === 'neprezrad' || game.mode === 'kviz' || game.mode === 'pesnicka' || game.mode === 'obrazok') {
     await handleNewGamesLeave(game, player)
     return
   }

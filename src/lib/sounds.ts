@@ -88,18 +88,52 @@ export function clearMediaSession(): void {
   } catch {
     /* ignore */
   }
+  // POZOR: audioSession tu zámerne NEprepíname na 'ambient'. Po intre
+  // (každé intro volá clearMediaSession) by ambient na iPhone stlmil
+  // všetky herné zvuky prepínačom tichého režimu — Danielovi sa zvuky
+  // pustili až po pol hodine hrania (13. 12. 2026). 'playback' nechávame,
+  // herné zvuky sú zámerné ako video/hudba.
   try {
     const nav = navigator as unknown as { audioSession?: { type: string } }
-    if (nav.audioSession) nav.audioSession.type = 'ambient'
+    if (nav.audioSession) nav.audioSession.type = 'playback'
   } catch {
     /* starší iOS audioSession nemá */
   }
 }
 
+// Tichý WAV pre <audio> element — prehratie média v rámci gesta na
+// iPhone prepne audio session na prehrávanie a odomkne aj WebAudio,
+// samotný AudioContext.resume() niekedy nestačí.
+const SILENT_WAV =
+  'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='
+let silentEl: HTMLAudioElement | null = null
+
 /** Odomkni AudioContext prvým dotykom — volať z pointerdown/keydown handlera. */
 export function unlockAudio(): void {
+  // Kontext v stave 'interrupted' (iOS po videu/zamknutí) sa resume()
+  // často už nerozbehne — v rámci gesta ho radšej vytvoríme nanovo.
+  if (ctx && (ctx.state as string) === 'interrupted') {
+    try {
+      void ctx.close()
+    } catch {
+      /* ignore */
+    }
+    ctx = null
+    master = null
+  }
   const c = ensureCtx()
   if (!c || !master) return
+  if (c.state !== 'running') {
+    try {
+      if (!silentEl) {
+        silentEl = new Audio(SILENT_WAV)
+        silentEl.setAttribute('playsinline', '')
+      }
+      void silentEl.play().catch(() => {})
+    } catch {
+      /* ignore */
+    }
+  }
   // iOS Safari odomkne audio len vtedy, keď sa v rámci gesta naozaj
   // niečo prehrá — samotné resume() nestačí. Krátky tichý buffer
   // kontext definitívne rozbehne.
@@ -121,10 +155,14 @@ export function unlockAudio(): void {
 // touchend a click.
 if (typeof window !== 'undefined') {
   const unlock = () => unlockAudio()
-  window.addEventListener('pointerdown', unlock)
-  window.addEventListener('touchend', unlock)
-  window.addEventListener('click', unlock)
-  window.addEventListener('keydown', unlock)
+  // Capture fáza + touchstart: gesto musí audio odomknúť skôr, než ho
+  // spracujú handlery obrazoviek (napr. preskočenie intra), a iOS
+  // niekedy neuzná pointerdown, preto všetky typy dotyku.
+  window.addEventListener('touchstart', unlock, { capture: true, passive: true })
+  window.addEventListener('pointerdown', unlock, { capture: true })
+  window.addEventListener('touchend', unlock, { capture: true, passive: true })
+  window.addEventListener('click', unlock, { capture: true })
+  window.addEventListener('keydown', unlock, { capture: true })
 }
 
 function tone(
@@ -140,9 +178,16 @@ function tone(
     // Kontext ešte bežíť nezačal (iOS ho drží pozastavený) — naplánuj
     // tón až po rozbehnutí, inak sa stratí.
     const delay = Math.max(startAt - ctx.currentTime, 0.02)
-    void ctx.resume().then(() => {
-      if (ctx) tone(freq, ctx.currentTime + delay, duration, type, gain, dest)
-    })
+    const queuedAt = Date.now()
+    void ctx
+      .resume()
+      .then(() => {
+        // Starý tón už nehráme — inak sa po odblokovaní ozvú všetky
+        // nazbierané zvuky naraz (Daniel: zvuky až po pol hodine).
+        if (ctx && Date.now() - queuedAt < 2000)
+          tone(freq, ctx.currentTime + delay, duration, type, gain, dest)
+      })
+      .catch(() => {})
     return
   }
   const osc = ctx.createOscillator()

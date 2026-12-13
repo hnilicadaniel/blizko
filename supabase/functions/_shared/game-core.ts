@@ -51,7 +51,7 @@ export const MAX_PLAYERS = 10
 /** Dĺžka intra + rezerva na polling hostí (ms) — hra sa rozbehne
  *  až po intre, preskočenie nedá náskok (Daniel 13. 12. 2026). */
 export const INTRO_DELAY_MS: Record<GameMode, number> = {
-  classic: 9000,
+  classic: 12000, // video intro s Pivkom 10 s + rezerva
   guess: 9000,
   chameleon: 9000,
   kresli: 9000,

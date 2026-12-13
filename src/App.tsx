@@ -85,7 +85,7 @@ import { Rebricek } from './components/Rebricek'
 import { PesnickaIntro } from './components/PesnickaIntro'
 import { ChameleonIntro } from './components/ChameleonIntro'
 import { CmaranicaIntro } from './components/CmaranicaIntro'
-import { BlizkoIntro } from './components/BlizkoIntro'
+import { BlizkoPivkoIntro } from './components/BlizkoPivkoIntro'
 import { HadajSlovoIntro } from './components/HadajSlovoIntro'
 import { SchodyIntro } from './components/SchodyIntro'
 import { HadajKtoIntro } from './components/HadajKtoIntro'
@@ -336,7 +336,7 @@ function ChameleonSvg({ variant = 0, size = 40 }: { variant?: number; size?: num
  *  preskočí. Len vizuálna vrstva nad hrou — hra pod ňou už beží. */
 function GameIntro({ mode, onDone }: { mode: HomeMode; onDone: () => void }) {
   // Všetky hry majú vlastné prerobené intro v3 (Daniel schválil videá 11. 12. 2026).
-  if (mode === 'blizko') return <BlizkoIntro onDone={onDone} />
+  if (mode === 'blizko') return <BlizkoPivkoIntro onDone={onDone} />
   if (mode === 'hadaj') return <HadajSlovoIntro onDone={onDone} />
   if (mode === 'schody') return <SchodyIntro onDone={onDone} />
   if (mode === 'hadajkto') return <HadajKtoIntro onDone={onDone} />

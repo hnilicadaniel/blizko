@@ -612,6 +612,36 @@ function MascotImg({ mode, size = 92 }: { mode: HomeMode; size?: number }) {
   )
 }
 
+/** Avatar z profilu: maskot hry („maskot:<súbor>") alebo emoji. */
+function ProfileAvatarFace({ avatar, size = 32 }: { avatar: string; size?: number }) {
+  const file = avatar.startsWith('maskot:') ? avatar.slice('maskot:'.length) : null
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    if (!file) return
+    let alive = true
+    loadMascotUrl(file)
+      .then((u) => {
+        if (alive) setUrl(u)
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [file])
+  if (!file) return <>{avatar}</>
+  if (!url) return <>⭐</>
+  return (
+    <img
+      className="profile-avatar-img"
+      src={url}
+      alt=""
+      aria-hidden="true"
+      draggable={false}
+      style={{ height: size, width: 'auto' }}
+    />
+  )
+}
+
 /** Maskot hry pobehuje hore po obrazovke (Daniel 12. 12. 2026) —
  *  na stránke režimu aj v hre, stále, neblokuje ťuknutia. */
 function MascotRunner({ mode }: { mode: HomeMode }) {
@@ -767,8 +797,28 @@ const LAST_NAME_KEY = 'blizko-last-name'
 
 // Základný profil hráča — uložený len na zariadení (localStorage).
 const PROFILE_KEY = 'blizko-profile'
-const PROFILE_AVATARS = ['🦎', '🦉', '🍺', '🕵️', '🎨', '🧠', '🔒', '✏️', '💭', '🤐', '⭐', '🎲']
-const PROFILE_COLORS = ['#ff4fa3', '#ffd23f', '#4fc3f7', '#7be495', '#b388ff', '#ff8a65']
+// Maskoti hier ako avatary (13. 12. 2026) — ukladajú sa ako „maskot:<súbor>".
+const PROFILE_MASCOT_AVATARS = [
+  { id: 'maskot:papagaj', file: 'papagaj', label: 'Papagáj' },
+  { id: 'maskot:chameleon', file: 'chameleon', label: 'Chameleón' },
+  { id: 'maskot:ceruzka', file: 'ceruzka', label: 'Ceruzka' },
+  { id: 'maskot:detektiv', file: 'detektiv', label: 'Detektív' },
+  { id: 'maskot:vevericka', file: 'vevericka', label: 'Veverička' },
+  { id: 'maskot:mozog', file: 'mozog', label: 'Mozog' },
+  { id: 'maskot:zamok', file: 'zamok', label: 'Zámok' },
+  { id: 'maskot:sova', file: 'sova', label: 'Sova s krígľom' },
+  { id: 'maskot:vinyl', file: 'vinyl', label: 'Vinyl' },
+]
+const PROFILE_AVATARS = [
+  '🦎', '🦉', '🍺', '🕵️', '🎨', '🧠', '🔒', '✏️', '💭', '🤐', '⭐', '🎲',
+  '🍷', '🃏', '🎵', '🎤', '🏆', '👑', '🔥', '💎', '🚀', '🌈', '⚡', '🍀',
+  '🦊', '🐼', '🐸', '🦁', '🐙', '🦄', '🐲', '🤖', '👻', '🎃', '😎', '🤠',
+]
+const PROFILE_COLORS = [
+  '#ff4fa3', '#ffd23f', '#4fc3f7', '#7be495', '#b388ff', '#ff8a65',
+  '#ff5252', '#ff9800', '#ffee58', '#69f0ae', '#26c6da', '#42a5f5',
+  '#7e57c2', '#ec407a', '#8d6e63', '#78909c', '#d4e157', '#ffffff',
+]
 
 interface PlayerProfile {
   name: string
@@ -7463,7 +7513,7 @@ export default function App() {
                     style={{ background: profile.color }}
                     aria-hidden="true"
                   >
-                    {profile.avatar}
+                    <ProfileAvatarFace avatar={profile.avatar} size={32} />
                   </span>
                   <span className="more-text">
                     <strong>Profil</strong>
@@ -7492,13 +7542,29 @@ export default function App() {
                           />
                           <span className="muted small char-count">{profile.name.length}/20</span>
                         </label>
-                        <p className="label">Avatar</p>
+                        <p className="label">Avatar — maskoti hier</p>
+                        <div className="profile-pick">
+                          {PROFILE_MASCOT_AVATARS.map((m) => (
+                            <button
+                              key={m.id}
+                              type="button"
+                              className={profile.avatar === m.id ? 'profile-opt active' : 'profile-opt'}
+                              aria-label={`Avatar ${m.label}`}
+                              aria-pressed={profile.avatar === m.id}
+                              onClick={() => updateProfile({ avatar: m.id })}
+                            >
+                              <ProfileAvatarFace avatar={m.id} size={34} />
+                            </button>
+                          ))}
+                        </div>
+                        <p className="label">Avatar — emoji</p>
                         <div className="profile-pick">
                           {PROFILE_AVATARS.map((a) => (
                             <button
                               key={a}
                               type="button"
                               className={profile.avatar === a ? 'profile-opt active' : 'profile-opt'}
+                              aria-label={`Avatar ${a}`}
                               aria-pressed={profile.avatar === a}
                               onClick={() => updateProfile({ avatar: a })}
                             >
@@ -8255,7 +8321,7 @@ export default function App() {
                           style={{ background: profile.color, width: 28, height: 28, fontSize: 15, marginRight: 8, verticalAlign: 'middle' }}
                           aria-hidden="true"
                         >
-                          {profile.avatar}
+                          <ProfileAvatarFace avatar={profile.avatar} size={24} />
                         </span>
                       )}
                       {p.name}

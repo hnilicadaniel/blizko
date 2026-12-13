@@ -1758,6 +1758,17 @@ input.code-input {
   transform: scale(1.08);
 }
 
+.profile-avatar-img {
+  display: block;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
+
+.profile-avatar {
+  overflow: hidden;
+}
+
 /* Štatistiky a nastavenia v profile (len na zariadení) */
 .profile-stats-grid {
   display: grid;

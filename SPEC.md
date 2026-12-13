@@ -1783,6 +1783,11 @@ ostatné režimy bežia ďalej.
 
 ## 33. Profil: štatistiky a nastavenia (12. 12. 2026)
 
+- **Avatar a farba** (rozšírené 13. 12. 2026): maskoti všetkých hier
+  (papagáj, chameleón, ceruzka, detektív, veverička, mozog, zámok,
+  sova, vinyl — ukladajú sa ako `maskot:<súbor>`), 36 emoji a
+  18 farieb; všetko len na zariadení (`blizko-profile`).
+
 - **Štatistiky hráča** vo Viac → Profil, len na zariadení
   (`localStorage blizko-stats-v1`, `src/lib/playerStats.ts`): odohrané
   hry, výhry (aj %), body spolu, aktuálna/najlepšia séria výhier,

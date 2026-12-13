@@ -656,6 +656,20 @@ function KvizLogoImg() {
 
 /** Avatar z profilu: maskot hry („maskot:<súbor>") alebo emoji. */
 function ProfileAvatarFace({ avatar, size = 32 }: { avatar: string; size?: number }) {
+  const [aiFailed, setAiFailed] = useState(false)
+  if (avatar.startsWith('ai:') && !aiFailed) {
+    return (
+      <img
+        className="profile-avatar-img ai-avatar-img"
+        src={avatar.slice(3)}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        style={{ height: size, width: size, objectFit: 'cover', borderRadius: '50%' }}
+        onError={() => setAiFailed(true)}
+      />
+    )
+  }
   const file = avatar.startsWith('maskot:') ? avatar.slice('maskot:'.length) : null
   const [url, setUrl] = useState<string | null>(null)
   useEffect(() => {
@@ -670,7 +684,7 @@ function ProfileAvatarFace({ avatar, size = 32 }: { avatar: string; size?: numbe
       alive = false
     }
   }, [file])
-  if (!file) return <>{avatar}</>
+  if (!file) return <>{avatar.startsWith('ai:') ? '⭐' : avatar}</>
   if (!url) return <>⭐</>
   return (
     <img
@@ -681,6 +695,59 @@ function ProfileAvatarFace({ avatar, size = 32 }: { avatar: string; size?: numbe
       draggable={false}
       style={{ height: size, width: 'auto' }}
     />
+  )
+}
+
+/** AI avatar podľa popisu hráča (Daniel 13. 12. 2026): hráč napíše,
+ *  čo chce byť (napr. „zelený spiderman") a AI vytvorí obrázok.
+ *  Generuje verejná služba pollinations.ai bez kľúča; do profilu sa
+ *  uloží len URL obrázka ako „ai:<url>". */
+function AiAvatarCreator({ onCreated }: { onCreated: (avatar: string) => void }) {
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [preview, setPreview] = useState<string | null>(null)
+  const create = () => {
+    const clean = text.trim()
+    if (clean.length < 3) return
+    const seed = Math.floor(Math.random() * 1000000)
+    const prompt = `cute 3d cartoon avatar portrait of ${clean}, centered head and shoulders, plain solid background, no text, friendly`
+    const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=512&height=512&seed=${seed}&nologo=true`
+    setBusy(true)
+    setPreview(null)
+    const img = new Image()
+    img.onload = () => {
+      setBusy(false)
+      setPreview(url)
+      onCreated(`ai:${url}`)
+    }
+    img.onerror = () => setBusy(false)
+    img.src = url
+  }
+  return (
+    <div className="ai-avatar-creator">
+      <label>
+        ✨ AI avatar — napíš, čo chceš byť
+        <input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') create() }}
+          placeholder="Napr. zelený spiderman"
+          maxLength={80}
+          autoCapitalize="sentences"
+          autoCorrect="off"
+          spellCheck={false}
+        />
+      </label>
+      <button type="button" className="btn primary big" disabled={busy || text.trim().length < 3} onClick={create}>
+        {busy ? '🎨 AI kreslí tvojho avatara…' : '✨ Vytvoriť AI avatara'}
+      </button>
+      {preview && (
+        <p className="center">
+          <img className="ai-avatar-preview" src={preview} alt="Tvoj AI avatar" />
+          <span className="muted small">Hotovo — avatar je nastavený. Nepáči sa? Vytvor znova.</span>
+        </p>
+      )}
+    </div>
   )
 }
 
@@ -7855,6 +7922,7 @@ export default function App() {
                             </button>
                           ))}
                         </div>
+                        <AiAvatarCreator onCreated={(avatar) => updateProfile({ avatar })} />
                         <p className="label">Farba</p>
                         <div className="profile-pick">
                           {PROFILE_COLORS.map((c) => (

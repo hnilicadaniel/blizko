@@ -1948,13 +1948,14 @@ ostatné režimy bežia ďalej.
   len kategória). Hostiteľ v lobby zvolí rýchlosť odkrývania
   pomalá/stredná/rýchla (celé odkrytie 75/45/30 s). Bez limitu, kým
   nie je celý obrázok; po úplnom odkrytí beží ešte viditeľná posledná
-  časomiera **5 sekúnd** — posledná šanca pre všetkých naraz vrátane
-  vypadnutých, správne za 1 bod.
+  časomiera **5 sekúnd** — posledná šanca pre všetkých naraz,
+  správne za 1 bod.
 - **Tipovanie len písaním** v appke (bez výberu možností): kto vie,
   ťukne „Viem!", odkrývanie sa zastaví a má **10 sekúnd** na tip;
   vypršanie = nesprávny tip. Body **5→1** podľa podielu odkrytia
-  v momente buzzu (do 20 % = 5, …, nad 80 % = 1). Nesprávny tip bez
-  bodu a hráč v kole už neháda. Prvého rozhodne server; keď ťuknú
+  v momente buzzu (do 20 % = 5, …, nad 80 % = 1). Nesprávny tip je
+  bez bodu, ale hráč môže hádať ďalej (Daniel 13. 12. 2026).
+  Prvého rozhodne server; keď ťuknú
   viacerí, vznikne **fronta buzzov** — ak prvý tipne zle, možnosť
   dostane ďalší prihlásený. Appka uzná tip bez diakritiky, s drobným
   preklepom aj v inom gramatickom tvare (fuzzy porovnanie:

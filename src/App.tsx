@@ -1249,12 +1249,12 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
       text: 'Odkrývanie sa zastaví a tipuješ písaním v appke, máš na to 10 sekúnd. Appka uzná aj preklepy, gramatiku a písanie bez diakritiky; pri osobách stačí priezvisko.',
     },
     {
-      title: 'Nesprávny tip = v kole končíš',
-      text: 'Bez bodu a v tomto kole už nehádaš. Ak sa prihlásili viacerí, možnosť dostane ďalší vo fronte. Séria správnych 🔥 dáva bonusový bod za každú ďalšiu.',
+      title: 'Nesprávny tip = bez bodu, hádaš ďalej',
+      text: 'Po nesprávnom tipe môžeš hádať ďalej. Ak sa prihlásili viacerí, možnosť dostane ďalší vo fronte. Séria správnych 🔥 dáva bonusový bod za každú ďalšiu.',
     },
     {
       title: 'Posledná šanca pre všetkých',
-      text: 'Po úplnom odkrytí beží ešte 5 sekúnd — tipujú všetci naraz vrátane vypadnutých, správne je za 1 bod.',
+      text: 'Po úplnom odkrytí beží ešte 5 sekúnd — tipujú všetci naraz, správne je za 1 bod.',
     },
     {
       title: 'Kolá, cieľ alebo denná výzva',
@@ -9383,7 +9383,7 @@ export default function App() {
                 <p className="muted">
                   Obrázok sa odkrýva po dlaždiciach — kategória je viditeľná od
                   začiatku. Kto vie, ťukne „Viem!" a tipuje písaním (10 sekúnd,
-                  body 5→1 podľa odkrytia). Nesprávny tip = v kole končíš.
+body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ďalej.
                 </p>
                 {state.obrazok ? (
                   <div className="chameleon-settings">

@@ -256,9 +256,7 @@ export function ObrazokPanel({
       if (res === 'wrong') {
         playObrazokWrong()
         setWrongMsg(
-          isLast
-            ? `❌ „${text}" to nie je.`
-            : `❌ „${text}" to nie je — v tomto kole už nehádaš, počkaj na poslednú šancu.`,
+`❌ „${text}" to nie je — môžeš hádať ďalej.`,
         )
         setGuess('')
       } else if (res === 'correct') {
@@ -296,13 +294,22 @@ export function ObrazokPanel({
       }
     >
       {view.img && !imgError ? (
-        <img
-          className="obrazok-img"
-          src={view.img}
-          alt=""
-          draggable={false}
-          onError={() => setImgError(true)}
-        />
+        <>
+          <img
+            className="obrazok-img-backdrop"
+            src={view.img}
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+          />
+          <img
+            className="obrazok-img"
+            src={view.img}
+            alt=""
+            draggable={false}
+            onError={() => setImgError(true)}
+          />
+        </>
       ) : (
         <div className="obrazok-img obrazok-img-fallback" aria-hidden="true">
           🤖📸
@@ -426,8 +433,7 @@ export function ObrazokPanel({
   }
 
   const canGuess =
-    (view.phase === 'round' && view.buzzedByMe && !isLast) ||
-    (isLast && !view.lastChanceGuessedMe)
+    (view.phase === 'round' && view.buzzedByMe && !isLast) || isLast
   const guessExpired = view.buzzedByMe && buzzLeft !== null && buzzLeft <= 0 && !isLast
 
   return (
@@ -561,9 +567,7 @@ export function ObrazokPanel({
             </div>
           ) : isLast ? (
             <p className="obrazok-buzzed">
-              {view.lastChanceGuessedMe
-                ? 'Tip si odoslal — čaká sa na ostatných…'
-                : '⏰ Posledná šanca beží…'}
+'⏰ Posledná šanca beží…'
             </p>
           ) : view.myQueuePosition !== null && view.myQueuePosition > 0 ? (
             <p className="obrazok-buzzed">
@@ -575,11 +579,6 @@ export function ObrazokPanel({
               🙋 {view.buzzedByName} vie! Tipuje…
               {view.buzzQueueNames.length > 1 &&
                 ` Vo fronte: ${view.buzzQueueNames.slice(1).join(', ')}.`}
-            </p>
-          ) : view.eliminatedMe ? (
-            <p className="obrazok-buzzed obrazok-eliminated">
-              V tomto kole už nehádaš — počkaj na poslednú šancu po úplnom
-              odkrytí. ⏰
             </p>
           ) : (
             <div className="obrazok-viem-wrap">
@@ -593,9 +592,7 @@ export function ObrazokPanel({
               </button>
               <p className="muted small">
                 Odkrývanie sa zastaví a máš {game.OBRAZOK_BUZZ_SECONDS} sekúnd na
-                písaný tip. Nesprávny tip = v kole končíš.
-                {view.eliminatedNames.length > 0 &&
-                  ` Už vypadli: ${view.eliminatedNames.join(', ')}.`}
+písaný tip. Nesprávny tip je bez bodu, ale môžeš hádať ďalej.
               </p>
             </div>
           )}

@@ -5576,12 +5576,26 @@ html[data-theme] .app .home-grid-hint, html[data-theme] .app .grid-hint { color:
   box-shadow: 0 16px 36px rgba(22, 78, 99, 0.45), 0 0 24px rgba(34, 211, 238, 0.4);
   background: #164e63;
 }
-.obrazok-img {
+.obrazok-img-backdrop {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  filter: blur(24px) brightness(0.75);
+  transform: scale(1.15);
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.obrazok-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* Celý obrázok bez orezania — pri ľuďoch musí byť vidno celú
+     hlavu (Daniel 13. 12. 2026); okolie vyplní rozmazané pozadie. */
+  object-fit: contain;
   display: block;
   user-select: none;
   -webkit-user-drag: none;
@@ -5691,7 +5705,8 @@ html[data-theme] .app .home-grid-hint, html[data-theme] .app .grid-hint { color:
 .obrazok-gallery-item img {
   width: 100%;
   aspect-ratio: 4 / 3;
-  object-fit: cover;
+  object-fit: contain;
+  background: #164e63;
   display: block;
 }
 .obrazok-gallery-item figcaption {

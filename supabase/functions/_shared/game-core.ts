@@ -7961,8 +7961,9 @@ function expireObrazokState(s: ObrazokState, now = Date.now()): boolean {
   if (s.phase === 'round') {
     const active = (s.buzzQueue ?? [])[0]
     if (active && s.buzzEndsAt && now >= Date.parse(s.buzzEndsAt)) {
-      // Čas na tip vypršal = nesprávny tip (B4): hráč v kole končí,
-      // možnosť dostane ďalší prihlásený z fronty (B6).
+      // Čas na tip vypršal = nesprávny tip (B4): bez bodu, ale hráč
+      // môže hádať ďalej (Daniel 13. 12. 2026); možnosť dostane
+      // ďalší prihlásený z fronty (B6).
       s.guesses = [
         ...(s.guesses ?? []),
         {
@@ -7974,9 +7975,6 @@ function expireObrazokState(s: ObrazokState, now = Date.now()): boolean {
           timedOut: true,
         },
       ]
-      if (!(s.eliminatedIds ?? []).includes(active.playerId)) {
-        s.eliminatedIds = [...(s.eliminatedIds ?? []), active.playerId]
-      }
       s.streaks = { ...s.streaks, [active.playerId]: 0 }
       s.buzzQueue = (s.buzzQueue ?? []).slice(1)
       if (s.buzzQueue.length > 0) {
@@ -8256,9 +8254,6 @@ export async function buzzObrazok(code: string, token: string): Promise<void> {
       throw new Error('Obrázok je celý odkrytý — posledná šanca: tipuj rovno písaním!')
     }
     if (s.phase !== 'round') return null
-    if ((s.eliminatedIds ?? []).includes(me.id)) {
-      throw new Error('V tomto kole si už tipoval zle — počkaj na poslednú šancu.')
-    }
     if ((s.buzzQueue ?? []).some((q) => q.playerId === me.id)) {
       throw new Error('Už si prihlásený — čakáš vo fronte.')
     }
@@ -8387,9 +8382,9 @@ export function obrazokGuessMatches(
 
 /**
  * Písaný tip. V kole tipuje aktívny z fronty (10 s, B4); nesprávny
- * tip hráča z kola vyradí a možnosť dostane ďalší vo fronte (B3+B6).
- * V poslednej šanci tipujú všetci naraz vrátane vypadnutých, správne
- * je za 1 bod (B5). Správny tip kolo odhalí.
+ * tip je bez bodu, ale hráč môže hádať ďalej (Daniel 13. 12. 2026)
+ * a možnosť dostane ďalší vo fronte (B6). V poslednej šanci tipujú
+ * všetci naraz, správne je za 1 bod (B5). Správny tip kolo odhalí.
  */
 export async function guessObrazok(
   code: string,
@@ -8402,8 +8397,6 @@ export async function guessObrazok(
   const clean = String(text ?? '').trim().slice(0, 60)
   if (!clean) throw new Error('Napíš tip — čo je na obrázku?')
   await expireObrazokIfNeeded(game.id)
-  const players = await fetchPlayers(game.id)
-  const activeIds = players.map((p) => p.id)
   let result: 'correct' | 'wrong' = 'wrong'
   let points: Record<string, number> = {}
   const { changed } = await updateModeState<ObrazokState>(game.id, 'obrazok_state', (s) => {
@@ -8411,9 +8404,6 @@ export async function guessObrazok(
     expireObrazokState(s, now)
     if (!s.picture) return null
     if (s.phase === 'last') {
-      if ((s.lastChanceGuessedIds ?? []).includes(me.id)) {
-        throw new Error('V poslednej šanci máš jeden pokus — už si tipoval.')
-      }
       s.lastChanceGuessedIds = [...(s.lastChanceGuessedIds ?? []), me.id]
       const correct = obrazokGuessMatches(s.picture, clean)
       s.guesses = [
@@ -8433,19 +8423,14 @@ export async function guessObrazok(
       } else {
         s.streaks = { ...s.streaks, [me.id]: 0 }
         result = 'wrong'
-        // Všetci aktívni už v poslednej šanci tipovali — odhalenie hneď.
-        if (activeIds.every((id) => (s.lastChanceGuessedIds ?? []).includes(id))) {
-          finalizeObrazokRound(s, null, 0, 100, lastElapsed)
-        }
+        // Po nesprávnom tipe sa môže hádať ďalej aj v poslednej
+        // šanci (Daniel 13. 12. 2026) — kolo uzavrie až vypršanie.
       }
       return s
     }
     if (s.phase !== 'round') return null
     const active = (s.buzzQueue ?? [])[0]
     if (!active || active.playerId !== me.id) {
-      if ((s.eliminatedIds ?? []).includes(me.id)) {
-        throw new Error('V tomto kole si už tipoval zle — počkaj na poslednú šancu.')
-      }
       if ((s.buzzQueue ?? []).some((q) => q.playerId === me.id)) {
         throw new Error('Čakáš vo fronte — tipuje hráč pred tebou.')
       }
@@ -8468,11 +8453,9 @@ export async function guessObrazok(
       )
       result = 'correct'
     } else {
-      // Nesprávny tip: bez bodu a v kole už neháda (B3); možnosť
-      // dostane ďalší prihlásený z fronty (B6), pauza pokračuje.
-      if (!(s.eliminatedIds ?? []).includes(me.id)) {
-        s.eliminatedIds = [...(s.eliminatedIds ?? []), me.id]
-      }
+      // Nesprávny tip: bez bodu, ale hráč môže hádať ďalej
+      // (Daniel 13. 12. 2026 ruší B3); možnosť dostane ďalší
+      // prihlásený z fronty (B6), pauza pokračuje.
       s.streaks = { ...s.streaks, [me.id]: 0 }
       s.buzzQueue = (s.buzzQueue ?? []).slice(1)
       if (s.buzzQueue.length > 0) {

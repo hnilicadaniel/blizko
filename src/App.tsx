@@ -331,7 +331,7 @@ function ChameleonSvg({ variant = 0, size = 40 }: { variant?: number; size?: num
   )
 }
 
-/** Úvodná animácia pri spustení hry (Daniel 11. 12. 2026): celá obrazovka
+/** Úvodná animácia pri otvorení stránky hry z domova (Daniel 13. 12. 2026); pri štarte hry sa už neprehráva (Daniel 11. 12. 2026): celá obrazovka
  *  v téme hry, maskot v pohybe, nápis s odrazom, asi 3,6 s, ťuknutím sa
  *  preskočí. Len vizuálna vrstva nad hrou — hra pod ňou už beží. */
 function GameIntro({ mode, onDone }: { mode: HomeMode; onDone: () => void }) {
@@ -4896,11 +4896,9 @@ export default function App() {
   const [lobbyRulesOpen, setLobbyRulesOpen] = useState(false)
   // Počas hrania Slovných schodov sa karusel nesmie prepnúť swipeom.
   const [schodyPlaying, setSchodyPlaying] = useState(false)
-  // Úvodná animácia pri spustení hry — len vizuálna vrstva nad hrou,
+  // Úvodná animácia pri otvorení stránky hry z domova (Daniel 13. 12. 2026); pri štarte hry sa už neprehráva — len vizuálna vrstva nad hrou,
   // ťuknutím sa preskočí, pri prefers-reduced-motion sa nezobrazí.
   const [introMode, setIntroMode] = useState<HomeMode | null>(null)
-  const prevGameStatusRef = useRef<{ code: string; status: string } | null>(null)
-  const prevSchodyPlayingRef = useRef(false)
   const introShownRef = useRef<{ mode: HomeMode; at: number } | null>(null)
   const showIntro = useCallback((m: HomeMode) => {
     // Daniel 11. 12. 2026 schválil prerobené intrá Krčmového kvízu
@@ -4917,54 +4915,11 @@ export default function App() {
     introShownRef.current = { mode: m, at: Date.now() }
     setIntroMode(m)
   }, [])
-  const introModeForGame = (mode: string): HomeMode =>
-    mode === 'guess'
-      ? 'hadaj'
-      : mode === 'chameleon'
-        ? 'chameleon'
-        : mode === 'kresli'
-          ? 'cmaranica'
-          : mode === 'hadajkto'
-            ? 'hadajkto'
-            : mode === 'asociacie'
-              ? 'asociacie'
-              : mode === 'neprezrad'
-                ? 'neprezrad'
-                : mode === 'kviz'
-                  ? 'kviz'
-                  : mode === 'pesnicka'
-                    ? 'pesnicka'
-                    : mode === 'obrazok'
-                      ? 'obrazok'
-                      : 'blizko'
   const closeIntro = useCallback(() => setIntroMode(null), [])
-  useEffect(() => {
-    if (!state) return
-    const prev = prevGameStatusRef.current
-    prevGameStatusRef.current = { code: state.code, status: state.status }
-    if (!prev || prev.code !== state.code) return
-    if (prev.status !== 'playing' && state.status === 'playing') {
-      showIntro(introModeForGame(state.mode))
-    }
-  }, [state, showIntro])
-  // Obnovená úloha Slovných schodov po reloade intro neprehráva znova.
-  const schodyRestoredRef = useRef(hasSchodyProgress())
-  useEffect(() => {
-    const was = prevSchodyPlayingRef.current
-    prevSchodyPlayingRef.current = schodyPlaying
-    if (!was && schodyPlaying) {
-      if (schodyRestoredRef.current) {
-        schodyRestoredRef.current = false
-        return
-      }
-      showIntro('schody')
-    }
-  }, [schodyPlaying, showIntro])
   // Bot v Chameleónovi: ťahy vykonáva hostiteľov telefón s oneskorením,
   // aby pôsobili prirodzene; funguje aj po obnovení stránky hostiteľa.
   const botKey =
     state?.mode === 'chameleon' && state.status === 'playing' && state.me.isHost &&
-    !(state.introUntil && Date.parse(state.introUntil) > Date.now()) &&
     state.players.some((p) => p.isBot) && state.chameleon
       ? `${state.code}:${state.chameleon.round}:${state.chameleon.phase}:${state.chameleon.clueRound}:${state.chameleon.clueIdx}:${state.chameleon.votedCount}:${state.chameleon.accusedName ?? ''}:${state.chameleon.guessResult ?? ''}`
       : null
@@ -5287,12 +5242,6 @@ export default function App() {
     return unsub
   }, [state?.gameId, session, refresh])
 
-  // Odpočet do štartu hry po intre (všetky hry, 13. 12. 2026).
-  useEffect(() => {
-    if (!state?.introUntil || Date.parse(state.introUntil) <= Date.now()) return
-    const t = window.setInterval(() => setNow(Date.now()), 250)
-    return () => window.clearInterval(t)
-  }, [state?.introUntil])
 
   // Tikanie časomiery (lokálne odpočítavanie každú sekundu).
   useEffect(() => {
@@ -6574,7 +6523,6 @@ export default function App() {
     const s = session
     void runAction(async () => {
       await game.rematch(s.code, s.token)
-      if (state) showIntro(introModeForGame(state.mode))
     })
   }
 
@@ -6888,6 +6836,7 @@ export default function App() {
             if (t.mode) {
               setHomeMode(t.mode)
               setHomeView('game')
+              showIntro(t.mode)
               setCreateOpen(false)
               setJoinOpen(false)
               setModeRulesOpen(false)
@@ -8376,19 +8325,7 @@ export default function App() {
   // -------------------------------------------------------------------------
   const remainingMs =
     state?.status === 'playing' && state.endsAt ? Date.parse(state.endsAt) - now : null
-  // Hra začne až po intre: kto intro preskočí, počká na ostatných.
-  const introWaitLeft =
-    state?.status === 'playing' && state.introUntil && Date.parse(state.introUntil) > now
-      ? Math.ceil((Date.parse(state.introUntil) - now) / 1000)
-      : null
-  const introWaitOverlay =
-    introWaitLeft !== null && !introMode ? (
-      <div className="intro-wait" role="status" aria-live="polite">
-        <p className="intro-wait-emoji">🎬</p>
-        <p className="intro-wait-text">Hra začne o {introWaitLeft} s</p>
-        <p className="intro-wait-sub">Po intre sa všetci pustíte do hry naraz.</p>
-      </div>
-    ) : null
+  const introWaitOverlay = null
   const lastMinute = remainingMs != null && remainingMs <= 60000 && remainingMs > 0
   const expired = remainingMs != null && remainingMs <= 0
   // Aktívny rozstrel (výber / piškvorky / otázka) — vtedy sa namiesto
@@ -9712,7 +9649,6 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
                   const s = session
                   void runAction(async () => {
                     await game.startGame(s.code, s.token)
-                    showIntro(introModeForGame(state.mode))
                   })
                 }}
               >
@@ -10545,7 +10481,6 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
                     const s = session
                     void runAction(async () => {
                       await game.rematch(s.code, s.token)
-                      showIntro('blizko')
                     })
                   }}
                 >

@@ -48,19 +48,11 @@ export type { GameMode } from './db.ts'
 /** Maximálny počet hráčov v jednej hre (od 10. 12. 2026: 10, predtým 12). */
 export const MAX_PLAYERS = 10
 
-/** Dĺžka intra + rezerva na polling hostí (ms) — hra sa rozbehne
- *  až po intre, preskočenie nedá náskok (Daniel 13. 12. 2026). */
+/** Intro sa prehráva pri otvorení stránky hry, nie pri štarte
+ *  (Daniel 13. 12. 2026) — pri štarte sa naň nečaká. */
 export const INTRO_DELAY_MS: Record<GameMode, number> = {
-  classic: 12000, // video intro s Pivkom 10 s + rezerva
-  guess: 12000, // video intro s papagájom 10 s + rezerva
-  chameleon: 12000, // video intro v5 10 s + rezerva
-  kresli: 12000, // video intro v2 10 s + rezerva
-  hadajkto: 9000,
-  asociacie: 9000,
-  neprezrad: 9000,
-  kviz: 9500,
-  pesnicka: 6500,
-  obrazok: 12000,
+  classic: 0, guess: 0, chameleon: 0, kresli: 0, hadajkto: 0,
+  asociacie: 0, neprezrad: 0, kviz: 0, pesnicka: 0, obrazok: 0,
 }
 
 /** Časový limit na jednu vedomostnú otázku v rozstrele (sekundy). */
@@ -7704,7 +7696,7 @@ export const OBRAZOK_LAST_CHANCE_SECONDS = 5
  *  (Daniel 13. 12. 2026: hra začne, až keď intro skončí).
  *  12 s = video + načítanie/polling u hostí; dovtedy 0 dlaždíc
  *  a „Viem!" server odmietne, preskočenie intra nedá náskok. */
-export const OBRAZOK_INTRO_DELAY_MS = 12_000
+export const OBRAZOK_INTRO_DELAY_MS = 0
 /** Denná výzva = sada 5 obrázkov, rovnaká pre všetkých (R3). */
 export const OBRAZOK_DAILY_ROUNDS = 5
 

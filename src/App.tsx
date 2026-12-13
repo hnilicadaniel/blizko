@@ -581,10 +581,12 @@ const MASCOT_FILES: Partial<Record<HomeMode, string>> = {
   neprezrad: 'zamok',
   kviz: 'sova',
   pesnicka: 'vinyl',
-  obrazok: 'robot',
+  obrazok: 'robot-objektiv',
 }
 const mascotUrlCache = new Map<string, Promise<string>>()
 function loadMascotUrl(name: string): Promise<string> {
+  // Starý robot (uložený v profile) → nový robot s objektívom (13. 12. 2026).
+  if (name === 'robot') name = 'robot-objektiv'
   let pr = mascotUrlCache.get(name)
   if (!pr) {
     pr = fetch(`/maskoti/${name}.b64.txt`)
@@ -827,7 +829,7 @@ const PROFILE_MASCOT_AVATARS = [
   { id: 'maskot:sova', file: 'sova', label: 'Sova s krígľom' },
   { id: 'maskot:vinyl', file: 'vinyl', label: 'Vinyl' },
   { id: 'maskot:pivko', file: 'pivko', label: 'Pivko' },
-  { id: 'maskot:robot', file: 'robot', label: 'Robot' },
+  { id: 'maskot:robot-objektiv', file: 'robot-objektiv', label: 'Robot' },
 ]
 const PROFILE_AVATARS = [
   '🦎', '🦉', '🍺', '🕵️', '🎨', '🧠', '🔒', '✏️', '💭', '🤐', '⭐', '🎲',

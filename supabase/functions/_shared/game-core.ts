@@ -5370,7 +5370,15 @@ export async function submitAsociacieAnswer(
   const { game, me } = await loadGame(code, token)
   if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
   if (game.mode !== 'asociacie') throw new Error('Toto nie je režim Asociácie.')
-  await assertEnoughPlayers(game)
+  {
+    // Pod minimom sa čaká — okrem rozhodujúceho kola, kde stačia
+    // obaja remizujúci, aj keď zvyšok partie odišiel.
+    const st = parseModeState<AsociacieState>(game.asociacie_state)
+    const active = await fetchPlayers(game.id)
+    const decisiveOk =
+      st?.decisive && active.filter((pl) => st.tiedIds.includes(pl.id)).length >= 2
+    if (active.length < 3 && !decisiveOk) throw new Error(WAITING_MSG)
+  }
   const clean = text.trim().replace(/\s+/g, ' ')
   if (/\s/.test(clean)) throw new Error('Asociácia je len jedno slovo.')
   if (clean.length < 2 || clean.length > 24 || !/^[\p{L}][\p{L}'-]*$/u.test(clean)) {
@@ -5420,8 +5428,13 @@ export async function nextAsociacieRound(code: string, token: string): Promise<v
   const { game } = await loadGame(code, token)
   if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
   if (game.mode !== 'asociacie') throw new Error('Toto nie je režim Asociácie.')
-  await assertEnoughPlayers(game)
   const players = await fetchPlayers(game.id)
+  {
+    const st = parseModeState<AsociacieState>(game.asociacie_state)
+    const decisiveOk =
+      st?.decisive && players.filter((pl) => st.tiedIds.includes(pl.id)).length >= 2
+    if (players.length < 3 && !decisiveOk) throw new Error(WAITING_MSG)
+  }
   let finished = false
   const { changed } = await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
     if (s.phase !== 'reveal') return null

@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { clearMediaSession, soundEnabled } from '../lib/sounds'
 
-/** Intro Slovné schody v3 (Daniel schválil video 13. 12. 2026) —
- *  veverička skáče po schodoch z písmenkových kociek, názov hry
- *  čitateľný 2+ sekundy celý bez orezania (object-fit: contain).
+/** Intro Slovné schody realistické v2 (Daniel schválil video
+ *  13. 12. 2026, bez vzdychu na začiatku) — skutočná veverička
+ *  skáče po farebných písmenkových kockách v krčmovej scéne,
+ *  názov hry čitateľný 2+ sekundy celý bez orezania
+ *  (object-fit: contain, rozmazané pozadie z videa vyplní
+ *  celú obrazovku).
  *  Video má vlastnú originálnu zvukovú stopu a je v public/ ako
  *  base64 text (snapshot push na GitHub berie len UTF-8 súbory),
  *  sťahuje sa až pri otvorení hry z domovskej obrazovky.
@@ -22,7 +25,7 @@ const CSS = `
 let introUrlPromise: Promise<string> | null = null
 function loadIntroUrl() {
   if (!introUrlPromise) {
-    introUrlPromise = fetch('/intro-slovne-schody.b64.txt')
+    introUrlPromise = fetch('/intro-slovne-schody-real.b64.txt')
       .then((r) => {
         if (!r.ok) throw new Error('intro')
         return r.text()

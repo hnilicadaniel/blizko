@@ -261,22 +261,6 @@ function readHomeMode(): HomeMode {
   return 'blizko'
 }
 
-// Rozrobená úloha Slovných schodov (ukladá SlovneSchody.tsx do
-// localStorage). Po obnove stránky sa appka otvorí rovno na stránke
-// Slovných schodov a hráč pokračuje tam, kde skončil (13. 12. 2026).
-const SCHODY_PROGRESS_KEY = 'blizko.schody.progress.v1'
-
-function hasSchodyProgress(): boolean {
-  try {
-    const raw = localStorage.getItem(SCHODY_PROGRESS_KEY)
-    if (!raw) return false
-    const p = JSON.parse(raw) as { task?: { chain?: unknown } }
-    return Array.isArray(p.task?.chain) && p.task.chain.length > 0
-  } catch {
-    return false
-  }
-}
-
 /** Originálne ploché SVG chameleóny, nakreslené pre ?BLIZKO! (nie kopírované
     z obrázkov). V téme Chameleón lietajú len tieto — žiadne iné doodles. */
 function ChameleonSvg({ variant = 0, size = 40 }: { variant?: number; size?: number }) {
@@ -5029,19 +5013,16 @@ export default function App() {
   const autoJoinRef = useRef<(code: string) => void>(() => {})
   const [homeTab, setHomeTab] = useState<'domov' | 'pravidla' | 'viac'>('domov')
   // Domov: 'grid' = mriežka hier, 'game' = farebná stránka vybranej hry.
-  // Výnimka: rozrobená úloha Slovných schodov sa po obnove stránky
-  // otvorí rovno tam, kde hráč skončil (13. 12. 2026).
-  const [homeView, setHomeView] = useState<'grid' | 'game'>(() =>
-    hasSchodyProgress() ? 'game' : 'grid',
-  )
+  // Appka sa po otvorení vždy ukáže na domovskej obrazovke (mriežka hier),
+  // aj keď má hráč rozrobenú úlohu Slovných schodov — v nej pokračuje
+  // až po ťuknutí na hru (Daniel 13. 12. 2026).
+  const [homeView, setHomeView] = useState<'grid' | 'game'>('grid')
   const [moreOpen, setMoreOpen] = useState<string | null>(null)
   // Celoobrazovková animácia podpory po kliknutí na „Páči sa ti hra?".
   const [supportOpen, setSupportOpen] = useState(false)
   const [faqOpen, setFaqOpen] = useState<number | null>(null)
   const rulesOrder: HomeMode[] = RULES_ORDER
-  const [homeMode, setHomeModeState] = useState<HomeMode>(() =>
-    hasSchodyProgress() ? 'schody' : readHomeMode(),
-  )
+  const [homeMode, setHomeModeState] = useState<HomeMode>(readHomeMode)
   // Hra zobrazená na obrazovke Pravidlá — vlastný stav, aby listovanie
   // pravidlami nemenilo vybranú hru na domove ani localStorage.
   // Pri otvorení Pravidiel sa nastaví na posledný vybraný režim (homeMode).

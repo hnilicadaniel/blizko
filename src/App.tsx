@@ -4739,7 +4739,7 @@ export default function App() {
   // Len svetlý dizajn C (Daniel 12. 12. 2026: tmavý režim odstránený).
   useEffect(() => {
     document.documentElement.dataset.theme = 'light'
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#fff9f2')
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#07351f')
     try { localStorage.removeItem('blizko-theme') } catch { /* ignore */ }
   }, [])
   // Domovská obrazovka (meno sa predvyplní z poslednej hry)

@@ -4446,6 +4446,44 @@ export function normalizeKresliGuess(w: string): string {
     .trim()
 }
 
+/** Odsekne bežnú príponu variantu: windsurfing → windsurf,
+ *  surfovanie → surf, windsurfer → windsurf. Krátky základ
+ *  (pud z pudingu) sa neodsekáva. */
+function kresliVariantBase(w: string): string {
+  const suffixes = ['ovanie', 'ovania', 'ovaniu', 'enie', 'ania', 'anie', 'ing', 'arka', 'er']
+  for (const suf of suffixes) {
+    if (w.length - suf.length >= 4 && w.endsWith(suf)) {
+      return w.slice(0, -suf.length)
+    }
+  }
+  return w
+}
+
+/**
+ * Sedí tip na tajné slovo Čmáranice? Okrem presnej zhody (bez
+ * diakritiky/medzier) uznáva aj bežné varianty s príponou
+ * (windsurfing = windsurf — Daniel 13. 12. 2026, tip mu neuznalo),
+ * gramatické tvary, synonymá/zdrobneniny (kačka = kačica, ako
+ * v Čo je to?) a drobný preklep. Samotná časť zloženého slova
+ * nestačí (surf ≠ windsurf).
+ */
+export function kresliGuessMatches(guess: string, word: string): boolean {
+  const g = normalizeKresliGuess(guess)
+  const c = normalizeKresliGuess(word)
+  if (!g || !c) return false
+  if (g === c) return true
+  if (kresliVariantBase(g) === kresliVariantBase(c)) return true
+  if (obrazokStem(g) === obrazokStem(c)) return true
+  if (obrazokVariantMatch(g, c)) return true
+  const tol = c.length <= 3 ? 0 : c.length <= 6 ? 1 : c.length <= 12 ? 2 : 3
+  return (
+    tol > 0 &&
+    g[0] === c[0] &&
+    Math.abs(g.length - c.length) <= tol &&
+    levenshtein(g, c) <= tol
+  )
+}
+
 function isMissingKresliColumn(e: unknown): boolean {
   const msg = e instanceof Error ? e.message : String(e ?? '')
   const code = (e as { code?: string })?.code ?? ''
@@ -5050,7 +5088,7 @@ export async function submitKresliGuess(
     const left = Math.ceil((Date.parse(lockUntil) - Date.now()) / 1000)
     throw new Error(`Po nesprávnom tipe počkaj ešte ${left} s.`)
   }
-  if (normalizeKresliGuess(clean) === normalizeKresliGuess(state.word)) {
+  if (kresliGuessMatches(clean, state.word)) {
     const ended = await endKresliRound(game, me.id)
     if (!ended) throw new Error('Kolo medzitým skončilo.')
     return 'correct'

@@ -18,7 +18,11 @@ import type {
   Session,
   TiebreakView,
 } from './lib/game'
-import { CHAMELEON_CATEGORY_LABELS } from './data/chameleonWords'
+import {
+  CHAMELEON_CATEGORIES,
+  CHAMELEON_CATEGORY_LABELS,
+  chameleonCategoryParent,
+} from './data/chameleonWords'
 import { describeHadajKtoCharacter, HADAJKTO_SHIRTS } from './data/hadajKtoCharacters'
 import {
   ensurePushRow,
@@ -1396,8 +1400,8 @@ function RulesBody({
       )}
       {mode === 'hadaj' && part !== 'top' && (
         <p className="muted small">
-          Na začiatku slova opisujúci nahlas povie kategóriu (zviera, vec, jedlo,
-          miesto alebo osoba) — kategóriu ukazuje appka všetkým. Slovo na jeho
+          Na začiatku slova opisujúci nahlas povie kategóriu (napr. povolanie,
+          vták, ovocie alebo príroda) — kategóriu ukazuje appka všetkým. Slovo na jeho
           displeji je skryté — ukáže sa len na podržanie.
         </p>
       )}
@@ -1806,8 +1810,8 @@ function CustomWordsPanel({
           )}
           {canAdd && categoryMode && (
             <div className="pills">
-              {(Object.keys(CHAMELEON_CATEGORY_LABELS) as (keyof typeof CHAMELEON_CATEGORY_LABELS)[])
-                .filter((c) => !excludeOsoba || c !== 'osoba')
+              {CHAMELEON_CATEGORIES
+                .filter((c) => !excludeOsoba || chameleonCategoryParent(c) !== 'osoba')
                 .map(
                 (c) => (
                   <button
@@ -8683,7 +8687,7 @@ export default function App() {
                   </p>
                   <p className="muted small">
                     <strong>Domáce pravidlá:</strong> opisujúci začne každé slovo tým,
-                    že nahlas povie kategóriu — zviera, vec, jedlo, miesto alebo osoba.
+                    že nahlas povie kategóriu — napríklad povolanie, vták, ovocie alebo príroda.
                     Opisujúci smie výnimočne odpovedať „neviem", keď na otázku naozaj
                     nevie odpoveď.
                   </p>

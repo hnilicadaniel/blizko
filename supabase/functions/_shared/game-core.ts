@@ -24,6 +24,7 @@ import {
   CHAMELEON_WORDS,
   CHAMELEON_WORD_MAP,
   CHAMELEON_CATEGORY_LABELS,
+  chameleonCategoryParent,
   type ChameleonCategory,
 } from './data/chameleonWords.ts'
 import { TIEBREAK_QUESTIONS } from './data/tiebreakQuestions.ts'
@@ -4050,7 +4051,7 @@ export async function chameleonBotTurn(code: string, token: string): Promise<boo
   if (state.phase === 'clues' && state.clueOrder[state.clueIdx] === bot.id) {
     const isCham = state.chameleonIds.includes(bot.id)
     const clue = isCham
-      ? pickRandom(BOT_GENERIC_CLUES[state.category] ?? ['niečo'])
+      ? pickRandom(BOT_GENERIC_CLUES[chameleonCategoryParent(state.category) ?? ''] ?? ['niečo'])
       : botCategoryWord(state, true)
     const updated = await updateChameleon(game.id, (s) => {
       if (s.phase !== 'clues' || s.clueOrder[s.clueIdx] !== bot.id) return null
@@ -4696,7 +4697,7 @@ async function generateKresliChoices(
     const customs = ((data ?? []) as { word: string; category?: string | null; added_by: string | null }[]).filter(
       (r) =>
         r.category &&
-        r.category !== 'osoba' &&
+        chameleonCategoryParent(r.category) !== 'osoba' &&
         r.added_by !== drawerId &&
         !dealt.has(`k:${r.word.toLowerCase()}`),
     )
@@ -10153,8 +10154,8 @@ export async function addCustomWord(
   if (game.mode === 'kresli' && !category) {
     throw new Error('V Čmáranici vyber ku slovu aj kategóriu.')
   }
-  if (game.mode === 'kresli' && category === 'osoba') {
-    throw new Error('Kategória Osoba sa v Čmáranici nekreslí — vyber inú kategóriu.')
+  if (game.mode === 'kresli' && category && chameleonCategoryParent(category) === 'osoba') {
+    throw new Error('Osoby sa v Čmáranici nekreslia — vyber inú kategóriu.')
   }
   const clean = word.trim().replace(/\s+/g, ' ')
   if (game.mode === 'chameleon' && normalizeChameleonWord(clean) === 'chameleon') {

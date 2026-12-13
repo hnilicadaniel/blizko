@@ -1130,7 +1130,14 @@ export async function getDailyLeaderboard(): Promise<DailyLeaderboard | null> {
   try {
     return (await callGameApi('getDailyLeaderboard', [])) as DailyLeaderboard
   } catch {
-    return null
+    // Starší server akciu ešte nepozná (pred redeployom game-api) —
+    // ukáž „pripravuje sa" namiesto chyby spojenia.
+    return {
+      day: '',
+      ready: false,
+      overall: [],
+      challenges: { schody: [], kviz: [], pesnicka: [] },
+    }
   }
 }
 

@@ -8385,9 +8385,183 @@ function levenshtein(a: string, b: string): number {
 }
 
 /**
+ * Bežné varianty/synonymá (normalizované, bez diakritiky): hráč pri
+ * stole povie kačka/káčer namiesto kačica, pivko namiesto pivo,
+ * rajčina namiesto paradajka a pod. (Daniel 13. 12. 2026 — Kačka aj
+ * Káčer mu neuznalo.) Ak tip aj názov/alias patria do rovnakej
+ * skupiny, tip platí. Skupiny zámerne nespájajú samostatné obrázky
+ * (sliepka ≠ kohút, jeleň ≠ srna, žaba ≠ ropucha).
+ */
+const OBRAZOK_VARIANTY: string[][] = [
+  ['kacica', 'kacka', 'kacer', 'kaciatko', 'kacatko'],
+  ['hus', 'gunar', 'huska'],
+  ['krava', 'byk', 'bik', 'telca', 'tele', 'telicka'],
+  ['ovca', 'baran', 'jahna', 'jahniatko', 'ovecka'],
+  ['koza', 'cap', 'kozla', 'kozliatko', 'kozicka'],
+  ['kon', 'kobyla', 'zrieba', 'zriebatko', 'konik'],
+  ['pes', 'fena', 'stena', 'steniatko', 'psik', 'psicek'],
+  ['macka', 'kocur', 'maciatko', 'macicka', 'macik'],
+  ['lev', 'levica', 'lvi', 'lvice'],
+  ['tiger', 'tigrica', 'tigrik'],
+  ['vlk', 'vlcica', 'vlca', 'vlcik'],
+  ['medved', 'medvedica', 'medvedik', 'macko'],
+  ['jelen', 'lan', 'jelenik'],
+  ['srna', 'srnec', 'srnka', 'srnca'],
+  ['diviak', 'diviacica', 'diviacik'],
+  ['prasa', 'brav', 'svina', 'osipana', 'prasiatko', 'prasiacko', 'vepr'],
+  ['sliepka', 'kura', 'kurca', 'kurciatko', 'slepice'],
+  ['kohut', 'kohutik'],
+  ['zajac', 'kralik', 'zajacik', 'kralicek'],
+  ['mys', 'myska', 'mysicka'],
+  ['potkan', 'krysa'],
+  ['zaba', 'zabka', 'zabiak'],
+  ['had', 'zmija', 'hadik'],
+  ['sova', 'sovicka'],
+  ['orol', 'orlica'],
+  ['bocian', 'bocianik'],
+  ['labut', 'labutka'],
+  ['pav', 'pavica'],
+  ['papagaj', 'papagajik'],
+  ['delfin', 'delfinik'],
+  ['velryba', 'velrybka'],
+  ['zralok', 'zralocik'],
+  ['chobotnica', 'chobotnicka'],
+  ['meduza', 'meduzka'],
+  ['slimak', 'slimacik'],
+  ['motyl', 'motylik'],
+  ['vcela', 'vcelka', 'vcelicka'],
+  ['mravec', 'mravcek'],
+  ['pavuk', 'pavucik'],
+  ['lienka', 'lienoska'],
+  ['jezko', 'jez'],
+  ['vevericka', 'veverica'],
+  ['liska', 'lisiak', 'liska'],
+  ['korytnacka', 'korytnaciak'],
+  ['krokodil', 'krokodyl'],
+  ['hroch', 'hrosik'],
+  ['zirafa', 'zirafka'],
+  ['zebra', 'zebricka'],
+  ['gorila', 'gorilka'],
+  ['panda', 'pandicka'],
+  ['koala', 'koalka'],
+  ['klokan', 'klokanica'],
+  ['tucniak', 'tucniacik'],
+  ['krab', 'krabik'],
+  ['ryba', 'rybka', 'rybicka'],
+  ['vtak', 'vtacik', 'vtacatko'],
+  ['zemiak', 'brambor', 'krumpla', 'zemiacik'],
+  ['hranolky', 'hranolceky', 'hranolky'],
+  ['cestoviny', 'pasta'],
+  ['palacinky', 'palacinka'],
+  ['chlieb', 'chlebik'],
+  ['donut', 'donuty', 'kobliha', 'siska'],
+  ['torta', 'dorta', 'torticka'],
+  ['zmrzlina', 'zmrzka'],
+  ['cokolada', 'coko', 'cokoladka'],
+  ['bonbony', 'cukriky', 'bonbon'],
+  ['lizanka', 'lizatko'],
+  ['popcorn', 'pukance'],
+  ['susienky', 'keksy', 'susienka', 'keksik'],
+  ['dzem', 'marmelada'],
+  ['vajce', 'vajicko'],
+  ['klobasa', 'klobaska'],
+  ['rezen', 'rizek', 'schnitzel', 'rezencek'],
+  ['knedle', 'knedla', 'knedlik'],
+  ['pirohy', 'pirozky'],
+  ['polievka', 'polivka', 'polievocka'],
+  ['jablko', 'jablicko'],
+  ['hruska', 'hrusticka'],
+  ['banan', 'bananik'],
+  ['jahoda', 'jahodka'],
+  ['malina', 'malinka'],
+  ['cucoriedka', 'borovka', 'cucoriedky', 'boruvky'],
+  ['cernica', 'ostruzina', 'cernice'],
+  ['hrozno', 'hroznicko'],
+  ['melon', 'dyna'],
+  ['broskyna', 'broskev'],
+  ['marhula', 'merunka'],
+  ['slivka', 'svestka'],
+  ['ceresna', 'tresne', 'ceresne'],
+  ['paradajka', 'rajcina', 'paradajky', 'rajciny'],
+  ['uhorka', 'okurka', 'uhorky'],
+  ['mrkva', 'mrkvicka'],
+  ['cibula', 'cibulka'],
+  ['paprika', 'papricka'],
+  ['brokolica', 'brokolicka'],
+  ['karfiol', 'kvetak'],
+  ['baklazan', 'lilek'],
+  ['kukurica', 'kukuricka'],
+  ['hrasok', 'hrasek'],
+  ['fazula', 'fazolka'],
+  ['sosovica', 'cocka'],
+  ['cicer', 'cizrna'],
+  ['orech', 'oriesok'],
+  ['mandle', 'mandlicka'],
+  ['arasidy', 'fistasiky'],
+  ['gastan', 'gastanko'],
+  ['kava', 'kaficko'],
+  ['caj', 'cajik'],
+  ['pivo', 'pivko', 'pivecko'],
+  ['vino', 'vinko'],
+  ['sampanske', 'sekt'],
+  ['limonada', 'limo'],
+  ['dzus', 'juice'],
+  ['gulas', 'gulasik'],
+  ['halusky', 'halusocky'],
+  ['trdelnik', 'trdlo'],
+  ['auto', 'auticko', 'automobil'],
+  ['bicykel', 'bajk', 'bike'],
+  ['motorka', 'motocykel'],
+  ['lietadlo', 'letadlo'],
+  ['lod', 'lodka', 'korab'],
+  ['vlak', 'vlacik'],
+  ['dom', 'domcek', 'chalupa'],
+  ['strom', 'stromcek'],
+  ['kvet', 'kvetina', 'kvietok'],
+  ['slnko', 'slunko'],
+  ['mesiac', 'luna'],
+  ['hviezda', 'hviezdicka'],
+  ['srdce', 'srdiecko'],
+  ['kniha', 'knizka'],
+  ['telefon', 'mobil', 'smartfon'],
+  ['pocitac', 'komputer', 'notebook', 'laptop'],
+  ['televizor', 'telka', 'tv'],
+  ['fotoaparat', 'fotak', 'kamera'],
+  ['gitara', 'gitaricka'],
+  ['husle', 'housle'],
+  ['klavir', 'piano'],
+  ['bicie', 'bubny'],
+  ['lopta', 'lopticka', 'mic'],
+]
+
+/** Príliš všeobecné slová — samotné z viacslovného názvu nestačia. */
+const OBRAZOK_VSEOBECNE = new Set([
+  'veza', 'hrad', 'most', 'socha', 'hora', 'ostrov', 'mesto', 'namestie',
+  'chram', 'katedrala', 'bazilika', 'palac', 'muzeum', 'park', 'budova',
+  'polievka', 'salat', 'maslo', 'caj', 'vino', 'dzus', 'kral', 'kralovna',
+  'princ', 'princezna', 'svaty', 'svata', 'velky', 'velka', 'maly', 'mala',
+  'novy', 'nova', 'stary', 'stara', 'biely', 'biela', 'cierny', 'cierna',
+  'cerveny', 'cervena', 'morsky', 'morska', 'morske', 'domaci', 'domaca',
+  'lesny', 'lesna', 'polny', 'polna', 'divy', 'diva', 'americky', 'americka',
+])
+
+function obrazokVariantMatch(guess: string, candidate: string): boolean {
+  const gTokens = guess.split(' ')
+  const cTokens = candidate.split(' ')
+  for (const skupina of OBRAZOK_VARIANTY) {
+    const gHit = skupina.some((v) => v === guess || gTokens.includes(v))
+    if (!gHit) continue
+    if (skupina.some((v) => v === candidate || cTokens.includes(v))) return true
+  }
+  return false
+}
+
+/**
  * Sedí písaný tip na tajný obrázok? (B1 + B7) Bez diakritiky,
  * drobný preklep podľa dĺžky (Levenshtein), gramatické tvary cez
- * kmene, aliasy a pri osobách (známi/historické) stačí priezvisko.
+ * kmene, aliasy, bežné varianty/synonymá (kačka = kačica), hlavné
+ * slovo z viacslovného názvu (kačica = Kačica mandarínska) a pri
+ * osobách (známi/historické) stačí priezvisko.
  */
 export function obrazokGuessMatches(
   picture: { name: string; aliases: string[]; category: string },
@@ -8409,9 +8583,27 @@ export function obrazokGuessMatches(
     const c = obrazokNormalize(raw)
     if (!c) continue
     if (g === c || gStem === obrazokStemmed(c)) return true
+    // Bežný variant/synonymum (kačka/káčer = kačica, pivko = pivo).
+    if (obrazokVariantMatch(g, c)) return true
     // Tip obsahuje celé meno aj s doplnkom („Eiffelova veža v Paríži").
     const cTokens = c.split(' ')
     if (cTokens.length >= 2 && cTokens.every((t) => gTokens.has(t))) return true
+    // Hlavné slovo z viacslovného názvu stačí (kačica pri Kačici
+    // mandarínskej, hviezda pri morskej hviezde) — okrem príliš
+    // všeobecných slov (veža, hrad, polievka…).
+    if (cTokens.length >= 2 && gTokens.size === 1) {
+      const [gToken] = [...gTokens]
+      if (
+        cTokens.some(
+          (t) =>
+            t.length >= 4 &&
+            !OBRAZOK_VSEOBECNE.has(t) &&
+            (t === gToken || obrazokStem(t) === obrazokStem(gToken)),
+        )
+      ) {
+        return true
+      }
+    }
     // Drobný preklep: tolerancia podľa dĺžky, prvé písmeno sedí.
     const gc = g.replace(/ /g, '')
     const cc = c.replace(/ /g, '')

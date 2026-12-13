@@ -273,7 +273,7 @@ export function AsociaciePanel({
       {view.phase === 'writing' && (
         <>
           {left !== null && (
-            <p className={`newgame-timer${left <= 5 ? ' pulse' : ''}`}>⏱️ {left} s</p>
+            <p className={`newgame-timer${left <= 5 ? ' pulse' : ''}`}>⏱️ {left} s<span className="timer-bar" style={{ width: `${Math.min(100, (left / 30) * 100)}%` }} /></p>
           )}
           {view.myAnswer ? (
             <p>
@@ -366,7 +366,7 @@ export function AsociaciePanel({
               {p.name}
               {p.isMe && <span className="badge you">Ty</span>}
             </span>
-            <span className="sb-points">
+            <span className="sb-points points-pop" key={p.totalPoints}>
               {p.totalPoints} {bodWord(p.totalPoints)}
             </span>
           </li>
@@ -538,7 +538,7 @@ export function NeprezradPanel({
             )}
           </p>
           {left !== null && (
-            <p className={`newgame-timer${left <= 10 ? ' pulse' : ''}`}>⏱️ {left} s</p>
+            <p className={`newgame-timer${left <= 10 ? ' pulse' : ''}`}>⏱️ {left} s<span className="timer-bar" style={{ width: `${Math.min(100, (left / 90) * 100)}%` }} /></p>
           )}
           <p className="muted small">
             Body z tohto ťahu: {view.turnScore > 0 ? `+${view.turnScore}` : view.turnScore}
@@ -725,6 +725,9 @@ export function KvizPanel({
     return () => stopTicking()
   }, [view.phase, left, view.myChoice])
 
+  const [autoLeft,setAutoLeft]=useState<number|null>(null)
+  const autoFired=useRef('')
+  useEffect(()=>{ if(view.phase!=='reveal'||!isHost){setAutoLeft(null);return} const key=String(view.qNumber); if(autoFired.current===key)return; setAutoLeft(2.5); const started=Date.now(); const id=window.setInterval(()=>{const left=2.5-(Date.now()-started)/1000; setAutoLeft(Math.max(0,left)); if(left<=0){window.clearInterval(id); autoFired.current=key; onNext()}},100); return ()=>window.clearInterval(id)},[view.phase,view.qNumber,isHost,onNext])
   const sorted = [...players].sort((a, b) => b.totalPoints - a.totalPoints)
   const streakOf = (name: string) => view.streaks.find((s) => s.name === name)?.streak ?? 0
 
@@ -835,7 +838,7 @@ export function KvizPanel({
       {view.category && <p className="kviz-category">{view.category}</p>}
       <p className="kviz-question">{view.question}</p>
       {view.phase === 'question' && left !== null && (
-        <p className={`newgame-timer${left <= 5 ? ' pulse' : ''}`}>⏱️ {left} s</p>
+        <p className={`newgame-timer${left <= 5 ? ' pulse' : ''}`}>⏱️ {left} s<span className="timer-bar" style={{ width: `${Math.min(100, (left / 30) * 100)}%` }} /></p>
       )}
 
       <div className="kviz-options">
@@ -891,7 +894,7 @@ export function KvizPanel({
             </ul>
           )}
           <button type="button" className="btn primary big" disabled={acting} onClick={onNext}>
-            Ďalšia otázka →
+            {autoLeft!=null?`Ďalšia otázka o ${autoLeft.toFixed(1)} s →`:'Ďalšia otázka →'}
           </button>
         </>
       )}
@@ -904,7 +907,7 @@ export function KvizPanel({
               {streakOf(p.name) >= 2 && <span className="streak"> 🔥{streakOf(p.name)}</span>}
               {p.isMe && <span className="badge you">Ty</span>}
             </span>
-            <span className="sb-points">
+            <span className="sb-points points-pop" key={p.totalPoints}>
               {p.totalPoints} {bodWord(p.totalPoints)}
             </span>
           </li>

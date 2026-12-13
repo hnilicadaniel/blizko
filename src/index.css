@@ -6015,3 +6015,41 @@ html, body { background: #042416 !important; }
 /* Logo Krčmový kvíz č. 3 (drevené s tabuľou) na stránke hry. */
 .kviz-logo-wrap { margin: 0; line-height: 0; }
 .kviz-logo-img { width: min(88vw, 430px); height: auto; filter: drop-shadow(0 10px 24px rgba(0,0,0,.45)); }
+
+/* Balík A – plynulosť (13. 12. 2026) */
+@keyframes screen-in{from{opacity:0;transform:translateY(18px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes mascot-fly{0%{opacity:0;transform:translate(-40vw,30vh) scale(.6) rotate(-12deg)}60%{opacity:1;transform:translate(4vw,-8px) scale(1.08) rotate(4deg)}100%{opacity:1;transform:none}}
+@keyframes points-pop{0%{transform:scale(1)}40%{transform:scale(1.35);color:#16a34a}100%{transform:scale(1)}}
+@keyframes correct-glow{0%{box-shadow:0 0 0 0 rgba(34,197,94,.7)}100%{box-shadow:0 0 0 18px rgba(34,197,94,0)}}
+.card{animation:screen-in .38s cubic-bezier(.22,1,.36,1) both}
+.btn,.pill,.game-tile,.kviz-option{transition:transform .15s ease,box-shadow .2s ease,background .25s ease,opacity .2s ease}
+.btn:active,.pill:active,.game-tile:active,.kviz-option:active{transform:scale(.96)}
+.newgame-mascot{animation:mascot-fly .7s cubic-bezier(.22,1,.36,1) both}
+.mascot-runner{animation:screen-in .5s ease both}
+.scoreboard li{transition:transform .45s cubic-bezier(.22,1,.36,1),background .3s ease;animation:screen-in .35s ease both}
+.points-pop{display:inline-block;animation:points-pop .6s ease both}
+.kviz-option.correct{animation:correct-glow .8s ease both}
+.kviz-option.wrong{opacity:.55}
+.quick-start{display:grid;gap:10px;margin:14px 0;text-align:center}
+.preset-pills{justify-content:center}
+.quick-create{font-size:1.15rem}
+.remembered-party{margin:10px 0}
+.bottom-nav button{transition:transform .2s ease,background .25s ease}
+.bottom-nav button.active{transform:translateY(-3px)}
+@media (prefers-reduced-motion:reduce){.card,.newgame-mascot,.scoreboard li,.points-pop,.kviz-option.correct{animation:none}.btn,.pill,.game-tile{transition:none}}
+
+/* Balík A – doplnky: časomiera ako pás, tajná karta, toast, lobby */
+.timer-bar{display:block;height:6px;margin:6px auto 0;border-radius:99px;background:linear-gradient(90deg,#22c55e,#eab308,#ef4444);transition:width 1s linear;max-width:320px}
+.newgame-timer.pulse .timer-bar,.kresli-timer.pulse .timer-bar{background:#ef4444}
+.guess-word-hold,.hk-blurred{transition:filter .35s ease,transform .35s ease}
+.guess-word-hold.blurred{transform:perspective(600px) rotateX(8deg) scale(.98)}
+.pill.active{outline:3px solid rgba(255,255,255,.85);transform:scale(1.05)}
+@keyframes toast-in{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.toast{animation:toast-in .3s cubic-bezier(.22,1,.36,1) both}
+.lobby-card{animation:screen-in .45s cubic-bezier(.22,1,.36,1) both}
+.lobby-card .big-code{animation:points-pop .7s ease both}
+.home-slide{animation:screen-in .35s cubic-bezier(.22,1,.36,1) both}
+.game-tile{transition:transform .18s ease,box-shadow .2s ease}
+.game-tile:active{transform:scale(.95) rotate(-1deg)}
+.kviz-option.correct{background:#dcfce7!important;border-color:#16a34a!important}
+@media (prefers-reduced-motion:reduce){.toast,.lobby-card,.lobby-card .big-code,.home-slide{animation:none}.timer-bar,.guess-word-hold{transition:none}}

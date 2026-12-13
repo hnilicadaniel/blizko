@@ -2313,7 +2313,7 @@ function GuessModePanel({
         type="button"
         className="btn small"
         disabled={acting}
-        onClick={() => setConfirmNextQ(true)}
+        onClick={onNextQuestion}
       >
         Ďalšia otázka ➡️
       </button>
@@ -3151,6 +3151,7 @@ function KresliPanel({
       {kresli.phase === 'drawing' && (
         <>
           <div className={`kresli-timer ${drawLeft != null && drawLeft <= 10 ? 'pulse' : ''}`}>
+          {drawLeft != null && <span className="timer-bar" style={{ width: `${Math.min(100, (drawLeft / 90) * 100)}%` }} />}
             ⏱️ {drawLeft ?? kresli.roundSeconds} s · za {kresli.points}{' '}
             {kresli.points === 1 ? 'bod' : 'body'}
           </div>
@@ -4517,7 +4518,7 @@ function ChameleonPanel({
                 </button>
               </>
             ) : (
-              <button type="button" className="btn small" disabled={acting} onClick={() => setConfirmNext(true)}>
+              <button type="button" className="btn small" disabled={acting} onClick={onNextClue}>
                 Ďalšia nápoveda ➡️
               </button>
             )}
@@ -4539,7 +4540,7 @@ function ChameleonPanel({
                 </button>
               </>
             ) : (
-              <button type="button" className="btn small" disabled={acting} onClick={() => setConfirmVote(true)}>
+              <button type="button" className="btn small" disabled={acting} onClick={onStartVoting}>
                 🗳️ Hlasovať
               </button>
             )}
@@ -5147,6 +5148,7 @@ export default function App() {
     } else if (s) {
       sessionRef.current = s
       setSession(s)
+      try { localStorage.setItem('blizko-last-party', s.code) } catch { /* ignore */ }
       void refresh()
     } else {
       setLoading(false)
@@ -7036,6 +7038,9 @@ export default function App() {
                         <button type="button" className="btn ghost big" onClick={() => { setScanError(''); setScanOpen(true) }}>
                           📷 Naskenovať QR kód
                         </button>
+                        <button type="button" className="btn ghost big" onClick={async () => { try { const t = await navigator.clipboard.readText(); const c = t.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(-4); if (c.length === 4) { setJoinCode(c); const saved = readLastName().trim(); if (saved.length >= 2) { setJoinName(saved); performJoin(c, saved) } } else showToast('V schránke nie je kód hry.') } catch { showToast('Schránka sa nedá prečítať — kód napíš ručne.') } }}>
+                          📋 Vložiť kód zo schránky
+                        </button>
                         {scanOpen && (
                           <div className="scanner">
                             <video ref={scanVideoRef} playsInline muted />
@@ -7204,6 +7209,18 @@ export default function App() {
                     ))}
                   </div>
                   <p className="carousel-hint">‹ Posuň prstom do boku pre ďalšiu hru ›</p>
+                  {homeMode !== 'schody' && (
+                    <div className="quick-start">
+                      <div className="pills preset-pills" role="group" aria-label="Preset hry">
+                        {[{label:'⚡ Rýchla hra',v:5},{label:'🍺 Klasika',v:10},{label:'🌙 Dlhý večer',v:15}].map((pr)=>(
+                          <button key={pr.label} type="button" className={`pill${targetScores.hadaj===pr.v?' active':''}`} aria-pressed={targetScores.hadaj===pr.v} onClick={()=>{setTargetScores(()=>({hadaj:pr.v,chameleon:pr.v,cmaranica:pr.v,hadajkto:pr.v}));try{localStorage.setItem('blizko-preset',String(pr.v))}catch{}}}>{pr.label}</button>
+                        ))}
+                      </div>
+                      <button type="button" className="btn primary big quick-create" disabled={acting} onClick={handleCreate}>▶️ Rýchly štart — vytvoriť hru</button>
+                      <button type="button" className="btn ghost big" onClick={() => setJoinOpen(true)}>🔑 Pripojiť sa kódom</button>
+                      <p className="muted small">Nastavenia nižšie sú voliteľné, hra sa vytvorí hneď.</p>
+                    </div>
+                  )}
                 </>
               )}
 
@@ -7625,6 +7642,7 @@ export default function App() {
               {homeView === 'grid' && (
                 <>
                   <p className="mode-note">Ťukni na hru</p>
+                  {(()=>{try{const c=(localStorage.getItem('blizko-last-party')||'').split(':').pop()||'';if(c.length!==4)return null;return <button type="button" className="btn ghost big remembered-party" disabled={acting} onClick={()=>{const saved=readLastName().trim();setJoinCode(c);if(saved.length>=2){setJoinName(saved);performJoin(c,saved)}else setJoinOpen(true)}}>🔁 Hrať znova s rovnakou partiou ({c})</button>}catch{return null}})()}
                   {gameGrid}
                 </>
               )}

@@ -1,29 +1,30 @@
 import { useEffect, useRef, useState } from 'react'
 import { clearMediaSession, soundEnabled } from '../lib/sounds'
 
-/** Intro Hádaj kto v2 (Daniel schválil video 13. 12. 2026) —
- *  detektív sa hýbe, plazí sa popri mriežke kariet postáv a skúma
- *  ich lupou, na konci názov hry čitateľný 2+ sekundy celý bez
- *  orezania (object-fit: contain). Video má vlastnú originálnu
- *  zvukovú stopu a je v public/ ako base64 text (snapshot push na
- *  GitHub berie len UTF-8 súbory), sťahuje sa až pri otvorení hry.
- *  Animácia sa prehráva pri kliknutí na hru z domovskej obrazovky,
- *  nie pri štarte hry (Daniel 13. 12. 2026). Ťuknutím sa preskočí. */
+/** Intro Hádaj kto realistické (Daniel schválil video 13. 12. 2026)
+ *  — skutočný detektív v kabáte a klobúku lupou skúma fotografie
+ *  postáv na krčmovom stole, na konci názov hry čitateľný 2+
+ *  sekundy celý bez orezania (object-fit: contain, rozmazané
+ *  pozadie z videa vyplní celú obrazovku). Video má vlastnú
+ *  originálnu zvukovú stopu a je v public/ ako base64 text
+ *  (snapshot push na GitHub berie len UTF-8 súbory), sťahuje sa
+ *  až pri otvorení hry z domovskej obrazovky. Ťuknutím sa
+ *  preskočí. */
 const CSS = `
 .hk-intro{position:fixed;inset:0;z-index:90;overflow:hidden;cursor:pointer;
- background:linear-gradient(180deg,#c026d3 0%,#86198f 45%,#3b0764 100%)}
+ background:#1c0d05}
 .hk-intro video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
 .hk-intro .bgvid{object-fit:cover;filter:blur(28px) brightness(.75) saturate(1.2);transform:scale(1.15)}
 .hk-intro .skip{position:absolute;bottom:26px;left:0;right:0;text-align:center;font-size:14px;
  font-weight:600;color:rgba(255,255,255,.85);text-shadow:0 1px 6px rgba(0,0,0,.6)}
 .hk-intro .loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
- font-size:64px;background:radial-gradient(120% 80% at 50% 30%,#e879f9 0%,#a21caf 45%,#2e1065 100%)}
+ font-size:64px;background:radial-gradient(120% 80% at 50% 30%,#6b3a14 0%,#3d1f0a 48%,#1c0d05 100%)}
 `
 
 let introUrlPromise: Promise<string> | null = null
 function loadIntroUrl() {
   if (!introUrlPromise) {
-    introUrlPromise = fetch('/intro-hadaj-kto.b64.txt')
+    introUrlPromise = fetch('/intro-hadaj-kto-real.b64.txt')
       .then((r) => {
         if (!r.ok) throw new Error('intro')
         return r.text()

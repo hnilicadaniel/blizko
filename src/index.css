@@ -6099,3 +6099,39 @@ body{touch-action:manipulation}
 @keyframes kto-bounce{from{transform:translateY(0) rotate(-3deg)}to{transform:translateY(-16px) rotate(3deg)}}
 .kto-intro-title{font-size:3rem;margin:0;text-shadow:0 3px 0 #92400e,0 0 34px rgba(251,191,36,.95);z-index:1;animation:kto-pop .6s ease both}
 @media (prefers-reduced-motion:reduce){.kto-intro-beam,.kto-intro-mascot,.kto-question,.kto-top{animation:none}}
+
+/* Hádaj slovo – brožúra 14. 12. 2026 */
+.guess-buzz-big{font-size:1.35rem;padding:1.1rem;animation:guessBuzzPulse 1.6s ease-in-out infinite}
+@keyframes guessBuzzPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+.guess-order{display:flex;flex-wrap:wrap;gap:.4rem;margin:.6rem 0}
+.guess-chip{padding:.35rem .7rem;border-radius:999px;background:rgba(255,255,255,.75);border:2px solid rgba(0,0,0,.12);font-weight:700;transition:transform .3s,opacity .3s}
+.guess-chip.active{background:#fde68a;border-color:#f59e0b;transform:translateY(-2px)}
+.guess-chip.eliminated{opacity:.45;filter:grayscale(1);transform:rotateX(55deg);text-decoration:line-through}
+.guess-bubble{display:inline-block;background:#fff;border-radius:1rem;padding:.5rem .9rem;font-weight:800;box-shadow:0 4px 14px rgba(0,0,0,.15)}
+.guess-letters span{display:inline-block;animation:guessLetterIn .45s both}
+@keyframes guessLetterIn{from{opacity:0;transform:translateY(14px) rotateX(80deg)}to{opacity:1;transform:none}}
+.guess-hint-row{flex-wrap:wrap;gap:.4rem}
+@media (prefers-reduced-motion: reduce){.guess-buzz-big,.guess-letters span{animation:none}}
+
+/* Brožúra ?BLIZKO! 14. 12. 2026 */
+.envelope { position: relative; overflow: hidden; }
+.envelope-flap { position: absolute; top: 0; right: 14px; font-size: 30px; transform-origin: top center; transition: transform .5s ease; pointer-events: none; }
+.envelope-open .envelope-flap { transform: rotateX(70deg) translateY(-6px); }
+.envelope-closed .envelope-flap { animation: envelopeWiggle 2.4s ease-in-out infinite; }
+@keyframes envelopeWiggle { 0%,100% { transform: rotate(0); } 50% { transform: rotate(-7deg); } }
+.special-mission { outline: 3px solid #ffd23f; }
+.pulse-target { display: inline-block; animation: pulseTarget 1.6s ease-in-out infinite; }
+@keyframes pulseTarget { 0%,100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+.points-badge { background: #ffd23f; color: #3b1470; font-weight: 800; }
+.feed.timeline { position: relative; padding-left: 18px; }
+.feed.timeline::before { content: ''; position: absolute; left: 30px; top: 6px; bottom: 6px; width: 3px; border-radius: 3px; background: rgba(255,210,63,.55); }
+.timeline-item { position: relative; padding-left: 34px; }
+.timeline-avatar { position: absolute; left: 0; top: 2px; width: 27px; height: 27px; border-radius: 50%; background: #7c3aed; color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center; z-index: 1; }
+.points-fly { position: fixed; left: 50%; top: 38%; transform: translateX(-50%); z-index: 90; font-size: 42px; font-weight: 900; color: #ffd23f; text-shadow: 0 3px 0 #3b1470, 0 6px 18px rgba(0,0,0,.45); animation: pointsFly 2.2s ease-out forwards; pointer-events: none; }
+@keyframes pointsFly { 0% { opacity: 0; transform: translate(-50%, 30px) scale(.7); } 25% { opacity: 1; transform: translate(-50%, 0) scale(1.15); } 100% { opacity: 0; transform: translate(-50%, -90px) scale(1); } }
+.catch-confetti { position: fixed; inset: 0; z-index: 89; pointer-events: none; overflow: hidden; }
+.catch-confetti span { position: absolute; top: -40px; font-size: 34px; animation: confettiFall 2.4s ease-in forwards; }
+@keyframes confettiFall { to { transform: translateY(105vh) rotate(340deg); opacity: .9; } }
+@media (prefers-reduced-motion: reduce) {
+  .envelope-closed .envelope-flap, .pulse-target, .points-fly, .catch-confetti span { animation: none; }
+}

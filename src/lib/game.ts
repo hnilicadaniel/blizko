@@ -200,6 +200,15 @@ export interface MyMissionView {
   status: 'active' | 'pending'
   difficulty: 'lahka' | 'stredna' | 'tazka' | null
   isCustom: boolean
+  points?: number
+  special?: boolean
+}
+
+export type ClassicCategory = 'krcmove' | 'jemne' | 'odvazne' | 'rodinne'
+export interface ClassicSettingsView {
+  category: ClassicCategory
+  noAlcohol: boolean
+  nextSpecialAt: string | null
 }
 
 export interface IncomingView {
@@ -262,6 +271,28 @@ export interface GuessView {
    *  na začiatku slova povie nahlas. Null pri 235 abstraktných slovách
    *  bez kategórie (vtedy sa kategória nehlási). */
   categoryLabel: string | null
+  settings?: GuessSettings
+  myAttemptsLeft?: number
+  orderNames?: string[]
+  eliminatedNames?: string[]
+  neviemUsedThisRound?: boolean
+  neviemFlash?: boolean
+  secondHintUsed?: boolean
+  categoryHintLabel?: string | null
+  questionDeadline?: string | null
+  lastPoints?: number | null
+  lastDescriberPoints?: number | null
+  bestGuesserName?: string | null
+  bestGuesserCount?: number
+  fewestQuestions?: number | null
+  fewestQuestionsName?: string | null
+}
+
+export interface GuessSettings {
+  difficulty: 'lahke' | 'mix' | 'tazke'
+  categories: string[]
+  questionSeconds: number | null
+  questionLimit: number | null
 }
 
 export interface GameState {
@@ -293,6 +324,7 @@ export interface GameState {
   /** Rozstrel pri remíze — null, keď hra neskončila remízou. */
   tiebreak: TiebreakView | null
   guess: GuessView | null
+  guessSettings?: GuessSettings | null
   /** Pohľad na režim Chameleón — null mimo chameleónovej hry. */
   chameleon: ChameleonView | null
   /** Pohľad na režim Čmáranica — null mimo kresliacej hry / bez migrácie 0013. */
@@ -312,6 +344,7 @@ export interface GameState {
   /** Hra je pozastavená pod minimom hráčov a čaká na návrat
    *  (13. 12. 2026). Starší server ju nemusí posielať. */
   waitingForPlayers?: { needed: number; current: number; min: number } | null
+  classic?: ClassicSettingsView | null
 }
 
 /** Fázy chameleónového kola. */
@@ -1342,6 +1375,19 @@ export async function swapGuessWord(code: string, token: string): Promise<void> 
 }
 export async function nextQuestion(code: string, token: string): Promise<void> {
   await callGameApi('nextQuestion', [code, token])
+}
+export async function updateGuessSettings(code: string, token: string, opts: Partial<GuessSettings>): Promise<void> {
+  await callGameApi('updateGuessSettings', [code, token, opts])
+}
+export async function guessNeviem(code: string, token: string): Promise<void> {
+  await callGameApi('guessNeviem', [code, token])
+}
+export async function guessHint(code: string, token: string, kind: 'second' | 'category'): Promise<void> {
+  await callGameApi('guessHint', [code, token, kind])
+}
+export async function updateClassicSettings(code: string, token: string,
+  opts: { category?: ClassicCategory; noAlcohol?: boolean; targetScore?: number | null }): Promise<void> {
+  await callGameApi('updateClassicSettings', [code, token, opts])
 }
 export async function updateChameleonSettings(code: string,
   token: string,

@@ -65,7 +65,7 @@ export function KvizIntro({ onDone }: { onDone: () => void }) {
       })
       .catch(() => finish())
     // Poistka: keby sťahovanie/video zlyhalo, hra pokračuje sama.
-    const timer = window.setTimeout(finish, 14000)
+    const timer = window.setTimeout(finish, 10000)
     return () => {
       alive = false
       window.clearTimeout(timer)
@@ -87,6 +87,9 @@ export function KvizIntro({ onDone }: { onDone: () => void }) {
     // Originálny zvuk videa rešpektuje vypnutie zvukov v profile;
     // keby prehliadač prehrávanie so zvukom odmietol, video beží
     // aspoň potichu.
+    // Brožúra 14. 12. 2026 bod 8: intro ~14 s je dlhé, logo až okolo
+    // 10. s — prehráva sa 1,5× rýchlejšie (celé ~9 s, logo ~7. s).
+    video.playbackRate = 1.5
     video.muted = !soundEnabled()
     video.play().catch(() => {
       video.muted = true

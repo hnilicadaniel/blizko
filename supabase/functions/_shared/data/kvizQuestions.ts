@@ -7,7 +7,7 @@
 // Ďalších 550 otázok (id 451–1000, 50 na kategóriu) pribudlo 12. decembra 2026.
 // POZOR: správne odpovede sú v tomto súbore — preto žije LEN na serveri (game-api), nikdy v klientskom bundli.
 
-export interface KvizQuestion { id: number; category: string; question: string; options: [string, string, string, string]; correct: number; difficulty: 1 | 2 | 3 }
+export interface KvizQuestion { id: number; category: string; question: string; options: [string, string, string, string]; correct: number; difficulty: 1 | 2 | 3; fact?: string }
 
 export const KVIZ_CATEGORIES: string[] = [
   "Slovensko",
@@ -1024,4 +1024,16 @@ export const KVIZ_QUESTIONS: KvizQuestion[] = [
   { id: 998, category: "Krčmové zaujímavosti", question: "Pre koho sa pôvodne varil belgický pivný štýl saison?", options: ["Pre farmárskych robotníkov vo Valónsku", "Pre námorníkov na dlhých plavbách", "Pre baníkov v uhoľných baniach", "Pre mníchov počas pôstu"], correct: 0, difficulty: 3 },
   { id: 999, category: "Krčmové zaujímavosti", question: "Ktorý rod divokých kvasiniek je typický pre spontánne kvasené lambické pivá?", options: ["Lactobacillus", "Pediococcus", "Acetobacter", "Brettanomyces"], correct: 3, difficulty: 3 },
   { id: 1000, category: "Krčmové zaujímavosti", question: "Z koľkých bylín a korenín sa podľa výrobcu skladá likér Jägermeister?", options: ["12", "56", "99", "7"], correct: 1, difficulty: 3 },
+  // Brožúra 14. 12. 2026 bod 17: nové otázky do najslabšej kategórie
+  // (Krčmové zaujímavosti 90 → 100), so zaujímavosťou po odhalení.
+  { id: 1001, category: "Krčmové zaujímavosti", question: "Z čoho sa tradične varí pivo?", options: ["Z vody, sladu, chmeľu a kvasiniek", "Z vody, cukru a octu", "Zo zemiakov a soli", "Z mlieka a medu"], correct: 0, difficulty: 1, fact: "Štyri základné suroviny piva zakotvil už bavorský zákon o čistote piva z roku 1516." },
+  { id: 1002, category: "Krčmové zaujímavosti", question: "Ako sa volá pena na dobre načapovanom pive v slovenčine?", options: ["Koruna", "Pena", "Klobúk", "Čiapka"], correct: 1, difficulty: 1, fact: "Hustá pena chráni pivo pred oxidáciou a drží vôňu chmeľu." },
+  { id: 1003, category: "Krčmové zaujímavosti", question: "Koľko mililitrov má veľké pivo na Slovensku?", options: ["0,3 l", "0,4 l", "0,5 l", "0,7 l"], correct: 2, difficulty: 1, fact: "Malé pivo má 0,3 l, veľké pol litra — spolu presne 0,8 l." },
+  { id: 1004, category: "Krčmové zaujímavosti", question: "Čo znamená skratka IPA pri pive?", options: ["India Pale Ale", "Irish Pub Ale", "Imperial Pilsner Ale", "Italian Pale Ale"], correct: 0, difficulty: 2, fact: "IPA sa silno chmelila, aby vydržala dlhú plavbu z Anglicka do Indie." },
+  { id: 1005, category: "Krčmové zaujímavosti", question: "Ktoré mesto je domovom pivovaru Urquell?", options: ["Praha", "Plzeň", "Brno", "České Budějovice"], correct: 1, difficulty: 1, fact: "Plzenský Prazdroj sa varí od roku 1842 a dal meno štýlu pilsner." },
+  { id: 1006, category: "Krčmové zaujímavosti", question: "Čo je to slad?", options: ["Druh chmeľu", "Naklíčené a usušené obilné zrno", "Pivná pena", "Kvasná nádoba"], correct: 1, difficulty: 2, fact: "Najčastejšie sa sladuje jačmeň; slad dodáva pivu farbu a cukry na kvasenie." },
+  { id: 1007, category: "Krčmové zaujímavosti", question: "Ktorý štát má podľa štatistík najvyššiu spotrebu piva na obyvateľa?", options: ["Nemecko", "Írsko", "Česko", "Belgicko"], correct: 2, difficulty: 2, fact: "Česi vypijú vyše 130 litrov piva na osobu ročne, najviac na svete." },
+  { id: 1008, category: "Krčmové zaujímavosti", question: "Ako sa volá slovenský pivovar v Banskej Bystrici?", options: ["Urpiner", "Steiger", "Kaltenecker", "Martiner"], correct: 0, difficulty: 2, fact: "Urpiner nesie meno vrchu Urpín, ktorý sa týči nad Banskou Bystricou." },
+  { id: 1009, category: "Krčmové zaujímavosti", question: "Čo meria jednotka IBU pri pive?", options: ["Farbu", "Horkosť", "Alkohol", "Penu"], correct: 1, difficulty: 3, fact: "IBU udáva horkosť z chmeľu; bežný ležiak má okolo 20–40 IBU, IPA aj vyše 60." },
+  { id: 1010, category: "Krčmové zaujímavosti", question: "V ktorom roku bol vydaný bavorský zákon o čistote piva Reinheitsgebot?", options: ["1516", "1648", "1789", "1906"], correct: 0, difficulty: 3, fact: "Reinheitsgebot z roku 1516 povolil do piva len vodu, jačmeň a chmeľ — kvasinky vtedy ešte nepoznali." },
 ]

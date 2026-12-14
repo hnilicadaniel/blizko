@@ -741,6 +741,9 @@ export interface NeprezradView {
 }
 
 export type KvizPhase = 'lobby' | 'question' | 'reveal' | 'finished'
+/** Obtiažnosť kvízu — 'stupajuca' (Daniel 14. 12. 2026, predvolená v lobby):
+ *  otázky idú od najľahších po najťažšie. */
+export type KvizDifficulty = ChameleonDifficulty | 'stupajuca'
 
 export interface KvizState {
   version: number
@@ -749,7 +752,7 @@ export interface KvizState {
   totalQuestions: number
   targetScore: number
   questionSeconds: number
-  difficulty: ChameleonDifficulty
+  difficulty: KvizDifficulty
   questionIds: number[]
   qIndex: number
   answers: Record<string, { choice: number; at: string }>
@@ -784,7 +787,11 @@ export interface KvizView {
   totalQuestions: number
   targetScore: number
   questionSeconds: number
-  difficulty: ChameleonDifficulty
+  difficulty: KvizDifficulty
+  /** Obtiažnosť aktuálnej otázky 1–3 (pri stúpajúcej vidno rast). */
+  questionDifficulty: number | null
+  /** Krátka zaujímavosť — len po odhalení odpovede. */
+  fact: string | null
   qNumber: number
   questionId: number | null
   category: string | null
@@ -7245,7 +7252,12 @@ export async function updateNeprezradSettings(
     if (![45, 60, 90].includes(opts.turnSeconds)) throw new Error('Čas ťahu je 45, 60 alebo 90 sekúnd.')
     next.turnSeconds = opts.turnSeconds
   }
-  if (opts.difficulty) next.difficulty = opts.difficulty
+  if (opts.difficulty) {
+    if (!['lahke', 'mix', 'tazke', 'stupajuca'].includes(opts.difficulty)) {
+      throw new Error('Obtiažnosť je stúpajúca, ľahké, mix alebo ťažké.')
+    }
+    next.difficulty = opts.difficulty
+  }
   if (opts.teamNames) {
     const clean = opts.teamNames.map((n) => n.trim().slice(0, 20)) as [string, string]
     if (clean.some((n) => n.length < 2)) throw new Error('Názov tímu musí mať aspoň 2 znaky.')
@@ -7436,7 +7448,7 @@ function emptyKvizState(): KvizState {
     totalQuestions: 15,
     targetScore: 10,
     questionSeconds: 20,
-    difficulty: 'mix',
+    difficulty: 'stupajuca',
     questionIds: [],
     qIndex: 0,
     answers: {},
@@ -7479,7 +7491,10 @@ function kvizDailyQuestionIds(day: string): number[] {
     const j = Math.floor(rand() * (i + 1))
     ;[ids[i], ids[j]] = [ids[j], ids[i]]
   }
-  return ids.slice(0, KVIZ_DAILY_QUESTIONS)
+  // Denná výzva tiež stúpa od najľahšej po najťažšiu (14. 12. 2026).
+  return ids
+    .slice(0, KVIZ_DAILY_QUESTIONS)
+    .sort((a, b) => (kvizQuestionById(a)?.difficulty ?? 2) - (kvizQuestionById(b)?.difficulty ?? 2))
 }
 
 function kvizQuestionById(id: number) {
@@ -7559,7 +7574,12 @@ function kvizView(
     totalQuestions: state.totalQuestions,
     targetScore: state.targetScore,
     questionSeconds: state.questionSeconds,
-    difficulty: state.difficulty,
+    difficulty: state.difficulty ?? 'stupajuca',
+    questionDifficulty: q?.difficulty ?? null,
+    fact:
+      revealed && q
+        ? (q.fact ?? `Správna odpoveď je „${q.options[q.correct]}“ — kategória ${q.category}.`)
+        : null,
     qNumber: state.qIndex + 1,
     questionId: q?.id ?? null,
     category: q?.category ?? null,
@@ -7638,6 +7658,7 @@ async function startKvizGame(
     await writeModeState(game.id, 'kviz_state', state)
     return
   }
+  if (!state.difficulty) state.difficulty = 'stupajuca'
   let pool = KVIZ_QUESTIONS.filter((q) =>
     state.difficulty === 'lahke'
       ? q.difficulty === 1
@@ -7649,9 +7670,28 @@ async function startKvizGame(
   const fresh = pool.filter((q) => !seen.has(q.id))
   if (fresh.length >= 30) pool = fresh
   const count = state.lengthMode === 'questions' ? state.totalQuestions : 80
-  state.questionIds = shuffled(pool)
-    .slice(0, count)
-    .map((q) => q.id)
+  if (state.difficulty === 'stupajuca') {
+    // Stúpajúca obtiažnosť: tretina ľahkých, tretina stredných,
+    // tretina ťažkých — v tomto poradí, vnútri úrovne náhodne.
+    const tiers = [1, 2, 3].map((d) => shuffled(pool.filter((q) => q.difficulty === d)))
+    const per = Math.ceil(count / 3)
+    const picked = [
+      ...tiers[0].slice(0, per),
+      ...tiers[1].slice(0, per),
+      ...tiers[2].slice(0, count - 2 * per > 0 ? count - 2 * per : per),
+    ].slice(0, count)
+    // Keby niektorá úroveň nestačila, doplň zvyšok a zoraď podľa obtiažnosti.
+    if (picked.length < count) {
+      const used = new Set(picked.map((q) => q.id))
+      picked.push(...shuffled(pool.filter((q) => !used.has(q.id))).slice(0, count - picked.length))
+      picked.sort((a, b) => a.difficulty - b.difficulty)
+    }
+    state.questionIds = picked.map((q) => q.id)
+  } else {
+    state.questionIds = shuffled(pool)
+      .slice(0, count)
+      .map((q) => q.id)
+  }
   state.qIndex = 0
   state.fiftyUsed = {}
   state.streaks = {}
@@ -7676,7 +7716,7 @@ export async function updateKvizSettings(
     totalQuestions?: number
     targetScore?: number
     questionSeconds?: number
-    difficulty?: ChameleonDifficulty
+    difficulty?: KvizDifficulty
     seenIds?: number[]
     daily?: boolean
   },
@@ -7814,15 +7854,11 @@ export async function nextKvizQuestion(code: string, token: string): Promise<voi
       return s
     }
     if (endReached && max > 0) {
-      if (leaders.length === 1) {
-        s.phase = 'finished'
-        s.winnerIds = leaders
-        finished = true
-        return s
-      }
-      s.decisive = true
-      s.tiedIds = leaders
-      advance()
+      // Brožúra 14. 12. 2026 bod 31 = NIE rozstrelu: pri remíze
+      // vyhrávajú všetci remizujúci spolu, rozhodujúca otázka sa nehrá.
+      s.phase = 'finished'
+      s.winnerIds = leaders
+      finished = true
       return s
     }
     advance()

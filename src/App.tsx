@@ -1353,8 +1353,8 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
       text: 'V lobby si vyberiete počet otázok, alebo cieľové skóre.',
     },
     {
-      title: 'Pri remíze rozhodujúca otázka',
-      text: 'Prvá správna odpoveď remizujúcich vyhráva večer.',
+      title: 'Príklad otázky',
+      text: '„Ktorá rieka preteká Bratislavou?“ — A Váh, B Hron, C Dunaj, D Slaná. Správne je C. Obtiažnosť predvolene stúpa od najľahšej po najťažšiu a pri remíze vyhrávajú remizujúci spolu.',
     },
   ],
 }
@@ -9791,9 +9791,10 @@ export default function App() {
                     <div className="pills">
                       {(
                         [
-                          { v: 'lahke' as ChameleonDifficulty, label: 'Ľahké' },
-                          { v: 'mix' as ChameleonDifficulty, label: 'Mix' },
-                          { v: 'tazke' as ChameleonDifficulty, label: 'Ťažké' },
+                          { v: 'stupajuca' as const, label: '📈 Stúpajúca' },
+                          { v: 'lahke' as const, label: 'Ľahké' },
+                          { v: 'mix' as const, label: 'Mix' },
+                          { v: 'tazke' as const, label: 'Ťažké' },
                         ]
                       ).map((opt) => (
                         <button

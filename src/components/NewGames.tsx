@@ -835,7 +835,13 @@ export function KvizPanel({
           vyhráva.
         </p>
       )}
-      {view.category && <p className="kviz-category">{view.category}</p>}
+      {view.category && (
+        <p className="kviz-category">
+          {view.category}
+          {view.questionDifficulty ? ` · ${'⭐'.repeat(view.questionDifficulty)}` : ''}
+          {view.difficulty === 'stupajuca' ? ' · 📈 stúpajúca' : ''}
+        </p>
+      )}
       <p className="kviz-question">{view.question}</p>
       {view.phase === 'question' && left !== null && (
         <p className={`newgame-timer${left <= 5 ? ' pulse' : ''}`}>⏱️ {left} s<span className="timer-bar" style={{ width: `${Math.min(100, (left / 30) * 100)}%` }} /></p>
@@ -851,7 +857,7 @@ export function KvizPanel({
             <button
               key={i}
               type="button"
-              className={`kviz-option${isMine ? ' mine' : ''}${revealed && isCorrect ? ' correct' : ''}${revealed && isMine && !isCorrect ? ' wrong' : ''}${hidden ? ' hidden-opt' : ''}`}
+              className={`kviz-option${isMine ? ' mine locked' : ''}${revealed && isCorrect ? ' correct' : ''}${revealed && isMine && !isCorrect ? ' wrong' : ''}${hidden ? ' hidden-opt' : ''}`}
               disabled={acting || !view.canAnswer || hidden}
               onClick={() => onAnswer(i)}
             >
@@ -884,6 +890,7 @@ export function KvizPanel({
 
       {view.phase === 'reveal' && (
         <>
+          {view.fact && <p className="kviz-fact">💡 {view.fact}</p>}
           {view.answers.length > 0 && (
             <ul className="kviz-answers">
               {view.answers.map((a) => (

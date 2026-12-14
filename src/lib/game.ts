@@ -854,7 +854,9 @@ export interface KvizView {
   totalQuestions: number
   targetScore: number
   questionSeconds: number
-  difficulty: ChameleonDifficulty
+  difficulty: ChameleonDifficulty | 'stupajuca'
+  questionDifficulty: number | null
+  fact: string | null
   qNumber: number
   questionId: number | null
   category: string | null
@@ -1565,7 +1567,7 @@ export async function updateKvizSettings(code: string,
     totalQuestions?: number
     targetScore?: number
     questionSeconds?: number
-    difficulty?: ChameleonDifficulty
+    difficulty?: ChameleonDifficulty | 'stupajuca'
     seenIds?: number[]
     daily?: boolean
   },): Promise<void> {

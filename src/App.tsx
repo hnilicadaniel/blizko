@@ -8945,7 +8945,7 @@ export default function App() {
                             : 'blizko'
         }
       />
-      <MascotRunner mode={lobbyHomeMode} />
+      {/* Maskot v hre nepoletuje cez tlačidlá (Daniel 14. 12. 2026). */}
       <main className="content">
         <header className="game-header">
           <span className="game-code">🎲 {state?.code ?? session.code}</span>

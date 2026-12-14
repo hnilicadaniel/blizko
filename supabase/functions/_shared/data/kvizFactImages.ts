@@ -669,7 +669,7 @@ export const KVIZ_FACT_IMAGES: Record<number, string> = {
   664: "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d0/Shrek_logo.svg/1280px-Shrek_logo.svg.png",
   665: "https://upload.wikimedia.org/wikipedia/commons/9/91/Malcolm_McDowell_Cannes_2011.jpg",
   666: "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b1/Jodie_Foster.4785.jpg/960px-Jodie_Foster.4785.jpg",
-  667: "https://upload.wikimedia.org/wikipedia/commons/thumb/4/44/Brown_Rat_%28Rattus_norvegicus%29.jpg/960px-Brown_Rat_%28Rattus_norvegicus%29.jpg",
+  667: "https://image.tmdb.org/t/p/w400/wwknAfw7Wbxv28YH2MP1CajVWni.jpg", // filmový Remy z Ratatouille (plagát), nie skutočný potkan
   668: "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/63/Anthony_Hopkins_Red_Sea_Festival_2025_Portrait_%28cropped%29.jpg/960px-Anthony_Hopkins_Red_Sea_Festival_2025_Portrait_%28cropped%29.jpg",
   669: "https://upload.wikimedia.org/wikipedia/commons/f/fe/Liam_Neeson_Deauville_2012_2.jpg",
   670: "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/75/Jan_Sverak.jpg/960px-Jan_Sverak.jpg",

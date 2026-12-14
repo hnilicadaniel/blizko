@@ -275,6 +275,9 @@ export interface ChameleonState {
   chameleonCounts: Record<string, number>
   /** Koľko kôl hráč prežil ako neodhalený chameleón (D12: najlepší chameleón). */
   survivedRounds: Record<string, number>
+  correctVotes?: Record<string, number>
+  clueSeconds?: number
+  voteSeconds?: number
   difficulty: ChameleonDifficulty
   chameleonCount: number
   /** Chytení chameleóni aktuálneho kola (pri dvoch chameleónoch). */
@@ -323,6 +326,10 @@ export interface ChameleonView {
   /** Najlepší chameleón večera (D12) — najviac prežitých kôl. */
   bestSurvivorName: string | null
   bestSurvivorRounds: number
+  detectiveName: string | null
+  detectiveCount: number
+  clueSeconds: number
+  voteSeconds: number
 }
 
 
@@ -4090,6 +4097,7 @@ function chameleonView(
     (p) => (!activeIds || activeIds.has(p.id)) && !state.caughtIds.includes(p.id),
   )
   const best = Object.entries(state.survivedRounds).sort((a, b) => b[1] - a[1])[0]
+  const detective = Object.entries(state.correctVotes ?? {}).sort((a, b) => b[1] - a[1])[0]
   return {
     phase: state.phase,
     round: state.round,
@@ -4125,6 +4133,10 @@ function chameleonView(
     bestSurvivorName:
       best && best[1] > 0 ? (byId.get(best[0])?.name ?? null) : null,
     bestSurvivorRounds: best ? best[1] : 0,
+    detectiveName: detective && detective[1] > 0 ? (byId.get(detective[0])?.name ?? null) : null,
+    detectiveCount: detective ? detective[1] : 0,
+    clueSeconds: state.clueSeconds ?? 0,
+    voteSeconds: state.voteSeconds ?? 0,
   }
 }
 
@@ -4261,6 +4273,9 @@ async function startChameleonRound(
     round: sameRound && prev ? prev.round : (prev?.round ?? 0) + 1,
     chameleonCounts: counts,
     survivedRounds: { ...(prev?.survivedRounds ?? {}) },
+    correctVotes: { ...(prev?.correctVotes ?? {}) },
+    clueSeconds: prev?.clueSeconds ?? 0,
+    voteSeconds: prev?.voteSeconds ?? 0,
     difficulty: opts.difficulty,
     chameleonCount: opts.chameleonCount,
     caughtIds: [],
@@ -4300,12 +4315,18 @@ function chameleonRoundPoints(
   state: ChameleonState,
   players: Player[],
   chameleonWon: boolean,
+  guessResult?: 'guessed' | 'missed' | null,
 ): Record<string, number> {
   const points: Record<string, number> = {}
   const chams = new Set(state.chameleonIds)
   if (chameleonWon) {
     const fooled = players.filter((p) => !chams.has(p.id) && !state.votedForChameleon[p.id])
     for (const id of state.chameleonIds) points[id] = fooled.length
+    // Brožúra 14. 12. 2026 bod 4: chytený chameleón, ktorý uhádne slovo,
+    // dostane aspoň +1, aj keď nikoho neoklamal.
+    if (guessResult === 'guessed' && state.accusedId && chams.has(state.accusedId)) {
+      points[state.accusedId] = Math.max(points[state.accusedId] ?? 0, 1)
+    }
   }
   for (const p of players) {
     if (!chams.has(p.id) && state.votedForChameleon[p.id]) points[p.id] = 1
@@ -4332,7 +4353,10 @@ async function revealChameleonRound(
   let points: Record<string, number> = {}
   const claimed = await updateChameleon(game.id, (s) => {
     if (s.phase !== 'accused' && s.phase !== 'voting') return null
-    points = chameleonRoundPoints(s, players, chameleonWon)
+    points = chameleonRoundPoints(s, players, chameleonWon, guessResult)
+    const correct = { ...(s.correctVotes ?? {}) }
+    for (const p of players) if (!s.chameleonIds.includes(p.id) && s.votedForChameleon[p.id]) correct[p.id] = (correct[p.id] ?? 0) + 1
+    s.correctVotes = correct
     const survived = { ...s.survivedRounds }
     for (const id of s.chameleonIds) {
       // B14: počíta sa aj uhádnutie slova po chytení — chytený chameleón,
@@ -4378,6 +4402,8 @@ export async function updateChameleonSettings(
     targetScore?: number | null
     difficulty?: ChameleonDifficulty
     chameleonCount?: number
+    clueSeconds?: number
+    voteSeconds?: number
   },
 ): Promise<void> {
   const { game, me } = await loadGame(code, token)
@@ -4396,6 +4422,8 @@ export async function updateChameleonSettings(
   if (opts.chameleonCount !== undefined && ![1, 2].includes(opts.chameleonCount)) {
     throw new Error('Počet chameleónov je 1 alebo 2.')
   }
+  if (opts.clueSeconds !== undefined && ![0, 20].includes(opts.clueSeconds)) throw new Error('Čas na nápovedu je bez limitu alebo 20 s.')
+  if (opts.voteSeconds !== undefined && ![0, 30].includes(opts.voteSeconds)) throw new Error('Čas na hlasovanie je bez limitu alebo 30 s.')
   if (opts.targetScore !== undefined) {
     const { error } = await supabase
       .from('games')
@@ -4403,10 +4431,12 @@ export async function updateChameleonSettings(
       .eq('id', game.id)
     if (error) throw new Error('Nastavenia sa nepodarilo uložiť.')
   }
-  if (opts.difficulty !== undefined || opts.chameleonCount !== undefined) {
+  if (opts.difficulty !== undefined || opts.chameleonCount !== undefined || opts.clueSeconds !== undefined || opts.voteSeconds !== undefined) {
     const next = parseChameleon(game.chameleon_state) ?? emptyChameleonState()
     if (opts.difficulty !== undefined) next.difficulty = opts.difficulty
     if (opts.chameleonCount !== undefined) next.chameleonCount = opts.chameleonCount
+    if (opts.clueSeconds !== undefined) next.clueSeconds = opts.clueSeconds
+    if (opts.voteSeconds !== undefined) next.voteSeconds = opts.voteSeconds
     const { error } = await supabase
       .from('games')
       .update({ chameleon_state: next })

@@ -5110,9 +5110,17 @@ const SUBCATEGORY: Record<string, ChameleonCategory> = {
   'maniok': 'zelenina',
   'plávka': 'zelenina',
   'šitake': 'zelenina',
+  // Brožúra 14. 12. 2026: presnejšie kategórie + nové slová do slabých kategórií.
+  'papierňa': 'podnik', 'cementáreň': 'podnik', 'cukrovar': 'podnik',
+  'elektráreň': 'podnik', 'huta': 'podnik', 'dreváreň': 'podnik', 'kompostáreň': 'podnik',
+  'škriatok': 'rozpravkova', 'elf': 'rozpravkova', 'siréna': 'rozpravkova',
+  'vlkolak': 'rozpravkova', 'zombie': 'rozpravkova', 'múmia': 'rozpravkova',
+  'parfum': 'kozmetika', 'deodorant': 'kozmetika', 'balzam': 'kozmetika', 'sérum': 'kozmetika',
 }
 
+const EXTRA_WORDS = ['škriatok','elf','siréna','vlkolak','zombie','múmia','parfum','deodorant','balzam','sérum']
 export const CHAMELEON_WORDS: ChameleonWord[] = [
+  ...EXTRA_WORDS.map((word) => ({ word, category: SUBCATEGORY[word] as ChameleonCategory })),
   ...ZVIERA_WORDS.map((word) => ({ word, category: SUBCATEGORY[word] ?? ('cicavec' as ChameleonCategory) })),
   ...JEDLO_WORDS.map((word) => ({ word, category: SUBCATEGORY[word] ?? ('hlavne-jedlo' as ChameleonCategory) })),
   ...MIESTO_WORDS.map((word) => ({ word, category: SUBCATEGORY[word] ?? ('mesto-stavba' as ChameleonCategory) })),

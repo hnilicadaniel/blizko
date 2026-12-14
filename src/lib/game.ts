@@ -427,6 +427,10 @@ export interface ChameleonView {
   /** Najlepší chameleón večera (D12) — najviac prežitých kôl. */
   bestSurvivorName: string | null
   bestSurvivorRounds: number
+  detectiveName: string | null
+  detectiveCount: number
+  clueSeconds: number
+  voteSeconds: number
 }
 
 
@@ -1395,6 +1399,8 @@ export async function updateChameleonSettings(code: string,
     targetScore?: number | null
     difficulty?: ChameleonDifficulty
     chameleonCount?: number
+    clueSeconds?: number
+    voteSeconds?: number
   },): Promise<void> {
   await callGameApi('updateChameleonSettings', [code, token, opts])
 }

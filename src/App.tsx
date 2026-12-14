@@ -2393,6 +2393,26 @@ function GuessModePanel({
       <h2>
         🔍 Hádaj slovo · slovo {guess.wordNo} · {guess.round}. kolo
       </h2>
+      {guess.status !== 'done' && (
+        <div className="guess-spotlight" aria-label={`V reflektore opisuje ${guess.describerName}`}>
+          <div className="guess-spotlight-beam" aria-hidden="true" />
+          <div className="guess-spotlight-bubble">
+            <strong>Pýtajte sa!</strong>
+            <span>Odpovedám len áno / nie</span>
+          </div>
+          <div className="guess-spotlight-stage">
+            <div className="guess-spotlight-player">
+              <span className="guess-spotlight-label">{guess.isDescriber ? 'Ty si v reflektore' : 'V reflektore opisuje'}</span>
+              <strong>{guess.describerName}</strong>
+              {guess.categoryLabel && <span className="guess-spotlight-category">Kategória: {guess.categoryLabel}</span>}
+            </div>
+            <div className="guess-spotlight-mascot"><MascotImg mode="hadaj" size={104} /></div>
+          </div>
+          <span className="guess-spotlight-q q1" aria-hidden="true">?</span>
+          <span className="guess-spotlight-q q2" aria-hidden="true">?</span>
+          <span className="guess-spotlight-q q3" aria-hidden="true">?</span>
+        </div>
+      )}
       {guess.categoryLabel && guess.status !== 'done' && (
         <p className="guess-category">
           Kategória: <strong>{guess.categoryLabel}</strong>

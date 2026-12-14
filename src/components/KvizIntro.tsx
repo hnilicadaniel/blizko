@@ -15,6 +15,7 @@ const CSS = `
  background:linear-gradient(180deg,#451a03 0%,#2b1202 45%,#1c0a00 100%)}
 .kvz-intro video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
 .kvz-intro .bgvid{object-fit:cover;filter:blur(28px) brightness(.75) saturate(1.2);transform:scale(1.15)}
+@media (min-width:900px){.kvz-intro video{object-fit:cover}.kvz-intro .bgvid{display:none}}
 .kvz-intro .skip{position:absolute;bottom:26px;left:0;right:0;text-align:center;font-size:14px;
  font-weight:600;color:rgba(255,255,255,.85);text-shadow:0 1px 6px rgba(0,0,0,.6)}
 .kvz-intro .loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;

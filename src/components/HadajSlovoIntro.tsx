@@ -11,6 +11,7 @@ const CSS = `
 .hs-intro{position:fixed;inset:0;z-index:90;overflow:hidden;cursor:pointer;background:#0a2e1a}
 .hs-intro video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
 .hs-intro .bgvid{object-fit:cover;filter:blur(28px) brightness(.75) saturate(1.2);transform:scale(1.15)}
+@media (min-width:900px){.hs-intro video{object-fit:cover}.hs-intro .bgvid{display:none}}
 .hs-intro .skip{position:absolute;bottom:26px;left:0;right:0;text-align:center;font-size:14px;
  font-weight:600;color:rgba(255,255,255,.85);text-shadow:0 1px 6px rgba(0,0,0,.6)}
 .hs-intro .loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;

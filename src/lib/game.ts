@@ -437,9 +437,9 @@ export interface ChameleonView {
 /** Fázy kola Čmáranice. */
 export type KresliPhase = 'lobby' | 'picking' | 'drawing' | 'reveal' | 'finished'
 
-/** Úroveň nápovedy (R7 + poznámka Daniela): žiadna / kategória + počet
- *  písmen (predvolená podľa návrhu) / navyše prvé písmeno v polovici času. */
-export type KresliHintLevel = 'none' | 'category' | 'letters'
+/** Úroveň nápovedy (R7 + poznámky Daniela): žiadna / iba kategória /
+ *  kategória + počet písmen (predvolená) / navyše prvé písmeno v polovici času. */
+export type KresliHintLevel = 'none' | 'categoryOnly' | 'category' | 'letters'
 
 /** Ťah kresby: farba (hex), hrúbka (normalizovaná na šírku plátna 0–1000)
  *  a body [x0,y0,x1,y1,…] v súradniciach 0–1000. Guma = ťah bielou. */

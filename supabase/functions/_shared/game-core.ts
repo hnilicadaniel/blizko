@@ -337,9 +337,9 @@ export interface ChameleonView {
 /** Fázy kola Čmáranice. */
 export type KresliPhase = 'lobby' | 'picking' | 'drawing' | 'reveal' | 'finished'
 
-/** Úroveň nápovedy (R7 + poznámka Daniela): žiadna / kategória + počet
- *  písmen (predvolená podľa návrhu) / navyše prvé písmeno v polovici času. */
-export type KresliHintLevel = 'none' | 'category' | 'letters'
+/** Úroveň nápovedy (R7 + poznámky Daniela): žiadna / iba kategória /
+ *  kategória + počet písmen (predvolená) / navyše prvé písmeno v polovici času. */
+export type KresliHintLevel = 'none' | 'categoryOnly' | 'category' | 'letters'
 
 /** Ťah kresby: farba (hex), hrúbka (normalizovaná na šírku plátna 0–1000)
  *  a body [x0,y0,x1,y1,…] v súradniciach 0–1000. Guma = ťah bielou. */
@@ -5112,6 +5112,7 @@ function kresliView(
   const isDrawer = state.drawerId === me.id
   const revealed = state.phase === 'reveal' || state.phase === 'finished'
   const hintOn = state.hintLevel !== 'none'
+  const lengthHintOn = state.hintLevel === 'category' || state.hintLevel === 'letters'
   let firstLetter: string | null = null
   if (
     state.hintLevel === 'letters' &&
@@ -5154,7 +5155,9 @@ function kresliView(
         ? (CHAMELEON_CATEGORY_LABELS[state.category as ChameleonCategory] ?? state.category)
         : null,
     wordLength:
-      state.word && (isDrawer || revealed || hintOn) ? [...state.word.replace(/\s/g, '')].length : null,
+      state.word && (isDrawer || revealed || lengthHintOn)
+        ? [...state.word.replace(/\s/g, '')].length
+        : null,
     firstLetter: isDrawer ? null : firstLetter,
     points: state.points,
     pickEndsAt: state.pickEndsAt,
@@ -5405,8 +5408,8 @@ export async function updateKresliSettings(
     next.difficulty = opts.difficulty
   }
   if (opts.hintLevel !== undefined) {
-    if (!['none', 'category', 'letters'].includes(opts.hintLevel)) {
-      throw new Error('Nápoveda je žiadna, kategória alebo písmená.')
+    if (!['none', 'categoryOnly', 'category', 'letters'].includes(opts.hintLevel)) {
+      throw new Error('Nápoveda je žiadna, iba kategória, kategória + písmená alebo + prvé písmeno.')
     }
     next.hintLevel = opts.hintLevel
   }

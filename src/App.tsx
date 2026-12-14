@@ -9413,6 +9413,7 @@ export default function App() {
                       {(
                         [
                           { v: 'none' as game.KresliHintLevel, label: 'Žiadna' },
+                          { v: 'categoryOnly' as game.KresliHintLevel, label: 'Iba kategória' },
                           { v: 'category' as game.KresliHintLevel, label: 'Kategória + písmená' },
                           { v: 'letters' as game.KresliHintLevel, label: '+ prvé písmeno' },
                         ]

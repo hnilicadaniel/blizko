@@ -6154,3 +6154,12 @@ body{touch-action:manipulation}
 .cham-podium-step.step-1 { padding-top:34px; background:#fef08a; }
 .cham-podium-step.step-2 { padding-top:22px; }
 @media (prefers-reduced-motion: reduce){ .cham-red,.vote-btn.vote-flip,.cham-points li,.cham-timer.low{animation:none} }
+
+/* Krčmový kvíz: santovská čiapka sedí na drevenom logu, nepláva
+   nad ním (Daniel 14. 12. 2026). Percentá = rovnaké na mobile aj PC. */
+.home-hero h1.kviz-logo-wrap::before {
+  width: 30%;
+  height: 23%;
+  left: 57%;
+  top: -10%;
+}

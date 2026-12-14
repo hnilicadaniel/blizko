@@ -725,9 +725,41 @@ export function KvizPanel({
     return () => stopTicking()
   }, [view.phase, left, view.myChoice])
 
-  const [autoLeft,setAutoLeft]=useState<number|null>(null)
-  const autoFired=useRef('')
-  useEffect(()=>{ if(view.phase!=='reveal'||!isHost){setAutoLeft(null);return} const key=String(view.qNumber); if(autoFired.current===key)return; setAutoLeft(2.5); const started=Date.now(); const id=window.setInterval(()=>{const left=2.5-(Date.now()-started)/1000; setAutoLeft(Math.max(0,left)); if(left<=0){window.clearInterval(id); autoFired.current=key; onNext()}},100); return ()=>window.clearInterval(id)},[view.phase,view.qNumber,isHost,onNext])
+  const [autoLeft, setAutoLeft] = useState<number | null>(null)
+  // onNext je nová funkcia pri každom renderi App (polling každé 2 s).
+  // Keby bola v závislostiach efektu, odpočet by sa reštartoval skôr,
+  // než dobehne 2,5 s, a ďalšia otázka by sa nikdy nespustila
+  // (Danielovo video 14. 12. 2026). Preto ide cez ref.
+  const onNextRef = useRef(onNext)
+  onNextRef.current = onNext
+  useEffect(() => {
+    if (view.phase !== 'reveal' || !isHost) {
+      setAutoLeft(null)
+      return
+    }
+    setAutoLeft(2.5)
+    const started = Date.now()
+    let attempts = 0
+    let nextFireAt = started + 2500
+    const id = window.setInterval(() => {
+      const now = Date.now()
+      if (attempts === 0) setAutoLeft(Math.max(0, (nextFireAt - now) / 1000))
+      if (now >= nextFireAt) {
+        attempts += 1
+        if (attempts >= 4) {
+          window.clearInterval(id)
+          setAutoLeft(null)
+          return
+        }
+        // Ak server akciu odmietne a fáza ostane reveal, skús znova
+        // o 3 s (max 3 pokusy), nech hra neostane visieť.
+        nextFireAt = now + 3000
+        setAutoLeft(null)
+        onNextRef.current()
+      }
+    }, 100)
+    return () => window.clearInterval(id)
+  }, [view.phase, view.qNumber, isHost])
   const sorted = [...players].sort((a, b) => b.totalPoints - a.totalPoints)
   const streakOf = (name: string) => view.streaks.find((s) => s.name === name)?.streak ?? 0
 

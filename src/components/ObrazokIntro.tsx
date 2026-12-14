@@ -15,7 +15,7 @@ const CSS = `
  background:linear-gradient(180deg,#2dd4bf 0%,#14b8a6 45%,#0f766e 100%)}
 .ob-intro video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
 .ob-intro .bgvid{object-fit:cover;filter:blur(28px) brightness(.75) saturate(1.2);transform:scale(1.15)}
-@media (min-width:900px){.ob-intro video{object-fit:cover}.ob-intro .bgvid{display:none}}
+@media (min-width:900px){.ob-intro video{object-fit:contain}.ob-intro video:not(.bgvid){left:50%;width:min(56.25vh,100vw);transform:translateX(-50%);z-index:2;box-shadow:0 0 90px rgba(0,0,0,.55)}.ob-intro .bgvid{object-fit:cover;filter:blur(70px) brightness(.42) saturate(1.35);transform:scale(1.35)}.ob-intro::after{content:"";position:absolute;inset:0;background:radial-gradient(90% 90% at 50% 45%,transparent 42%,rgba(0,0,0,.5) 100%);pointer-events:none;z-index:1}.ob-intro .skip{z-index:3}}
 .ob-intro .skip{position:absolute;bottom:26px;left:0;right:0;text-align:center;font-size:14px;
  font-weight:600;color:rgba(255,255,255,.85);text-shadow:0 1px 6px rgba(0,0,0,.6)}
 .ob-intro .loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;

@@ -31,6 +31,7 @@ import { TIEBREAK_QUESTIONS } from './data/tiebreakQuestions.ts'
 import { KRESLI_WORDS, kresliWordDifficulty, type KresliCategory } from './data/kresliWords.ts'
 import { NEPREZRAD_CARDS } from './data/neprezradCards.ts'
 import { KVIZ_QUESTIONS } from './data/kvizQuestions.ts'
+import { KVIZ_FACT_IMAGES } from './data/kvizFactImages.ts'
 import { PESNICKY, PESNICKY_CATEGORIES, type Pesnicka } from './data/pesnicky.ts'
 import { OBRAZKY, type Obrazok, type ObrazokKategoria } from './data/obrazky.ts'
 import {
@@ -7584,40 +7585,14 @@ function revealKviz(s: KvizState, players: Player[]): Record<string, number> {
 }
 
 // Obrázok k zaujímavosti kvízu (Daniel 14. 12. 2026: vyskočí na celú
-// obrazovku aj s obrázkom). Najprv presná zhoda správnej odpovede
-// s bankou Čo je to?, potom najdlhší názov/alias spomenutý v otázke,
-// odpovedi alebo zaujímavosti, inak tematický obrázok kategórie.
-function kvizFactNorm(text: string): string {
-  return ` ${text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()} `
-}
-const KVIZ_FACT_IMAGE_INDEX: { key: string; img: string }[] = OBRAZKY.flatMap((o) =>
-  [o.name, ...o.aliases]
-    .map((n) => kvizFactNorm(n).trim())
-    .filter((n) => n.length >= 4)
-    .map((key) => ({ key, img: o.img })),
-).sort((a, b) => b.key.length - a.key.length)
-const KVIZ_FACT_CATEGORY_IMAGE: Record<string, ObrazokKategoria> = {
-  Slovensko: 'slovenske',
-  'Geografia sveta': 'miesta',
-  'História': 'historicke',
-  'Film a TV': 'znami',
-  Hudba: 'znami',
-  'Jedlo a pitie': 'jedla',
-  'Príroda a zvieratá': 'zvierata',
-  Veda: 'veci',
-  'Šport': 'veci',
-  'Všeobecné': 'veci',
-  'Krčmové zaujímavosti': 'jedla',
-}
-function kvizFactImage(q: { id: number; category: string; question: string; options: string[]; correct: number; fact?: string }): string {
-  const answer = kvizFactNorm(q.options[q.correct] ?? '').trim()
-  const exact = KVIZ_FACT_IMAGE_INDEX.find((e) => e.key === answer)
-  if (exact) return exact.img
-  const text = kvizFactNorm(`${q.options[q.correct] ?? ''} ${q.question} ${q.fact ?? ''}`)
-  const mentioned = KVIZ_FACT_IMAGE_INDEX.find((e) => text.includes(` ${e.key} `))
-  if (mentioned) return mentioned.img
-  const pool = OBRAZKY.filter((o) => o.category === (KVIZ_FACT_CATEGORY_IMAGE[q.category] ?? 'veci'))
-  return (pool[Math.abs(q.id) % pool.length] ?? OBRAZKY[0]).img
+// obrazovku aj s obrázkom; teľa malo mačku, gravitácia traktor a hlavné
+// mesto hrad Devín — preto žiadny náhodný obrázok z kategórie).
+// Mapa KVIZ_FACT_IMAGES je vygenerovaná pre každú otázku zvlášť:
+// presná zhoda s bankou Čo je to?, presný článok Wikipédie k správnej
+// odpovedi, synonymá (teľa -> krava, gravitácia Mesiaca -> Mesiac).
+// Otázka bez istého obrázka sa ukáže bez obrázka, nie s nesprávnym.
+function kvizFactImage(q: { id: number }): string | null {
+  return KVIZ_FACT_IMAGES[q.id] ?? null
 }
 
 function kvizView(

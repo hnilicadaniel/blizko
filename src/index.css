@@ -6193,3 +6193,16 @@ body{touch-action:manipulation}
 .hk-preview { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin: 6px 0 10px; }
 .hk-preview-face { display: flex; justify-content: center; background: #fff7ed; border: 1.5px solid #e879f9; border-radius: 8px; padding: 2px; }
 @media (prefers-reduced-motion: reduce) { .hk-detective-bob { animation: none; } }
+
+/* Zaujímavosť kvízu na celú obrazovku s obrázkom (Daniel 14. 12. 2026). */
+.kviz-fact-full{position:fixed;inset:0;z-index:95;background:#451a03;color:#fff7ed;display:flex;flex-direction:column;overflow-y:auto;animation:kviz-fact-in .45s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes kviz-fact-in{from{opacity:0;transform:scale(.92) translateY(24px)}to{opacity:1;transform:none}}
+.kviz-fact-full-img{width:100%;height:46dvh;min-height:260px;object-fit:cover;display:block}
+.kviz-fact-full-body{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:20px 22px calc(24px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto;width:100%;box-sizing:border-box}
+.kviz-fact-full-eyebrow{margin:0;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#fcd34d}
+.kviz-fact-full-answer{margin:0;font-size:clamp(26px,7vw,40px);font-weight:900;line-height:1.15}
+.kviz-fact-full-text{margin:0;font-size:clamp(19px,5vw,26px);font-weight:700;line-height:1.45}
+.kviz-fact-full-answers{margin:0;opacity:.85;font-weight:700}
+.kviz-fact-full-close{position:absolute;top:calc(12px + env(safe-area-inset-top));right:14px;width:44px;height:44px;border-radius:50%;border:2px solid rgba(255,255,255,.7);background:rgba(0,0,0,.45);color:#fff;font-size:20px;font-weight:900;cursor:pointer}
+@media (min-width:900px){.kviz-fact-full-img{height:52dvh}}
+@media (prefers-reduced-motion:reduce){.kviz-fact-full{animation:none}}

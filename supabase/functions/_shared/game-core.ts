@@ -798,6 +798,8 @@ export interface KvizView {
   questionDifficulty: number | null
   /** Krátka zaujímavosť — len po odhalení odpovede. */
   fact: string | null
+  /** Obrázok k zaujímavosti na celú obrazovku — len po odhalení. */
+  factImage: string | null
   qNumber: number
   questionId: number | null
   category: string | null
@@ -7581,6 +7583,43 @@ function revealKviz(s: KvizState, players: Player[]): Record<string, number> {
   return points
 }
 
+// Obrázok k zaujímavosti kvízu (Daniel 14. 12. 2026: vyskočí na celú
+// obrazovku aj s obrázkom). Najprv presná zhoda správnej odpovede
+// s bankou Čo je to?, potom najdlhší názov/alias spomenutý v otázke,
+// odpovedi alebo zaujímavosti, inak tematický obrázok kategórie.
+function kvizFactNorm(text: string): string {
+  return ` ${text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()} `
+}
+const KVIZ_FACT_IMAGE_INDEX: { key: string; img: string }[] = OBRAZKY.flatMap((o) =>
+  [o.name, ...o.aliases]
+    .map((n) => kvizFactNorm(n).trim())
+    .filter((n) => n.length >= 4)
+    .map((key) => ({ key, img: o.img })),
+).sort((a, b) => b.key.length - a.key.length)
+const KVIZ_FACT_CATEGORY_IMAGE: Record<string, ObrazokKategoria> = {
+  Slovensko: 'slovenske',
+  'Geografia sveta': 'miesta',
+  'História': 'historicke',
+  'Film a TV': 'znami',
+  Hudba: 'znami',
+  'Jedlo a pitie': 'jedla',
+  'Príroda a zvieratá': 'zvierata',
+  Veda: 'veci',
+  'Šport': 'veci',
+  'Všeobecné': 'veci',
+  'Krčmové zaujímavosti': 'jedla',
+}
+function kvizFactImage(q: { id: number; category: string; question: string; options: string[]; correct: number; fact?: string }): string {
+  const answer = kvizFactNorm(q.options[q.correct] ?? '').trim()
+  const exact = KVIZ_FACT_IMAGE_INDEX.find((e) => e.key === answer)
+  if (exact) return exact.img
+  const text = kvizFactNorm(`${q.options[q.correct] ?? ''} ${q.question} ${q.fact ?? ''}`)
+  const mentioned = KVIZ_FACT_IMAGE_INDEX.find((e) => text.includes(` ${e.key} `))
+  if (mentioned) return mentioned.img
+  const pool = OBRAZKY.filter((o) => o.category === (KVIZ_FACT_CATEGORY_IMAGE[q.category] ?? 'veci'))
+  return (pool[Math.abs(q.id) % pool.length] ?? OBRAZKY[0]).img
+}
+
 function kvizView(
   state: KvizState | null,
   me: Player,
@@ -7612,6 +7651,7 @@ function kvizView(
       revealed && q
         ? (q.fact ?? `Správna odpoveď je „${q.options[q.correct]}“ — kategória ${q.category}.`)
         : null,
+    factImage: revealed && q && state.phase === 'reveal' ? kvizFactImage(q) : null,
     qNumber: state.qIndex + 1,
     questionId: q?.id ?? null,
     category: q?.category ?? null,

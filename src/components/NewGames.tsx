@@ -726,6 +726,7 @@ export function KvizPanel({
   }, [view.phase, left, view.myChoice])
 
   const [autoLeft, setAutoLeft] = useState<number | null>(null)
+  const [factClosedFor, setFactClosedFor] = useState<number | null>(null)
   // onNext je nová funkcia pri každom renderi App (polling každé 2 s).
   // Keby bola v závislostiach efektu, odpočet by sa reštartoval skôr,
   // než dobehne 2,5 s, a ďalšia otázka by sa nikdy nespustila
@@ -737,10 +738,10 @@ export function KvizPanel({
       setAutoLeft(null)
       return
     }
-    setAutoLeft(2.5)
+    setAutoLeft(6)
     const started = Date.now()
     let attempts = 0
-    let nextFireAt = started + 2500
+    let nextFireAt = started + 6000
     const id = window.setInterval(() => {
       const now = Date.now()
       if (attempts === 0) setAutoLeft(Math.max(0, (nextFireAt - now) / 1000))
@@ -936,6 +937,44 @@ export function KvizPanel({
             {autoLeft!=null?`Ďalšia otázka o ${autoLeft.toFixed(1)} s →`:'Ďalšia otázka →'}
           </button>
         </>
+      )}
+
+
+      {view.phase === 'reveal' && view.fact && factClosedFor !== view.qNumber && (
+        <div className="kviz-fact-full" role="dialog" aria-label="Zaujímavosť">
+          {view.factImage && (
+            <img className="kviz-fact-full-img" src={view.factImage} alt="" />
+          )}
+          <div className="kviz-fact-full-body">
+            <p className="kviz-fact-full-eyebrow">💡 Zaujímavosť{view.category ? ` · ${view.category}` : ''}</p>
+            {view.correct !== null && (
+              <p className="kviz-fact-full-answer">✅ {view.options[view.correct]}</p>
+            )}
+            <p className="kviz-fact-full-text">{view.fact}</p>
+            {view.answers.length > 0 && (
+              <p className="kviz-fact-full-answers">
+                {view.answers.map((a) => `${a.correct ? '✅' : '❌'} ${a.name}`).join(' · ')}
+              </p>
+            )}
+            {isHost ? (
+              <button type="button" className="btn primary big" disabled={acting} onClick={onNext}>
+                {autoLeft != null ? `Ďalšia otázka o ${autoLeft.toFixed(1)} s →` : 'Ďalšia otázka →'}
+              </button>
+            ) : (
+              <button type="button" className="btn primary big" onClick={() => setFactClosedFor(view.qNumber)}>
+                Pokračovať →
+              </button>
+            )}
+          </div>
+          <button
+            type="button"
+            className="kviz-fact-full-close"
+            aria-label="Zavrieť zaujímavosť"
+            onClick={() => setFactClosedFor(view.qNumber)}
+          >
+            ✕
+          </button>
+        </div>
       )}
 
       <ol className="scoreboard compact">

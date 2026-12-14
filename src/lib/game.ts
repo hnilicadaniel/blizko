@@ -863,6 +863,7 @@ export interface KvizView {
   difficulty: ChameleonDifficulty | 'stupajuca'
   questionDifficulty: number | null
   fact: string | null
+  factImage: string | null
   qNumber: number
   questionId: number | null
   category: string | null

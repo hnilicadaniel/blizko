@@ -143,11 +143,15 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const url = (event.notification.data && event.notification.data.url) || '/'
+  // Brožúra bod 15: tlačidlá v upozornení odpovedia rovno po otvorení appky.
+  const action = event.action === 'confirm' || event.action === 'deny' ? event.action : null
+  const base = (event.notification.data && event.notification.data.url) || '/'
+  const url = action ? base + (base.includes('?') ? '&' : '?') + 'claimAction=' + action : base
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
         if ('focus' in client) {
+          if (action && 'navigate' in client) return client.navigate(url).then((c) => c && c.focus())
           client.focus()
           return
         }

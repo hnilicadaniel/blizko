@@ -479,3 +479,24 @@ export function playKtoIntro(): void {
   const t = c.currentTime + 0.02
   ;[392, 523.25, 659.25, 783.99, 1046.5].forEach((fr, i) => tone(fr, t + i * 0.16, 0.45, 'triangle', 0.26))
 }
+
+/** Šuchnutie obálky pri novej misii (brožúra 14. 12. 2026 bod 22). */
+export function playEnvelope(): void {
+  const c = ensureCtx()
+  if (!c || !soundEnabled()) return
+  const t = c.currentTime + 0.03
+  tone(520, t, 0.08, 'triangle', 0.12)
+  tone(780, t + 0.09, 0.1, 'triangle', 0.14)
+  tone(1040, t + 0.2, 0.18, 'sine', 0.16)
+}
+
+/** Fanfára víťaza vo finále večera (bod 23). */
+export function playFanfare(): void {
+  const c = ensureCtx()
+  if (!c || !soundEnabled()) return
+  const t = c.currentTime + 0.05
+  ;[392, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, t + i * 0.16, 0.45, 'triangle', 0.3))
+  tone(1046.5, t + 0.85, 1.2, 'triangle', 0.32)
+  tone(1318.5, t + 0.85, 1.2, 'sine', 0.18)
+  tone(1568, t + 1.15, 1.0, 'sine', 0.14)
+}

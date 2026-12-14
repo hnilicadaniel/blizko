@@ -659,7 +659,7 @@ function KvizLogoImg() {
   const [url, setUrl] = useState<string | null>(null)
   useEffect(() => {
     if (!kvizLogoPromise) {
-      kvizLogoPromise = fetch('/logo/krcmovy-kviz.b64.txt')
+      kvizLogoPromise = fetch('/logo/krcmovy-kviz.b64.txt?v=2')
         .then((r) => { if (!r.ok) throw new Error('logo'); return r.text() })
         .then((t) => `data:image/webp;base64,${t.replace(/\s/g, '')}`)
       kvizLogoPromise.catch(() => { kvizLogoPromise = null })

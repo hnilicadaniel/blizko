@@ -6159,7 +6159,7 @@ body{touch-action:manipulation}
    nad ním (Daniel 14. 12. 2026). Percentá = rovnaké na mobile aj PC. */
 .home-hero h1.kviz-logo-wrap::before {
   width: 30%;
-  height: 23%;
+  height: min(13.6vw, 67px);
   left: 57%;
-  top: -10%;
+  top: max(-28px, -5.8vw);
 }

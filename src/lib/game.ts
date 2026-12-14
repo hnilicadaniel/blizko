@@ -661,6 +661,12 @@ export interface HadajKtoView {
     avgQuestionsPerRound: number
     avgQuestions: { name: string; avg: number }[]
     fastestRound: { round: number; winnerName: string; questions: number } | null
+    /** Vyhraté kolá na hráča (brožúra 14. 12. 2026 bod 29). */
+    roundsWon: { name: string; count: number }[]
+    /** Najdlhšia séria výhier v rade (bod 26). */
+    winStreak: { name: string; count: number } | null
+    /** Najmenej vlastných otázok pri správnom uhádnutí (bod 25). */
+    fewestQuestions: { name: string; questions: number } | null
   } | null
 }
 

@@ -480,6 +480,33 @@ export function playKtoIntro(): void {
   ;[392, 523.25, 659.25, 783.99, 1046.5].forEach((fr, i) => tone(fr, t + i * 0.16, 0.45, 'triangle', 0.26))
 }
 
+/** Otočenie karty v Hádaj kto (brožúra 14. 12. 2026 bod 20). */
+export function playHadajKtoFlip(): void {
+  const c = ensureCtx()
+  if (!c || !soundEnabled()) return
+  const t = c.currentTime + 0.02
+  tone(660, t, 0.07, 'triangle', 0.16)
+  tone(990, t + 0.06, 0.09, 'triangle', 0.14)
+}
+
+/** ÁNO v Hádaj kto — stúpajúci tón (bod 21). */
+export function playHadajKtoYes(): void {
+  const c = ensureCtx()
+  if (!c || !soundEnabled()) return
+  const t = c.currentTime + 0.02
+  tone(659.25, t, 0.12, 'sine', 0.26)
+  tone(987.77, t + 0.1, 0.2, 'sine', 0.26)
+}
+
+/** NIE v Hádaj kto — klesajúci tón (bod 21). */
+export function playHadajKtoNo(): void {
+  const c = ensureCtx()
+  if (!c || !soundEnabled()) return
+  const t = c.currentTime + 0.02
+  tone(392, t, 0.12, 'sine', 0.26)
+  tone(261.63, t + 0.1, 0.22, 'sine', 0.26)
+}
+
 /** Šuchnutie obálky pri novej misii (brožúra 14. 12. 2026 bod 22). */
 export function playEnvelope(): void {
   const c = ensureCtx()

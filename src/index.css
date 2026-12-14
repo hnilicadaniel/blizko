@@ -6172,3 +6172,24 @@ body{touch-action:manipulation}
 .kviz-option.wrong{opacity:.45}
 .scoreboard li{transition:transform .5s cubic-bezier(.22,1,.36,1)}
 @media (prefers-reduced-motion:reduce){.kviz-fact,.kviz-option.locked{animation:none}}
+
+/* Hádaj kto — brožúra 14. 12. 2026: väčšia mriežka, pretek bodov,
+   poskakujúci detektív, ukážka zostavy v lobby. */
+.hk-board { gap: 10px; }
+.hk-card-name { font-size: 12.5px; }
+@media (min-width: 900px) {
+  .hk-board { grid-template-columns: repeat(6, 1fr); }
+  .hk-card-name { font-size: 14px; }
+}
+.hk-detective-bob { display: inline-block; vertical-align: middle; animation: hk-bob 1.6s ease-in-out infinite; }
+@keyframes hk-bob { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-6px) rotate(3deg); } }
+.hk-race { margin: 8px 0; display: grid; gap: 6px; }
+.hk-race-row { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 14px; }
+.hk-race-name { min-width: 72px; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hk-race-track { flex: 1; height: 14px; border-radius: 999px; background: #fae8ff; border: 2px solid #e879f9; overflow: hidden; }
+.hk-race-fill { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #d946ef, #86198f); transition: width 0.6s ease; }
+.hk-race-score { min-width: 58px; }
+.hk-unflip-all { display: block; margin: 4px auto 10px; }
+.hk-preview { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin: 6px 0 10px; }
+.hk-preview-face { display: flex; justify-content: center; background: #fff7ed; border: 1.5px solid #e879f9; border-radius: 8px; padding: 2px; }
+@media (prefers-reduced-motion: reduce) { .hk-detective-bob { animation: none; } }

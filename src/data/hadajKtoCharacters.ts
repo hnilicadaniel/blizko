@@ -10,12 +10,13 @@
 // - Mená sú vymyslené a tematicky vhodné; kreslenie je parametrické SVG
 //   v App.tsx (CharacterFace), žiadne externé obrázky.
 
-export type HadajKtoTheme = 'krcma' | 'sport' | 'rozpravka'
+export type HadajKtoTheme = 'krcma' | 'sport' | 'rozpravka' | 'pirati'
 
 export const HADAJKTO_THEME_LABELS: Record<HadajKtoTheme, string> = {
   krcma: '🍺 Krčmová partia',
   sport: '🏅 Športovci',
   rozpravka: '🧚 Rozprávkové postavy',
+  pirati: '🏴‍☠️ Piráti',
 }
 
 export type HairColor = 'cierne' | 'hnede' | 'blond' | 'rysave' | 'sive' | 'plesaty'
@@ -68,6 +69,13 @@ export const HADAJKTO_SHIRTS: Record<HadajKtoTheme, Record<string, [string, stri
     zlte: ['#f59e0b', 'zlatý odev'],
     fialove: ['#7c3aed', 'fialový odev'],
   },
+  pirati: {
+    cervene: ['#b91c1c', 'červený kabát'],
+    modre: ['#1e3a8a', 'tmavomodrý kabát'],
+    zelene: ['#065f46', 'zelený kabát'],
+    zlte: ['#b45309', 'hnedozlatý kabát'],
+    fialove: ['#581c87', 'fialový kabát'],
+  },
 }
 
 /** Názvy tematických doplnkov (a/b/c) podľa sady. */
@@ -75,21 +83,26 @@ export const HADAJKTO_EXTRA_LABELS: Record<HadajKtoTheme, Record<Exclude<ExtraKi
   krcma: { a: 'motýlik', b: 'šál', c: 'retiazka' },
   sport: { a: 'čelenka', b: 'medaila', c: 'číslo na drese' },
   rozpravka: { a: 'koruna', b: 'mašľa vo vlasoch', c: 'špicaté uši' },
+  pirati: { a: 'páska cez oko', b: 'papagáj na ramene', c: 'šatka na hlave' },
 }
 
 // Vymyslené mená — aspoň 14 na pohlavie a sadu, aby sa zostavy líšili.
 const NAMES: Record<HadajKtoTheme, { zena: string[]; muz: string[] }> = {
   krcma: {
-    zena: ['Anna', 'Bianka', 'Dana', 'Ema', 'Hana', 'Jana', 'Katka', 'Lucia', 'Marta', 'Nina', 'Oľga', 'Zuzana', 'Viera', 'Simona'],
-    muz: ['Adam', 'Boris', 'Cyril', 'Dušan', 'Emil', 'Fero', 'Gustáv', 'Hugo', 'Jozef', 'Karol', 'Laco', 'Milan', 'Rudo', 'Štefan'],
+    zena: ['Anna', 'Bianka', 'Dana', 'Ema', 'Hana', 'Jana', 'Katka', 'Lucia', 'Marta', 'Nina', 'Oľga', 'Zuzana', 'Viera', 'Simona', 'Alica', 'Božena', 'Cecília', 'Drahoslava', 'Ester', 'Františka'],
+    muz: ['Adam', 'Boris', 'Cyril', 'Dušan', 'Emil', 'Fero', 'Gustáv', 'Hugo', 'Jozef', 'Karol', 'Laco', 'Milan', 'Rudo', 'Štefan', 'Anton', 'Branislav', 'Ctibor', 'Dezider', 'Ernest', 'František'],
   },
   sport: {
-    zena: ['Beáta', 'Cilka', 'Diana', 'Elena', 'Filipa', 'Gabika', 'Helena', 'Ivana', 'Jarmila', 'Klaudia', 'Lenka', 'Monika', 'Natália', 'Petra'],
-    muz: ['Arpád', 'Bronislav', 'Ctibor', 'Dalibor', 'Eugen', 'Florián', 'Gregor', 'Henrich', 'Igor', 'Július', 'Kamil', 'Ľuboš', 'Marek', 'Norbert'],
+    zena: ['Beáta', 'Cilka', 'Diana', 'Elena', 'Filipa', 'Gabika', 'Helena', 'Ivana', 'Jarmila', 'Klaudia', 'Lenka', 'Monika', 'Natália', 'Petra', 'Renáta', 'Silvia', 'Tamara', 'Valéria', 'Zdenka', 'Žaneta'],
+    muz: ['Arpád', 'Bronislav', 'Ctibor', 'Dalibor', 'Eugen', 'Florián', 'Gregor', 'Henrich', 'Igor', 'Július', 'Kamil', 'Ľuboš', 'Marek', 'Norbert', 'Oto', 'Pavol', 'Rastislav', 'Slavomír', 'Tibor', 'Vladimír'],
   },
   rozpravka: {
-    zena: ['Amálka', 'Berta', 'Cecília', 'Dorotka', 'Elvíra', 'Fialka', 'Gertrúda', 'Hedviga', 'Ildikó', 'Jolanka', 'Kvetka', 'Lujza', 'Malvína', 'Rozália'],
-    muz: ['Ambróz', 'Baltazár', 'Celestín', 'Dobromil', 'Erazmus', 'Ferdinand', 'Gašpar', 'Hubert', 'Ignác', 'Jaromír', 'Kazimír', 'Leopold', 'Melichar', 'Oldrich'],
+    zena: ['Amálka', 'Berta', 'Cecília', 'Dorotka', 'Elvíra', 'Fialka', 'Gertrúda', 'Hedviga', 'Ildikó', 'Jolanka', 'Kvetka', 'Lujza', 'Malvína', 'Rozália', 'Snehulienka', 'Terezka', 'Uliana', 'Vilma', 'Zlatica', 'Želmíra'],
+    muz: ['Ambróz', 'Baltazár', 'Celestín', 'Dobromil', 'Erazmus', 'Ferdinand', 'Gašpar', 'Hubert', 'Ignác', 'Jaromír', 'Kazimír', 'Leopold', 'Melichar', 'Oldrich', 'Pravoslav', 'Radovan', 'Svatopluk', 'Teodor', 'Veleslav', 'Zdenko'],
+  },
+  pirati: {
+    zena: ['Adela', 'Brigita', 'Delfína', 'Emerencia', 'Františka', 'Genovéva', 'Hortenzia', 'Izabela', 'Jolana', 'Kornélia', 'Leokádia', 'Melánia', 'Ofélia', 'Petronela', 'Salomé', 'Teodora'],
+    muz: ['Alfonz', 'Barnabáš', 'Cyprián', 'Damián', 'Ezechiel', 'Faustín', 'Gedeón', 'Hieroným', 'Inocent', 'Jonáš', 'Krištof', 'Longin', 'Mojžiš', 'Nikodém', 'Ondrej', 'Prokop'],
   },
 }
 
@@ -227,7 +240,8 @@ function generateOnce(rng: () => number, theme: HadajKtoTheme): HadajKtoCharacte
   }
   const hatConflict = (c: HadajKtoCharacter) =>
     (theme === 'rozpravka' && (c.extra === 'a' || c.extra === 'b')) ||
-    (theme === 'sport' && c.extra === 'a')
+    (theme === 'sport' && c.extra === 'a') ||
+    (theme === 'pirati' && c.extra === 'c')
   for (const c of chars) {
     if (hatConflict(c) && c.hat !== 'ziadna') {
       const donors = chars.filter((o) => o.extra === 'ziadny' && o.hat === 'ziadna')

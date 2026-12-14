@@ -563,6 +563,12 @@ export interface HadajKtoView {
     avgQuestionsPerRound: number
     avgQuestions: { name: string; avg: number }[]
     fastestRound: { round: number; winnerName: string; questions: number } | null
+    /** Vyhraté kolá na hráča (brožúra 14. 12. 2026 bod 29). */
+    roundsWon: { name: string; count: number }[]
+    /** Najdlhšia séria výhier v rade (bod 26). */
+    winStreak: { name: string; count: number } | null
+    /** Najmenej vlastných otázok pri správnom uhádnutí (bod 25). */
+    fewestQuestions: { name: string; questions: number } | null
   } | null
 }
 
@@ -5903,6 +5909,22 @@ function hadajKtoView(
         Object.values(a.questions).reduce((x, y) => x + y, 0) -
         Object.values(b.questions).reduce((x, y) => x + y, 0),
     )[0]
+    // Brožúra 14. 12. 2026: vyhraté kolá, séria výhier, najmenej otázok.
+    const wonMap = new Map<string, number>()
+    let streakId = ''
+    let streakLen = 0
+    let bestStreak = { id: '', count: 0 }
+    let fewest: { id: string; questions: number } | null = null
+    for (const h of state.history) {
+      wonMap.set(h.winnerId, (wonMap.get(h.winnerId) ?? 0) + 1)
+      if (h.winnerId === streakId) streakLen += 1
+      else { streakId = h.winnerId; streakLen = 1 }
+      if (streakLen > bestStreak.count) bestStreak = { id: streakId, count: streakLen }
+      if (h.correctGuess) {
+        const q = h.questions[h.winnerId] ?? 0
+        if (!fewest || q < fewest.questions) fewest = { id: h.winnerId, questions: q }
+      }
+    }
     stats = {
       rounds,
       avgQuestionsPerRound: Math.round((totalQ / rounds) * 10) / 10,
@@ -5916,6 +5938,16 @@ function hadajKtoView(
             winnerName: nameOf(fastest.winnerId) ?? '???',
             questions: Object.values(fastest.questions).reduce((a, b) => a + b, 0),
           }
+        : null,
+      roundsWon: [...wonMap.entries()].map(([id, count]) => ({
+        name: nameOf(id) ?? '???',
+        count,
+      })),
+      winStreak: bestStreak.count > 1
+        ? { name: nameOf(bestStreak.id) ?? '???', count: bestStreak.count }
+        : null,
+      fewestQuestions: fewest
+        ? { name: nameOf(fewest.id) ?? '???', questions: fewest.questions }
         : null,
     }
   }
@@ -6038,7 +6070,7 @@ export async function updateHadajKtoSettings(
     if (error) throw new Error('Nastavenia sa nepodarilo uložiť.')
   }
   if (opts.theme !== undefined) {
-    if (!['krcma', 'sport', 'rozpravka'].includes(opts.theme)) {
+    if (!['krcma', 'sport', 'rozpravka', 'pirati'].includes(opts.theme)) {
       throw new Error('Neznáma sada postáv.')
     }
     const prev = parseHadajKto(game.hadajkto_state)

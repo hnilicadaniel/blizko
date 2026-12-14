@@ -23,7 +23,7 @@ import {
   CHAMELEON_CATEGORY_LABELS,
   chameleonCategoryParent,
 } from './data/chameleonWords'
-import { describeHadajKtoCharacter, HADAJKTO_SHIRTS } from './data/hadajKtoCharacters'
+import { describeHadajKtoCharacter, generateHadajKtoRoster, HADAJKTO_SHIRTS } from './data/hadajKtoCharacters'
 import {
   ensurePushRow,
   getPushState,
@@ -60,6 +60,9 @@ import {
   playFanfare,
   playFinale,
   playGong,
+  playHadajKtoFlip,
+  playHadajKtoNo,
+  playHadajKtoYes,
   playObrazokBuzz,
   playWinJingle,
   setSoundEnabled,
@@ -1194,6 +1197,14 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
     {
       title: 'Hrá sa do cieľového skóre',
       text: 'Predvolene 10 bodov, presne dvaja hráči, bez časomiery.',
+    },
+    {
+      title: 'Príklad otázok',
+      text: '„Je to žena?“ „Má okuliare?“ „Má klobúk?“ „Má bradu?“ — po každej odpovedi sklop na doske postavy, ktoré nesedia.',
+    },
+    {
+      title: 'Stratégia',
+      text: 'Pýtaj sa na črty, ktoré dosku rozdelia zhruba na polovicu. Hádať sa oplatí, až keď ti ostane jediný podozrivý — nesprávne hádanie kolo prehráva. Do 5 otázok máš za uhádnutie bod navyše.',
     },
   ],
   schody: [
@@ -3696,6 +3707,30 @@ function CharacterFace({
           <circle cx="71" cy="34" r="3.4" fill="#be185d" />
         </g>
       )}
+      {theme === 'pirati' && c.extra === 'a' && (
+        <g>
+          <path d="M28 34 L72 52" stroke="#1c1917" strokeWidth="4" />
+          <circle cx="62" cy="48" r="9" fill="#1c1917" />
+          <circle cx="62" cy="48" r="3" fill="#44403c" />
+        </g>
+      )}
+      {theme === 'pirati' && c.extra === 'b' && (
+        <g>
+          <ellipse cx="84" cy="76" rx="8" ry="12" fill="#16a34a" transform="rotate(14 84 76)" />
+          <circle cx="80" cy="63" r="6.5" fill="#22c55e" />
+          <path d="M74 63 L66 66 L74 70 Z" fill="#f59e0b" />
+          <circle cx="79" cy="61" r="1.8" fill="#1c1917" />
+          <path d="M88 86 L94 102 L86 100 Z" fill="#15803d" />
+        </g>
+      )}
+      {theme === 'pirati' && c.extra === 'c' && (
+        <g>
+          <path d="M29 38 C29 20 40 13 50 13 C60 13 71 20 71 38 L64 34 C58 27 42 27 36 34 Z" fill="#dc2626" />
+          <circle cx="42" cy="24" r="2.4" fill="#fecaca" />
+          <circle cx="56" cy="20" r="2.4" fill="#fecaca" />
+          <path d="M68 32 L78 46 L70 48 L64 36 Z" fill="#b91c1c" />
+        </g>
+      )}
     </svg>
   )
 }
@@ -3720,6 +3755,21 @@ function DetectiveSvg({ size = 84 }: { size?: number }) {
   )
 }
 
+/** Ukážka zostavy v lobby (brožúra 14. 12. 2026 bod 34) — skutočná
+ *  zostava kola sa generuje nanovo pri štarte, toto je len náhľad sady. */
+function HadajKtoRosterPreview({ theme }: { theme: game.HadajKtoTheme }) {
+  const roster = useMemo(() => generateHadajKtoRoster(theme, `preview:${theme}`), [theme])
+  return (
+    <div className="hk-preview" aria-label="Ukážka zostavy postáv">
+      {roster.map((c) => (
+        <span key={c.id} className="hk-preview-face" title={c.name}>
+          <CharacterFace character={c} theme={theme} size={40} />
+        </span>
+      ))}
+    </div>
+  )
+}
+
 /** Panel režimu 🕵️ Hádaj kto: tajný výber, doska 4×6 so sklápaním,
  *  ústne otázky (ÁNO/NIE ťuká odpovedajúci), hádanie, odhalenie, finále. */
 function HadajKtoPanel({
@@ -3729,6 +3779,7 @@ function HadajKtoPanel({
   isHost,
   gameId,
   myId,
+  targetScore,
   onPick,
   onAnswer,
   onGuess,
@@ -3742,6 +3793,7 @@ function HadajKtoPanel({
   isHost: boolean
   gameId: string
   myId: string
+  targetScore?: number | null
   onPick: (characterId: string) => void
   onAnswer: (answer: boolean) => void
   onGuess: (characterId: string) => void
@@ -3756,6 +3808,7 @@ function HadajKtoPanel({
   const [myHeld, setMyHeld] = useState(false)
   const [sharing, setSharing] = useState(false)
   const [reactionShown, setReactionShown] = useState(false)
+  const [autoNext, setAutoNext] = useState(5)
   const longPressTimer = useRef<number | null>(null)
   const longPressedRef = useRef(false)
 
@@ -3778,6 +3831,7 @@ function HadajKtoPanel({
   }, [boardKey])
 
   const toggleFlipped = (id: string) => {
+    playHadajKtoFlip()
     setFlipped((prev) => {
       const next = new Set(prev)
       if (next.has(id)) next.delete(id)
@@ -3853,6 +3907,17 @@ function HadajKtoPanel({
     return () => window.clearTimeout(t)
   }, [reactionSeq])
 
+  // Brožúra 14. 12. 2026 bod 14: ďalšie kolo samo za 5 s (spustí hostiteľ,
+  // ťuknutie na tlačidlo ho preskočí hneď).
+  useEffect(() => {
+    if (view.phase !== 'reveal' || !isHost) return
+    setAutoNext(5)
+    const iv = setInterval(() => setAutoNext((x) => Math.max(0, x - 1)), 1000)
+    const to = setTimeout(() => onNextRound(), 5000)
+    return () => { clearInterval(iv); clearTimeout(to) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view.phase, view.roundSeq, isHost])
+
   const myChar = view.roster.find((c) => c.id === view.myPickId) ?? null
   const oppChar = view.roster.find((c) => c.id === view.opponentPickId) ?? null
   const guessedChar = view.roster.find((c) => c.id === view.lastGuess?.characterId) ?? null
@@ -3894,7 +3959,7 @@ function HadajKtoPanel({
       >
         <span className="hk-card-inner">
           <span className="hk-card-front">
-            <CharacterFace character={c} theme={view.theme} size={64} />
+            <CharacterFace character={c} theme={view.theme} size={84} />
             <span className="hk-card-name">{c.name}</span>
           </span>
           <span className="hk-card-back" aria-hidden="true">
@@ -4075,6 +4140,25 @@ function HadajKtoPanel({
                 .
               </p>
             )}
+            {view.stats.roundsWon.length > 0 && (
+              <p>
+                🏅 Vyhraté kolá:{' '}
+                <strong>{view.stats.roundsWon.map((r) => `${r.name} ${r.count}`).join(' · ')}</strong>
+              </p>
+            )}
+            {view.stats.winStreak && (
+              <p>
+                🔥 Najdlhšia séria výhier: <strong>{view.stats.winStreak.name}</strong> —{' '}
+                {view.stats.winStreak.count} kôl v rade.
+              </p>
+            )}
+            {view.stats.fewestQuestions && (
+              <p>
+                🎯 Najmenej otázok na uhádnutie: <strong>{view.stats.fewestQuestions.name}</strong>{' '}
+                — len {view.stats.fewestQuestions.questions}{' '}
+                {view.stats.fewestQuestions.questions === 1 ? 'otázka' : 'otázok'}.
+              </p>
+            )}
             <p className="muted small">Odohraných kôl: {view.stats.rounds}</p>
           </div>
         )}
@@ -4104,9 +4188,27 @@ function HadajKtoPanel({
     <section className="card hk-panel">
       {reactionBubble}
       <h2 className="hk-title">
-        🕵️ Hádaj kto · {view.round}. kolo
+        <span className="hk-detective-bob" aria-hidden="true">
+          <MascotImg mode="hadajkto" size={46} />
+        </span>{' '}
+        Hádaj kto · {view.round}. kolo
       </h2>
       <p className="muted small hk-theme-label">{game.HADAJKTO_THEME_LABELS[view.theme]}</p>
+      {/* Pretek bodov k cieľu (brožúra 14. 12. 2026 bod 3). */}
+      <div className="hk-race" aria-label="Pretek bodov">
+        {sorted.map((pl) => (
+          <div key={pl.id} className="hk-race-row">
+            <span className="hk-race-name">{pl.name}</span>
+            <span className="hk-race-track">
+              <span
+                className="hk-race-fill"
+                style={{ width: `${Math.min(100, (pl.totalPoints / Math.max(1, targetScore ?? 10)) * 100)}%` }}
+              />
+            </span>
+            <span className="hk-race-score">{pl.totalPoints}/{targetScore ?? 10} 🏁</span>
+          </div>
+        ))}
+      </div>
 
       {/* Moja tajná postava pripnutá hore, rozmazaná (D5 A). */}
       {myChar && view.phase !== 'picking' && (
@@ -4209,6 +4311,19 @@ function HadajKtoPanel({
             Ťuknutím sklopíš/vrátiš kartu na svojej doske, podržaním uvidíš črty. Súper tvoju
             dosku nevidí.
           </p>
+          {flipped.size > 0 && (
+            <button
+              type="button"
+              className="btn ghost small hk-unflip-all"
+              onClick={() => {
+                playHadajKtoFlip()
+                setFlipped(new Set())
+                try { localStorage.removeItem(boardKey) } catch { /* ignore */ }
+              }}
+            >
+              ↩️ Vrátiť všetky karty ({flipped.size})
+            </button>
+          )}
           {view.isMyTurn ? (
             guessMode ? (
               <div className="hk-guess-banner">
@@ -4240,7 +4355,7 @@ function HadajKtoPanel({
                   type="button"
                   className="btn hk-yes big"
                   disabled={acting}
-                  onClick={() => onAnswer(true)}
+                  onClick={() => { playHadajKtoYes(); onAnswer(true) }}
                 >
                   ÁNO
                 </button>
@@ -4248,7 +4363,7 @@ function HadajKtoPanel({
                   type="button"
                   className="btn hk-no big"
                   disabled={acting}
-                  onClick={() => onAnswer(false)}
+                  onClick={() => { playHadajKtoNo(); onAnswer(false) }}
                 >
                   NIE
                 </button>
@@ -4317,7 +4432,7 @@ function HadajKtoPanel({
             Skóre: {sorted.map((p) => `${p.name} ${p.totalPoints}`).join(' · ')}
           </p>
           <button type="button" className="btn primary big" disabled={acting} onClick={onNextRound}>
-            Ďalšie kolo
+            Ďalšie kolo{isHost ? ` (samo za ${autoNext} s)` : ''}
           </button>
           <p className="muted small">Ďalšie kolo začína porazený, s novou zostavou postáv.</p>
         </div>
@@ -7745,9 +7860,9 @@ export default function App() {
                             <p className="label">Cieľové skóre — kto prvý dosiahne cieľ, vyhráva večer</p>
                             <div className="pills">
                               {[
-                                { v: 5 as number | null, label: '5 bodov' },
-                                { v: 10 as number | null, label: '10 bodov' },
-                                { v: 15 as number | null, label: '15 bodov' },
+                                { v: 5 as number | null, label: '⚡ Rýchle kolo · 5' },
+                                { v: 10 as number | null, label: '🍺 Klasika · 10' },
+                                { v: 15 as number | null, label: '🌙 Dlhá partia · 15' },
                                 { v: 20 as number | null, label: '20 bodov' },
                               ].map((opt) => (
                                 <button
@@ -7814,7 +7929,7 @@ export default function App() {
                             </div>
                             <p className="muted small">
                               Tematickú sadu postáv (krčmová partia, športovci, rozprávkové
-                              postavy) si hostiteľ vyberie v lobby. Hrajú presne dvaja.
+                              postavy, piráti) si hostiteľ vyberie v lobby. Hrajú presne dvaja.
                             </p>
                           </>
                         )}
@@ -9259,7 +9374,7 @@ export default function App() {
                     </div>
                     <p className="label">Cieľové skóre</p>
                     <div className="pills">
-                      {[5, 10, 15].map((v) => (
+                      {([5, 10, 15] as const).map((v) => (
                         <button
                           key={v}
                           type="button"
@@ -9371,6 +9486,7 @@ export default function App() {
                           { v: 'krcma' as game.HadajKtoTheme, label: '🍺 Krčmová partia' },
                           { v: 'sport' as game.HadajKtoTheme, label: '🏅 Športovci' },
                           { v: 'rozpravka' as game.HadajKtoTheme, label: '🧚 Rozprávkové' },
+                          { v: 'pirati' as game.HadajKtoTheme, label: '🏴‍☠️ Piráti' },
                         ]
                       ).map((opt) => (
                         <button
@@ -9386,8 +9502,9 @@ export default function App() {
                       ))}
                     </div>
                     <p className="muted small">
-                      Zostava 24 postáv sa generuje nanovo každé kolo — vždy iná.
+                      Zostava 24 postáv sa generuje nanovo každé kolo — vždy iná. Ukážka sady:
                     </p>
+                    {state.hadajkto && <HadajKtoRosterPreview theme={state.hadajkto.theme} />}
                     <p className="label">Cieľové skóre</p>
                     <div className="pills">
                       {[5, 10, 15].map((v) => (
@@ -9399,7 +9516,7 @@ export default function App() {
                           disabled={!state.me.isHost || acting}
                           onClick={() => updateHadajKtoSettings({ targetScore: v })}
                         >
-                          {v} bodov
+                          {v === 5 ? '⚡ Rýchle kolo · 5' : v === 10 ? '🍺 Klasika · 10' : '🌙 Dlhá partia · 15'}
                         </button>
                       ))}
                     </div>
@@ -10353,6 +10470,7 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
                   isHost={state.me.isHost}
                   gameId={state.gameId}
                   myId={state.me.id}
+                  targetScore={state.targetScore}
                   onPick={pickHadajKtoCharacter}
                   onAnswer={answerHadajKtoQuestion}
                   onGuess={guessHadajKtoCharacter}

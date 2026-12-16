@@ -530,6 +530,34 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
           ⛶ Celá obrazovka
         </button>
       )}
+      {session?.role === 'tv' && view && !view.tvEnded && view.tvDisplay && view.tvDisplay !== 'auto' && (
+        <div className="suboj-tv-override">
+          {view.tvDisplay === 'standings' ? (
+            <Standings view={view} title="🏆 Poradie" />
+          ) : (
+            <div className="suboj-card" style={{ textAlign: 'center' }}>
+              <h2>☕ Prestávka</h2>
+              <p>Objednajte si niečo dobré, o chvíľu pokračujeme. 🍺</p>
+            </div>
+          )}
+        </div>
+      )}
+      {session?.role === 'tv' && !view?.tvEnded && (
+        <button
+          type="button"
+          className="suboj-tv-cancel suboj-noprint"
+          aria-label="Zrušiť hru"
+          onClick={() => {
+            if (window.confirm('Naozaj zrušiť túto hru/večer? Nedá sa vrátiť.')) {
+              void subojApi.cancelFromTv(session.code, session.token)
+                .then(() => leave())
+                .catch(() => showToast('Hru sa nepodarilo zrušiť.'))
+            }
+          }}
+        >
+          ✕ Zrušiť hru
+        </button>
+      )}
       {celebration && <Celebration fastest={celebration} />}
       {toast && <div className="suboj-toast">{toast}</div>}
     </div>
@@ -2313,6 +2341,31 @@ Pripojte sa na blizko.win → dlaždica Súboj mozgov na domovskej obrazovke.`
         >
           Ukončiť večer
         </button>
+        <div className="suboj-card">
+          <h3>📺 Ovládanie TV obrazovky</h3>
+          <p className="suboj-note">
+            Prepni, čo telka ukazuje. Celú obrazovku bez adresného riadka vie zapnúť len
+            tlačidlo „⛶ Celá obrazovka“ priamo na telke (prehliadač to na diaľku nedovolí) —
+            ťukni naň na TV, Esc ju ukončí.
+          </p>
+          <div className="suboj-row">
+            {([
+              ['auto', '🧠 Kvíz'],
+              ['standings', '🏆 Poradie'],
+              ['break', '☕ Prestávka'],
+            ] as const).map(([d, label]) => (
+              <button
+                key={d}
+                type="button"
+                className={`suboj-btn small ${(view.tvDisplay ?? 'auto') === d ? 'primary' : 'ghost'}`}
+                disabled={acting}
+                onClick={() => void act(() => subojApi.setTvDisplay(code, token, d), 'TV prepnutá.')}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
         <button
           type="button"
           className="suboj-btn ghost"

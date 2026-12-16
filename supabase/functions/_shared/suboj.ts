@@ -132,6 +132,7 @@ export interface SubojState {
   hostTokenHash: string
   tvTokenHashes: string[]
   tvEnded?: boolean
+  tvDisplay?: 'auto' | 'standings' | 'break'
   venue: string
   theme: string
   settings: { rounds: number; perRound: number; breakMinutes: number }
@@ -821,6 +822,7 @@ export function subojView(code: string, state: SubojState, role: SubojRole, myTe
     cmaranica: cmaranicaView(state, role, myTeamId),
     winnerIds: state.winnerIds,
     tvEnded: state.tvEnded === true,
+    tvDisplay: state.tvDisplay ?? 'auto',
     tiebreak:
       state.phase === 'tiebreak' || state.phase === 'finished'
         ? {
@@ -1895,6 +1897,22 @@ export async function subojEndTv(code: string, hostToken: string): Promise<void>
     s.log.push('TV obrazovka ukončená moderátorom.')
     return s
   })
+}
+
+/** Moderátor prepne, čo TV ukazuje (Daniel 16. 12. 2026). */
+export async function subojSetTvDisplay(code: string, hostToken: string, display: string): Promise<void> {
+  const { state } = await fetchSubojGame(code)
+  await assertHost(state, hostToken)
+  const d = display === 'standings' || display === 'break' ? display : 'auto'
+  await updateSuboj(code, (s) => { s.tvDisplay = d; return s })
+}
+
+/** Zrušenie starej hry priamo z TV (Daniel 16. 12. 2026): malé tlačidlo
+ *  s potvrdením na TV, overené TV tokenom. */
+export async function subojCancelFromTv(code: string, tvToken: string): Promise<void> {
+  const { game, state } = await fetchSubojGame(code)
+  if (!state.tvTokenHashes?.includes(await hashToken(tvToken))) throw new Error('TV nie je pripojená k tomuto večeru.')
+  await supabase.from('games').delete().eq('id', game.id)
 }
 
 export async function subojEndEvening(code: string, hostToken: string): Promise<void> {

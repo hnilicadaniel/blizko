@@ -169,6 +169,7 @@ export interface SubojView {
   } | null
   winnerIds: string[]
   tvEnded: boolean
+  tvDisplay?: 'auto' | 'standings' | 'break'
   tiebreak: {
     question: string
     tiedIds: string[]
@@ -268,6 +269,8 @@ export const subojApi = {
     call<void>('subojCmaranicaJudge', [code, token, correct]),
   endEvening: (code: string, token: string) => call<void>('subojEndEvening', [code, token]),
   endTv: (code: string, token: string) => call<void>('subojEndTv', [code, token]),
+  setTvDisplay: (code: string, token: string, display: string) => call<void>('subojSetTvDisplay', [code, token, display]),
+  cancelFromTv: (code: string, token: string) => call<void>('subojCancelFromTv', [code, token]),
   deleteEvening: (code: string, token: string) => call<void>('subojDeleteEvening', [code, token]),
   liveStatus: () => call<{ live: boolean; teams: number }>('subojLiveStatus', []),
   highScores: () =>

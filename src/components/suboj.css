@@ -380,3 +380,7 @@
 .suboj-avatar-pick { min-width: 0; width: 100%; overflow: hidden; }
 .suboj-avatar-pick img, .suboj-avatar-pick .suboj-team-avatar { max-width: 100%; height: auto; aspect-ratio: 1; }
 .suboj-avatar-pick span { max-width: 100%; overflow-wrap: anywhere; hyphens: auto; }
+
+.suboj-tv-cancel{position:fixed;left:10px;bottom:10px;z-index:60;background:rgba(10,10,30,.55);color:#cfd2ff;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:6px 12px;font-size:13px;opacity:.75;cursor:pointer}
+.suboj-tv-cancel:hover{opacity:1}
+.suboj-tv-override{position:fixed;inset:0;z-index:40;background:radial-gradient(ellipse at center,#141448,#07071f);overflow:auto;padding:4vh 4vw;box-sizing:border-box}

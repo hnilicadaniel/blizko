@@ -1160,8 +1160,20 @@ function QuestionCard({
         <span className="suboj-chip">Odpovedalo {q.answeredCount}/{q.teamCount}</span>
       </div>
 
-      {q.imageUrl && <img className="suboj-qimg" src={q.imageUrl} alt="Obrázková úloha" draggable={false} />}
-      <p className="suboj-question">{q.question}</p>
+      {q.imageUrl && !q.startedAt && !q.revealed ? (
+        /* Obrázková otázka pred časomierou (Daniel 16. 12. 2026): obrázok
+           na celú obrazovku na TV aj mobile; po spustení časomiery sa
+           zmenší a zobrazia sa odpovede A–D. */
+        <div className="suboj-qimg-full">
+          <img src={q.imageUrl} alt="Obrázková úloha" draggable={false} />
+          <div className="suboj-qimg-caption">{q.question}</div>
+        </div>
+      ) : (
+        <>
+          {q.imageUrl && <img className="suboj-qimg shrunk" src={q.imageUrl} alt="Obrázková úloha" draggable={false} />}
+          <p className="suboj-question">{q.question}</p>
+        </>
+      )}
 
       {q.type === 'hudobna' && q.previewUrl && (
         <div style={{ textAlign: 'center', marginBottom: 12 }}>

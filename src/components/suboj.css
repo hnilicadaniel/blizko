@@ -495,3 +495,20 @@
 .suboj-sad-team { font-weight: 900; color: #fff; text-transform: uppercase; font-size: clamp(14px, 2.6vw, 24px); max-width: 170px; overflow-wrap: anywhere; }
 .suboj-sad-sub { font-size: clamp(17px, 3.2vw, 28px); font-weight: 800; color: #aab4e8; }
 @media (prefers-reduced-motion: reduce) { .suboj-sad, .suboj-sad-avatar, .suboj-sad-tears, .suboj-sad-rain i { animation: none; } }
+
+/* Obrázková otázka na celú obrazovku pred časomierou (Daniel 16. 12. 2026). */
+.suboj-qimg-full {
+  position: fixed; inset: 0; z-index: 70; background: #000;
+  display: grid; place-items: center; animation: subojCelebIn .35s ease both;
+}
+.suboj-qimg-full img { width: 100vw; height: 100dvh; object-fit: contain; display: block; }
+.suboj-qimg-caption {
+  position: absolute; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  max-width: 92vw; text-align: center; font-weight: 900; color: #fff;
+  font-size: clamp(22px, 4.5vw, 44px); line-height: 1.2;
+  background: rgba(5,5,26,.78); border: 3px solid #19d3da; border-radius: 16px; padding: 10px 22px;
+  text-shadow: 2px 2px 0 rgba(0,0,0,.8);
+}
+.suboj-qimg.shrunk { animation: subojQimgShrink .6s ease both; }
+@keyframes subojQimgShrink { from { transform: scale(1.6); opacity: .4; } to { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .suboj-qimg-full, .suboj-qimg.shrunk { animation: none; } }

@@ -1256,10 +1256,10 @@ function EveningScreen({
         <Finale view={view} session={session} showToast={showToast} />
       )}
 
-      {isTeam && view.phase !== 'finished' && (
+      {isTeam && view.phase === 'finished' && (
         <details className="suboj-card">
-          <summary>💡 Poslať otázku od tímu</summary>
-          <p className="muted small">Moderátor ju schváli a môže sa objaviť v kvíze.</p>
+          <summary>💡 Poslať otázku od tímu na ďalší večer</summary>
+          <p className="muted small">Kvíz sa skončil — navrhnite otázku na ďalší večer. Moderátor ju schváli a môže sa objaviť v ďalšom kvíze.</p>
           <input
             type="text"
             value={teamQ.text}

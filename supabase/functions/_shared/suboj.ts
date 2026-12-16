@@ -1433,6 +1433,9 @@ export async function subojSubmitTeamQuestion(
     throw new Error('Otázka od tímu potrebuje text a 4 možnosti.')
   }
   await updateSuboj(code, (s) => {
+    if (s.phase !== 'finished') {
+      throw new Error('Otázku od tímu môžete poslať až na konci kvízu.')
+    }
     s.teamQuestions.push({
       id: uid(),
       teamName: team.name,

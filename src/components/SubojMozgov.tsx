@@ -318,6 +318,7 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
 
   const refreshInFlight = useRef(false)
   const refreshPending = useRef(false)
+  const refreshPendingForce = useRef(false)
   // Verzia stavu, ktorú už máme — server pri nezmenenom stave vráti len
   // „bez zmeny“ (zrýchlenie pollingu pri 15 tímoch). Plný stav si
   // vypýtame aspoň každých 20 s (overenie tokenu + heartbeat tímu).
@@ -330,6 +331,7 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
       // Ping prišiel počas dotazu — po jeho skončení dotiahni znova,
       // inak by zmena čakala na ďalší polling.
       refreshPending.current = true
+      if (forceFull) refreshPendingForce.current = true
       return
     }
     refreshInFlight.current = true
@@ -355,7 +357,9 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
       refreshInFlight.current = false
       if (refreshPending.current) {
         refreshPending.current = false
-        void refresh()
+        const force = refreshPendingForce.current
+        refreshPendingForce.current = false
+        void refresh(force)
       }
     }
   }, [])
@@ -364,7 +368,7 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
   // odhalenie sa na TV aj telefónoch zobrazia naraz, nie až pollingom.
   useEffect(() => {
     if (!session) return
-    return subscribeSubojChanged(session.code, () => void refresh())
+    return subscribeSubojChanged(session.code, () => void refresh(true))
   }, [session, refresh])
 
   // Adaptívny polling (zrýchlenie pre 15 tímov): ďalší dotaz až po
@@ -527,7 +531,7 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
       try {
         await fn()
         if (okMsg) showToast(okMsg)
-        await refresh()
+        await refresh(true)
       } catch (e) {
         showToast(errMsg(e))
       } finally {

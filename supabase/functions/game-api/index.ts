@@ -180,10 +180,18 @@ function rateLimited(key: string, limit: number, windowMs: number): boolean {
   return arr.length > limit
 }
 
-async function pingChanged(code: string): Promise<void> {
+async function pingChanged(code: string, action = ''): Promise<void> {
   try {
-    const { data } = await supabase.from('games').select('id').eq('code', code).maybeSingle()
-    if (!data?.id) return
+    // Súboj mozgov počúva podľa kódu večera — ping ide hneď, bez DB
+    // dotazu na uuid hry (ten ping zbytočne zdržoval o jedno čítanie).
+    let topics: string[]
+    if (action.startsWith('suboj')) {
+      topics = [`blizko-suboj-${code}`]
+    } else {
+      const { data } = await supabase.from('games').select('id').eq('code', code).maybeSingle()
+      if (!data?.id) return
+      topics = [`blizko-${data.id}`, `blizko-suboj-${code}`]
+    }
     await fetch(`${SUPABASE_URL}/realtime/v1/api/broadcast`, {
       method: 'POST',
       headers: {
@@ -192,11 +200,7 @@ async function pingChanged(code: string): Promise<void> {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        messages: [
-          { topic: `blizko-${data.id}`, event: 'changed', payload: {}, private: false },
-          // Súboj mozgov počúva podľa kódu večera (klient nepozná uuid hry).
-          { topic: `blizko-suboj-${code}`, event: 'changed', payload: {}, private: false },
-        ],
+        messages: topics.map((topic) => ({ topic, event: 'changed', payload: {}, private: false })),
       }),
     })
   } catch (e) {
@@ -295,7 +299,7 @@ Deno.serve(async (req: Request) => {
             ? args[0].trim().toUpperCase()
             : null
       if (code) {
-        const ping = pingChanged(code)
+        const ping = pingChanged(code, action)
         const runtime = (globalThis as any).EdgeRuntime
         if (runtime?.waitUntil) runtime.waitUntil(ping)
         else await ping

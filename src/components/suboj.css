@@ -526,3 +526,5 @@ button.suboj-order-pick:disabled { cursor: default; opacity: .75; }
 .suboj.tv .suboj-celebration.coin .suboj-celebration-avatar img { width: min(72vw, 58vh) !important; height: min(72vw, 58vh) !important; }
 .suboj.tv .suboj-celebration-team { font-size: clamp(34px, 6vh, 64px); padding: 6px 30px; }
 .suboj.tv .suboj-celebration-sub { font-size: clamp(20px, 3.4vh, 34px); }
+.suboj.tv .suboj-sad-avatar img { width: min(30vw, 34vh) !important; height: min(30vw, 34vh) !important; }
+.suboj.tv-playing .suboj-live-badge { display: none; }

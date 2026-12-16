@@ -878,6 +878,27 @@ export function subojView(code: string, state: SubojState, role: SubojRole, myTe
   }
 }
 
+
+/** Verejný snapshot do broadcast pingu: klient otázku/časomieru/odhalenie
+ *  vykreslí hneď z pingu a nemusí čakať na ďalšie getState čítanie z DB
+ *  (to pridávalo ~0,3–0,6 s na každom zariadení). Pohľad je hosťovský —
+ *  správna odpoveď, zaujímavosť ani tajné slovo Čmáranice v ňom pred
+ *  odhalením nie sú; mená kapitánov sa do broadcastu neposielajú. */
+function subojPingResult(code: string, state: SubojState) {
+  const view = subojView(code, state, 'guest', null)
+  return {
+    __subojPing: {
+      view: {
+        ...view,
+        teams: view.teams.map((t) => ({ ...t, captain: '' })),
+        cmaranica: view.cmaranica
+          ? { ...view.cmaranica, word: view.cmaranica.state === 'revealed' ? view.cmaranica.word : null, isDrawer: false }
+          : null,
+      },
+    },
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Lenivé prechody: vypršaná časomiera → odhalenie, koniec prestávky →
 // poradie (čakacia obrazovka), všetci odpovedali → odhalenie.
@@ -1448,24 +1469,25 @@ export async function subojCloseBreakVote(
   }, { initial })
 }
 
-export async function subojStartPractice(code: string, hostToken: string): Promise<void> {
+export async function subojStartPractice(code: string, hostToken: string): Promise<unknown> {
   const initial = await fetchSubojGame(code)
   const { state } = initial
   await assertHost(state, hostToken)
-  await updateSuboj(code, (s) => {
+  const { state: nextState } = await updateSuboj(code, (s) => {
     if (s.phase !== 'lobby') throw new Error('Cvičné otázky bežia len pred večerom.')
     if (s.practice.length === 0) throw new Error('Cvičné otázky chýbajú.')
     openQuestion(s, 0, true)
     s.log.push('Cvičné otázky spustené (bez bodov).')
     return s
   }, { initial })
+  return subojPingResult(code, nextState)
 }
 
-export async function subojStartEvening(code: string, hostToken: string): Promise<void> {
+export async function subojStartEvening(code: string, hostToken: string): Promise<unknown> {
   const initial = await fetchSubojGame(code)
   const { state } = initial
   await assertHost(state, hostToken)
-  await updateSuboj(code, (s) => {
+  const { state: nextState } = await updateSuboj(code, (s) => {
     if (s.phase !== 'lobby' && s.phase !== 'practice') {
       throw new Error('Večer už beží.')
     }
@@ -1482,13 +1504,14 @@ export async function subojStartEvening(code: string, hostToken: string): Promis
     s.log.push('Večer spustený. Moderátor číta prvú otázku.')
     return s
   }, { initial })
+  return subojPingResult(code, nextState)
 }
 
-export async function subojStartTimer(code: string, hostToken: string): Promise<void> {
+export async function subojStartTimer(code: string, hostToken: string): Promise<unknown> {
   const initial = await fetchSubojGame(code)
   const { state } = initial
   await assertHost(state, hostToken)
-  await updateSuboj(code, (s) => {
+  const { state: nextState } = await updateSuboj(code, (s) => {
     const cur = s.current
     if (!cur || cur.revealed || (s.phase !== 'question' && s.phase !== 'practice')) {
       throw new Error('Časomiera sa spúšťa pri otvorenej otázke.')
@@ -1499,13 +1522,14 @@ export async function subojStartTimer(code: string, hostToken: string): Promise<
     cur.endsAt = new Date(now + cur.seconds * 1000).toISOString()
     return s
   }, { initial })
+  return subojPingResult(code, nextState)
 }
 
 export async function subojAnswer(
   code: string,
   teamToken: string,
   choice: number | number[],
-): Promise<void> {
+): Promise<unknown> {
   const rpc = await subojRpc('suboj_answer', {
     p_code: code.trim().toUpperCase(),
     p_token_hash: teamToken ? await hashToken(teamToken) : '',
@@ -1515,17 +1539,18 @@ export async function subojAnswer(
     rpcError(rpc)
     // Všetci odpovedali → odhalenie hneď (jeden zápis posledného tímu).
     if (rpc.allAnswered === true) {
-      await updateSuboj(code, (s) => {
+      const { state: nextState } = await updateSuboj(code, (s) => {
         if (!s.current || s.current.revealed) return null
         if (activeTeams(s).every((t) => s.current!.answers[t.id])) revealCurrent(s)
         return s
       })
+      if (nextState.current?.revealed) return subojPingResult(code, nextState)
     }
     return
   }
   const initial = await fetchSubojGame(code)
   const team = await findTeam(initial.state, teamToken)
-  await updateSuboj(code, (s) => {
+  const { state: nextState } = await updateSuboj(code, (s) => {
     const cur = s.current
     const q = currentQuestion(s)
     if (!cur || !q || cur.revealed || (s.phase !== 'question' && s.phase !== 'practice')) {
@@ -1566,25 +1591,27 @@ export async function subojAnswer(
     }
     return s
   }, { initial })
+  if (nextState.current?.revealed) return subojPingResult(code, nextState)
 }
 
-export async function subojReveal(code: string, hostToken: string): Promise<void> {
+export async function subojReveal(code: string, hostToken: string): Promise<unknown> {
   const initial = await fetchSubojGame(code)
   const { state } = initial
   await assertHost(state, hostToken)
-  await updateSuboj(code, (s) => {
+  const { state: nextState } = await updateSuboj(code, (s) => {
     if (!s.current || s.current.revealed) return null
     revealCurrent(s)
     return s
   }, { initial })
+  return subojPingResult(code, nextState)
 }
 
 /** Ďalší krok moderátora: ďalšia otázka / poradie / prestávka / finále. */
-export async function subojNext(code: string, hostToken: string): Promise<void> {
+export async function subojNext(code: string, hostToken: string): Promise<unknown> {
   const initial = await fetchSubojGame(code)
   const { state } = initial
   await assertHost(state, hostToken)
-  await updateSuboj(code, (s) => {
+  const { state: nextState } = await updateSuboj(code, (s) => {
     // Cvičné otázky: ďalšia cvičná, po poslednej späť do lobby.
     if (s.phase === 'practice' && s.current?.practice) {
       if (!s.current.revealed) revealCurrent(s)
@@ -1642,6 +1669,7 @@ export async function subojNext(code: string, hostToken: string): Promise<void> 
     }
     return s
   }, { initial })
+  return subojPingResult(code, nextState)
 }
 
 function finishEvening(s: SubojState): void {
@@ -1949,30 +1977,32 @@ export async function subojSetTvDisplay(code: string, hostToken: string, display
 
 /** Začiatočný odpočet pred kvízom/kolom (Daniel 16. 12. 2026):
  *  moderátor stlačí tlačidlo, na TV aj telefónoch tímov beží 60 s odpočet. */
-export async function subojStartCountdown(code: string, hostToken: string): Promise<void> {
+export async function subojStartCountdown(code: string, hostToken: string): Promise<unknown> {
   const initial = await fetchSubojGame(code)
   const { state } = initial
   await assertHost(state, hostToken)
-  await updateSuboj(code, (s) => {
+  const { state: nextState } = await updateSuboj(code, (s) => {
     // 60 sekúnd čísel 60..1 + 1 sekunda ŠTART! (Daniel 16. 12. 2026).
     s.countdownEndsAt = new Date(Date.now() + 61_000).toISOString()
     s.log.push('Začiatočný odpočet 60 sekúnd.')
     return s
   }, { initial })
+  return subojPingResult(code, nextState)
 }
 
 /** Moderátor odpočet predčasne ukončí/preskočí: skočí rovno na ŠTART!. */
-export async function subojStopCountdown(code: string, hostToken: string): Promise<void> {
+export async function subojStopCountdown(code: string, hostToken: string): Promise<unknown> {
   const initial = await fetchSubojGame(code)
   const { state } = initial
   await assertHost(state, hostToken)
-  await updateSuboj(code, (s) => {
+  const { state: nextState } = await updateSuboj(code, (s) => {
     if (s.countdownEndsAt && Date.parse(s.countdownEndsAt) > Date.now() + 1000) {
       s.countdownEndsAt = new Date(Date.now() + 1000).toISOString()
       s.log.push('Začiatočný odpočet preskočený.')
     }
     return s
   }, { initial })
+  return subojPingResult(code, nextState)
 }
 
 /** Zrušenie starej hry priamo z TV (Daniel 16. 12. 2026): malé tlačidlo

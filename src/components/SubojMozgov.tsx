@@ -17,6 +17,7 @@ import {
   SUBOJ_THEMES,
   BREAK_CHOICES,
   breakModeLabel,
+  normalizeSubojView,
   type SubojSession,
   type SubojView,
 } from '../lib/suboj'
@@ -316,9 +317,10 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
     setTimeout(() => setToast(null), 3600)
   }, [])
 
-  const refreshInFlight = useRef(false)
+  const refreshInFlight = useRef(0)
   const refreshPending = useRef(false)
   const refreshPendingForce = useRef(false)
+  const refreshSeq = useRef(0)
   // Verzia stavu, ktorú už máme — server pri nezmenenom stave vráti len
   // „bez zmeny“ (zrýchlenie pollingu pri 15 tímoch). Plný stav si
   // vypýtame aspoň každých 20 s (overenie tokenu + heartbeat tímu).
@@ -327,14 +329,19 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
   const refresh = useCallback(async (forceFull = false) => {
     const s = sessionRef.current
     if (!s) return
-    if (refreshInFlight.current) {
+    if (refreshInFlight.current > 0 && (!forceFull || refreshInFlight.current >= 2)) {
       // Ping prišiel počas dotazu — po jeho skončení dotiahni znova,
       // inak by zmena čakala na ďalší polling.
       refreshPending.current = true
       if (forceFull) refreshPendingForce.current = true
       return
     }
-    refreshInFlight.current = true
+    // Vynútené dotiahnutie (ping/akcia) beží súbežne s pollingom, ktorý
+    // mohol začať pred zmenou — inak sa na pomalý dotaz čakalo a otázka
+    // sa na jednom zariadení ukázala o sekundy neskôr. Staršia odpoveď
+    // novšiu verziu neprepíše (kontrola verzie nižšie).
+    refreshInFlight.current += 1
+    const seq = ++refreshSeq.current
     try {
       const known =
         !forceFull && versionRef.current > 0 && Date.now() - lastFullRef.current < 20_000
@@ -342,20 +349,23 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
           : undefined
       const v = await subojApi.getState(s.code, s.role, s.token, known)
       if ('unchanged' in v) {
-        setLastOkAt(Date.now())
-        setError(null)
+        if (seq === refreshSeq.current) {
+          setLastOkAt(Date.now())
+          setError(null)
+        }
         return
       }
+      if ((v.version ?? 0) < versionRef.current) return
       versionRef.current = v.version ?? 0
       lastFullRef.current = Date.now()
       setView(v)
       setLastOkAt(Date.now())
       setError(null)
     } catch (e) {
-      setError(errMsg(e))
+      if (seq === refreshSeq.current) setError(errMsg(e))
     } finally {
-      refreshInFlight.current = false
-      if (refreshPending.current) {
+      refreshInFlight.current -= 1
+      if (refreshPending.current && refreshInFlight.current === 0) {
         refreshPending.current = false
         const force = refreshPendingForce.current
         refreshPendingForce.current = false
@@ -364,12 +374,91 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
     }
   }, [])
 
+  // Snapshot z broadcast pingu: verejný pohľad (bez správnej odpovede
+  // pred odhalením) vykreslíme hneď a súkromné polia (moja odpoveď,
+  // moderátorov set, kapitáni) si necháme z doterajšieho pohľadu.
+  // Plný stav si aj tak dotiahneme na pozadí ako potvrdenie.
+  const applyPingView = useCallback((raw: SubojView) => {
+    const snap = normalizeSubojView(raw)
+    if (!snap || snap.code !== sessionRef.current?.code) return
+    if ((snap.version ?? 0) <= versionRef.current) return
+    versionRef.current = snap.version ?? 0
+    setView((prev) => {
+      if (!prev) return prev
+      const sameQ =
+        !!prev.question &&
+        !!snap.question &&
+        prev.question.index === snap.question.index &&
+        prev.question.practice === snap.question.practice
+      const isHost = sessionRef.current?.role === 'host'
+      return {
+        ...prev,
+        ...snap,
+        myTeamId: prev.myTeamId,
+        host: prev.host,
+        teams: snap.teams.map((t) => ({
+          ...t,
+          captain: prev.teams.find((x) => x.id === t.id)?.captain ?? t.captain,
+        })),
+        breakVote: { ...snap.breakVote, myVote: prev.breakVote.myVote },
+        tiebreak: snap.tiebreak
+          ? { ...snap.tiebreak, myGuess: prev.tiebreak?.myGuess ?? null }
+          : null,
+        cmaranica: snap.cmaranica
+          ? {
+              ...snap.cmaranica,
+              word:
+                snap.cmaranica.state === 'revealed'
+                  ? snap.cmaranica.word
+                  : prev.cmaranica?.roundNo === snap.cmaranica.roundNo
+                    ? prev.cmaranica.word
+                    : null,
+              isDrawer:
+                prev.cmaranica?.roundNo === snap.cmaranica.roundNo
+                  ? prev.cmaranica.isDrawer
+                  : false,
+            }
+          : null,
+        question: snap.question
+          ? {
+              ...snap.question,
+              myAnswer: sameQ ? prev.question!.myAnswer : null,
+              myPoints: snap.question.revealed
+                ? (snap.question.points.find((x) => x.teamId === prev.myTeamId)?.points ?? null)
+                : null,
+              // Moderátor vidí správnu odpoveď aj živé odpovede —
+              // verejný snapshot ich pred odhalením nemá, necháme jeho.
+              ...(isHost && sameQ && !snap.question.revealed
+                ? {
+                    correct: prev.question!.correct,
+                    correctOrder: prev.question!.correctOrder,
+                    correctItems: prev.question!.correctItems,
+                    notes: prev.question!.notes,
+                    fact: prev.question!.fact,
+                    artist: prev.question!.artist,
+                    previewUrl: prev.question!.previewUrl,
+                    options: prev.question!.options,
+                    optionsHidden: prev.question!.optionsHidden,
+                    answers: prev.question!.answers,
+                  }
+                : {}),
+            }
+          : null,
+      }
+    })
+    setLastOkAt(Date.now())
+    setError(null)
+  }, [])
+
   // Realtime ping zo servera po každej zmene večera — otázka/časomiera/
   // odhalenie sa na TV aj telefónoch zobrazia naraz, nie až pollingom.
   useEffect(() => {
     if (!session) return
-    return subscribeSubojChanged(session.code, () => void refresh(true))
-  }, [session, refresh])
+    return subscribeSubojChanged(session.code, (payload) => {
+      if (payload.view) applyPingView(payload.view)
+      void refresh(true)
+    })
+  }, [session, refresh, applyPingView])
 
   // Adaptívny polling (zrýchlenie pre 15 tímov): ďalší dotaz až po
   // dokončení predchádzajúceho (žiadne prekrývanie pri pomalom serveri),

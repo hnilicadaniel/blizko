@@ -180,7 +180,7 @@ function rateLimited(key: string, limit: number, windowMs: number): boolean {
   return arr.length > limit
 }
 
-async function pingChanged(code: string, action = ''): Promise<void> {
+async function pingChanged(code: string, action = '', payload: Record<string, unknown> = {}): Promise<void> {
   try {
     // Súboj mozgov počúva podľa kódu večera — ping ide hneď, bez DB
     // dotazu na uuid hry (ten ping zbytočne zdržoval o jedno čítanie).
@@ -200,7 +200,7 @@ async function pingChanged(code: string, action = ''): Promise<void> {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        messages: topics.map((topic) => ({ topic, event: 'changed', payload: {}, private: false })),
+        messages: topics.map((topic) => ({ topic, event: 'changed', payload, private: false })),
       }),
     })
   } catch (e) {
@@ -290,6 +290,15 @@ Deno.serve(async (req: Request) => {
   }
   try {
     const result = await fn(...args)
+    // Akcia môže vrátiť verejný snapshot stavu pre broadcast ping —
+    // klient ho vykreslí hneď, bez ďalšieho getState čítania. Snapshot
+    // sa volajúcemu nevracia (moderátor si stav dotiahne ako doteraz).
+    let pingPayload: Record<string, unknown> = {}
+    let responseResult: unknown = result ?? null
+    if (result && typeof result === 'object' && '__subojPing' in (result as Record<string, unknown>)) {
+      pingPayload = (result as { __subojPing: Record<string, unknown> }).__subojPing
+      responseResult = null
+    }
     if (!NO_PING.has(action)) {
       // Kód hry je pri väčšine akcií prvý argument; pri createGame je vo výsledku.
       const code =
@@ -299,13 +308,13 @@ Deno.serve(async (req: Request) => {
             ? args[0].trim().toUpperCase()
             : null
       if (code) {
-        const ping = pingChanged(code, action)
+        const ping = pingChanged(code, action, pingPayload)
         const runtime = (globalThis as any).EdgeRuntime
         if (runtime?.waitUntil) runtime.waitUntil(ping)
         else await ping
       }
     }
-    return Response.json({ result: result ?? null }, { headers: CORS })
+    return Response.json({ result: responseResult }, { headers: CORS })
   } catch (e) {
     console.error(`Akcia ${action} zlyhala:`, e)
     const message = e instanceof Error ? e.message : 'Niečo sa pokazilo — skús to znova.'

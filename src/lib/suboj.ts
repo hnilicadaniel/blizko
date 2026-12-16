@@ -11,10 +11,15 @@ import { supabase } from './supabase'
  * namiesto čakania na ďalší polling (otázka sa zobrazovala s 1–5 s
  * oneskorením a na každom zariadení inokedy). Polling ostáva poistka.
  */
-export function subscribeSubojChanged(code: string, onChange: () => void): () => void {
+export function subscribeSubojChanged(
+  code: string,
+  onChange: (payload: { view?: SubojView }) => void,
+): () => void {
   const channel = supabase
     .channel(`blizko-suboj-${code.trim().toUpperCase()}`)
-    .on('broadcast', { event: 'changed' }, () => onChange())
+    // Payload môže niesť verejný snapshot stavu (otázka/časomiera/
+    // odhalenie) — obrazovka ho vykreslí hneď, bez čakania na getState.
+    .on('broadcast', { event: 'changed' }, (msg) => onChange((msg.payload ?? {}) as { view?: SubojView }))
     .subscribe()
   return () => {
     void supabase.removeChannel(channel)
@@ -139,6 +144,7 @@ export interface SubojQuestionView {
   seconds: number
   revealed: boolean
   correct: number | null
+  correctOrder?: number[] | null
   correctItems: string[] | null
   notes: string[] | null
   fact: string | null
@@ -236,7 +242,7 @@ async function call<T>(action: string, args: unknown[]): Promise<T> {
  * staršou verziou nemusí mať všetky nové polia (avatar, fastestCorrect,
  * tvDisplay…) a chýbajúce/neznáme hodnoty nesmú zhodiť vykreslenie.
  */
-function normalizeView(v: SubojView): SubojView {
+export function normalizeSubojView(v: SubojView): SubojView {
   if (!v || typeof v !== 'object') return v
   const arr = <T,>(x: unknown): T[] => (Array.isArray(x) ? (x as T[]) : [])
   const num = (x: unknown, d = 0): number => (typeof x === 'number' && Number.isFinite(x) ? x : d)
@@ -316,7 +322,7 @@ export const subojApi = {
       token,
       knownVersion ?? null,
     ])
-    return v && 'unchanged' in v ? v : normalizeView(v as SubojView)
+    return v && 'unchanged' in v ? v : normalizeSubojView(v as SubojView)
   },
   updateSettings: (code: string, token: string, opts: Record<string, unknown>) =>
     call<void>('subojUpdateSettings', [code, token, opts]),

@@ -299,12 +299,12 @@
 .suboj.compact .suboj-qmeta { gap: 6px; margin-bottom: 4px; }
 .suboj.compact .suboj-chip { font-size: 11px; padding: 3px 9px; }
 .suboj.compact .suboj-question { font-size: clamp(21px, 5.6vw, 28px); margin: 6px 0 10px; }
-.suboj.compact .suboj-qimg { max-height: 24vh; margin-bottom: 8px; }
+.suboj.compact .suboj-qimg { max-height: 16vh; margin-bottom: 8px; }
 .suboj.compact .suboj-timer-num { font-size: 26px; margin: -2px 0 4px; }
 .suboj.compact .suboj-timer { height: 14px; margin: 4px 0 10px; }
-.suboj.compact .suboj-answers { gap: 9px; }
+.suboj.compact .suboj-answers { gap: 8px; }
 .suboj.compact .suboj-answer {
-  min-height: 74px; padding: 13px 14px; font-size: clamp(19px, 5vw, 23px);
+  min-height: 70px; padding: 12px 14px; font-size: clamp(19px, 5vw, 23px);
 }
 .suboj.compact .suboj-hidden-options { padding: 18px 14px; }
 .suboj.compact .suboj-order-item { padding: 10px 12px; font-size: 17px; }

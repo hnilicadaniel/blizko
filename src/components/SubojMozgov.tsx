@@ -4,6 +4,7 @@
 // môžu hrať hry z ?BLIZKO!, počas otázky sú hry zamknuté.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
+import jsQR from 'jsqr'
 import './suboj.css'
 import {
   subojApi,
@@ -237,6 +238,20 @@ function Celebration({ fastest }: { fastest: NonNullable<SubojView['question']>[
   )
 }
 
+/** Začiatočný odpočet 3-2-1-ŠTART (Daniel 16. 12. 2026): veľký na TV
+ *  aj telefónoch tímov, s arkádovým zvukom. Server posiela koniec odpočtu. */
+function StartCountdown({ endsAt, now }: { endsAt: string; now: number }) {
+  const remain = Date.parse(endsAt) - now
+  if (!Number.isFinite(remain) || remain <= 0) return null
+  const step = remain > 3000 ? '3' : remain > 2000 ? '2' : remain > 1000 ? '1' : 'ŠTART!'
+  return (
+    <div className="suboj-countdown" role="status" aria-label={`Odpočet ${step}`}>
+      <div key={step} className={`suboj-countdown-num${step === 'ŠTART!' ? ' start' : ''}`}>{step}</div>
+      <div className="suboj-countdown-sub">Súboj mozgov</div>
+    </div>
+  )
+}
+
 export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame }: Props) {
   const [session, setSession] = useState<SubojSession | null>(() => loadSubojSession())
   const [view, setView] = useState<SubojView | null>(null)
@@ -387,6 +402,21 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
     const id = setTimeout(() => setCelebration(null), 3500)
     return () => clearTimeout(id)
   }, [view, session?.role])
+
+  // Zvuk začiatočného odpočtu: pípnutie pri každom čísle, fanfára pri ŠTART.
+  const countdownStepRef = useRef<string>('')
+  useEffect(() => {
+    const endsAt = view?.countdownEndsAt
+    if (!endsAt || (session?.role !== 'tv' && session?.role !== 'team' && session?.role !== 'host')) return
+    const remain = Date.parse(endsAt) - Date.now()
+    if (!Number.isFinite(remain) || remain <= 0) return
+    const step = remain > 3000 ? '3' : remain > 2000 ? '2' : remain > 1000 ? '1' : 'ŠTART!'
+    const key = `${endsAt}:${step}`
+    if (countdownStepRef.current === key) return
+    countdownStepRef.current = key
+    if (step === 'ŠTART!') { sfx.fanfare(); navigator.vibrate?.([80, 40, 160]) }
+    else { beep(step === '3' ? 660 : step === '2' ? 784 : 988, 180); navigator.vibrate?.(60) }
+  }, [view?.countdownEndsAt, now, session?.role])
 
   // TV celá obrazovka: tlačidlo zmizne po zapnutí, Esc ju ukončí.
   useEffect(() => {
@@ -560,6 +590,7 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
           ✕ Zrušiť hru
         </button>
       )}
+      {view?.countdownEndsAt && <StartCountdown endsAt={view.countdownEndsAt} now={now} />}
       {celebration && <Celebration fastest={celebration} />}
       {toast && <div className="suboj-toast">{toast}</div>}
     </div>
@@ -593,12 +624,85 @@ function EntryScreen({
   const [venue, setVenue] = useState('')
   const [theme, setTheme] = useState('mix')
   const [busy, setBusy] = useState(false)
+  const [scanOpen, setScanOpen] = useState(false)
+  const [scanError, setScanError] = useState('')
+  const scanVideoRef = useRef<HTMLVideoElement | null>(null)
+  const scanCanvasRef = useRef<HTMLCanvasElement | null>(null)
+  const scanStreamRef = useRef<MediaStream | null>(null)
+  const scanRafRef = useRef(0)
+  const stopScan = useCallback(() => {
+    cancelAnimationFrame(scanRafRef.current)
+    scanStreamRef.current?.getTracks().forEach((t) => t.stop())
+    scanStreamRef.current = null
+    setScanOpen(false)
+  }, [])
   const [high, setHigh] = useState<{ venue: string; at: string; winners: { name: string; score: number }[] }[]>([])
   const stats = readSubojStats()
 
   useEffect(() => {
     subojApi.highScores().then(setHigh).catch(() => {})
   }, [])
+
+  // Foťáčik na QR kód pri vytváraní tímu (Daniel 16. 12. 2026): kamera
+  // telefónu naskenuje QR z TV, kód sa vyplní a tím sa pripojí.
+  useEffect(() => {
+    if (!scanOpen) return
+    let cancelled = false
+    const start = async () => {
+      try {
+        if (!navigator.mediaDevices?.getUserMedia) throw new Error('no-camera')
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
+        if (cancelled) { stream.getTracks().forEach((t) => t.stop()); return }
+        scanStreamRef.current = stream
+        const video = scanVideoRef.current
+        if (!video) return
+        video.srcObject = stream
+        await video.play()
+        const tick = () => {
+          const canvas = scanCanvasRef.current
+          if (!video || !canvas || video.readyState < 2) { scanRafRef.current = requestAnimationFrame(tick); return }
+          canvas.width = video.videoWidth
+          canvas.height = video.videoHeight
+          const ctx = canvas.getContext('2d')
+          if (ctx) {
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
+            const data = ctx.getImageData(0, 0, canvas.width, canvas.height)
+            const found = jsQR(data.data, data.width, data.height)
+            if (found?.data) {
+              const fromUrl = found.data.match(/[?&](?:suboj|code)=([A-Za-z0-9]{4})/)
+              const scanned = fromUrl ? fromUrl[1].toUpperCase() : found.data.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4)
+              if (scanned.length === 4) {
+                stopScan()
+                setCode(scanned)
+                if (teamName.trim().length >= 2) {
+                  void run(async () => {
+                    const r = await subojApi.joinTeam(scanned, teamName.trim(), profile.color, teamAvatar, profile.name, members)
+                    onSession({ code: scanned, role: 'team', token: r.token, teamId: r.teamId, teamName: teamName.trim(), at: Date.now() })
+                  })
+                } else {
+                  showToast(`Kód ${scanned} vyplnený — doplň názov tímu a pripoj sa.`)
+                }
+                return
+              }
+            }
+          }
+          scanRafRef.current = requestAnimationFrame(tick)
+        }
+        scanRafRef.current = requestAnimationFrame(tick)
+      } catch {
+        setScanError('Fotoaparát sa nepodarilo zapnúť — kamera je odmietnutá alebo nedostupná. Povoľ fotoaparát pre túto stránku, alebo kód večera zadaj ručne.')
+        setScanOpen(false)
+      }
+    }
+    void start()
+    return () => {
+      cancelled = true
+      cancelAnimationFrame(scanRafRef.current)
+      scanStreamRef.current?.getTracks().forEach((t) => t.stop())
+      scanStreamRef.current = null
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scanOpen, stopScan])
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true)
@@ -642,15 +746,35 @@ function EntryScreen({
         {tab === 'tim' && (
           <>
             <label htmlFor="suboj-code">Kód večera (z TV obrazovky alebo QR)</label>
-            <input
-              id="suboj-code"
-              type="text"
-              value={code}
-              onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4))}
-              placeholder="ABCD"
-              autoCapitalize="characters"
-              style={{ textAlign: 'center', fontSize: 30, letterSpacing: 8, fontFamily: 'Courier New, monospace' }}
-            />
+            <div className="suboj-code-row">
+              <input
+                id="suboj-code"
+                type="text"
+                value={code}
+                onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4))}
+                placeholder="ABCD"
+                autoCapitalize="characters"
+                style={{ textAlign: 'center', fontSize: 30, letterSpacing: 8, fontFamily: 'Courier New, monospace' }}
+              />
+              <button
+                type="button"
+                className="suboj-btn suboj-qr-btn"
+                aria-label="Naskenovať QR kód fotoaparátom"
+                title="Naskenovať QR kód"
+                onClick={() => { setScanError(''); setScanOpen(true) }}
+              >
+                📷
+              </button>
+            </div>
+            {scanError && <p className="suboj-scan-error" role="alert">{scanError}</p>}
+            {scanOpen && (
+              <div className="suboj-scan">
+                <video ref={scanVideoRef} playsInline muted />
+                <canvas ref={scanCanvasRef} hidden />
+                <p>Namier fotoaparát na QR kód na TV obrazovke.</p>
+                <button type="button" className="suboj-btn ghost" onClick={stopScan}>Zrušiť skenovanie</button>
+              </div>
+            )}
             <label htmlFor="suboj-team">Názov tímu</label>
             <input
               id="suboj-team"
@@ -894,7 +1018,8 @@ function Standings({ view, title }: { view: SubojView; title?: string }) {
             <span>
               <strong>{t.name}</strong>
               {t.id === view.myTeamId ? ' (vy)' : ''}
-              <span className="muted small"> · {t.members} ľudia{t.captain ? ` · ${t.captain}` : ''}</span>
+              {/* Mená kapitánov sa v tabuľke tímov neukazujú (Daniel 16. 12. 2026). */}
+              <span className="muted small"> · {t.members} ľudia</span>
             </span>
             <span className="score">{t.score} b</span>
           </div>
@@ -1859,6 +1984,16 @@ Pripojte sa na blizko.win → dlaždica Súboj mozgov na domovskej obrazovke.`
             onClick={() => void act(() => subojApi.startTimer(code, token))}
           >
             ⏱️ Prečítané — spustiť {q.seconds} s časomieru
+          </button>
+        )}
+        {(view.phase === 'lobby' || view.phase === 'standings' || view.phase === 'break') && (
+          <button
+            type="button"
+            className="suboj-btn green"
+            disabled={acting}
+            onClick={() => void act(() => subojApi.startCountdown(code, token), 'Odpočet 3-2-1-ŠTART beží!')}
+          >
+            ⏳ Začiatočný odpočet 3-2-1-ŠTART
           </button>
         )}
         {nextLabel && (

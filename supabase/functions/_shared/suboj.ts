@@ -133,6 +133,8 @@ export interface SubojState {
   tvTokenHashes: string[]
   tvEnded?: boolean
   tvDisplay?: 'auto' | 'standings' | 'break'
+  /** Začiatočný odpočet 3-2-1-ŠTART (Daniel 16. 12. 2026): koniec odpočtu. */
+  countdownEndsAt?: string | null
   venue: string
   theme: string
   settings: { rounds: number; perRound: number; breakMinutes: number }
@@ -823,6 +825,7 @@ export function subojView(code: string, state: SubojState, role: SubojRole, myTe
     winnerIds: state.winnerIds,
     tvEnded: state.tvEnded === true,
     tvDisplay: state.tvDisplay ?? 'auto',
+    countdownEndsAt: state.countdownEndsAt ?? null,
     tiebreak:
       state.phase === 'tiebreak' || state.phase === 'finished'
         ? {
@@ -1905,6 +1908,18 @@ export async function subojSetTvDisplay(code: string, hostToken: string, display
   await assertHost(state, hostToken)
   const d = display === 'standings' || display === 'break' ? display : 'auto'
   await updateSuboj(code, (s) => { s.tvDisplay = d; return s })
+}
+
+/** Začiatočný odpočet pred kvízom/kolom (Daniel 16. 12. 2026):
+ *  moderátor stlačí tlačidlo, na TV aj telefónoch tímov beží 3-2-1-ŠTART. */
+export async function subojStartCountdown(code: string, hostToken: string): Promise<void> {
+  const { state } = await fetchSubojGame(code)
+  await assertHost(state, hostToken)
+  await updateSuboj(code, (s) => {
+    s.countdownEndsAt = new Date(Date.now() + 4000).toISOString()
+    s.log.push('Začiatočný odpočet 3-2-1-ŠTART.')
+    return s
+  })
 }
 
 /** Zrušenie starej hry priamo z TV (Daniel 16. 12. 2026): malé tlačidlo

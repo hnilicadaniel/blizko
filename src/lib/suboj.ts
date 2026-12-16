@@ -171,6 +171,7 @@ export interface SubojView {
   winnerIds: string[]
   tvEnded: boolean
   tvDisplay?: 'auto' | 'standings' | 'break'
+  countdownEndsAt?: string | null
   tiebreak: {
     question: string
     tiedIds: string[]
@@ -275,6 +276,7 @@ function normalizeView(v: SubojView): SubojView {
   }
   v.tvEnded = v.tvEnded === true
   if (v.tvDisplay !== 'standings' && v.tvDisplay !== 'break') v.tvDisplay = 'auto'
+  if (typeof v.countdownEndsAt !== 'string') v.countdownEndsAt = null
   return v
 }
 
@@ -340,6 +342,7 @@ export const subojApi = {
   endTv: (code: string, token: string) => call<void>('subojEndTv', [code, token]),
   setTvDisplay: (code: string, token: string, display: string) => call<void>('subojSetTvDisplay', [code, token, display]),
   cancelFromTv: (code: string, token: string) => call<void>('subojCancelFromTv', [code, token]),
+  startCountdown: (code: string, token: string) => call<void>('subojStartCountdown', [code, token]),
   deleteEvening: (code: string, token: string) => call<void>('subojDeleteEvening', [code, token]),
   liveStatus: () => call<{ live: boolean; teams: number }>('subojLiveStatus', []),
   highScores: () =>

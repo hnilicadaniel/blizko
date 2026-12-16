@@ -80,7 +80,7 @@ export {
   subojCmaranicaBuzz,
   subojCmaranicaJudge,
   subojEndEvening,
-  subojEndTv, subojSetTvDisplay, subojCancelFromTv,
+  subojEndTv, subojSetTvDisplay, subojCancelFromTv, subojStartCountdown,
   subojDeleteEvening,
   subojLiveStatus,
   subojHighScores,

@@ -412,3 +412,26 @@
 .suboj-tv-cancel{position:fixed;left:10px;bottom:10px;z-index:60;background:rgba(10,10,30,.55);color:#cfd2ff;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:6px 12px;font-size:13px;opacity:.75;cursor:pointer}
 .suboj-tv-cancel:hover{opacity:1}
 .suboj-tv-override{position:fixed;inset:0;z-index:40;background:radial-gradient(ellipse at center,#141448,#07071f);overflow:auto;padding:4vh 4vw;box-sizing:border-box}
+
+/* Začiatočný odpočet + foťáčik na QR (Daniel 16. 12. 2026). */
+.suboj-countdown {
+  position: fixed; inset: 0; z-index: 76; display: grid; place-items: center; align-content: center; gap: 10px;
+  background: radial-gradient(circle at 50% 42%, #2a1a6e 0%, #0a1030 55%, #05051a 100%);
+  border: 6px solid #19d3da; box-sizing: border-box; text-align: center;
+}
+.suboj-countdown-num {
+  font-family: "Courier New", monospace; font-weight: 900; line-height: 1;
+  font-size: clamp(140px, 42vw, 420px); color: #ffe600;
+  text-shadow: 6px 6px 0 #ff6a00, 12px 12px 0 rgba(0,0,0,.45);
+  animation: subojCountdownPop .9s ease both;
+}
+.suboj-countdown-num.start { font-size: clamp(64px, 18vw, 200px); color: #37e08b; text-shadow: 5px 5px 0 #0a6e3c, 10px 10px 0 rgba(0,0,0,.45); }
+@keyframes subojCountdownPop { 0% { transform: scale(1.7); opacity: 0; } 25% { transform: scale(1); opacity: 1; } 80% { transform: scale(.94); opacity: 1; } 100% { transform: scale(.9); opacity: .85; } }
+.suboj-countdown-sub { font-size: clamp(18px, 4vw, 34px); font-weight: 900; color: #19d3da; text-transform: uppercase; letter-spacing: 3px; }
+.suboj-code-row { display: flex; gap: 10px; align-items: stretch; }
+.suboj-code-row input { flex: 1 1 auto; min-width: 0; }
+.suboj-qr-btn { flex: none; font-size: 30px; padding: 0 20px; min-height: 64px; }
+.suboj-scan { display: grid; justify-items: center; gap: 10px; margin: 12px 0; }
+.suboj-scan video { width: 100%; max-width: 420px; border-radius: 16px; border: 4px solid #19d3da; background: #000; }
+.suboj-scan-error { color: #ff8fa3; font-weight: 800; }
+@media (prefers-reduced-motion: reduce) { .suboj-countdown-num { animation: none; } }

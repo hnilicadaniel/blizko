@@ -371,3 +371,12 @@
 @media (prefers-reduced-motion: reduce) {
   .suboj-celebration, .suboj-celebration-avatar, .suboj-celebration-title, .suboj-celebration > i { animation: none; }
 }
+/* Oprava pretekania výberu avatara na mobile (Danielov screenshot 15:55):
+   mriežka sa musí celá zmestiť do šírky telefónu bez orezania. */
+.suboj, .suboj *, .suboj *::before, .suboj *::after { box-sizing: border-box; }
+.suboj { overflow-x: hidden; }
+.suboj-avatar-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); width: 100%; max-width: 100%; }
+@media (min-width: 700px) { .suboj-avatar-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+.suboj-avatar-pick { min-width: 0; width: 100%; overflow: hidden; }
+.suboj-avatar-pick img, .suboj-avatar-pick .suboj-team-avatar { max-width: 100%; height: auto; aspect-ratio: 1; }
+.suboj-avatar-pick span { max-width: 100%; overflow-wrap: anywhere; hyphens: auto; }

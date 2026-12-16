@@ -331,3 +331,43 @@
 .suboj-avatar-pick.active { border-color: #ffe600; background: #2a1a5e; color: #ffe600; box-shadow: 0 0 0 2px #000, 0 4px 0 #000; }
 .suboj-team-avatar { object-fit: contain; flex: none; display: inline-grid; place-items: center; }
 .suboj.tv .suboj-team-avatar { width: 64px !important; height: 64px !important; }
+/* Oslavná animácia najrýchlejšieho tímu + TV celá obrazovka (16. 12. 2026). */
+.suboj-celebration {
+  position: fixed; inset: 0; z-index: 75; overflow: hidden; display: grid; place-items: center;
+  background: radial-gradient(circle at 50% 42%, #2a1a6e 0%, #0a1030 55%, #05051a 100%);
+  border: 6px solid #ff8c1a; box-sizing: border-box; text-align: center;
+  animation: subojCelebIn .35s ease both;
+}
+.suboj-celebration > i {
+  position: absolute; top: -20px; animation: subojPixelFall 3.5s linear forwards;
+}
+@keyframes subojPixelFall { to { transform: translateY(110vh) rotate(540deg); } }
+@keyframes subojCelebIn { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: scale(1); } }
+.suboj-celebration-inner { display: grid; justify-items: center; gap: 14px; padding: 20px; max-width: 94vw; }
+.suboj-celebration-title {
+  font-family: "Courier New", monospace; font-weight: 900; letter-spacing: 2px;
+  font-size: clamp(34px, 8vw, 84px); color: #ffe600; text-shadow: 4px 4px 0 #ff6a00, 8px 8px 0 rgba(0,0,0,.45);
+  animation: subojCelebPop .5s ease both;
+}
+.suboj-celebration-avatar {
+  border: 6px solid #19d3da; border-radius: 18px; background: #0a1030; padding: 14px;
+  box-shadow: 8px 8px 0 rgba(255,79,163,.65); animation: subojCelebBounce .55s ease infinite alternate;
+}
+.suboj-celebration-avatar img { width: min(52vw, 300px) !important; height: min(52vw, 300px) !important; image-rendering: pixelated; }
+@keyframes subojCelebBounce { from { transform: translateY(0) rotate(-2deg) scale(1); } to { transform: translateY(-18px) rotate(2deg) scale(1.05); } }
+@keyframes subojCelebPop { from { transform: scale(.6); } to { transform: scale(1); } }
+.suboj-celebration-team {
+  font-size: clamp(28px, 6vw, 58px); font-weight: 900; color: #fff; text-transform: uppercase;
+  border: 4px solid #ff3b57; border-radius: 16px; padding: 8px 26px; background: rgba(5,5,26,.75);
+  text-shadow: 3px 3px 0 rgba(255,59,87,.8); max-width: 92vw; overflow-wrap: anywhere;
+}
+.suboj-celebration-sub { font-size: clamp(18px, 3.4vw, 30px); font-weight: 900; color: #19d3da; text-transform: uppercase; letter-spacing: 1px; }
+.suboj-fullscreen-btn {
+  position: fixed; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 60;
+  background: rgba(10,16,48,.72); color: #9be7ff; border: 2px solid rgba(25,211,218,.6);
+  border-radius: 999px; padding: 8px 14px; font-weight: 800; font-size: 14px; cursor: pointer; opacity: .75;
+}
+.suboj-fullscreen-btn:hover { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .suboj-celebration, .suboj-celebration-avatar, .suboj-celebration-title, .suboj-celebration > i { animation: none; }
+}

@@ -84,6 +84,19 @@ const sfx = {
   wrong: () => beep(196, 260, 0, 'sawtooth'),
   tick: () => beep(1568, 50),
   fanfare: () => { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => beep(f, 170, i * 0.16)) },
+  // Pixel-art / chiptune oslava najrýchlejšieho tímu (Daniel 16. 12. 2026):
+  // štvorcová vlna ako staré arkádové automaty, asi 3,5 s, s basovou linkou.
+  chiptune: () => {
+    const lead: [number, number][] = [
+      [659, 0], [784, 0.12], [988, 0.24], [1319, 0.36], [988, 0.55], [1319, 0.67],
+      [1568, 0.86], [1319, 1.1], [1568, 1.22], [1976, 1.41], [1568, 1.65], [1976, 1.77],
+      [2349, 1.96], [1976, 2.2], [2349, 2.32], [2637, 2.51], [3136, 2.85],
+    ]
+    lead.forEach(([f, d]) => beep(f, 150, d, 'square'))
+    const bass: [number, number][] = [[131, 0], [196, 0.24], [262, 0.48], [196, 0.72], [131, 0.96], [196, 1.2], [262, 1.44], [330, 1.68], [392, 1.92], [262, 2.16], [392, 2.4], [523, 2.85]]
+    bass.forEach(([f, d]) => beep(f, 200, d, 'triangle'))
+    beep(4186, 500, 2.85, 'square')
+  },
 }
 
 function useNow(intervalMs = 250): number {
@@ -191,6 +204,37 @@ function MascotBrain({ size = 110 }: { size?: number }) {
   return <img src={url} alt="" aria-hidden="true" draggable={false} style={{ height: size, width: 'auto' }} />
 }
 
+
+/** Oslavná animácia najrýchlejšieho správneho tímu (Daniel 16. 12. 2026,
+ *  ukážky schválené): asi 3,5 s, na TV aj telefónoch tímov. Svieti názov
+ *  tímu, ktorý si hráči sami vybrali — nie názov avatara. */
+function Celebration({ fastest }: { fastest: NonNullable<SubojView['question']>['fastestCorrect'] }) {
+  if (!fastest) return null
+  const pixels = Array.from({ length: 60 }, (_, i) => ({
+    left: `${(i * 53) % 100}%`,
+    delay: `${(i % 18) * 0.14}s`,
+    size: 6 + (i % 4) * 4,
+    color: ['#ffe600', '#ff4fa3', '#19d3da', '#37e08b', '#ff8c1a'][i % 5],
+  }))
+  return (
+    <div className="suboj-celebration" role="status" aria-label={`Najrýchlejší tím ${fastest.teamName}`}>
+      {pixels.map((px, i) => (
+        <i key={i} style={{ left: px.left, width: px.size, height: px.size, background: px.color, animationDelay: px.delay }} />
+      ))}
+      <div className="suboj-celebration-inner">
+        <div className="suboj-celebration-title">NAJRÝCHLEJŠÍ!</div>
+        <div className="suboj-celebration-avatar" style={{ borderColor: fastest.color }}>
+          <TeamAvatar avatar={fastest.avatar} size={240} />
+        </div>
+        <div className="suboj-celebration-team">{fastest.teamName}</div>
+        <div className="suboj-celebration-sub">
+          Správna odpoveď za {(fastest.ms / 1000).toFixed(1)} s{fastest.points > 0 ? ` · +${fastest.points} b` : ''}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame }: Props) {
   const [session, setSession] = useState<SubojSession | null>(() => loadSubojSession())
   const [view, setView] = useState<SubojView | null>(null)
@@ -199,6 +243,9 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
   const [intro, setIntro] = useState(true)
   const [lastOkAt, setLastOkAt] = useState(Date.now())
   const [acting, setActing] = useState(false)
+  const [celebration, setCelebration] = useState<NonNullable<SubojView['question']>['fastestCorrect']>(null)
+  const [isFullscreen, setIsFullscreen] = useState(false)
+  const celebratedRef = useRef<string>('')
   const now = useNow(250)
   const sessionRef = useRef(session)
   sessionRef.current = session
@@ -322,6 +369,38 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
     prevTimerRef.current = started
   }, [view, session?.role])
 
+  // Oslavná animácia najrýchlejšieho správneho tímu po odhalení:
+  // TV aj telefóny tímov, asi 3,5 s, s chiptune hudbou. Nikto správne
+  // = server pošle null a animácia sa preskočí.
+  useEffect(() => {
+    const q = view?.question
+    if (!view || !q || !q.revealed || !q.fastestCorrect) return
+    if (session?.role !== 'tv' && session?.role !== 'team') return
+    const key = `${view.code}:${q.practice ? 'p' : 'q'}${q.index}`
+    if (celebratedRef.current === key) return
+    celebratedRef.current = key
+    setCelebration(q.fastestCorrect)
+    sfx.chiptune()
+    navigator.vibrate?.([60, 40, 60, 40, 120])
+    const id = setTimeout(() => setCelebration(null), 3500)
+    return () => clearTimeout(id)
+  }, [view, session?.role])
+
+  // TV celá obrazovka: tlačidlo zmizne po zapnutí, Esc ju ukončí.
+  useEffect(() => {
+    const onFs = () => setIsFullscreen(!!document.fullscreenElement)
+    document.addEventListener('fullscreenchange', onFs)
+    return () => document.removeEventListener('fullscreenchange', onFs)
+  }, [])
+
+  // Moderátor ukončil TV obrazovku: TV sa sama odpojí.
+  useEffect(() => {
+    if (session?.role === 'tv' && view?.tvEnded) {
+      const id = setTimeout(() => leave(), 4000)
+      return () => clearTimeout(id)
+    }
+  }, [session?.role, view?.tvEnded])
+
   // Štatistiky do profilu po finále (raz za večer).
   useEffect(() => {
     if (!view || view.phase !== 'finished' || session?.role !== 'team' || !view.myTeamId) return
@@ -382,9 +461,11 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
     <div className={`suboj ${session?.role === 'tv' ? 'tv' : ''} ${compact ? 'compact' : ''}`}>
       <div className="suboj-inner">
         <div className="suboj-top suboj-noprint">
-          <button type="button" className="suboj-btn ghost" onClick={onClose}>
-            ← ?BLIZKO!
-          </button>
+          {session?.role !== 'tv' && (
+            <button type="button" className="suboj-btn ghost" onClick={onClose}>
+              ← ?BLIZKO!
+            </button>
+          )}
           {view && (view.phase === 'question' || view.phase === 'reveal') && (
             <span className="suboj-live-badge">● NAŽIVO</span>
           )}
@@ -432,6 +513,24 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
           />
         )}
       </div>
+      {session?.role === 'tv' && view?.tvEnded && (
+        <div className="suboj-celebration" role="status">
+          <div className="suboj-celebration-inner">
+            <div className="suboj-celebration-title">TV obrazovka ukončená</div>
+            <div className="suboj-celebration-sub">Moderátor ukončil TV obrazovku.</div>
+          </div>
+        </div>
+      )}
+      {session?.role === 'tv' && !isFullscreen && !view?.tvEnded && (
+        <button
+          type="button"
+          className="suboj-fullscreen-btn suboj-noprint"
+          onClick={() => void document.documentElement.requestFullscreen?.().catch(() => {})}
+        >
+          ⛶ Celá obrazovka
+        </button>
+      )}
+      {celebration && <Celebration fastest={celebration} />}
       {toast && <div className="suboj-toast">{toast}</div>}
     </div>
   )
@@ -1472,11 +1571,13 @@ function EveningScreen({
         />
       )}
 
-      <div className="suboj-row suboj-noprint" style={{ marginTop: 18 }}>
-        <button type="button" className="suboj-btn ghost" onClick={onLeave}>
-          Odpojiť tento telefón
-        </button>
-      </div>
+      {session.role !== 'tv' && (
+        <div className="suboj-row suboj-noprint" style={{ marginTop: 18 }}>
+          <button type="button" className="suboj-btn ghost" onClick={onLeave}>
+            Odpojiť tento telefón
+          </button>
+        </div>
+      )}
       <p className="muted small" style={{ textAlign: 'center' }}>
         {isTestMode() ? 'Testovací režim — štatistiky sa nepočítajú. ' : ''}
         Štartovné zatiaľ zadarmo.
@@ -2208,6 +2309,18 @@ Pripojte sa na blizko.win → dlaždica Súboj mozgov na domovskej obrazovke.`
           }}
         >
           Ukončiť večer
+        </button>
+        <button
+          type="button"
+          className="suboj-btn ghost"
+          disabled={acting}
+          onClick={() => {
+            if (window.confirm('Ukončiť obrazovku TV? Telka sa odpojí od večera.')) {
+              void act(() => subojApi.endTv(code, token), 'TV obrazovka ukončená.')
+            }
+          }}
+        >
+          📺 Ukončiť obrazovku TV
         </button>
         <button
           type="button"

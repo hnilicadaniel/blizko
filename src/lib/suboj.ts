@@ -129,6 +129,7 @@ export interface SubojQuestionView {
   teamCount: number
   myAnswer: number | number[] | null
   myPoints: number | null
+  fastestCorrect: { teamId: string; teamName: string; avatar: string; color: string; ms: number; points: number } | null
   answers: { teamId: string; teamName: string; color: string; choice: number | number[]; ms: number; points: number | null }[]
   points: { teamId: string; teamName: string; points: number }[]
 }
@@ -167,6 +168,7 @@ export interface SubojView {
     isDrawer: boolean
   } | null
   winnerIds: string[]
+  tvEnded: boolean
   tiebreak: {
     question: string
     tiedIds: string[]
@@ -265,6 +267,7 @@ export const subojApi = {
   cmaranicaJudge: (code: string, token: string, correct: boolean) =>
     call<void>('subojCmaranicaJudge', [code, token, correct]),
   endEvening: (code: string, token: string) => call<void>('subojEndEvening', [code, token]),
+  endTv: (code: string, token: string) => call<void>('subojEndTv', [code, token]),
   deleteEvening: (code: string, token: string) => call<void>('subojDeleteEvening', [code, token]),
   liveStatus: () => call<{ live: boolean; teams: number }>('subojLiveStatus', []),
   highScores: () =>

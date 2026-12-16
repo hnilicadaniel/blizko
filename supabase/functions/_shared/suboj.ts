@@ -131,6 +131,7 @@ export interface SubojState {
   pinHash: string
   hostTokenHash: string
   tvTokenHashes: string[]
+  tvEnded?: boolean
   venue: string
   theme: string
   settings: { rounds: number; perRound: number; breakMinutes: number }
@@ -726,6 +727,28 @@ function questionView(state: SubojState, role: SubojRole, myTeamId: string | nul
     teamCount: activeTeams(state).length,
     myAnswer: myAnswer ? myAnswer.choice : null,
     myPoints: myTeamId && cur.revealed ? (cur.points[myTeamId] ?? 0) : null,
+    // Najrýchlejší správny tím (oslavná animácia po odhalení, Daniel
+    // 16. 12. 2026): určuje server z časov odpovedí, pri zoraďovačke
+    // len úplne správne poradie. Nikto správne = null, animácia sa preskočí.
+    fastestCorrect: (() => {
+      if (!cur.revealed) return null
+      let best: { teamId: string; teamName: string; avatar: string; color: string; ms: number; points: number } | null = null
+      for (const [teamId, a] of Object.entries(cur.answers)) {
+        const team = state.teams.find((t) => t.id === teamId)
+        if (!team || team.removed) continue
+        let ok = false
+        if (q.type === 'zoradovacka') {
+          const chosen = Array.isArray(a.choice) ? a.choice : []
+          ok = chosen.length === 4 && chosen.every((displayIdx, pos) => cur.order[displayIdx] === pos)
+        } else {
+          ok = a.choice === correctDisplay
+        }
+        if (ok && (!best || a.ms < best.ms)) {
+          best = { teamId, teamName: team.name, avatar: team.avatar, color: team.color, ms: a.ms, points: cur.points[teamId] ?? 0 }
+        }
+      }
+      return best
+    })(),
     // Živé odpovede vidí len moderátor; ostatní až po odhalení.
     answers:
       isHost || cur.revealed
@@ -797,6 +820,7 @@ export function subojView(code: string, state: SubojState, role: SubojRole, myTe
     breakAfterRound: state.breakAfterRound,
     cmaranica: cmaranicaView(state, role, myTeamId),
     winnerIds: state.winnerIds,
+    tvEnded: state.tvEnded === true,
     tiebreak:
       state.phase === 'tiebreak' || state.phase === 'finished'
         ? {
@@ -1051,6 +1075,7 @@ export async function subojUnlock(
   await updateSuboj(code, (s) => {
     if (role === 'tv') {
       s.tvTokenHashes = [...s.tvTokenHashes.slice(-4), h]
+      s.tvEnded = false
     } else {
       s.hostTokenHash = h
     }
@@ -1856,6 +1881,18 @@ export async function subojCmaranicaJudge(
     } else {
       s.cmaranica.buzzes = s.cmaranica.buzzes.slice(1)
     }
+    return s
+  })
+}
+
+/** Moderátor ukončí TV obrazovku (Daniel 16. 12. 2026): TV je čistá
+ *  obrazovka bez ovládania, ukončuje ju moderátor zo svojej stránky. */
+export async function subojEndTv(code: string, hostToken: string): Promise<void> {
+  const { state } = await fetchSubojGame(code)
+  await assertHost(state, hostToken)
+  await updateSuboj(code, (s) => {
+    s.tvEnded = true
+    s.log.push('TV obrazovka ukončená moderátorom.')
     return s
   })
 }

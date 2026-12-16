@@ -80,6 +80,7 @@ export {
   subojCmaranicaBuzz,
   subojCmaranicaJudge,
   subojEndEvening,
+  subojEndTv,
   subojDeleteEvening,
   subojLiveStatus,
   subojHighScores,

@@ -20,6 +20,7 @@ import {
   normalizeSubojView,
   type SubojSession,
   type SubojView,
+  type SubojAnswerAck,
 } from '../lib/suboj'
 import { isTestMode } from '../lib/game'
 import { soundEnabled } from '../lib/sounds'
@@ -41,6 +42,11 @@ interface Props {
 const LETTERS = ['A', 'B', 'C', 'D']
 const SHAPES = ['▲', '◆', '●', '■']
 const ANSWER_CLS = ['a', 'b', 'c', 'd']
+
+/** Body s bonusom na stotiny — rýchlejší tím má vždy viac. */
+function fmtPts(n: number): string {
+  return (Math.round(n * 100) / 100).toFixed(2).replace(/\.?0+$/, '').replace('.', ',')
+}
 
 const BREAK_GAMES: { mode: string; label: string; color: string }[] = [
   { mode: 'blizko', label: '🕵️ ?BLIZKO!', color: '#ffd23f' },
@@ -1314,7 +1320,7 @@ function Standings({ view, title }: { view: SubojView; title?: string }) {
               {/* Mená kapitánov sa v tabuľke tímov neukazujú (Daniel 16. 12. 2026). */}
               <span className="muted small"> · {t.members} ľudia</span>
             </span>
-            <span className="score">{t.score} b</span>
+            <span className="score">{fmtPts(t.score)} b</span>
           </div>
         ))}
       </div>
@@ -1348,11 +1354,19 @@ function QuestionCard({
   // = prvé miesto, žiadne šípky. picked = indexy v kliknutom poradí.
   const [picked, setPicked] = useState<number[]>([])
   const [rated, setRated] = useState(false)
+  // Automatická poistka: tím hneď po ťuknutí vidí, čo ťukol, a server
+  // vráti potvrdenie, čo zapísal (text + čas). Moderátor nič nesleduje.
+  const [pendingLabel, setPendingLabel] = useState<string | null>(null)
+  const [ack, setAck] = useState<SubojAnswerAck | null>(null)
+  const [tappedLabel, setTappedLabel] = useState<string | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const qKey = q ? `${q.practice ? 'p' : 'q'}${q.index}` : ''
   useEffect(() => {
     setPicked([])
     setRated(false)
+    setPendingLabel(null)
+    setAck(null)
+    setTappedLabel(null)
   }, [qKey])
   if (!q) return null
 
@@ -1363,6 +1377,23 @@ function QuestionCard({
   const isTeam = session.role === 'team'
   const answered = q.myAnswer != null
   const canAnswer = isTeam && !!q.startedAt && !q.revealed && !answered && (remainMs == null || remainMs > 0)
+
+  const submitAnswer = (choice: number | number[], label: string, meta: { optionText?: string; optionTexts?: string[] }) => {
+    setTappedLabel(label)
+    setPendingLabel(label)
+    void act(async () => {
+      try {
+        const r = await subojApi.answer(view.code, session.token, choice, {
+          ...meta,
+          questionIndex: q.index,
+          practice: q.practice,
+        })
+        if (r?.ack) setAck(r.ack)
+      } finally {
+        setPendingLabel(null)
+      }
+    })
+  }
 
 
   return (
@@ -1450,15 +1481,7 @@ function QuestionCard({
                 type="button"
                 className={cls}
                 disabled={!canAnswer || acting}
-                onClick={() =>
-                  void act(() =>
-                    subojApi.answer(view.code, session.token, i, {
-                      optionText: opt,
-                      questionIndex: q.index,
-                      practice: q.practice,
-                    }),
-                  )
-                }
+                onClick={() => submitAnswer(i, `${LETTERS[i]} — ${opt}`, { optionText: opt })}
               >
                 <span className="letter">{SHAPES[i]} {LETTERS[i]}</span>
                 <span className="suboj-answer-text">{opt}</span>
@@ -1518,15 +1541,9 @@ function QuestionCard({
               style={{ marginTop: 12 }}
               disabled={acting}
               onClick={() =>
-                void act(
-                  () =>
-                    subojApi.answer(view.code, session.token, picked, {
-                      optionTexts: picked.map((d) => q.options[d]),
-                      questionIndex: q.index,
-                      practice: q.practice,
-                    }),
-                  'Poradie odoslané.',
-                )
+                submitAnswer(picked, picked.map((d) => q.options[d]).join(' → '), {
+                  optionTexts: picked.map((d) => q.options[d]),
+                })
               }
             >
               Odoslať poradie
@@ -1549,9 +1566,21 @@ function QuestionCard({
         </div>
       )}
 
-      {isTeam && answered && !q.revealed && (
+      {isTeam && pendingLabel && !q.revealed && (
         <p style={{ textAlign: 'center', fontWeight: 900, fontSize: 19 }}>
-          ✅ Odpoveď odoslaná. Prvá odpoveď je konečná — čakajte na odhalenie.
+          ⏳ Odosielam vašu odpoveď: {pendingLabel}…
+        </p>
+      )}
+      {isTeam && answered && !pendingLabel && !q.revealed && (
+        <p style={{ textAlign: 'center', fontWeight: 900, fontSize: 19 }}>
+          {ack
+            ? `✅ Server zapísal: ${ack.optionText ?? (ack.optionTexts ?? []).join(' → ')} · čas ${(ack.ms / 1000).toFixed(1).replace('.', ',')} s. Prvá odpoveď je konečná.`
+            : `✅ Odpoveď zapísaná${tappedLabel ? `: ${tappedLabel}` : ''}. Prvá odpoveď je konečná — čakajte na odhalenie.`}
+          {ack && tappedLabel && ack.optionText && !tappedLabel.endsWith(ack.optionText) && (
+            <span style={{ display: 'block', color: '#ffd23f' }}>
+              Appka zápis sama opravila na možnosť, ktorú ste ťukli — moderátor nemusí nič robiť.
+            </span>
+          )}
         </p>
       )}
 
@@ -1559,7 +1588,7 @@ function QuestionCard({
         <>
           {isTeam && q.myPoints != null && (
             <p style={{ textAlign: 'center', fontSize: 26, fontWeight: 900, color: q.myPoints > 0 ? '#37e08b' : '#ff8fa3' }}>
-              {q.practice ? 'Cvičná otázka — bez bodov.' : q.myPoints > 0 ? `+${q.myPoints} bodov! 🎉` : 'Bez bodov.'}
+              {q.practice ? 'Cvičná otázka — bez bodov.' : q.myPoints > 0 ? `+${fmtPts(q.myPoints)} bodov! 🎉` : 'Bez bodov.'}
             </p>
           )}
           {isTeam && q.type !== 'zoradovacka' && typeof q.myAnswer === 'number' && q.correct != null && (
@@ -1580,7 +1609,7 @@ function QuestionCard({
               {q.points
                 .slice()
                 .sort((a, b) => b.points - a.points)
-                .map((p) => `${p.teamName} +${p.points}`)
+                .map((p) => `${p.teamName} +${fmtPts(p.points)}`)
                 .join(' · ')}
             </p>
           )}
@@ -2190,7 +2219,7 @@ function Finale({
                 <div style={{ fontSize: 30 }}>{['🥇', '🥈', '🥉'][place] ?? ''}</div>
                 <div><TeamAvatar avatar={t.avatar} size={72} /></div>
                 <strong>{t.name}</strong>
-                <div className="muted small">{t.score} b</div>
+                <div className="muted small">{fmtPts(t.score)} b</div>
                 <div
                   className="block"
                   style={{
@@ -2312,6 +2341,18 @@ Pripojte sa na blizko.win → dlaždica Súboj mozgov na domovskej obrazovke.`
   return (
     <div className="suboj-card suboj-noprint">
       <h2>🎤 Moderátor</h2>
+      {(view.host?.alerts ?? []).length > 0 && (
+        <p className="suboj-reveal-summary" style={{ borderColor: '#ffd23f' }}>
+          🤖 {(view.host?.alerts ?? [])[(view.host?.alerts ?? []).length - 1]}
+        </p>
+      )}
+      {view.host?.lastAudit && !view.host.lastAudit.practice && view.phase === 'reveal' && (
+        <p className="muted small">
+          {view.host.lastAudit.ok
+            ? '✅ Automatická kontrola bodov po tejto otázke: všetko sedí, nemusíš nič sledovať ani pridávať.'
+            : '🤖 Automatická kontrola body sama opravila, nemusíš nič robiť.'}
+        </p>
+      )}
 
       {/* Hlavné ovládanie — veľké tlačidlá */}
       <div className="suboj-row">
@@ -2393,7 +2434,7 @@ Pripojte sa na blizko.win → dlaždica Súboj mozgov na domovskej obrazovke.`
                     : `${LETTERS[a.choice as number]} — ${q.options[a.choice as number] ?? ''}`}
                   {' '}· {(a.ms / 1000).toFixed(1)} s
                 </span>
-                {a.points != null && <span className="score">+{a.points}</span>}
+                {a.points != null && <span className="score">+{fmtPts(a.points)}</span>}
               </div>
             ))}
           </div>
@@ -2661,14 +2702,14 @@ Pripojte sa na blizko.win → dlaždica Súboj mozgov na domovskej obrazovke.`
       )}
 
       <details>
-        <summary>👥 Tímy — úprava bodov a odstránenie</summary>
+        <summary>👥 Tímy — núdzová úprava bodov a odstránenie</summary>
         <div className="suboj-teams">
           {view.teams.map((t) => (
             <div key={t.id} className="suboj-team">
               <TeamAvatar avatar={t.avatar} size={40} />
               <span className="suboj-dot" style={{ background: t.color }} />
               <span>{t.name}</span>
-              <span className="score">{t.score} b</span>
+              <span className="score">{fmtPts(t.score)} b</span>
               <button type="button" className="suboj-pill" onClick={() => void act(() => subojApi.adjustScore(code, token, t.id, 5))}>+5</button>
               <button type="button" className="suboj-pill" onClick={() => void act(() => subojApi.adjustScore(code, token, t.id, -5))}>−5</button>
               <button
@@ -2685,7 +2726,7 @@ Pripojte sa na blizko.win → dlaždica Súboj mozgov na domovskej obrazovke.`
             </div>
           ))}
         </div>
-        <p className="muted small">Úprava bodov je na reklamácie — zapíše sa do logu večera.</p>
+        <p className="muted small">Body počíta a kontroluje appka sama po každej otázke. Ručná úprava je len núdzová na reklamácie — zapíše sa do logu večera.</p>
       </details>
 
       <details>

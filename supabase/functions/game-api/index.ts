@@ -297,7 +297,8 @@ Deno.serve(async (req: Request) => {
     let responseResult: unknown = result ?? null
     if (result && typeof result === 'object' && '__subojPing' in (result as Record<string, unknown>)) {
       pingPayload = (result as { __subojPing: Record<string, unknown> }).__subojPing
-      responseResult = null
+      const { __subojPing: _ping, ...rest } = result as Record<string, unknown>
+      responseResult = Object.keys(rest).length > 0 ? rest : null
     }
     if (!NO_PING.has(action)) {
       // Kód hry je pri väčšine akcií prvý argument; pri createGame je vo výsledku.

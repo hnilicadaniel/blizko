@@ -220,6 +220,8 @@ export interface SubojView {
       rating: { sum: number; count: number } | null
     }[]
     practice: { type: string; question: string; options: string[]; correct: number; items: string[] | null }[]
+    alerts: string[]
+    lastAudit: { questionIndex: number; practice: boolean; at: string; ok: boolean; fixes: string[] } | null
     teamQuestions: {
       id: string
       teamName: string
@@ -293,6 +295,8 @@ export function normalizeSubojView(v: SubojView): SubojView {
     v.cmaranica.buzzes = arr(v.cmaranica.buzzes)
   }
   if (v.host) {
+    v.host.alerts = arr<string>(v.host.alerts).map((o) => str(o))
+    if (!v.host.lastAudit || typeof v.host.lastAudit !== 'object') v.host.lastAudit = null
     v.host.questions = arr(v.host.questions)
     v.host.practice = arr(v.host.practice)
     v.host.teamQuestions = arr(v.host.teamQuestions)
@@ -302,6 +306,17 @@ export function normalizeSubojView(v: SubojView): SubojView {
   if (v.tvDisplay !== 'standings' && v.tvDisplay !== 'break') v.tvDisplay = 'auto'
   if (typeof v.countdownEndsAt !== 'string') v.countdownEndsAt = null
   return v
+}
+
+export interface SubojAnswerAck {
+  questionIndex: number
+  practice: boolean
+  choice: number | number[]
+  optionText: string | null
+  optionTexts: string[] | null
+  ms: number
+  at: string
+  corrected: boolean
 }
 
 export const subojApi = {
@@ -339,12 +354,14 @@ export const subojApi = {
   startPractice: (code: string, token: string) => call<void>('subojStartPractice', [code, token]),
   startEvening: (code: string, token: string) => call<void>('subojStartEvening', [code, token]),
   startTimer: (code: string, token: string) => call<void>('subojStartTimer', [code, token]),
+  // Server vráti potvrdenie zapísanej odpovede (text + čas) — tím hneď
+  // vidí, čo sa zapísalo, moderátor nemusí nič sledovať.
   answer: (
     code: string,
     token: string,
     choice: number | number[],
     meta?: { optionText?: string; optionTexts?: string[]; questionIndex: number; practice: boolean },
-  ) => call<void>('subojAnswer', [code, token, choice, meta ?? null]),
+  ) => call<{ ack: SubojAnswerAck | null } | null>('subojAnswer', [code, token, choice, meta ?? null]),
   reveal: (code: string, token: string) => call<void>('subojReveal', [code, token]),
   next: (code: string, token: string) => call<void>('subojNext', [code, token]),
   tieGuess: (code: string, token: string, guess: number) =>

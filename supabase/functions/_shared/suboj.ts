@@ -108,6 +108,11 @@ export interface SubojCurrent {
   answers: Record<string, { choice: number | number[]; at: string; ms: number }>
   revealed: boolean
   points: Record<string, number>
+  /** Automatická kontrola bodovania (Daniel 16. 12. 2026 večer):
+   *  server po odhalení prepočíta body z odpovedí a časov a nesúlad
+   *  sám opraví — moderátor pri 12 tímoch nemusí nič sledovať. */
+  audit?: { at: string; ok: boolean; fixes: string[] }
+  auditCorrectIds?: string[]
 }
 
 export interface SubojCmaranica {
@@ -161,6 +166,10 @@ export interface SubojState {
   tieGuesses: Record<string, number>
   winnerIds: string[]
   log: string[]
+  /** Súhrnné upozornenia pre moderátora z automatických poistiek —
+   *  len informácia, zásah moderátora netreba. */
+  hostAlerts?: string[]
+  lastAudit?: { questionIndex: number; practice: boolean; at: string; ok: boolean; fixes: string[] } | null
 }
 
 export function isSubojGame(game: Game): boolean {
@@ -873,6 +882,8 @@ export function subojView(code: string, state: SubojState, role: SubojRole, myTe
           })),
           teamQuestions: state.teamQuestions,
           log: state.log.slice(-25),
+          alerts: (state.hostAlerts ?? []).slice(-5),
+          lastAudit: state.lastAudit ?? null,
         }
       : null,
   }
@@ -904,54 +915,125 @@ function subojPingResult(code: string, state: SubojState) {
 // poradie (čakacia obrazovka), všetci odpovedali → odhalenie.
 // ---------------------------------------------------------------------------
 
-function revealCurrent(state: SubojState): void {
+/** Očakávané body z odpovedí a časov — čistý prepočet pre odhalenie
+ *  aj automatickú kontrolu. Moderátor nič nepočíta ani nepridáva. */
+function expectedPoints(state: SubojState): Map<string, { points: number; correct: boolean }> {
   const cur = state.current
   const q = currentQuestion(state)
-  if (!cur || !q || cur.revealed) return
-  cur.revealed = true
+  const out = new Map<string, { points: number; correct: boolean }>()
+  if (!cur || !q) return out
   const finale = !cur.practice && isFinaleRound(state, cur.index)
   const base = finale ? 20 : 10
   const limitMs = cur.seconds * 1000
   for (const team of activeTeams(state)) {
     const ans = cur.answers[team.id]
     let points = 0
+    let correct = false
     if (ans) {
-      const bonus = Math.max(0, Math.min(5, Math.round(5 * (1 - ans.ms / limitMs))))
+      // Bonus na stotiny bodu (Daniel 16. 12. 2026 večer: stlačil skôr
+      // ako druhý tím a dostali rovnako bodov — celočíselné zaokrúhlenie
+      // bonusu mazalo aj sekundové rozdiely). Rýchlejší správny tím má
+      // vždy viac, už pri rozdiele ~40 ms.
+      const bonus = Math.max(0, Math.min(5, Math.round(500 * (1 - ans.ms / limitMs)) / 100))
       if (q.type === 'zoradovacka') {
-        // ans.choice = poradie zobrazených položiek, ako ich tím zoradil
-        // (indexy do cur.order). Správna pozícia = položka patrí na to miesto.
         const chosen = Array.isArray(ans.choice) ? ans.choice : []
         let right = 0
         chosen.forEach((displayIdx, pos) => {
           if (cur.order[displayIdx] === pos) right++
         })
-        points = Math.round((base * right) / 4) + (right === 4 ? bonus : 0)
-        if (!cur.practice && right === 4) team.correct += 1
-      } else {
-        const correctDisplay = cur.order.indexOf(q.correct)
-        if (ans.choice === correctDisplay) {
-          points = base + bonus
-          if (!cur.practice) team.correct += 1
-        }
+        points = Math.round(((base * right) / 4 + (right === 4 ? bonus : 0)) * 100) / 100
+        correct = right === 4
+      } else if (ans.choice === cur.order.indexOf(q.correct)) {
+        points = Math.round((base + bonus) * 100) / 100
+        correct = true
       }
-      if (!cur.practice && points > 0 && (team.fastestMs == null || ans.ms < team.fastestMs)) {
+    }
+    out.set(team.id, { points: cur.practice ? 0 : points, correct })
+  }
+  return out
+}
+
+/** Automatická kontrola bodovania po každej otázke: prepočíta body
+ *  z odpovedí a časov, nesúlad sám opraví v skóre aj súčtoch kôl a
+ *  moderátorovi nechá len súhrnnú informáciu. Idempotentná — dá sa
+ *  zavolať aj znova pred ďalšou otázkou. */
+function auditCurrent(state: SubojState): string[] {
+  const cur = state.current
+  if (!cur || !cur.revealed) return []
+  const expected = expectedPoints(state)
+  const fixes: string[] = []
+  const prevCorrect = new Set(cur.auditCorrectIds ?? [])
+  const nowCorrect: string[] = []
+  for (const team of activeTeams(state)) {
+    const exp = expected.get(team.id) ?? { points: 0, correct: false }
+    if (exp.correct && !cur.practice) nowCorrect.push(team.id)
+    const stored = cur.points[team.id] ?? 0
+    if (!cur.practice && stored !== exp.points) {
+      const delta = exp.points - stored
+      team.score = Math.max(0, Math.round((team.score + delta) * 100) / 100)
+      const r = roundOf(state, cur.index) - 1
+      while (team.roundScores.length <= r) team.roundScores.push(0)
+      team.roundScores[r] = Math.max(0, Math.round((team.roundScores[r] + delta) * 100) / 100)
+      fixes.push(`${team.name}: ${stored} → ${exp.points} b`)
+    }
+    cur.points[team.id] = exp.points
+    if (!cur.practice) {
+      const was = prevCorrect.has(team.id)
+      if (exp.correct && !was && cur.audit) team.correct += 1
+      if (!exp.correct && was) team.correct = Math.max(0, team.correct - 1)
+      const ans = cur.answers[team.id]
+      if (exp.correct && exp.points > 0 && ans && (team.fastestMs == null || ans.ms < team.fastestMs)) {
         team.fastestMs = ans.ms
       }
     }
-    cur.points[team.id] = cur.practice ? 0 : points
-    if (!cur.practice && points > 0) {
-      team.score += points
+  }
+  cur.auditCorrectIds = nowCorrect
+  const at = new Date().toISOString()
+  cur.audit = { at, ok: fixes.length === 0, fixes }
+  state.lastAudit = { questionIndex: cur.index, practice: cur.practice, at, ok: fixes.length === 0, fixes }
+  if (fixes.length > 0) {
+    const msg = `Automatická kontrola opravila body pri otázke ${cur.index + 1}: ${fixes.join(', ')}. Netreba nič robiť.`
+    state.hostAlerts = [...(state.hostAlerts ?? []), msg].slice(-10)
+    state.log.push(msg)
+  }
+  return fixes
+}
+
+function revealCurrent(state: SubojState): void {
+  const cur = state.current
+  const q = currentQuestion(state)
+  if (!cur || !q) return
+  if (cur.revealed) {
+    // Opakované odhalenie = len automatická kontrola a prípadná oprava.
+    auditCurrent(state)
+    return
+  }
+  cur.revealed = true
+  const expected = expectedPoints(state)
+  for (const team of activeTeams(state)) {
+    const exp = expected.get(team.id) ?? { points: 0, correct: false }
+    const ans = cur.answers[team.id]
+    cur.points[team.id] = exp.points
+    if (!cur.practice && exp.correct) team.correct += 1
+    if (!cur.practice && exp.points > 0) {
+      team.score = Math.round((team.score + exp.points) * 100) / 100
       const r = roundOf(state, cur.index) - 1
       while (team.roundScores.length <= r) team.roundScores.push(0)
-      team.roundScores[r] += points
+      team.roundScores[r] = Math.round((team.roundScores[r] + exp.points) * 100) / 100
+      if (ans && (team.fastestMs == null || ans.ms < team.fastestMs)) team.fastestMs = ans.ms
     }
   }
+  cur.auditCorrectIds = activeTeams(state)
+    .filter((t) => !cur.practice && expected.get(t.id)?.correct)
+    .map((t) => t.id)
   if (!cur.practice) {
     state.phase = 'reveal'
     state.log.push(
       `Otázka ${cur.index + 1}/${state.questions.length} odhalená (${q.type}, ${q.category}).`,
     )
   }
+  // Poistka hneď po odhalení: prepočet z odpovedí a časov.
+  auditCurrent(state)
 }
 
 function lazyTransitions(state: SubojState): boolean {
@@ -1536,6 +1618,11 @@ export async function subojAnswer(
   // aj text vybranej možnosti a číslo otázky; server zapíše index tej
   // možnosti v aktuálnom poradí, nie index zo zastaranej obrazovky.
   // Ťuknutie na starú otázku sa odmietne namiesto zápisu do novej.
+  // Potvrdenie pre tím (automatická poistka): server vráti, čo presne
+  // zapísal (text možnosti + čas), tím to hneď vidí a moderátor pri
+  // 12 tímoch nemusí nič sledovať ani pridávať body.
+  const tappedChoice = choice
+  let corrected = false
   if (meta && typeof meta.optionText === 'string' && meta.optionText) {
     const { state } = await fetchSubojGame(code)
     const cur = state.current
@@ -1550,6 +1637,7 @@ export async function subojAnswer(
     const display = cur.order.map((i) => q.options[i])
     const idx = display.indexOf(meta.optionText)
     if (idx < 0) throw new Error('Možnosť sa medzitým zmenila — odpovedzte znova.')
+    corrected = idx !== tappedChoice
     choice = idx
   } else if (meta && Array.isArray(meta.optionTexts) && meta.optionTexts.length === 4) {
     const { state } = await fetchSubojGame(code)
@@ -1567,6 +1655,7 @@ export async function subojAnswer(
     if (mapped.some((i) => i < 0) || new Set(mapped).size !== 4) {
       throw new Error('Možnosti sa medzitým zmenili — odpovedzte znova.')
     }
+    corrected = JSON.stringify(mapped) !== JSON.stringify(tappedChoice)
     choice = mapped
   }
   const rpc = await subojRpc('suboj_answer', {
@@ -1574,6 +1663,29 @@ export async function subojAnswer(
     p_token_hash: teamToken ? await hashToken(teamToken) : '',
     p_choice: choice,
   })
+  const makeAck = async (known?: SubojState) => {
+    try {
+      const st = known ?? (await fetchSubojGame(code)).state
+      const team = await findTeam(st, teamToken)
+      const cur = st.current
+      const q = currentQuestion(st)
+      const ans = cur?.answers[team.id]
+      if (!cur || !q || !ans) return null
+      const display = cur.order.map((i) => (q.type === 'zoradovacka' ? (q.items ?? [])[i] : q.options[i]))
+      return {
+        questionIndex: cur.index,
+        practice: cur.practice,
+        choice: ans.choice,
+        optionText: Array.isArray(ans.choice) ? null : (display[ans.choice] ?? null),
+        optionTexts: Array.isArray(ans.choice) ? ans.choice.map((i) => display[i] ?? '') : null,
+        ms: ans.ms,
+        at: ans.at,
+        corrected,
+      }
+    } catch {
+      return null
+    }
+  }
   if (rpc) {
     rpcError(rpc)
     // Všetci odpovedali → odhalenie hneď (jeden zápis posledného tímu).
@@ -1583,9 +1695,11 @@ export async function subojAnswer(
         if (activeTeams(s).every((t) => s.current!.answers[t.id])) revealCurrent(s)
         return s
       })
-      if (nextState.current?.revealed) return subojPingResult(code, nextState)
+      const ack = await makeAck(nextState)
+      if (nextState.current?.revealed) return { ack, ...subojPingResult(code, nextState) }
+      return { ack }
     }
-    return
+    return { ack: await makeAck() }
   }
   const initial = await fetchSubojGame(code)
   const team = await findTeam(initial.state, teamToken)
@@ -1630,7 +1744,9 @@ export async function subojAnswer(
     }
     return s
   }, { initial })
-  if (nextState.current?.revealed) return subojPingResult(code, nextState)
+  const ack = await makeAck(nextState)
+  if (nextState.current?.revealed) return { ack, ...subojPingResult(code, nextState) }
+  return { ack }
 }
 
 export async function subojReveal(code: string, hostToken: string): Promise<unknown> {
@@ -1638,7 +1754,7 @@ export async function subojReveal(code: string, hostToken: string): Promise<unkn
   const { state } = initial
   await assertHost(state, hostToken)
   const { state: nextState } = await updateSuboj(code, (s) => {
-    if (!s.current || s.current.revealed) return null
+    if (!s.current) return null
     revealCurrent(s)
     return s
   }, { initial })
@@ -1669,6 +1785,7 @@ export async function subojNext(code: string, hostToken: string): Promise<unknow
       return s
     }
     if (s.phase === 'reveal' && s.current) {
+      auditCurrent(s)
       const idx = s.current.index
       const round = roundOf(s, idx)
       const lastOfRound = (idx + 1) % s.settings.perRound === 0

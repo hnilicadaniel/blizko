@@ -395,7 +395,20 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
       setLastOkAt(Date.now())
       setError(null)
     } catch (e) {
-      if (seq === refreshSeq.current) setError(errMsg(e))
+      const msg = errMsg(e)
+      if (/neexistuje/i.test(msg)) {
+        // Reset/vymazanie večera moderátorom: všetky zariadenia samy
+        // opustia starý večer a vrátia sa na vstup (Daniel 16. 12. 2026).
+        clearSubojSession()
+        versionRef.current = 0
+        setView(null)
+        setSession(null)
+        setCelebration(null)
+        setSad(false)
+        setError(null)
+        return
+      }
+      if (seq === refreshSeq.current) setError(msg)
     } finally {
       refreshInFlight.current -= 1
       if (refreshPending.current && refreshInFlight.current === 0) {
@@ -2835,7 +2848,7 @@ Pripojte sa na blizko.win → dlaždica Súboj mozgov na domovskej obrazovke.`
           className="suboj-btn danger"
           disabled={acting}
           onClick={() => {
-            if (window.confirm('Naozaj vymazať celý večer? Nedá sa vrátiť.')) {
+            if (window.confirm('Resetovať celý večer? Vypne sa na všetkých zariadeniach (TV, tímy aj moderátor) a budete môcť vytvoriť nový večer nanovo. Nedá sa vrátiť.')) {
               void act(async () => {
                 await subojApi.deleteEvening(code, token)
                 clearSubojSession()
@@ -2844,7 +2857,7 @@ Pripojte sa na blizko.win → dlaždica Súboj mozgov na domovskej obrazovke.`
             }
           }}
         >
-          Vymazať večer
+          🔄 Resetovať celý večer
         </button>
       </div>
       <p className="muted small">

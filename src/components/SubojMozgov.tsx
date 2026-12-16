@@ -305,12 +305,26 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
   const [celebration, setCelebration] = useState<NonNullable<SubojView['question']>['fastestCorrect']>(null)
   const [sad, setSad] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
+  // Optimistické preskočenie odpočtu: UI skočí na ŠTART! hneď po kliknutí,
+  // bez čakania na broadcast/polling (ten vedel meškať aj >15 s).
+  const [countdownOverride, setCountdownOverride] = useState<string | null>(null)
   const celebratedRef = useRef<string>('')
   const now = useNow(250)
   const sessionRef = useRef(session)
   sessionRef.current = session
   const prevPhaseRef = useRef<string>('')
   const prevTimerRef = useRef<string | null>(null)
+  const countdownEndsAt =
+    countdownOverride &&
+    view?.countdownEndsAt &&
+    Date.parse(view.countdownEndsAt) > Date.parse(countdownOverride) + 2000
+      ? countdownOverride
+      : view?.countdownEndsAt
+  useEffect(() => {
+    if (!countdownOverride) return
+    const id = setTimeout(() => setCountdownOverride(null), 6000)
+    return () => clearTimeout(id)
+  }, [countdownOverride])
 
   const showToast = useCallback((msg: string) => {
     setToast(msg)
@@ -576,7 +590,7 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
   // Zvuk začiatočného odpočtu: pípnutie pri každom čísle, fanfára pri ŠTART.
   const countdownStepRef = useRef<string>('')
   useEffect(() => {
-    const endsAt = view?.countdownEndsAt
+    const endsAt = countdownEndsAt
     if (!endsAt || (session?.role !== 'tv' && session?.role !== 'team' && session?.role !== 'host')) return
     const remain = Date.parse(endsAt) - Date.now()
     if (!Number.isFinite(remain) || remain <= 0) return
@@ -590,7 +604,7 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
       beep(660 + (10 - Number(step)) * 44, 180)
       navigator.vibrate?.(60)
     }
-  }, [view?.countdownEndsAt, now, session?.role])
+  }, [countdownEndsAt, now, session?.role])
 
   // TV celá obrazovka: tlačidlo zmizne po zapnutí, Esc ju ukončí.
   useEffect(() => {
@@ -782,13 +796,22 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
           ✕ Zrušiť hru
         </button>
       )}
-      {view?.countdownEndsAt && (
+      {countdownEndsAt && (
         <StartCountdown
-          endsAt={view.countdownEndsAt}
+          endsAt={countdownEndsAt}
           now={now}
           onSkip={
             session?.role === 'host'
-              ? () => void subojApi.stopCountdown(session.code, session.token).catch(() => showToast('Odpočet sa nepodarilo preskočiť.'))
+              ? () => {
+                  setCountdownOverride(new Date(Date.now() + 1000).toISOString())
+                  void subojApi
+                    .stopCountdown(session.code, session.token)
+                    .then(() => refresh(true))
+                    .catch(() => {
+                      setCountdownOverride(null)
+                      showToast('Odpočet sa nepodarilo preskočiť.')
+                    })
+                }
               : undefined
           }
         />

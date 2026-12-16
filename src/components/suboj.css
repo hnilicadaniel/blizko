@@ -427,6 +427,8 @@
 }
 .suboj-countdown-num.start { font-size: clamp(64px, 18vw, 200px); color: #37e08b; text-shadow: 5px 5px 0 #0a6e3c, 10px 10px 0 rgba(0,0,0,.45); }
 @keyframes subojCountdownPop { 0% { transform: scale(1.7); opacity: 0; } 25% { transform: scale(1); opacity: 1; } 80% { transform: scale(.94); opacity: 1; } 100% { transform: scale(.9); opacity: .85; } }
+.suboj-countdown-skip { margin-top: 18px; background: rgba(10,10,30,.65); color: #cfd2ff; border: 2px solid rgba(255,255,255,.45); border-radius: 999px; padding: 12px 26px; font-size: 18px; font-weight: 900; cursor: pointer; }
+.suboj-countdown-skip:hover { background: rgba(25,211,218,.35); color: #fff; }
 .suboj-countdown-sub { font-size: clamp(18px, 4vw, 34px); font-weight: 900; color: #19d3da; text-transform: uppercase; letter-spacing: 3px; }
 .suboj-code-row { display: flex; gap: 10px; align-items: stretch; }
 .suboj-code-row input { flex: 1 1 auto; min-width: 0; }

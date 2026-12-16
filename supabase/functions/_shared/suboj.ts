@@ -133,7 +133,7 @@ export interface SubojState {
   tvTokenHashes: string[]
   tvEnded?: boolean
   tvDisplay?: 'auto' | 'standings' | 'break'
-  /** Začiatočný odpočet 3-2-1-ŠTART (Daniel 16. 12. 2026): koniec odpočtu. */
+  /** Začiatočný odpočet 60 s (Daniel 16. 12. 2026): koniec odpočtu. */
   countdownEndsAt?: string | null
   venue: string
   theme: string
@@ -1911,13 +1911,27 @@ export async function subojSetTvDisplay(code: string, hostToken: string, display
 }
 
 /** Začiatočný odpočet pred kvízom/kolom (Daniel 16. 12. 2026):
- *  moderátor stlačí tlačidlo, na TV aj telefónoch tímov beží 3-2-1-ŠTART. */
+ *  moderátor stlačí tlačidlo, na TV aj telefónoch tímov beží 60 s odpočet. */
 export async function subojStartCountdown(code: string, hostToken: string): Promise<void> {
   const { state } = await fetchSubojGame(code)
   await assertHost(state, hostToken)
   await updateSuboj(code, (s) => {
-    s.countdownEndsAt = new Date(Date.now() + 4000).toISOString()
-    s.log.push('Začiatočný odpočet 3-2-1-ŠTART.')
+    // 60 sekúnd čísel 60..1 + 1 sekunda ŠTART! (Daniel 16. 12. 2026).
+    s.countdownEndsAt = new Date(Date.now() + 61_000).toISOString()
+    s.log.push('Začiatočný odpočet 60 sekúnd.')
+    return s
+  })
+}
+
+/** Moderátor odpočet predčasne ukončí/preskočí: skočí rovno na ŠTART!. */
+export async function subojStopCountdown(code: string, hostToken: string): Promise<void> {
+  const { state } = await fetchSubojGame(code)
+  await assertHost(state, hostToken)
+  await updateSuboj(code, (s) => {
+    if (s.countdownEndsAt && Date.parse(s.countdownEndsAt) > Date.now() + 1000) {
+      s.countdownEndsAt = new Date(Date.now() + 1000).toISOString()
+      s.log.push('Začiatočný odpočet preskočený.')
+    }
     return s
   })
 }

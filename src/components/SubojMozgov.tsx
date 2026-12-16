@@ -246,16 +246,22 @@ function Celebration({ fastest }: { fastest: NonNullable<SubojView['question']>[
   )
 }
 
-/** Začiatočný odpočet 3-2-1-ŠTART (Daniel 16. 12. 2026): veľký na TV
- *  aj telefónoch tímov, s arkádovým zvukom. Server posiela koniec odpočtu. */
-function StartCountdown({ endsAt, now }: { endsAt: string; now: number }) {
+/** Začiatočný odpočet 60 sekúnd (Daniel 16. 12. 2026): veľký na TV
+ *  aj telefónoch tímov, s arkádovým zvukom. Server posiela koniec odpočtu
+ *  (60..1, posledná sekunda ŠTART!). Moderátor ho vie preskočiť. */
+function StartCountdown({ endsAt, now, onSkip }: { endsAt: string; now: number; onSkip?: () => void }) {
   const remain = Date.parse(endsAt) - now
   if (!Number.isFinite(remain) || remain <= 0) return null
-  const step = remain > 3000 ? '3' : remain > 2000 ? '2' : remain > 1000 ? '1' : 'ŠTART!'
+  const step = remain > 1000 ? String(Math.min(60, Math.ceil((remain - 1000) / 1000))) : 'ŠTART!'
   return (
     <div className="suboj-countdown" role="status" aria-label={`Odpočet ${step}`}>
       <div key={step} className={`suboj-countdown-num${step === 'ŠTART!' ? ' start' : ''}`}>{step}</div>
       <div className="suboj-countdown-sub">Súboj mozgov</div>
+      {onSkip && step !== 'ŠTART!' && (
+        <button type="button" className="suboj-countdown-skip" onClick={onSkip}>
+          ⏭️ Preskočiť odpočet
+        </button>
+      )}
     </div>
   )
 }
@@ -462,12 +468,16 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
     if (!endsAt || (session?.role !== 'tv' && session?.role !== 'team' && session?.role !== 'host')) return
     const remain = Date.parse(endsAt) - Date.now()
     if (!Number.isFinite(remain) || remain <= 0) return
-    const step = remain > 3000 ? '3' : remain > 2000 ? '2' : remain > 1000 ? '1' : 'ŠTART!'
+    const step = remain > 1000 ? String(Math.min(60, Math.ceil((remain - 1000) / 1000))) : 'ŠTART!'
     const key = `${endsAt}:${step}`
     if (countdownStepRef.current === key) return
     countdownStepRef.current = key
     if (step === 'ŠTART!') { sfx.fanfare(); navigator.vibrate?.([80, 40, 160]) }
-    else { beep(step === '3' ? 660 : step === '2' ? 784 : 988, 180); navigator.vibrate?.(60) }
+    else if (Number(step) <= 10) {
+      // Arkádové pípanie najmä na konci odpočtu, čoraz vyššie.
+      beep(660 + (10 - Number(step)) * 44, 180)
+      navigator.vibrate?.(60)
+    }
   }, [view?.countdownEndsAt, now, session?.role])
 
   // TV celá obrazovka: tlačidlo zmizne po zapnutí, Esc ju ukončí.
@@ -660,7 +670,17 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
           ✕ Zrušiť hru
         </button>
       )}
-      {view?.countdownEndsAt && <StartCountdown endsAt={view.countdownEndsAt} now={now} />}
+      {view?.countdownEndsAt && (
+        <StartCountdown
+          endsAt={view.countdownEndsAt}
+          now={now}
+          onSkip={
+            session?.role === 'host'
+              ? () => void subojApi.stopCountdown(session.code, session.token).catch(() => showToast('Odpočet sa nepodarilo preskočiť.'))
+              : undefined
+          }
+        />
+      )}
       {sad && view && <SadReveal teams={view.teams} />}
       {celebration && <Celebration fastest={celebration} />}
       {toast && <div className="suboj-toast">{toast}</div>}
@@ -2095,9 +2115,9 @@ Pripojte sa na blizko.win → dlaždica Súboj mozgov na domovskej obrazovke.`
             type="button"
             className="suboj-btn green"
             disabled={acting}
-            onClick={() => void act(() => subojApi.startCountdown(code, token), 'Odpočet 3-2-1-ŠTART beží!')}
+            onClick={() => void act(() => subojApi.startCountdown(code, token), 'Odpočet 60 sekúnd beží!')}
           >
-            ⏳ Začiatočný odpočet 3-2-1-ŠTART
+            ⏳ Začiatočný odpočet 60 sekúnd
           </button>
         )}
         {nextLabel && (

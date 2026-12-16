@@ -343,6 +343,7 @@ export const subojApi = {
   setTvDisplay: (code: string, token: string, display: string) => call<void>('subojSetTvDisplay', [code, token, display]),
   cancelFromTv: (code: string, token: string) => call<void>('subojCancelFromTv', [code, token]),
   startCountdown: (code: string, token: string) => call<void>('subojStartCountdown', [code, token]),
+  stopCountdown: (code: string, token: string) => call<void>('subojStopCountdown', [code, token]),
   deleteEvening: (code: string, token: string) => call<void>('subojDeleteEvening', [code, token]),
   liveStatus: () => call<{ live: boolean; teams: number }>('subojLiveStatus', []),
   highScores: () =>

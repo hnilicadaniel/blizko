@@ -378,14 +378,14 @@
   transform-style: preserve-3d;
 }
 .suboj-celebration.coin .suboj-celebration-avatar img {
-  width: min(64vw, 62vh, 460px) !important; height: min(64vw, 62vh, 460px) !important;
+  width: min(56vw, 46vh, 400px) !important; height: min(56vw, 46vh, 400px) !important;
   image-rendering: auto; border-radius: 50%;
 }
 @keyframes subojCoinFly {
   0% { transform: translateZ(-900px) scale(.12) rotateY(0deg); opacity: 0; }
   18% { opacity: 1; }
-  45% { transform: translateZ(0) scale(1.55) rotateY(0deg); }
-  62% { transform: translateZ(0) scale(1.55) rotateY(720deg); }
+  45% { transform: translateZ(0) scale(1.28) rotateY(0deg); }
+  62% { transform: translateZ(0) scale(1.28) rotateY(720deg); }
   78% { transform: translateZ(0) scale(1) rotateY(720deg); }
   88% { transform: translateY(-14px) scale(1.04) rotateY(720deg); }
   100% { transform: translateY(0) scale(1) rotateY(720deg); }

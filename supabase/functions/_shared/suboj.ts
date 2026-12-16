@@ -367,11 +367,18 @@ async function musicPreview(songId: number): Promise<string | null> {
   }
 }
 
-async function musicQuestion(used: Set<string>): Promise<SubojQuestion | null> {
+async function musicQuestion(
+  difficulty: 1 | 2 | 3,
+  used: Set<string>,
+): Promise<SubojQuestion | null> {
   // Hudobná ukážka: známe skladby (obtiažnosť 1–3 z banky Hádaj pesničku),
   // možnosti sú názvy skladieb, ukážka sa streamuje z Apple.
   for (let attempt = 0; attempt < 6; attempt++) {
-    const pool = PESNICKY.filter((s) => s.difficulty <= 3 && !used.has(`p${s.id}`))
+    const pool = PESNICKY.filter(
+      (s) =>
+        (difficulty === 3 ? s.difficulty === 3 : s.difficulty === difficulty) &&
+        !used.has(`p${s.id}`),
+    )
     if (pool.length === 0) return null
     const song = pick(pool)
     const previewUrl = await musicPreview(song.id)
@@ -431,7 +438,7 @@ async function generateQuestion(
 ): Promise<SubojQuestion | null> {
   if (type === 'obrazkova') return pictureQuestion(difficulty, used) ?? classicQuestion(difficulty, theme, used)
   if (type === 'zoradovacka') return orderingQuestion(difficulty, used) ?? classicQuestion(difficulty, theme, used)
-  if (type === 'hudobna') return (await musicQuestion(used)) ?? classicQuestion(difficulty, theme, used)
+  if (type === 'hudobna') return (await musicQuestion(difficulty, used)) ?? classicQuestion(difficulty, theme, used)
   return classicQuestion(difficulty, theme, used)
 }
 

@@ -167,7 +167,8 @@ function loadAvatarUrl(file: string): Promise<string> {
 
 /** Avatar tímu; staré večery s emoji avatarom z profilu fungujú ďalej. */
 function TeamAvatar({ avatar, size = 40 }: { avatar: string; size?: number }) {
-  const def = TEAM_AVATARS.find((a) => a.id === avatar)
+  const safeAvatar = typeof avatar === 'string' && avatar ? avatar : '🧠'
+  const def = TEAM_AVATARS.find((a) => a.id === safeAvatar)
   const [url, setUrl] = useState<string | null>(null)
   useEffect(() => {
     if (!def) return
@@ -176,7 +177,7 @@ function TeamAvatar({ avatar, size = 40 }: { avatar: string; size?: number }) {
     return () => { alive = false }
   }, [def?.file])
   if (!def) {
-    return <span className="suboj-team-avatar" style={{ width: size, height: size, fontSize: size * 0.72 }} aria-hidden="true">{avatar || '🧠'}</span>
+    return <span className="suboj-team-avatar" style={{ width: size, height: size, fontSize: size * 0.72 }} aria-hidden="true">{safeAvatar}</span>
   }
   if (!url) return <span className="suboj-team-avatar" style={{ width: size, height: size }} aria-hidden="true" />
   return <img className="suboj-team-avatar" src={url} alt={def.label} title={def.label} loading="lazy" draggable={false} style={{ width: size, height: size }} />
@@ -216,8 +217,9 @@ function Celebration({ fastest }: { fastest: NonNullable<SubojView['question']>[
     size: 6 + (i % 4) * 4,
     color: ['#ffe600', '#ff4fa3', '#19d3da', '#37e08b', '#ff8c1a'][i % 5],
   }))
+  const isBadge = typeof fastest.avatar === 'string' && fastest.avatar.startsWith('tim:kov-')
   return (
-    <div className="suboj-celebration" role="status" aria-label={`Najrýchlejší tím ${fastest.teamName}`}>
+    <div className={`suboj-celebration${isBadge ? ' coin' : ''}`} role="status" aria-label={`Najrýchlejší tím ${fastest.teamName}`}>
       {pixels.map((px, i) => (
         <i key={i} style={{ left: px.left, width: px.size, height: px.size, background: px.color, animationDelay: px.delay }} />
       ))}

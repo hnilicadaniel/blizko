@@ -368,8 +368,36 @@
   border-radius: 999px; padding: 8px 14px; font-weight: 800; font-size: 14px; cursor: pointer; opacity: .75;
 }
 .suboj-fullscreen-btn:hover { opacity: 1; }
+/* Kovové odznaky v6 (Daniel 16. 12. 2026, schválené ukážky): odznak
+   priletí zozadu, zväčší sa na celú obrazovku a otočí sa ako minca. */
+.suboj-celebration.coin { perspective: 1200px; }
+.suboj-celebration.coin .suboj-celebration-avatar {
+  border-radius: 50%; border-color: #ffd23f; padding: 8px;
+  box-shadow: 0 0 60px rgba(255,210,63,.55), 8px 8px 0 rgba(255,140,26,.65);
+  animation: subojCoinFly 3.5s cubic-bezier(.2,.7,.3,1) both;
+  transform-style: preserve-3d;
+}
+.suboj-celebration.coin .suboj-celebration-avatar img {
+  width: min(64vw, 62vh, 460px) !important; height: min(64vw, 62vh, 460px) !important;
+  image-rendering: auto; border-radius: 50%;
+}
+@keyframes subojCoinFly {
+  0% { transform: translateZ(-900px) scale(.12) rotateY(0deg); opacity: 0; }
+  18% { opacity: 1; }
+  45% { transform: translateZ(0) scale(1.55) rotateY(0deg); }
+  62% { transform: translateZ(0) scale(1.55) rotateY(720deg); }
+  78% { transform: translateZ(0) scale(1) rotateY(720deg); }
+  88% { transform: translateY(-14px) scale(1.04) rotateY(720deg); }
+  100% { transform: translateY(0) scale(1) rotateY(720deg); }
+}
+.suboj-celebration.coin .suboj-celebration-title { animation: subojCelebPop .5s ease 1.5s both; }
+.suboj-celebration.coin .suboj-celebration-team,
+.suboj-celebration.coin .suboj-celebration-sub { animation: subojCelebPop .5s ease 2s both; }
 @media (prefers-reduced-motion: reduce) {
-  .suboj-celebration, .suboj-celebration-avatar, .suboj-celebration-title, .suboj-celebration > i { animation: none; }
+  .suboj-celebration, .suboj-celebration-avatar, .suboj-celebration-title, .suboj-celebration > i,
+  .suboj-celebration.coin .suboj-celebration-avatar,
+  .suboj-celebration.coin .suboj-celebration-team,
+  .suboj-celebration.coin .suboj-celebration-sub { animation: none; }
 }
 /* Oprava pretekania výberu avatara na mobile (Danielov screenshot 15:55):
    mriežka sa musí celá zmestiť do šírky telefónu bez orezania. */

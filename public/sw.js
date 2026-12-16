@@ -14,7 +14,9 @@
 // sa nikdy nekešujú — bez spojenia hra ukáže chybu spojenia v appke.
 
 const CLAIM_TAG = 'blizko-claim'
-const SHELL_CACHE = 'blizko-shell-v1'
+// v2 (16. 12. 2026): stará keš držala predchádzajúcu verziu appky,
+// ktorá po nasadení ťahala už zmazaný chunk a padala na chybovú obrazovku.
+const SHELL_CACHE = 'blizko-shell-v2'
 const SHELL_URLS = [
   '/',
   '/manifest.webmanifest',

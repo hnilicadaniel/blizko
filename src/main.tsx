@@ -45,6 +45,56 @@ function MaintenanceScreen() {
   )
 }
 
+/**
+ * Zotavenie zo zaseknutej starej verzie (16. 12. 2026): po nasadení
+ * novej verzie môže prehliadač držať starý index/chunk, ktorý už na
+ * serveri neexistuje — lazy časť appky (Súboj mozgov) potom padne a
+ * obyčajný reload keš nevyčistí. Preto: vyčisti keše service workera
+ * a načítaj stránku nanovo s obídením HTTP keše. Guard v sessionStorage
+ * bráni slučke, keď by chyba pretrvávala aj po zotavení.
+ */
+const RECOVERY_KEY = 'blizko-recovery-at'
+async function hardRecover(): Promise<void> {
+  try {
+    sessionStorage.setItem(RECOVERY_KEY, String(Date.now()))
+  } catch {
+    /* ignore */
+  }
+  try {
+    if ('caches' in window) {
+      const keys = await caches.keys()
+      await Promise.all(keys.map((k) => caches.delete(k)))
+    }
+  } catch {
+    /* ignore */
+  }
+  const url = new URL(window.location.href)
+  url.searchParams.set('obnova', String(Date.now()))
+  window.location.replace(url.toString())
+}
+
+function isChunkError(error: unknown): boolean {
+  const msg = error instanceof Error ? `${error.name} ${error.message}` : String(error)
+  return /chunk|dynamically imported|failed to fetch|loading css|importing a module/i.test(msg)
+}
+
+function recoveryRecentlyTried(): boolean {
+  try {
+    const at = Number(sessionStorage.getItem(RECOVERY_KEY) ?? 0)
+    return at > 0 && Date.now() - at < 60_000
+  } catch {
+    return false
+  }
+}
+
+// Vite hlási zlyhané načítanie lazy chunku aj ako udalosť — zotav sa
+// automaticky, hráč nemusí nič klikať.
+window.addEventListener('vite:preloadError', (event) => {
+  if (recoveryRecentlyTried()) return
+  event.preventDefault()
+  void hardRecover()
+})
+
 interface BoundaryState {
   failed: boolean
 }
@@ -58,6 +108,8 @@ class ErrorBoundary extends Component<{ children: ReactNode }, BoundaryState> {
 
   componentDidCatch(error: unknown): void {
     console.error('?BLIZKO! sa nepodarilo zobraziť:', error)
+    // Stará kešovaná verzia ťahá zmazaný chunk — zotav sa sama.
+    if (isChunkError(error) && !recoveryRecentlyTried()) void hardRecover()
   }
 
   render(): ReactNode {
@@ -67,7 +119,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, BoundaryState> {
           <main className="card center" style={{ marginTop: 48 }}>
             <h2>?BLIZKO! sa nenačítalo</h2>
             <p>Tento prehliadač hru nezobrazil. Skús stránku obnoviť, alebo ju otvor v Safari alebo Chrome.</p>
-            <button type="button" className="btn primary big" onClick={() => window.location.reload()}>
+            <button type="button" className="btn primary big" onClick={() => void hardRecover()}>
               Obnoviť stránku
             </button>
           </main>
@@ -76,6 +128,17 @@ class ErrorBoundary extends Component<{ children: ReactNode }, BoundaryState> {
     }
     return this.props.children
   }
+}
+
+// Parameter po zotavení z adresy preč, nech sa nešíri ďalej.
+try {
+  const u = new URL(window.location.href)
+  if (u.searchParams.has('obnova')) {
+    u.searchParams.delete('obnova')
+    window.history.replaceState(null, '', u.pathname + (u.search ? u.search : ''))
+  }
+} catch {
+  /* ignore */
 }
 
 createRoot(document.getElementById('root') as HTMLElement).render(

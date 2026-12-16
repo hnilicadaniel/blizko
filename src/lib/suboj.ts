@@ -24,7 +24,8 @@ export function loadSubojSession(): SubojSession | null {
     const raw = localStorage.getItem(SESSION_KEY)
     if (!raw) return null
     const s = JSON.parse(raw) as SubojSession
-    if (!s.code || !s.token || !s.role) return null
+    if (typeof s?.code !== 'string' || typeof s?.token !== 'string') return null
+    if (s.role !== 'host' && s.role !== 'tv' && s.role !== 'team') return null
     // Večer starší ako 12 hodín je určite včerajší.
     if (Date.now() - (s.at ?? 0) > 12 * 60 * 60 * 1000) return null
     return s
@@ -211,6 +212,72 @@ async function call<T>(action: string, args: unknown[]): Promise<T> {
   return (await callGameApi(action, args)) as T
 }
 
+/**
+ * Obranná normalizácia pohľadu večera (16. 12. 2026): večer vytvorený
+ * staršou verziou nemusí mať všetky nové polia (avatar, fastestCorrect,
+ * tvDisplay…) a chýbajúce/neznáme hodnoty nesmú zhodiť vykreslenie.
+ */
+function normalizeView(v: SubojView): SubojView {
+  if (!v || typeof v !== 'object') return v
+  const arr = <T,>(x: unknown): T[] => (Array.isArray(x) ? (x as T[]) : [])
+  const num = (x: unknown, d = 0): number => (typeof x === 'number' && Number.isFinite(x) ? x : d)
+  const str = (x: unknown, d = ''): string => (typeof x === 'string' ? x : d)
+  v.teams = arr<SubojTeamView>(v.teams).map((t) => ({
+    ...t,
+    name: str(t?.name, 'Tím'),
+    color: str(t?.color, '#ffd23f'),
+    avatar: str(t?.avatar, '🧠') || '🧠',
+    captain: str(t?.captain),
+    members: num(t?.members, 2),
+    score: num(t?.score),
+    roundScores: arr<number>(t?.roundScores).map((n) => num(n)),
+    correct: num(t?.correct),
+    fastestMs: typeof t?.fastestMs === 'number' ? t.fastestMs : null,
+  }))
+  v.winnerIds = arr<string>(v.winnerIds)
+  v.settings = {
+    rounds: num(v.settings?.rounds, 5),
+    perRound: num(v.settings?.perRound, 10),
+    breakMinutes: num(v.settings?.breakMinutes, 5),
+  }
+  if (v.breakVote) {
+    v.breakVote.counts =
+      v.breakVote.counts && typeof v.breakVote.counts === 'object' ? v.breakVote.counts : {}
+    v.breakVote.votedCount = num(v.breakVote.votedCount)
+  }
+  if (v.question) {
+    const q = v.question
+    q.options = arr<string>(q.options).map((o) => str(o))
+    q.answers = arr(q.answers)
+    q.points = arr(q.points)
+    q.correctItems = Array.isArray(q.correctItems) ? q.correctItems.map((o) => str(o)) : null
+    q.notes = Array.isArray(q.notes) ? q.notes.map((o) => str(o)) : null
+    if (q.fastestCorrect) {
+      q.fastestCorrect = {
+        ...q.fastestCorrect,
+        teamName: str(q.fastestCorrect.teamName, 'Tím'),
+        avatar: str(q.fastestCorrect.avatar, '🧠') || '🧠',
+        color: str(q.fastestCorrect.color, '#ffd23f'),
+        ms: num(q.fastestCorrect.ms),
+        points: num(q.fastestCorrect.points),
+      }
+    }
+  }
+  if (v.cmaranica) {
+    v.cmaranica.strokes = arr(v.cmaranica.strokes)
+    v.cmaranica.buzzes = arr(v.cmaranica.buzzes)
+  }
+  if (v.host) {
+    v.host.questions = arr(v.host.questions)
+    v.host.practice = arr(v.host.practice)
+    v.host.teamQuestions = arr(v.host.teamQuestions)
+    v.host.log = arr<string>(v.host.log).map((o) => str(o))
+  }
+  v.tvEnded = v.tvEnded === true
+  if (v.tvDisplay !== 'standings' && v.tvDisplay !== 'break') v.tvDisplay = 'auto'
+  return v
+}
+
 export const subojApi = {
   createEvening: (pin: string, venue: string, theme: string) =>
     call<{ code: string; hostToken: string }>('subojCreateEvening', [pin, venue, theme, isTestMode()]),
@@ -222,13 +289,15 @@ export const subojApi = {
     call<{ teamId: string; token: string }>('subojRejoinTeam', [code, name]),
   // knownVersion: server vráti { unchanged: true }, ak sa stav nezmenil
   // (zrýchlenie pollingu pri 15 tímoch); bez verzie vždy plný pohľad.
-  getState: (code: string, role: string, token: string, knownVersion?: number) =>
-    call<SubojView | { unchanged: true; version: number }>('subojGetState', [
+  getState: async (code: string, role: string, token: string, knownVersion?: number) => {
+    const v = await call<SubojView | { unchanged: true; version: number }>('subojGetState', [
       code,
       role,
       token,
       knownVersion ?? null,
-    ]),
+    ])
+    return v && 'unchanged' in v ? v : normalizeView(v as SubojView)
+  },
   updateSettings: (code: string, token: string, opts: Record<string, unknown>) =>
     call<void>('subojUpdateSettings', [code, token, opts]),
   regenerateSet: (code: string, token: string) => call<void>('subojRegenerateSet', [code, token]),

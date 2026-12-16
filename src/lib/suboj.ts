@@ -2,6 +2,24 @@
 // (server: supabase/functions/_shared/suboj.ts). Session večera sa ukladá
 // do localStorage, telefón si tím/moderátora/TV pamätá aj po obnove.
 import { callGameApi, isTestMode } from './game'
+import { supabase } from './supabase'
+
+/**
+ * Realtime ping o zmene večera (synchronizácia zariadení 16. 12. 2026):
+ * server po každej mutácii pošle broadcast bez dát na kanál
+ * `blizko-suboj-<KÓD>` a obrazovka si hneď dotiahne stav cez game-api,
+ * namiesto čakania na ďalší polling (otázka sa zobrazovala s 1–5 s
+ * oneskorením a na každom zariadení inokedy). Polling ostáva poistka.
+ */
+export function subscribeSubojChanged(code: string, onChange: () => void): () => void {
+  const channel = supabase
+    .channel(`blizko-suboj-${code.trim().toUpperCase()}`)
+    .on('broadcast', { event: 'changed' }, () => onChange())
+    .subscribe()
+  return () => {
+    void supabase.removeChannel(channel)
+  }
+}
 
 export type SubojRole = 'host' | 'tv' | 'team'
 export type SubojPhase =

@@ -192,7 +192,11 @@ async function pingChanged(code: string): Promise<void> {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        messages: [{ topic: `blizko-${data.id}`, event: 'changed', payload: {}, private: false }],
+        messages: [
+          { topic: `blizko-${data.id}`, event: 'changed', payload: {}, private: false },
+          // Súboj mozgov počúva podľa kódu večera (klient nepozná uuid hry).
+          { topic: `blizko-suboj-${code}`, event: 'changed', payload: {}, private: false },
+        ],
       }),
     })
   } catch (e) {

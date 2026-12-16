@@ -8,6 +8,7 @@ import jsQR from 'jsqr'
 import './suboj.css'
 import {
   subojApi,
+  subscribeSubojChanged,
   loadSubojSession,
   saveSubojSession,
   clearSubojSession,
@@ -316,6 +317,7 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
   }, [])
 
   const refreshInFlight = useRef(false)
+  const refreshPending = useRef(false)
   // Verzia stavu, ktorú už máme — server pri nezmenenom stave vráti len
   // „bez zmeny“ (zrýchlenie pollingu pri 15 tímoch). Plný stav si
   // vypýtame aspoň každých 20 s (overenie tokenu + heartbeat tímu).
@@ -323,7 +325,13 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
   const lastFullRef = useRef(0)
   const refresh = useCallback(async (forceFull = false) => {
     const s = sessionRef.current
-    if (!s || refreshInFlight.current) return
+    if (!s) return
+    if (refreshInFlight.current) {
+      // Ping prišiel počas dotazu — po jeho skončení dotiahni znova,
+      // inak by zmena čakala na ďalší polling.
+      refreshPending.current = true
+      return
+    }
     refreshInFlight.current = true
     try {
       const known =
@@ -345,8 +353,19 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
       setError(errMsg(e))
     } finally {
       refreshInFlight.current = false
+      if (refreshPending.current) {
+        refreshPending.current = false
+        void refresh()
+      }
     }
   }, [])
+
+  // Realtime ping zo servera po každej zmene večera — otázka/časomiera/
+  // odhalenie sa na TV aj telefónoch zobrazia naraz, nie až pollingom.
+  useEffect(() => {
+    if (!session) return
+    return subscribeSubojChanged(session.code, () => void refresh())
+  }, [session, refresh])
 
   // Adaptívny polling (zrýchlenie pre 15 tímov): ďalší dotaz až po
   // dokončení predchádzajúceho (žiadne prekrývanie pri pomalom serveri),
@@ -374,19 +393,19 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
       // „Bez zmeny“ odpovede sú lacné, interval je hlavne o latencii.
       const base =
         phase === 'question' || phase === 'practice'
-          ? 1200
+          ? 800
           : phase === 'reveal'
-            ? 1500
+            ? 1000
             : phase === 'break'
               ? cmaranicaRef.current
-                ? 1200
-                : 2500
+                ? 800
+                : 2000
               : phase === 'finished'
                 ? 5000
                 : many
-                  ? 3000
-                  : 2000
-      timer = setTimeout(() => void loop(), base + Math.random() * 500)
+                  ? 2000
+                  : 1500
+      timer = setTimeout(() => void loop(), base + Math.random() * 300)
     }
     void loop()
     return () => {

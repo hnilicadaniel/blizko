@@ -43,9 +43,9 @@ const LETTERS = ['A', 'B', 'C', 'D']
 const SHAPES = ['▲', '◆', '●', '■']
 const ANSWER_CLS = ['a', 'b', 'c', 'd']
 
-/** Body s bonusom na stotiny — rýchlejší tím má vždy viac. */
+/** Body sú vždy celé čísla — žiadne desatinné čísla. */
 function fmtPts(n: number): string {
-  return (Math.round(n * 100) / 100).toFixed(2).replace(/\.?0+$/, '').replace('.', ',')
+  return String(Math.round(n))
 }
 
 const BREAK_GAMES: { mode: string; label: string; color: string }[] = [
@@ -255,7 +255,7 @@ function Celebration({ fastest, onSkip }: { fastest: NonNullable<SubojView['ques
         </div>
         <div className="suboj-celebration-team">{fastest.teamName}</div>
         <div className="suboj-celebration-sub">
-          Správna odpoveď za {(fastest.ms / 1000).toFixed(1)} s{fastest.points > 0 ? ` · +${fastest.points} b` : ''}
+          Správna odpoveď za {(fastest.ms / 1000).toFixed(1)} s{fastest.points > 0 ? ` · +${fmtPts(fastest.points)} b` : ''}
         </div>
         <div className="suboj-celebration-skip">Ťuknutím preskočiť na správnu odpoveď ›</div>
       </div>
@@ -1271,7 +1271,7 @@ function EntryScreen({
         <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.55 }}>
           <li>Predvolene 5 kôl × 10 otázok, kategórie nie sú pevné — klasické, obrázkové, hudobné aj zoraďovacie otázky sa miešajú kdekoľvek.</li>
           <li>Moderátor prečíta otázku a spustí 20 s časomieru; až vtedy sa zobrazia možnosti A–D.</li>
-          <li>Správna odpoveď 10 b + bonus za rýchlosť do 5 b. Finále (posledné kolo) dvojnásobok: 20 b + bonus. Maximum 850 b.</li>
+          <li>Správna odpoveď 10 b + bonus za rýchlosť podľa poradia správnych odpovedí: najrýchlejší +5, ďalší +4, +3, +2, +1. Finále (posledné kolo): základ 20 b + rovnaký bonus. Maximum 850 b.</li>
           <li>Prvá odpoveď je konečná. Bez žolíka. Remízu o víťaza rozhodne tipovačka.</li>
           <li>Počas čakania a prestávok hráte hry z ?BLIZKO!; prestávkové body sa do kvízu nerátajú.</li>
         </ul>
@@ -1285,7 +1285,7 @@ function EntryScreen({
               <div key={i} className="suboj-team">
                 <span>{h.winners.map((w) => w.name).join(' + ')}</span>
                 <span className="muted small">{h.venue}</span>
-                <span className="score">{h.winners[0]?.score ?? 0} b</span>
+                <span className="score">{fmtPts(h.winners[0]?.score ?? 0)} b</span>
               </div>
             ))}
           </div>
@@ -1328,7 +1328,7 @@ function Standings({ view, title }: { view: SubojView; title?: string }) {
         <p className="muted small">
           Body za kolá:{' '}
           {view.teams
-            .map((t) => `${t.name}: ${t.roundScores.join(' + ') || '0'}`)
+            .map((t) => `${t.name}: ${t.roundScores.map((n) => fmtPts(n)).join(' + ') || '0'}`)
             .join(' · ')}
         </p>
       )}
@@ -2186,7 +2186,7 @@ function Finale({
       ctx.fillText(winners.map((t) => t.name).join(' + ') || 'Víťazi', 540, 1225)
       ctx.fillStyle = '#9be7ff'
       ctx.font = '700 36px sans-serif'
-      ctx.fillText(`${winners[0]?.score ?? 0} bodov · blizko.win`, 540, 1285)
+      ctx.fillText(`${fmtPts(winners[0]?.score ?? 0)} bodov · blizko.win`, 540, 1285)
       const a = document.createElement('a')
       a.href = canvas.toDataURL('image/png')
       a.download = 'suboj-mozgov-vitazi.png'
@@ -2238,7 +2238,7 @@ function Finale({
             type="button"
             className="suboj-btn"
             onClick={() => {
-              const text = `🧠 Súboj mozgov${view.venue ? ` (${view.venue})` : ''}: vyhral tím ${winners.map((t) => t.name).join(' + ')} s ${winners[0]?.score ?? 0} bodmi! 🏆 blizko.win`
+              const text = `🧠 Súboj mozgov${view.venue ? ` (${view.venue})` : ''}: vyhral tím ${winners.map((t) => t.name).join(' + ')} s ${fmtPts(winners[0]?.score ?? 0)} bodmi! 🏆 blizko.win`
               void navigator.clipboard?.writeText(text).then(
                 () => showToast('Text výsledku skopírovaný.'),
                 () => showToast(text),
@@ -2263,7 +2263,7 @@ function Finale({
         </div>
         {session.role === 'team' && view.myTeamId && (
           <p className="muted">
-            Váš výsledok: {view.teams.find((t) => t.id === view.myTeamId)?.score ?? 0} b ·{' '}
+            Váš výsledok: {fmtPts(view.teams.find((t) => t.id === view.myTeamId)?.score ?? 0)} b ·{' '}
             {view.teams.findIndex((t) => t.id === view.myTeamId) + 1}. miesto
           </p>
         )}
@@ -2822,7 +2822,7 @@ Pripojte sa na blizko.win → dlaždica Súboj mozgov na domovskej obrazovke.`
             onClick={() =>
               void navigator.clipboard
                 ?.writeText(
-                  `Dobrý deň, v ${poster.place || 'podniku'} sme odohrali Súboj mozgov (${view.teams.length} tímov). Víťaz: ${view.teams[0]?.name ?? '—'} (${view.teams[0]?.score ?? 0} b). Ďakujeme za priestor — ďalší termín radi dohodneme. Tím BLIZKO, blizko.win`,
+                  `Dobrý deň, v ${poster.place || 'podniku'} sme odohrali Súboj mozgov (${view.teams.length} tímov). Víťaz: ${view.teams[0]?.name ?? '—'} (${fmtPts(view.teams[0]?.score ?? 0)} b). Ďakujeme za priestor — ďalší termín radi dohodneme. Tím BLIZKO, blizko.win`,
                 )
                 .then(
                   () => showToast('Správa podniku skopírovaná.'),

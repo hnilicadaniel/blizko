@@ -256,8 +256,8 @@ export function normalizeSubojView(v: SubojView): SubojView {
     avatar: str(t?.avatar, '🧠') || '🧠',
     captain: str(t?.captain),
     members: num(t?.members, 2),
-    score: num(t?.score),
-    roundScores: arr<number>(t?.roundScores).map((n) => num(n)),
+    score: Math.round(num(t?.score)),
+    roundScores: arr<number>(t?.roundScores).map((n) => Math.round(num(n))),
     correct: num(t?.correct),
     fastestMs: typeof t?.fastestMs === 'number' ? t.fastestMs : null,
   }))
@@ -276,7 +276,7 @@ export function normalizeSubojView(v: SubojView): SubojView {
     const q = v.question
     q.options = arr<string>(q.options).map((o) => str(o))
     q.answers = arr(q.answers)
-    q.points = arr(q.points)
+    q.points = arr(q.points).map((x:any)=>({...x, points: Math.round(num(x?.points))}))
     q.correctItems = Array.isArray(q.correctItems) ? q.correctItems.map((o) => str(o)) : null
     q.notes = Array.isArray(q.notes) ? q.notes.map((o) => str(o)) : null
     if (q.fastestCorrect) {
@@ -286,7 +286,7 @@ export function normalizeSubojView(v: SubojView): SubojView {
         avatar: str(q.fastestCorrect.avatar, '🧠') || '🧠',
         color: str(q.fastestCorrect.color, '#ffd23f'),
         ms: num(q.fastestCorrect.ms),
-        points: num(q.fastestCorrect.points),
+        points: Math.round(num(q.fastestCorrect.points)),
       }
     }
   }

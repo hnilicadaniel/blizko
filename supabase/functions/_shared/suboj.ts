@@ -16,8 +16,10 @@
 //   sa miešajú kdekoľvek; finále = posledné kolo, dvojnásobné body;
 // - 20 s časomieru spúšťa moderátor po prečítaní otázky, možnosti A–D
 //   sa zobrazia až po spustení časomiery (zoraďovačka má 45 s);
-// - prvá odpoveď je konečná, bonus za rýchlosť do 5 b z času prvej
-//   odpovede; body 10 + bonus, finále 20 + bonus, maximum 850 b;
+// - prvá odpoveď je konečná, body sú vždy celé čísla (Daniel 16. 12.
+//   2026: žiadne desatinné čísla); základ 10 b, bonus za rýchlosť podľa
+//   poradia správnych odpovedí +5/+4/+3/+2/+1, ostatní správni +0;
+//   finále základ 20 b + rovnaký bonus, maximum 850 b;
 // - bez žolíka, štartovné zatiaľ zadarmo (žiadna platobná brána);
 // - prestávky: tímy hlasujú o frekvencii, moderátor môže zmeniť;
 //   počas čakania/prestávok hry z ?BLIZKO!, počas otázky zamknuté;
@@ -672,8 +674,8 @@ function standings(state: SubojState) {
       avatar: t.avatar,
       captain: t.captain,
       members: t.members,
-      score: t.score,
-      roundScores: t.roundScores,
+      score: Math.round(t.score),
+      roundScores: t.roundScores.map((n) => Math.round(n)),
       correct: t.correct,
       fastestMs: t.fastestMs,
       joinedAt: t.joinedAt,
@@ -924,31 +926,48 @@ function expectedPoints(state: SubojState): Map<string, { points: number; correc
   if (!cur || !q) return out
   const finale = !cur.practice && isFinaleRound(state, cur.index)
   const base = finale ? 20 : 10
-  const limitMs = cur.seconds * 1000
+  // Najprv zisti správne tímy a ich časy. Bonus je celočíselný podľa
+  // poradia správnych odpovedí: najrýchlejší +5, ďalší +4, +3, +2, +1,
+  // ostatní správni +0. Žiadne desatinné body nikde.
+  const raw = new Map<string, { correct: boolean; right: number; ms: number }>()
   for (const team of activeTeams(state)) {
     const ans = cur.answers[team.id]
-    let points = 0
     let correct = false
+    let right = 0
     if (ans) {
-      // Bonus na stotiny bodu (Daniel 16. 12. 2026 večer: stlačil skôr
-      // ako druhý tím a dostali rovnako bodov — celočíselné zaokrúhlenie
-      // bonusu mazalo aj sekundové rozdiely). Rýchlejší správny tím má
-      // vždy viac, už pri rozdiele ~40 ms.
-      const bonus = Math.max(0, Math.min(5, Math.round(500 * (1 - ans.ms / limitMs)) / 100))
       if (q.type === 'zoradovacka') {
         const chosen = Array.isArray(ans.choice) ? ans.choice : []
-        let right = 0
         chosen.forEach((displayIdx, pos) => {
           if (cur.order[displayIdx] === pos) right++
         })
-        points = Math.round(((base * right) / 4 + (right === 4 ? bonus : 0)) * 100) / 100
         correct = right === 4
       } else if (ans.choice === cur.order.indexOf(q.correct)) {
-        points = Math.round((base + bonus) * 100) / 100
         correct = true
+        right = 4
       }
     }
-    out.set(team.id, { points: cur.practice ? 0 : points, correct })
+    raw.set(team.id, { correct, right, ms: ans?.ms ?? Number.MAX_SAFE_INTEGER })
+  }
+  const correctSorted = [...raw.entries()]
+    .filter(([, v]) => v.correct)
+    .sort((a, b) => a[1].ms - b[1].ms)
+  const bonusByTeam = new Map<string, number>()
+  correctSorted.forEach(([teamId, v], i) => {
+    // Rovnaký čas = rovnaký bonus.
+    const rank = correctSorted.findIndex(([, x]) => x.ms === v.ms)
+    bonusByTeam.set(teamId, Math.max(0, 5 - rank))
+    void i
+  })
+  for (const team of activeTeams(state)) {
+    const v = raw.get(team.id) ?? { correct: false, right: 0, ms: 0 }
+    let points = 0
+    if (q.type === 'zoradovacka') {
+      // Čiastočné body tiež celé: 0/3/5/8/10, vo finále 0/5/10/15/20.
+      points = Math.round((base * v.right) / 4) + (v.correct ? (bonusByTeam.get(team.id) ?? 0) : 0)
+    } else if (v.correct) {
+      points = base + (bonusByTeam.get(team.id) ?? 0)
+    }
+    out.set(team.id, { points: cur.practice ? 0 : Math.round(points), correct: v.correct })
   }
   return out
 }
@@ -970,10 +989,10 @@ function auditCurrent(state: SubojState): string[] {
     const stored = cur.points[team.id] ?? 0
     if (!cur.practice && stored !== exp.points) {
       const delta = exp.points - stored
-      team.score = Math.max(0, Math.round((team.score + delta) * 100) / 100)
+      team.score = Math.max(0, Math.round(team.score + delta))
       const r = roundOf(state, cur.index) - 1
       while (team.roundScores.length <= r) team.roundScores.push(0)
-      team.roundScores[r] = Math.max(0, Math.round((team.roundScores[r] + delta) * 100) / 100)
+      team.roundScores[r] = Math.max(0, Math.round(team.roundScores[r] + delta))
       fixes.push(`${team.name}: ${stored} → ${exp.points} b`)
     }
     cur.points[team.id] = exp.points
@@ -1016,10 +1035,10 @@ function revealCurrent(state: SubojState): void {
     cur.points[team.id] = exp.points
     if (!cur.practice && exp.correct) team.correct += 1
     if (!cur.practice && exp.points > 0) {
-      team.score = Math.round((team.score + exp.points) * 100) / 100
+      team.score = Math.round(team.score + exp.points)
       const r = roundOf(state, cur.index) - 1
       while (team.roundScores.length <= r) team.roundScores.push(0)
-      team.roundScores[r] = Math.round((team.roundScores[r] + exp.points) * 100) / 100
+      team.roundScores[r] = Math.round(team.roundScores[r] + exp.points)
       if (ans && (team.fastestMs == null || ans.ms < team.fastestMs)) team.fastestMs = ans.ms
     }
   }
@@ -1904,6 +1923,7 @@ export async function subojAdjustScore(
   await updateSuboj(code, (s) => {
     const team = s.teams.find((t) => t.id === teamId && !t.removed)
     if (!team) throw new Error('Tím neexistuje.')
+    team.score = Math.round(team.score)
     const applied = Math.max(0, team.score + d) - team.score
     team.score += applied
     // Súčty kôl musia sedieť s celkovým skóre (kontrola kódu 16. 12. 2026).
@@ -2261,7 +2281,7 @@ export async function subojHighScores(): Promise<
       if (r.test) continue
       const winners = (r.teams ?? [])
         .filter((t) => (r.winnerIds ?? []).includes(t.id))
-        .map((t) => ({ name: t.name, score: t.score }))
+        .map((t) => ({ name: t.name, score: Math.round(t.score) }))
       if (winners.length === 0) continue
       out.push({ code: r.code, venue: r.venue ?? '', at: r.created_at, winners })
       if (out.length >= 10) break

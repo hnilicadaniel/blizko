@@ -512,3 +512,9 @@
 .suboj-qimg.shrunk { animation: subojQimgShrink .6s ease both; }
 @keyframes subojQimgShrink { from { transform: scale(1.6); opacity: .4; } to { transform: scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .suboj-qimg-full, .suboj-qimg.shrunk { animation: none; } }
+
+/* Zoraďovačka klikaním zhora dole (Daniel 16. 12. 2026). */
+.suboj-order-hint { text-align: center; font-weight: 800; color: #9be7ff; margin: 0 0 10px; }
+button.suboj-order-pick { width: 100%; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+button.suboj-order-pick:disabled { cursor: default; opacity: .75; }
+.suboj-order-item.picked { border-color: #ffe600; background: rgba(255,230,0,.12); }

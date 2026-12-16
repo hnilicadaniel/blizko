@@ -1122,12 +1122,14 @@ function QuestionCard({
   acting: boolean
 }) {
   const q = view.question
-  const [order, setOrder] = useState<number[]>([0, 1, 2, 3])
+  // Zoraďovačka klikaním zhora dole (Daniel 16. 12. 2026): prvé kliknutie
+  // = prvé miesto, žiadne šípky. picked = indexy v kliknutom poradí.
+  const [picked, setPicked] = useState<number[]>([])
   const [rated, setRated] = useState(false)
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const qKey = q ? `${q.practice ? 'p' : 'q'}${q.index}` : ''
   useEffect(() => {
-    setOrder([0, 1, 2, 3])
+    setPicked([])
     setRated(false)
   }, [qKey])
   if (!q) return null
@@ -1140,13 +1142,6 @@ function QuestionCard({
   const answered = q.myAnswer != null
   const canAnswer = isTeam && !!q.startedAt && !q.revealed && !answered && (remainMs == null || remainMs > 0)
 
-  const move = (pos: number, dir: -1 | 1) => {
-    const next = [...order]
-    const target = pos + dir
-    if (target < 0 || target >= next.length) return
-    ;[next[pos], next[target]] = [next[target], next[pos]]
-    setOrder(next)
-  }
 
   return (
     <div className="suboj-card">
@@ -1240,27 +1235,51 @@ function QuestionCard({
 
       {q.type === 'zoradovacka' && q.options.length > 0 && !q.revealed && (
         <>
+          {canAnswer && (
+            <p className="suboj-order-hint">
+              Klikajte na odpovede v poradí zhora dole — prvé kliknutie je prvé miesto.
+              ({picked.length}/{q.options.length})
+            </p>
+          )}
           <div className="suboj-order">
-            {(answered && Array.isArray(q.myAnswer) ? q.myAnswer : order).map((displayIdx, pos) => (
-              <div key={displayIdx} className="suboj-order-item">
+            {(answered && Array.isArray(q.myAnswer) ? q.myAnswer : picked).map((displayIdx, pos) => (
+              <div key={displayIdx} className="suboj-order-item picked">
                 <span className="pos">{pos + 1}</span>
                 <span>{q.options[displayIdx]}</span>
-                {canAnswer && (
-                  <span className="arrows">
-                    <button type="button" aria-label="Posunúť hore" onClick={() => move(pos, -1)}>↑</button>
-                    <button type="button" aria-label="Posunúť dole" onClick={() => move(pos, 1)}>↓</button>
-                  </span>
-                )}
               </div>
             ))}
+            {!answered && q.options.map((opt, displayIdx) =>
+              picked.includes(displayIdx) ? null : (
+                <button
+                  key={displayIdx}
+                  type="button"
+                  className="suboj-order-item suboj-order-pick"
+                  disabled={!canAnswer || acting}
+                  onClick={() => setPicked((prev) => (prev.includes(displayIdx) ? prev : [...prev, displayIdx]))}
+                >
+                  <span className="pos">{picked.length + 1}?</span>
+                  <span>{opt}</span>
+                </button>
+              ),
+            )}
           </div>
-          {canAnswer && (
+          {canAnswer && picked.length > 0 && (
+            <div className="suboj-row" style={{ marginTop: 12 }}>
+              <button type="button" className="suboj-btn ghost" onClick={() => setPicked((prev) => prev.slice(0, -1))}>
+                ↩️ Vrátiť posledné kliknutie
+              </button>
+              <button type="button" className="suboj-btn ghost" onClick={() => setPicked([])}>
+                🧹 Začať znova
+              </button>
+            </div>
+          )}
+          {canAnswer && picked.length === q.options.length && (
             <button
               type="button"
               className="suboj-btn big"
               style={{ marginTop: 12 }}
               disabled={acting}
-              onClick={() => void act(() => subojApi.answer(view.code, session.token, order), 'Poradie odoslané.')}
+              onClick={() => void act(() => subojApi.answer(view.code, session.token, picked), 'Poradie odoslané.')}
             >
               Odoslať poradie
             </button>

@@ -182,10 +182,112 @@ function uid(): string {
   return generateToken().slice(0, 12)
 }
 
+// ---------------------------------------------------------------------------
+// Zoštíhlenie stavu (zrýchlenie pre 15 tímov, 16. 12. 2026): otázky z bánk
+// sa v DB ukladajú len ako odkaz (key) + to, čo sa z banky nedá odvodiť
+// (náhodné možnosti obrázkovej/hudobnej, previewUrl). Texty, správne
+// odpovede, zaujímavosti a obrázky sa pri čítaní doplnia z bánk v kóde.
+// Stav večera tak klesne z ~35 kB na ~10 kB a každý zápis/čítanie pri
+// 15 tímoch je výrazne lacnejšie. Staré večery s plnými otázkami fungujú
+// ďalej — pri prvom zápise sa zoštíhlia.
+// ---------------------------------------------------------------------------
+
+const KVIZ_BY_ID = new Map(KVIZ_QUESTIONS.map((q) => [q.id, q]))
+const OBRAZOK_BY_ID = new Map(OBRAZKY.map((o) => [o.id, o]))
+const ZORADOVACKA_BY_ID = new Map(SUBOJ_ZORADOVACKY.map((z) => [z.id, z]))
+
+function hydrateQuestion(q: SubojQuestion): SubojQuestion {
+  if (!q || q.source !== 'banka' || q.question) return q
+  const id = Number(String(q.key).slice(1))
+  if (q.type === 'klasicka') {
+    const b = KVIZ_BY_ID.get(id)
+    if (!b) return q
+    return {
+      ...q,
+      category: b.category,
+      question: b.question,
+      options: [...b.options],
+      correct: b.correct,
+      fact: b.fact ?? `Správna odpoveď: ${b.options[b.correct]}.`,
+      factImage: KVIZ_FACT_IMAGES[b.id] ?? null,
+      difficulty: b.difficulty,
+    }
+  }
+  if (q.type === 'zoradovacka') {
+    const z = ZORADOVACKA_BY_ID.get(id)
+    if (!z) return q
+    return {
+      ...q,
+      category: 'Zoraďovačka',
+      question: z.prompt,
+      options: [],
+      correct: -1,
+      items: [...z.items],
+      notes: [...z.notes],
+      fact: z.fact,
+      difficulty: z.difficulty,
+    }
+  }
+  if (q.type === 'obrazkova') {
+    const img = q.imageId != null ? OBRAZOK_BY_ID.get(q.imageId) : undefined
+    return {
+      ...q,
+      category: img ? OBRAZOK_KATEGORIE[img.category] : q.category,
+      question: 'Čo je na obrázku?',
+      fact: img
+        ? `Na obrázku je ${img.name} (kategória ${OBRAZOK_KATEGORIE[img.category]}).`
+        : q.fact,
+    }
+  }
+  if (q.type === 'hudobna') {
+    return {
+      ...q,
+      question: 'Ktorá pesnička hrá?',
+      fact: `Hrala skladba „${q.options[q.correct] ?? ''}" od ${q.artist ?? ''}.`,
+    }
+  }
+  return q
+}
+
+function slimQuestion(q: SubojQuestion): SubojQuestion {
+  if (!q || q.source !== 'banka') return q
+  if (q.type === 'klasicka' || q.type === 'zoradovacka') {
+    return { key: q.key, type: q.type, difficulty: q.difficulty, source: q.source } as SubojQuestion
+  }
+  if (q.type === 'obrazkova') {
+    return {
+      key: q.key, type: q.type, options: q.options, correct: q.correct,
+      imageId: q.imageId, difficulty: q.difficulty, source: q.source,
+    } as SubojQuestion
+  }
+  // hudobna: možnosti (náhodní distraktori), preview a interpret ostanú
+  return {
+    key: q.key, type: q.type, category: q.category, options: q.options,
+    correct: q.correct, previewUrl: q.previewUrl ?? null, artist: q.artist,
+    difficulty: q.difficulty, source: q.source,
+  } as SubojQuestion
+}
+
+function hydrateState(state: SubojState): SubojState {
+  state.questions = (state.questions ?? []).map(hydrateQuestion)
+  state.practice = (state.practice ?? []).map(hydrateQuestion)
+  return state
+}
+
+function slimState(state: SubojState): SubojState {
+  return {
+    ...state,
+    questions: (state.questions ?? []).map(slimQuestion),
+    practice: (state.practice ?? []).map(slimQuestion),
+    // Log rastie celý večer — v DB stačí posledných 60 záznamov.
+    log: (state.log ?? []).slice(-60),
+  }
+}
+
 async function fetchSubojGame(code: string): Promise<{ game: Game; state: SubojState }> {
   const { data, error } = await supabase
     .from('games')
-    .select('*')
+    .select('id, code, status, mode, kviz_state')
     .eq('code', code.trim().toUpperCase())
     .maybeSingle()
   if (error || !data) throw new Error('Večer s týmto kódom neexistuje. Skontroluj kód na TV obrazovke.')
@@ -193,33 +295,41 @@ async function fetchSubojGame(code: string): Promise<{ game: Game; state: SubojS
   if (!isSubojGame(game)) {
     throw new Error('Tento kód patrí bežnej hre ?BLIZKO!, nie Súboju mozgov.')
   }
-  return { game, state: game.kviz_state as SubojState }
+  return { game, state: hydrateState(game.kviz_state as SubojState) }
 }
 
-/** Verziou strážený zápis stavu večera (vzor updateModeState). */
+/** Verziou strážený zápis stavu večera (vzor updateModeState).
+ *  opts.initial: už načítaný stav z akcie (ušetrí jedno čítanie; verzia
+ *  stráži, pri konflikte sa načítava znova). opts.bumpVersion=false:
+ *  zápis bez zvýšenia verzie (heartbeat) — súbežné odpovede potom
+ *  nemusia opakovať pokus, lebo ich verzia stále sedí. */
 async function updateSuboj(
   code: string,
   mutate: (s: SubojState) => SubojState | null,
-  tries = 30,
+  opts: { initial?: { game: Game; state: SubojState }; bumpVersion?: boolean } = {},
 ): Promise<{ game: Game; state: SubojState; changed: boolean }> {
+  const tries = 30
+  let pending = opts.initial ?? null
   for (let attempt = 0; attempt < tries; attempt++) {
-    const { game, state } = await fetchSubojGame(code)
+    const { game, state } = pending ?? (await fetchSubojGame(code))
+    pending = null
     const next = mutate(JSON.parse(JSON.stringify(state)) as SubojState)
     if (!next) return { game, state, changed: false }
-    next.version = state.version + 1
+    next.version = opts.bumpVersion === false ? state.version : state.version + 1
     const { data: updated, error } = await supabase
       .from('games')
-      .update({ kviz_state: next, status: next.phase === 'finished' ? 'finished' : next.phase === 'lobby' ? 'lobby' : 'playing' })
+      .update({ kviz_state: slimState(next), status: next.phase === 'finished' ? 'finished' : next.phase === 'lobby' ? 'lobby' : 'playing' })
       .eq('id', game.id)
       .eq('kviz_state->>version', String(state.version))
-      .select('*')
+      .select('id')
       .maybeSingle()
     if (error) throw new Error('Stav večera sa nepodarilo uložiť — skús to znova.')
     if (updated) {
-      return { game: updated as Game, state: next, changed: true }
+      return { game, state: next, changed: true }
     }
     if (attempt + 1 < tries) {
-      await new Promise((r) => setTimeout(r, 15 + Math.random() * 60))
+      // Rozptýlený backoff: 15 tímov naraz sa nebije v rovnakom rytme.
+      await new Promise((r) => setTimeout(r, Math.random() * Math.min(350, 25 * 2 ** attempt)))
     }
   }
   throw new Error('Stav večera sa nepodarilo aktualizovať — skús to znova.')
@@ -644,7 +754,9 @@ export function subojView(code: string, state: SubojState, role: SubojRole, myTe
     // moderator-schvaluje), scenár, otázky od tímov, hodnotenia, log.
     host: isHost
       ? {
-          questions: state.questions.map((q, i) => ({
+          // Celý set posielame len v lobby (kontrola pred večerom) —
+          // počas večera by zbytočne nafukoval každý polling moderátora.
+          questions: (state.phase === 'lobby' ? state.questions : []).map((q, i) => ({
             index: i,
             round: roundOf(state, i),
             type: q.type,
@@ -659,7 +771,7 @@ export function subojView(code: string, state: SubojState, role: SubojRole, myTe
             source: q.source,
             rating: state.ratings[q.key] ?? null,
           })),
-          practice: state.practice.map((q) => ({
+          practice: (state.phase === 'lobby' ? state.practice : []).map((q) => ({
             type: q.type,
             question: q.question,
             options: q.options,
@@ -667,7 +779,7 @@ export function subojView(code: string, state: SubojState, role: SubojRole, myTe
             items: q.items ?? null,
           })),
           teamQuestions: state.teamQuestions,
-          log: state.log.slice(-40),
+          log: state.log.slice(-25),
         }
       : null,
   }
@@ -835,7 +947,7 @@ export async function subojCreateEvening(
       ends_at: null,
       round: 1,
       target_score: null,
-      kviz_state: state,
+      kviz_state: slimState(state),
       ...(state.test ? { is_test: true } : {}),
     })
     if (!error) return { code, hostToken }
@@ -891,7 +1003,8 @@ export async function subojJoinTeam(
   if (size < 2 || size > 6) throw new Error('Tím má 2–6 ľudí (jeden telefón na tím).')
   const token = generateToken()
   const teamId = uid()
-  const { state } = await updateSuboj(code, (s) => {
+  const tokenHash = await hashToken(token)
+  await updateSuboj(code, (s) => {
     if (s.phase === 'finished') throw new Error('Tento večer už skončil.')
     const teams = activeTeams(s)
     if (teams.length >= SUBOJ_MAX_TEAMS) {
@@ -912,7 +1025,7 @@ export async function subojJoinTeam(
       avatar: String(avatar ?? '🧠').slice(0, 40) || '🧠',
       captain: String(captain ?? '').trim().slice(0, 20),
       members: size,
-      tokenHash: '',
+      tokenHash,
       score: 0,
       roundScores: [],
       correct: 0,
@@ -923,14 +1036,6 @@ export async function subojJoinTeam(
     s.log.push(`Tím „${clean}" sa pripojil (${size} ľudí).`)
     return s
   })
-  // Token hash sa zapisuje zvlášť, aby plaintext token nikdy nešiel do stavu.
-  const h = await hashToken(token)
-  await updateSuboj(code, (s) => {
-    const team = s.teams.find((t) => t.id === teamId)
-    if (team) team.tokenHash = h
-    return s
-  })
-  void state
   return { teamId, token }
 }
 
@@ -974,11 +1079,15 @@ export async function subojGetState(code: string, role: string, token: string) {
     myTeamId = team.id
     // Heartbeat tímu (najviac raz za 15 s) pre návrat/odovzdanie telefónu.
     if (Date.now() - Date.parse(team.lastSeenAt) > 15_000) {
-      await updateSuboj(code, (s) => {
-        const t = s.teams.find((x) => x.id === team.id)
-        if (t) t.lastSeenAt = new Date().toISOString()
-        return s
-      }).catch(() => null)
+      await updateSuboj(
+        code,
+        (s) => {
+          const t = s.teams.find((x) => x.id === team.id)
+          if (t) t.lastSeenAt = new Date().toISOString()
+          return s
+        },
+        { bumpVersion: false },
+      ).catch(() => null)
     }
   }
   return subojView(code.trim().toUpperCase(), state, r, myTeamId)
@@ -1099,16 +1208,20 @@ export async function subojOpenBreakVote(code: string, hostToken: string): Promi
 }
 
 export async function subojVoteBreak(code: string, teamToken: string, choice: string): Promise<void> {
-  const { state } = await fetchSubojGame(code)
-  const team = await findTeam(state, teamToken)
+  const initial = await fetchSubojGame(code)
+  const team = await findTeam(initial.state, teamToken)
   if (!['kazde', 'dve-styri', 'polovica'].includes(choice)) {
     throw new Error('Neplatná voľba prestávok.')
   }
-  await updateSuboj(code, (s) => {
-    if (!s.breakVote.open) throw new Error('Hlasovanie o prestávkach práve nebeží.')
-    s.breakVote.votes[team.id] = choice as SubojBreakMode
-    return s
-  })
+  await updateSuboj(
+    code,
+    (s) => {
+      if (!s.breakVote.open) throw new Error('Hlasovanie o prestávkach práve nebeží.')
+      s.breakVote.votes[team.id] = choice as SubojBreakMode
+      return s
+    },
+    { initial },
+  )
 }
 
 export async function subojCloseBreakVote(
@@ -1193,8 +1306,8 @@ export async function subojAnswer(
   teamToken: string,
   choice: number | number[],
 ): Promise<void> {
-  const { state } = await fetchSubojGame(code)
-  const team = await findTeam(state, teamToken)
+  const initial = await fetchSubojGame(code)
+  const team = await findTeam(initial.state, teamToken)
   await updateSuboj(code, (s) => {
     const cur = s.current
     const q = currentQuestion(s)
@@ -1235,7 +1348,7 @@ export async function subojAnswer(
       revealCurrent(s)
     }
     return s
-  })
+  }, { initial })
 }
 
 export async function subojReveal(code: string, hostToken: string): Promise<void> {
@@ -1609,15 +1722,16 @@ export async function subojLiveStatus(): Promise<{ live: boolean; teams: number 
   try {
     const { data } = await supabase
       .from('games')
-      .select('kviz_state, status, created_at')
+      .select('test:kviz_state->test, phase:kviz_state->>phase, teams:kviz_state->teams')
       .eq('mode', 'kviz')
       .eq('status', 'playing')
+      .eq('kviz_state->>suboj', 'true')
       .order('created_at', { ascending: false })
-      .limit(30)
+      .limit(5)
     for (const row of data ?? []) {
-      const st = (row as { kviz_state?: SubojState }).kviz_state
-      if (st?.suboj && !st.test && st.phase !== 'finished') {
-        return { live: true, teams: activeTeams(st).length }
+      const r = row as { test?: boolean; phase?: string; teams?: SubojTeam[] }
+      if (!r.test && r.phase !== 'finished') {
+        return { live: true, teams: (r.teams ?? []).filter((t) => !t.removed).length }
       }
     }
   } catch {
@@ -1633,25 +1747,30 @@ export async function subojHighScores(): Promise<
   try {
     const { data } = await supabase
       .from('games')
-      .select('code, kviz_state, created_at')
+      .select(
+        'code, created_at, test:kviz_state->test, venue:kviz_state->>venue, winnerIds:kviz_state->winnerIds, teams:kviz_state->teams',
+      )
       .eq('mode', 'kviz')
       .eq('status', 'finished')
+      .eq('kviz_state->>suboj', 'true')
       .order('created_at', { ascending: false })
-      .limit(60)
+      .limit(30)
     const out: { code: string; venue: string; at: string; winners: { name: string; score: number }[] }[] = []
     for (const row of data ?? []) {
-      const st = (row as { kviz_state?: SubojState }).kviz_state
-      if (!st?.suboj || st.test) continue
-      const winners = st.teams
-        .filter((t) => st.winnerIds.includes(t.id))
+      const r = row as {
+        code: string
+        created_at: string
+        test?: boolean
+        venue?: string
+        winnerIds?: string[]
+        teams?: SubojTeam[]
+      }
+      if (r.test) continue
+      const winners = (r.teams ?? [])
+        .filter((t) => (r.winnerIds ?? []).includes(t.id))
         .map((t) => ({ name: t.name, score: t.score }))
       if (winners.length === 0) continue
-      out.push({
-        code: (row as { code: string }).code,
-        venue: st.venue,
-        at: (row as { created_at: string }).created_at,
-        winners,
-      })
+      out.push({ code: r.code, venue: r.venue ?? '', at: r.created_at, winners })
       if (out.length >= 10) break
     }
     return out

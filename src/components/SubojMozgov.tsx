@@ -132,9 +132,11 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
     setTimeout(() => setToast(null), 3600)
   }, [])
 
+  const refreshInFlight = useRef(false)
   const refresh = useCallback(async () => {
     const s = sessionRef.current
-    if (!s) return
+    if (!s || refreshInFlight.current) return
+    refreshInFlight.current = true
     try {
       const v = await subojApi.getState(s.code, s.role, s.token)
       setView(v)
@@ -142,14 +144,38 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
       setError(null)
     } catch (e) {
       setError(errMsg(e))
+    } finally {
+      refreshInFlight.current = false
     }
   }, [])
 
+  // Adaptívny polling (zrýchlenie pre 15 tímov): ďalší dotaz až po
+  // dokončení predchádzajúceho (žiadne prekrývanie pri pomalom serveri),
+  // interval podľa fázy a náhodný rozptyl, aby 15 telefónov nebilo
+  // server v rovnakom okamihu.
+  const phaseRef = useRef<string>('')
+  phaseRef.current = view?.phase ?? ''
   useEffect(() => {
     if (!session) return
-    void refresh()
-    const id = setInterval(() => void refresh(), 1500)
-    return () => clearInterval(id)
+    let alive = true
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const loop = async () => {
+      await refresh()
+      if (!alive) return
+      const phase = phaseRef.current
+      const base =
+        phase === 'question' || phase === 'practice' || phase === 'reveal' || phase === 'break'
+          ? 1500
+          : phase === 'finished'
+            ? 5000
+            : 2500
+      timer = setTimeout(() => void loop(), base + Math.random() * 500)
+    }
+    void loop()
+    return () => {
+      alive = false
+      if (timer) clearTimeout(timer)
+    }
   }, [session, refresh])
 
   useEffect(() => {

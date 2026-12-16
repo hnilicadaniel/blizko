@@ -5171,7 +5171,7 @@ export default function App() {
   // aj keď má hráč rozrobenú úlohu Slovných schodov — v nej pokračuje
   // až po ťuknutí na hru (Daniel 13. 12. 2026).
   const [homeView, setHomeView] = useState<'grid' | 'game'>('grid')
-  // Súboj mozgov: overlay z tlačidla v Krčmovom kvíze / QR ?suboj=KÓD.
+  // Súboj mozgov: overlay z dlaždice na domove / QR ?suboj=KÓD.
   const [subojOpen, setSubojOpen] = useState(false)
   const [subojInitialCode, setSubojInitialCode] = useState('')
   const [subojLive, setSubojLive] = useState<{ live: boolean; teams: number } | null>(null)
@@ -5230,9 +5230,9 @@ export default function App() {
   const [faqOpen, setFaqOpen] = useState<number | null>(null)
   const rulesOrder: HomeMode[] = RULES_ORDER
   const [homeMode, setHomeModeState] = useState<HomeMode>(readHomeMode)
-  // Odznak NAŽIVO na tlačidle Súboj mozgov (stránka Krčmového kvízu).
+  // Odznak NAŽIVO na dlaždici Súboj mozgov (domovská obrazovka pod hrami).
   useEffect(() => {
-    if (homeView !== 'game' || homeMode !== 'kviz') return
+    if (homeView !== 'grid') return
     let alive = true
     const load = () =>
       subojApi
@@ -5247,7 +5247,7 @@ export default function App() {
       alive = false
       clearInterval(id)
     }
-  }, [homeView, homeMode])
+  }, [homeView])
   // Hra zobrazená na obrazovke Pravidlá — vlastný stav, aby listovanie
   // pravidlami nemenilo vybranú hru na domove ani localStorage.
   // Pri otvorení Pravidiel sa nastaví na posledný vybraný režim (homeMode).
@@ -7413,6 +7413,30 @@ export default function App() {
           {t.badge && <span className="game-tile-badge">{t.badge}</span>}
         </button>
       ))}
+      {/* Súboj mozgov — veľká dlaždica 1×3 pod všetkými hrami (Daniel 16. 12. 2026). */}
+      <button
+        type="button"
+        className="game-tile game-tile-suboj"
+        aria-label="Súboj mozgov — kvízový večer v krčme"
+        onClick={() => setSubojOpen(true)}
+      >
+        <span className="game-tile-suboj-mascot" aria-hidden="true">
+          <MascotImg mode="asociacie" size={72} />
+        </span>
+        <span className="game-tile-suboj-text">
+          <span className="game-tile-suboj-name">🧠 Súboj mozgov</span>
+          <span className="game-tile-suboj-sub">
+            Kvízový večer v krčme · tímy pri stoloch · moderátor a TV
+          </span>
+        </span>
+        {subojLive?.live ? (
+          <span className="game-tile-suboj-live">
+            ● NAŽIVO{subojLive.teams > 0 ? ` · ${subojLive.teams} tímov` : ''}
+          </span>
+        ) : (
+          <span className="game-tile-suboj-arrow" aria-hidden="true">›</span>
+        )}
+      </button>
     </div>
   )
 
@@ -7848,45 +7872,6 @@ export default function App() {
                 <div className="newgame-mascot mascot-bounce" aria-hidden="true">
                   <MascotImg mode="kviz" size={110} />
                 </div>
-              )}
-
-              {homeView === 'game' && homeMode === 'kviz' && (
-                <section className="card" aria-label="Súboj mozgov" style={{ textAlign: 'center' }}>
-                  <p style={{ margin: '0 0 10px' }}>
-                    <strong>🧠 Kvízový večer v krčme?</strong> Tímy pri stoloch, moderátor,
-                    TV obrazovka a počas prestávok hry z ?BLIZKO!.
-                  </p>
-                  <button
-                    type="button"
-                    className="btn primary big"
-                    onClick={() => setSubojOpen(true)}
-                    style={{
-                      background: 'linear-gradient(180deg, #ffe600, #ffb300)',
-                      color: '#141414',
-                      border: '3px solid #141414',
-                      fontWeight: 900,
-                    }}
-                  >
-                    🧠 Súboj mozgov
-                    {subojLive?.live ? (
-                      <span
-                        style={{
-                          marginLeft: 10,
-                          background: '#ff3b57',
-                          color: '#fff',
-                          borderRadius: 999,
-                          padding: '2px 10px',
-                          fontSize: 13,
-                        }}
-                      >
-                        ● NAŽIVO{subojLive.teams > 0 ? ` · ${subojLive.teams} tímov` : ''}
-                      </span>
-                    ) : null}
-                  </button>
-                  <p className="muted small" style={{ marginBottom: 0 }}>
-                    Priame pripojenie ku kvízu v krčme kódom alebo QR. Štartovné zatiaľ zadarmo.
-                  </p>
-                </section>
               )}
 
               {homeView === 'game' && homeMode === 'pesnicka' && (

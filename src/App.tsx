@@ -5195,10 +5195,18 @@ export default function App() {
       return
     }
     let alive = true
+    let knownVersion = 0
+    let lastFull = 0
     const check = async () => {
       try {
-        const v = await subojApi.getState(sess.code, sess.role, sess.token)
-        if (!alive) return
+        // „Bez zmeny“ polling ako v Súboji mozgov; plný stav každých
+        // ~20 s (heartbeat/overenie), inak len kontrola verzie.
+        const known =
+          knownVersion > 0 && Date.now() - lastFull < 20_000 ? knownVersion : undefined
+        const v = await subojApi.getState(sess.code, sess.role, sess.token, known)
+        if (!alive || 'unchanged' in v) return
+        knownVersion = v.version ?? 0
+        lastFull = Date.now()
         if (v.phase === 'finished') {
           setSubojBanner(null)
           return

@@ -135,6 +135,7 @@ export interface SubojQuestionView {
 
 export interface SubojView {
   code: string
+  version: number
   phase: SubojPhase
   venue: string
   theme: string
@@ -216,8 +217,15 @@ export const subojApi = {
     call<{ teamId: string; token: string }>('subojJoinTeam', [code, name, color, avatar, captain, members]),
   rejoinTeam: (code: string, name: string) =>
     call<{ teamId: string; token: string }>('subojRejoinTeam', [code, name]),
-  getState: (code: string, role: string, token: string) =>
-    call<SubojView>('subojGetState', [code, role, token]),
+  // knownVersion: server vráti { unchanged: true }, ak sa stav nezmenil
+  // (zrýchlenie pollingu pri 15 tímoch); bez verzie vždy plný pohľad.
+  getState: (code: string, role: string, token: string, knownVersion?: number) =>
+    call<SubojView | { unchanged: true; version: number }>('subojGetState', [
+      code,
+      role,
+      token,
+      knownVersion ?? null,
+    ]),
   updateSettings: (code: string, token: string, opts: Record<string, unknown>) =>
     call<void>('subojUpdateSettings', [code, token, opts]),
   regenerateSet: (code: string, token: string) => call<void>('subojRegenerateSet', [code, token]),

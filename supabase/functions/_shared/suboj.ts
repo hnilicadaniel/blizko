@@ -274,6 +274,18 @@ function hydrateState(state: SubojState): SubojState {
   return state
 }
 
+/** Hydratácia len aktuálnej otázky (polling): pohľad tímu/TV/moderátora
+ *  počas večera nepotrebuje texty všetkých 54 otázok, stačí bežiaca.
+ *  Moderátor v lobby (kontrola setu) dostáva hydratáciu celú. */
+function hydrateCurrentOnly(state: SubojState): SubojState {
+  const cur = state.current
+  if (cur) {
+    const arr = cur.practice ? state.practice : state.questions
+    if (arr && arr[cur.index]) arr[cur.index] = hydrateQuestion(arr[cur.index])
+  }
+  return state
+}
+
 function slimState(state: SubojState): SubojState {
   return {
     ...state,
@@ -284,7 +296,10 @@ function slimState(state: SubojState): SubojState {
   }
 }
 
-async function fetchSubojGame(code: string): Promise<{ game: Game; state: SubojState }> {
+async function fetchSubojGame(
+  code: string,
+  hydrate: 'all' | 'current' = 'all',
+): Promise<{ game: Game; state: SubojState }> {
   const { data, error } = await supabase
     .from('games')
     .select('id, code, status, mode, kviz_state')
@@ -295,7 +310,8 @@ async function fetchSubojGame(code: string): Promise<{ game: Game; state: SubojS
   if (!isSubojGame(game)) {
     throw new Error('Tento kód patrí bežnej hre ?BLIZKO!, nie Súboju mozgov.')
   }
-  return { game, state: hydrateState(game.kviz_state as SubojState) }
+  const raw = game.kviz_state as SubojState
+  return { game, state: hydrate === 'current' ? hydrateCurrentOnly(raw) : hydrateState(raw) }
 }
 
 /** Verziou strážený zápis stavu večera (vzor updateModeState).
@@ -313,14 +329,18 @@ async function updateSuboj(
   for (let attempt = 0; attempt < tries; attempt++) {
     const { game, state } = pending ?? (await fetchSubojGame(code))
     pending = null
-    const next = mutate(JSON.parse(JSON.stringify(state)) as SubojState)
+    // Bez hlbokého klonu celého stavu pri každom pokuse: mutate pracuje
+    // na čerstvo načítanom stave, pri konflikte sa načítava znova.
+    // Očakávanú verziu treba zachytiť pred mutáciou (next === state).
+    const expectedVersion = state.version
+    const next = mutate(state)
     if (!next) return { game, state, changed: false }
-    next.version = opts.bumpVersion === false ? state.version : state.version + 1
+    next.version = opts.bumpVersion === false ? expectedVersion : expectedVersion + 1
     const { data: updated, error } = await supabase
       .from('games')
       .update({ kviz_state: slimState(next), status: next.phase === 'finished' ? 'finished' : next.phase === 'lobby' ? 'lobby' : 'playing' })
       .eq('id', game.id)
-      .eq('kviz_state->>version', String(state.version))
+      .eq('kviz_state->>version', String(expectedVersion))
       .select('id')
       .maybeSingle()
     if (error) throw new Error('Stav večera sa nepodarilo uložiť — skús to znova.')
@@ -329,10 +349,48 @@ async function updateSuboj(
     }
     if (attempt + 1 < tries) {
       // Rozptýlený backoff: 15 tímov naraz sa nebije v rovnakom rytme.
-      await new Promise((r) => setTimeout(r, Math.random() * Math.min(350, 25 * 2 ** attempt)))
+      await new Promise((r) => setTimeout(r, Math.random() * Math.min(180, 12 * 2 ** attempt)))
     }
   }
   throw new Error('Stav večera sa nepodarilo aktualizovať — skús to znova.')
+}
+
+
+// ---------------------------------------------------------------------------
+// Atomické zápisy cez Postgres RPC (migrácia 0027_suboj_atomicke_zapisy):
+// odpoveď, hlas a pripojenie tímu sa zapíšu jedným UPDATE s row lockom
+// priamo v databáze, takže 15 súbežných tímov sa nebije o verziu celého
+// stavu cez HTTP retry. Kým migrácia nie je aplikovaná, RPC neexistuje
+// a kód padá späť na verziou strážený zápis (updateSuboj) — funkčnosť
+// ostáva, len rýchlosť je stará. Chýbajúce RPC sa znovu skúša po 5 min.
+// ---------------------------------------------------------------------------
+
+let rpcMissingUntil = 0
+
+async function subojRpc(
+  fn: string,
+  args: Record<string, unknown>,
+): Promise<Record<string, unknown> | null> {
+  if (Date.now() < rpcMissingUntil) return null
+  const { data, error } = await supabase.rpc(fn, args)
+  if (error) {
+    const msg = String(error.message ?? '')
+    if (
+      error.code === 'PGRST202' ||
+      error.code === '42883' ||
+      msg.includes('Could not find the function') ||
+      msg.includes('does not exist')
+    ) {
+      rpcMissingUntil = Date.now() + 5 * 60_000
+      return null
+    }
+    throw new Error('Stav večera sa nepodarilo uložiť — skús to znova.')
+  }
+  return (data ?? {}) as Record<string, unknown>
+}
+
+function rpcError(result: Record<string, unknown>): void {
+  if (typeof result.error === 'string' && result.error) throw new Error(result.error)
 }
 
 async function assertHost(state: SubojState, token: string): Promise<void> {
@@ -717,6 +775,7 @@ export function subojView(code: string, state: SubojState, role: SubojRole, myTe
   for (const v of Object.values(state.breakVote.votes)) voteCounts[v] = (voteCounts[v] ?? 0) + 1
   return {
     code,
+    version: state.version,
     phase: state.phase,
     venue: state.venue,
     theme: state.theme,
@@ -866,10 +925,29 @@ function lazyTransitions(state: SubojState): boolean {
   return changed
 }
 
-async function withLazy(code: string): Promise<{ game: Game; state: SubojState }> {
-  const first = await fetchSubojGame(code)
-  const probe = JSON.parse(JSON.stringify(first.state)) as SubojState
-  if (!lazyTransitions(probe)) return first
+/** Je splnená podmienka lenivého prechodu? Čistá kontrola bez klonu
+ *  celého stavu (predtým sa pri každom pollingu klonoval celý večer). */
+function lazyDue(state: SubojState): boolean {
+  const cur = state.current
+  if (
+    (state.phase === 'question' || state.phase === 'practice') &&
+    cur &&
+    !cur.revealed &&
+    cur.endsAt &&
+    Date.now() >= Date.parse(cur.endsAt) + ANSWER_GRACE_MS
+  ) return true
+  if (state.phase === 'break' && state.breakEndsAt && Date.now() >= Date.parse(state.breakEndsAt)) {
+    return true
+  }
+  return false
+}
+
+async function withLazy(
+  code: string,
+  hydrate: 'all' | 'current' = 'all',
+): Promise<{ game: Game; state: SubojState }> {
+  const first = await fetchSubojGame(code, hydrate)
+  if (!lazyDue(first.state)) return first
   const { game, state } = await updateSuboj(code, (s) => (lazyTransitions(s) ? s : null))
   return { game, state }
 }
@@ -1004,6 +1082,23 @@ export async function subojJoinTeam(
   const token = generateToken()
   const teamId = uid()
   const tokenHash = await hashToken(token)
+  const rpc = await subojRpc('suboj_join_team', {
+    p_code: code.trim().toUpperCase(),
+    p_team: {
+      id: teamId,
+      name: clean,
+      avatar: String(avatar ?? '🧠').slice(0, 40) || '🧠',
+      captain: String(captain ?? '').trim().slice(0, 20),
+      members: size,
+      tokenHash,
+    },
+    p_color: typeof color === 'string' ? color : '',
+    p_palette: TEAM_COLORS,
+  })
+  if (rpc) {
+    rpcError(rpc)
+    return { teamId, token }
+  }
   await updateSuboj(code, (s) => {
     if (s.phase === 'finished') throw new Error('Tento večer už skončil.')
     const teams = activeTeams(s)
@@ -1068,19 +1163,63 @@ export async function subojRejoinTeam(
   return { teamId: team.id, token }
 }
 
-export async function subojGetState(code: string, role: string, token: string) {
-  const { state } = await withLazy(code)
+export async function subojGetState(
+  code: string,
+  role: string,
+  token: string,
+  knownVersion?: number,
+) {
+  const cleanCode = code.trim().toUpperCase()
+  // Rýchla cesta „bez zmeny“: klient pošle verziu, ktorú už má. Ak sa
+  // stav odvtedy nezmenil a nečaká lenivý prechod, vrátime len pár
+  // bajtov namiesto celého pohľadu — 17 obrazoviek tak server takmer
+  // nezaťažuje. Neposielame žiadne dáta, takže netreba overovať token;
+  // klient si pravidelne (každých ~20 s) pýta plný stav aj s overením
+  // a heartbeat-om.
+  if (typeof knownVersion === 'number' && knownVersion > 0) {
+    const { data, error } = await supabase
+      .from('games')
+      .select(
+        'ver:kviz_state->version, phase:kviz_state->>phase, endsAt:kviz_state->current->>endsAt, revealed:kviz_state->current->revealed, breakEndsAt:kviz_state->>breakEndsAt',
+      )
+      .eq('code', cleanCode)
+      .eq('kviz_state->>suboj', 'true')
+      .maybeSingle()
+    if (!error && data && Number(data.ver) === knownVersion) {
+      const now = Date.now()
+      const lazyPending =
+        ((data.phase === 'question' || data.phase === 'practice') &&
+          data.revealed !== true &&
+          data.endsAt &&
+          now >= Date.parse(data.endsAt) + ANSWER_GRACE_MS) ||
+        (data.phase === 'break' && data.breakEndsAt && now >= Date.parse(data.breakEndsAt))
+      if (!lazyPending) return { unchanged: true, version: knownVersion }
+    }
+  }
   const r: SubojRole = role === 'host' || role === 'tv' || role === 'team' ? role : 'guest'
+  // Plné čítanie: hydratuje sa len bežiaca otázka; moderátor v lobby
+  // potrebuje celý set na kontrolu, tam hydratujeme všetko.
+  let { state } = await withLazy(cleanCode, 'current')
+  if (r === 'host' && state.phase === 'lobby') {
+    state = hydrateState(state)
+  }
   let myTeamId: string | null = null
   if (r === 'host') await assertHost(state, token)
   else if (r === 'tv') await assertTvOrHost(state, token)
   else if (r === 'team') {
     const team = await findTeam(state, token)
     myTeamId = team.id
-    // Heartbeat tímu (najviac raz za 15 s) pre návrat/odovzdanie telefónu.
-    if (Date.now() - Date.parse(team.lastSeenAt) > 15_000) {
+    // Heartbeat tímu pre návrat/odovzdanie telefónu — len mimo otázky
+    // a hlasovania, aby zápisy nebili odpovede/hlasy 15 tímov naraz.
+    const heartbeatPhase =
+      state.phase === 'standings' ||
+      state.phase === 'break' ||
+      state.phase === 'tiebreak' ||
+      state.phase === 'finished' ||
+      (state.phase === 'lobby' && !state.breakVote.open)
+    if (heartbeatPhase && Date.now() - Date.parse(team.lastSeenAt) > 15_000) {
       await updateSuboj(
-        code,
+        cleanCode,
         (s) => {
           const t = s.teams.find((x) => x.id === team.id)
           if (t) t.lastSeenAt = new Date().toISOString()
@@ -1090,7 +1229,7 @@ export async function subojGetState(code: string, role: string, token: string) {
       ).catch(() => null)
     }
   }
-  return subojView(code.trim().toUpperCase(), state, r, myTeamId)
+  return subojView(cleanCode, state, r, myTeamId)
 }
 
 export async function subojUpdateSettings(
@@ -1208,11 +1347,20 @@ export async function subojOpenBreakVote(code: string, hostToken: string): Promi
 }
 
 export async function subojVoteBreak(code: string, teamToken: string, choice: string): Promise<void> {
-  const initial = await fetchSubojGame(code)
-  const team = await findTeam(initial.state, teamToken)
   if (!['kazde', 'dve-styri', 'polovica'].includes(choice)) {
     throw new Error('Neplatná voľba prestávok.')
   }
+  const rpc = await subojRpc('suboj_vote_break', {
+    p_code: code.trim().toUpperCase(),
+    p_token_hash: teamToken ? await hashToken(teamToken) : '',
+    p_choice: choice,
+  })
+  if (rpc) {
+    rpcError(rpc)
+    return
+  }
+  const initial = await fetchSubojGame(code)
+  const team = await findTeam(initial.state, teamToken)
   await updateSuboj(
     code,
     (s) => {
@@ -1306,6 +1454,23 @@ export async function subojAnswer(
   teamToken: string,
   choice: number | number[],
 ): Promise<void> {
+  const rpc = await subojRpc('suboj_answer', {
+    p_code: code.trim().toUpperCase(),
+    p_token_hash: teamToken ? await hashToken(teamToken) : '',
+    p_choice: choice,
+  })
+  if (rpc) {
+    rpcError(rpc)
+    // Všetci odpovedali → odhalenie hneď (jeden zápis posledného tímu).
+    if (rpc.allAnswered === true) {
+      await updateSuboj(code, (s) => {
+        if (!s.current || s.current.revealed) return null
+        if (activeTeams(s).every((t) => s.current!.answers[t.id])) revealCurrent(s)
+        return s
+      })
+    }
+    return
+  }
   const initial = await fetchSubojGame(code)
   const team = await findTeam(initial.state, teamToken)
   await updateSuboj(code, (s) => {

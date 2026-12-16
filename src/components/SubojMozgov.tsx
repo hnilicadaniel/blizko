@@ -133,12 +133,28 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
   }, [])
 
   const refreshInFlight = useRef(false)
-  const refresh = useCallback(async () => {
+  // Verzia stavu, ktorú už máme — server pri nezmenenom stave vráti len
+  // „bez zmeny“ (zrýchlenie pollingu pri 15 tímoch). Plný stav si
+  // vypýtame aspoň každých 20 s (overenie tokenu + heartbeat tímu).
+  const versionRef = useRef(0)
+  const lastFullRef = useRef(0)
+  const refresh = useCallback(async (forceFull = false) => {
     const s = sessionRef.current
     if (!s || refreshInFlight.current) return
     refreshInFlight.current = true
     try {
-      const v = await subojApi.getState(s.code, s.role, s.token)
+      const known =
+        !forceFull && versionRef.current > 0 && Date.now() - lastFullRef.current < 20_000
+          ? versionRef.current
+          : undefined
+      const v = await subojApi.getState(s.code, s.role, s.token, known)
+      if ('unchanged' in v) {
+        setLastOkAt(Date.now())
+        setError(null)
+        return
+      }
+      versionRef.current = v.version ?? 0
+      lastFullRef.current = Date.now()
       setView(v)
       setLastOkAt(Date.now())
       setError(null)
@@ -155,7 +171,13 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
   // server v rovnakom okamihu.
   const phaseRef = useRef<string>('')
   phaseRef.current = view?.phase ?? ''
+  const teamCountRef = useRef(0)
+  teamCountRef.current = view?.teams.length ?? 0
+  const cmaranicaRef = useRef(false)
+  cmaranicaRef.current = !!view?.cmaranica
   useEffect(() => {
+    versionRef.current = 0
+    lastFullRef.current = 0
     if (!session) return
     let alive = true
     let timer: ReturnType<typeof setTimeout> | null = null
@@ -163,12 +185,24 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
       await refresh()
       if (!alive) return
       const phase = phaseRef.current
+      const many = teamCountRef.current >= 10
+      // Počas otázky rýchlo (odhalenie/časomiera), inak pokojnejšie —
+      // pri 15 tímoch by 17 obrazoviek každých 1,5 s server zahltilo.
+      // „Bez zmeny“ odpovede sú lacné, interval je hlavne o latencii.
       const base =
-        phase === 'question' || phase === 'practice' || phase === 'reveal' || phase === 'break'
-          ? 1500
-          : phase === 'finished'
-            ? 5000
-            : 2500
+        phase === 'question' || phase === 'practice'
+          ? 1200
+          : phase === 'reveal'
+            ? 1500
+            : phase === 'break'
+              ? cmaranicaRef.current
+                ? 1200
+                : 2500
+              : phase === 'finished'
+                ? 5000
+                : many
+                  ? 3000
+                  : 2000
       timer = setTimeout(() => void loop(), base + Math.random() * 500)
     }
     void loop()

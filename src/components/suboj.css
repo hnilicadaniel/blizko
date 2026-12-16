@@ -530,3 +530,4 @@ button.suboj-order-pick:disabled { cursor: default; opacity: .75; }
 .suboj.tv .suboj-celebration-sub { font-size: clamp(20px, 3.4vh, 34px); }
 .suboj.tv .suboj-sad-avatar img { width: min(30vw, 34vh) !important; height: min(30vw, 34vh) !important; }
 .suboj.tv-playing .suboj-live-badge { display: none; }
+.suboj-celebration-skip { font-size: clamp(15px, 2.6vw, 22px); font-weight: 800; color: #aab4e8; opacity: .9; }

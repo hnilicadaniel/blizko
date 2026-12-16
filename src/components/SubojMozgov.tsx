@@ -220,7 +220,7 @@ function MascotBrain({ size = 110 }: { size?: number }) {
 /** Oslavná animácia najrýchlejšieho správneho tímu (Daniel 16. 12. 2026,
  *  ukážky schválené): asi 3,5 s, na TV aj telefónoch tímov. Svieti názov
  *  tímu, ktorý si hráči sami vybrali — nie názov avatara. */
-function Celebration({ fastest }: { fastest: NonNullable<SubojView['question']>['fastestCorrect'] }) {
+function Celebration({ fastest, onSkip }: { fastest: NonNullable<SubojView['question']>['fastestCorrect']; onSkip?: () => void }) {
   if (!fastest) return null
   const pixels = Array.from({ length: 60 }, (_, i) => ({
     left: `${(i * 53) % 100}%`,
@@ -230,7 +230,15 @@ function Celebration({ fastest }: { fastest: NonNullable<SubojView['question']>[
   }))
   const isBadge = typeof fastest.avatar === 'string' && fastest.avatar.startsWith('tim:kov-')
   return (
-    <div className={`suboj-celebration${isBadge ? ' coin' : ''}`} role="status" aria-label={`Najrýchlejší tím ${fastest.teamName}`}>
+    <div
+      className={`suboj-celebration${isBadge ? ' coin' : ''}`}
+      role="button"
+      tabIndex={0}
+      aria-label={`Najrýchlejší tím ${fastest.teamName}. Kliknutím preskočiť na správnu odpoveď.`}
+      onClick={onSkip}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onSkip?.() }}
+      style={{ cursor: 'pointer' }}
+    >
       {pixels.map((px, i) => (
         <i key={i} style={{ left: px.left, width: px.size, height: px.size, background: px.color, animationDelay: px.delay }} />
       ))}
@@ -243,6 +251,7 @@ function Celebration({ fastest }: { fastest: NonNullable<SubojView['question']>[
         <div className="suboj-celebration-sub">
           Správna odpoveď za {(fastest.ms / 1000).toFixed(1)} s{fastest.points > 0 ? ` · +${fastest.points} b` : ''}
         </div>
+        <div className="suboj-celebration-skip">Ťuknutím preskočiť na správnu odpoveď ›</div>
       </div>
     </div>
   )
@@ -270,10 +279,18 @@ function StartCountdown({ endsAt, now, onSkip }: { endsAt: string; now: number; 
 
 /** Smutná animácia, keď ani jeden tím neuhádne (Daniel 16. 12. 2026):
  *  plačúci avatari tímov so slzami + smutný chiptune, asi 3 s. */
-function SadReveal({ teams }: { teams: SubojView['teams'] }) {
+function SadReveal({ teams, onSkip }: { teams: SubojView['teams']; onSkip?: () => void }) {
   const shown = teams.slice(0, 8)
   return (
-    <div className="suboj-sad" role="status" aria-label="Nikto neuhádol">
+    <div
+      className="suboj-sad"
+      role="button"
+      tabIndex={0}
+      aria-label="Nikto neuhádol. Kliknutím preskočiť na správnu odpoveď."
+      onClick={onSkip}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onSkip?.() }}
+      style={{ cursor: 'pointer' }}
+    >
       <div className="suboj-sad-rain" aria-hidden="true">
         {Array.from({ length: 36 }, (_, i) => (
           <i key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 12) * 0.22}s` }}>💧</i>
@@ -289,7 +306,7 @@ function SadReveal({ teams }: { teams: SubojView['teams'] }) {
           </div>
         ))}
       </div>
-      <div className="suboj-sad-sub">Správna odpoveď je hneď pod tým…</div>
+      <div className="suboj-sad-sub">Ťuknutím preskočiť na správnu odpoveď ›</div>
     </div>
   )
 }
@@ -309,6 +326,8 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
   // bez čakania na broadcast/polling (ten vedel meškať aj >15 s).
   const [countdownOverride, setCountdownOverride] = useState<string | null>(null)
   const celebratedRef = useRef<string>('')
+  const celebrationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const sadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const now = useNow(250)
   const sessionRef = useRef(session)
   sessionRef.current = session
@@ -566,8 +585,11 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
     setCelebration(q.fastestCorrect)
     sfx.chiptune()
     navigator.vibrate?.([60, 40, 60, 40, 120])
-    const id = setTimeout(() => setCelebration(null), 3500)
-    return () => clearTimeout(id)
+    // Časovač NESMIE byť v cleanup-e efektu: view sa obnovuje pollingom
+    // každých ~0,8 s, cleanup by timeout zrušil a oslava by visela navždy
+    // (Daniel 16. 12. 2026 večer: nejde preskočiť, neukáže odpoveď).
+    if (celebrationTimerRef.current) clearTimeout(celebrationTimerRef.current)
+    celebrationTimerRef.current = setTimeout(() => setCelebration(null), 3500)
   }, [view, session?.role])
 
   // Smutná animácia: po odhalení ani jeden tím správne (Daniel 16. 12. 2026).
@@ -583,8 +605,8 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
     setSad(true)
     sfx.sad()
     navigator.vibrate?.([120, 60, 120])
-    const id = setTimeout(() => setSad(false), 3000)
-    return () => clearTimeout(id)
+    if (sadTimerRef.current) clearTimeout(sadTimerRef.current)
+    sadTimerRef.current = setTimeout(() => setSad(false), 3000)
   }, [view, session?.role])
 
   // Zvuk začiatočného odpočtu: pípnutie pri každom čísle, fanfára pri ŠTART.
@@ -816,8 +838,24 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
           }
         />
       )}
-      {sad && view && <SadReveal teams={view.teams} />}
-      {celebration && <Celebration fastest={celebration} />}
+      {sad && view && (
+        <SadReveal
+          teams={view.teams}
+          onSkip={() => {
+            if (sadTimerRef.current) clearTimeout(sadTimerRef.current)
+            setSad(false)
+          }}
+        />
+      )}
+      {celebration && (
+        <Celebration
+          fastest={celebration}
+          onSkip={() => {
+            if (celebrationTimerRef.current) clearTimeout(celebrationTimerRef.current)
+            setCelebration(null)
+          }}
+        />
+      )}
       {toast && <div className="suboj-toast">{toast}</div>}
     </div>
   )

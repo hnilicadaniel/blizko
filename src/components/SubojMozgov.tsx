@@ -83,6 +83,14 @@ const sfx = {
   start: () => { beep(523, 110); beep(659, 110, 0.11); beep(784, 180, 0.22) },
   correct: () => { beep(784, 110); beep(1047, 110, 0.11); beep(1319, 220, 0.22) },
   wrong: () => beep(196, 260, 0, 'sawtooth'),
+  // Smutný chiptune, keď ani jeden tím neuhádne (Daniel 16. 12. 2026).
+  sad: () => {
+    const lead: [number, number][] = [[659,0],[622,0.35],[587,0.7],[523,1.05],[494,1.5],[440,1.95],[392,2.45]]
+    lead.forEach(([f,d]) => beep(f, 420, d, 'triangle'))
+    const bass: [number, number][] = [[131,0],[110,0.7],[98,1.4],[87,2.1]]
+    bass.forEach(([f,d]) => beep(f, 650, d, 'sine'))
+    beep(1568, 120, 0.2, 'sine'); beep(1319, 120, 0.9, 'sine'); beep(1047, 180, 1.7, 'sine')
+  },
   tick: () => beep(1568, 50),
   fanfare: () => { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => beep(f, 170, i * 0.16)) },
   // Pixel-art / chiptune oslava najrýchlejšieho tímu (Daniel 16. 12. 2026):
@@ -252,6 +260,32 @@ function StartCountdown({ endsAt, now }: { endsAt: string; now: number }) {
   )
 }
 
+/** Smutná animácia, keď ani jeden tím neuhádne (Daniel 16. 12. 2026):
+ *  plačúci avatari tímov so slzami + smutný chiptune, asi 3 s. */
+function SadReveal({ teams }: { teams: SubojView['teams'] }) {
+  const shown = teams.slice(0, 8)
+  return (
+    <div className="suboj-sad" role="status" aria-label="Nikto neuhádol">
+      <div className="suboj-sad-rain" aria-hidden="true">
+        {Array.from({ length: 36 }, (_, i) => (
+          <i key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 12) * 0.22}s` }}>💧</i>
+        ))}
+      </div>
+      <div className="suboj-sad-title">NIKTO NEUHÁDOL 😢</div>
+      <div className="suboj-sad-avatars">
+        {shown.map((tm) => (
+          <div key={tm.id} className="suboj-sad-avatar">
+            <TeamAvatar avatar={tm.avatar} size={150} />
+            <span className="suboj-sad-tears" aria-hidden="true">💧💧</span>
+            <span className="suboj-sad-team">{tm.name}</span>
+          </div>
+        ))}
+      </div>
+      <div className="suboj-sad-sub">Správna odpoveď je hneď pod tým…</div>
+    </div>
+  )
+}
+
 export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame }: Props) {
   const [session, setSession] = useState<SubojSession | null>(() => loadSubojSession())
   const [view, setView] = useState<SubojView | null>(null)
@@ -261,6 +295,7 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
   const [lastOkAt, setLastOkAt] = useState(Date.now())
   const [acting, setActing] = useState(false)
   const [celebration, setCelebration] = useState<NonNullable<SubojView['question']>['fastestCorrect']>(null)
+  const [sad, setSad] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const celebratedRef = useRef<string>('')
   const now = useNow(250)
@@ -403,6 +438,23 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
     return () => clearTimeout(id)
   }, [view, session?.role])
 
+  // Smutná animácia: po odhalení ani jeden tím správne (Daniel 16. 12. 2026).
+  const sadRef = useRef<string>('')
+  useEffect(() => {
+    const q = view?.question
+    if (!view || !q || !q.revealed || q.practice || q.fastestCorrect) return
+    if (session?.role !== 'tv' && session?.role !== 'team') return
+    if (q.teamCount === 0) return
+    const key = `${view.code}:q${q.index}`
+    if (sadRef.current === key) return
+    sadRef.current = key
+    setSad(true)
+    sfx.sad()
+    navigator.vibrate?.([120, 60, 120])
+    const id = setTimeout(() => setSad(false), 3000)
+    return () => clearTimeout(id)
+  }, [view, session?.role])
+
   // Zvuk začiatočného odpočtu: pípnutie pri každom čísle, fanfára pri ŠTART.
   const countdownStepRef = useRef<string>('')
   useEffect(() => {
@@ -490,7 +542,7 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
     (view.phase === 'practice' || view.phase === 'question' || view.phase === 'reveal')
 
   return (
-    <div className={`suboj ${session?.role === 'tv' ? 'tv' : ''} ${compact ? 'compact' : ''}`}>
+    <div className={`suboj ${session?.role === 'tv' ? 'tv' : ''} ${compact ? 'compact' : ''} ${session?.role === 'tv' && view && (view.phase === 'question' || view.phase === 'practice' || view.phase === 'reveal') ? 'tv-playing' : ''}`}>
       <div className="suboj-inner">
         <div className="suboj-top suboj-noprint">
           {session?.role !== 'tv' && (
@@ -609,6 +661,7 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
         </button>
       )}
       {view?.countdownEndsAt && <StartCountdown endsAt={view.countdownEndsAt} now={now} />}
+      {sad && view && <SadReveal teams={view.teams} />}
       {celebration && <Celebration fastest={celebration} />}
       {toast && <div className="suboj-toast">{toast}</div>}
     </div>
@@ -1544,6 +1597,7 @@ function EveningScreen({
 
   return (
     <>
+      {!(isTv && view.phase !== 'lobby') && (
       <div className="suboj-card suboj-code-card" style={{ textAlign: 'center' }}>
         <div className="muted small">
           {view.venue ? `${view.venue} · ` : ''}Kód večera
@@ -1563,6 +1617,7 @@ function EveningScreen({
           </>
         )}
       </div>
+      )}
 
       {view.phase === 'lobby' && (
         <>

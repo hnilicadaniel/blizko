@@ -443,3 +443,55 @@
 .suboj-tv-header-code { flex: none; text-align: right; display: grid; gap: 0; }
 .suboj-tv-header-code span { font-size: 15px; font-weight: 800; color: #aab4e8; text-transform: uppercase; letter-spacing: 2px; }
 .suboj-tv-header-code strong { font-family: "Courier New", monospace; font-size: clamp(34px, 4vw, 56px); letter-spacing: 6px; color: #ffe600; text-shadow: 3px 3px 0 #ff6a00; line-height: 1; }
+
+/* TV po začatí hry (Daniel 16. 12. 2026): iba otázka, po odhalení správna
+   odpoveď a zaujímavosť — všetko na jednu obrazovku bez scrollovania. */
+.suboj.tv-playing { overflow: hidden; height: 100dvh; }
+.suboj.tv-playing .suboj-inner {
+  height: 100dvh; box-sizing: border-box; display: flex; flex-direction: column;
+  padding: 10px 22px 14px; max-width: 1600px;
+}
+.suboj.tv-playing .suboj-top { min-height: 0; }
+.suboj.tv-playing .suboj-tv-header { margin: 0 0 8px; flex: none; }
+.suboj.tv-playing .suboj-tv-header .suboj-title { font-size: clamp(30px, 4.2vh, 52px); }
+.suboj.tv-playing .suboj-tv-header-qr svg { width: 64px; height: 64px; }
+.suboj.tv-playing .suboj-tv-header-code strong { font-size: clamp(28px, 4.6vh, 48px); }
+.suboj.tv-playing .suboj-card {
+  flex: 1 1 auto; min-height: 0; margin: 0; padding: 14px 22px;
+  display: flex; flex-direction: column; justify-content: center; overflow: hidden;
+}
+.suboj.tv-playing .suboj-qmeta { margin-bottom: 4px; flex: none; }
+.suboj.tv-playing .suboj-question { font-size: clamp(28px, 5.2vh, 58px); margin: 6px 0 12px; }
+.suboj.tv-playing .suboj-qimg { max-height: 30vh; margin-bottom: 8px; }
+.suboj.tv-playing .suboj-timer-num { font-size: clamp(24px, 4vh, 40px); margin: 0 0 4px; }
+.suboj.tv-playing .suboj-timer { height: 14px; margin: 4px 0 12px; flex: none; }
+.suboj.tv-playing .suboj-answers { gap: 12px; flex: none; }
+.suboj.tv-playing .suboj-answer { min-height: 0; padding: 2.2vh 18px; font-size: clamp(22px, 3.6vh, 40px); }
+.suboj.tv-playing .suboj-hidden-options { padding: 3vh 16px; font-size: clamp(20px, 3.4vh, 34px); }
+.suboj.tv-playing .suboj-order { gap: 8px; }
+.suboj.tv-playing .suboj-order-item { padding: 1.4vh 16px; font-size: clamp(20px, 3.2vh, 34px); }
+.suboj.tv-playing .suboj-fact { margin-top: 12px; font-size: clamp(18px, 2.8vh, 30px); }
+.suboj.tv-playing .suboj-fact img { max-height: 16vh; }
+
+/* Smutná animácia — nikto neuhádol (Daniel 16. 12. 2026). */
+.suboj-sad {
+  position: fixed; inset: 0; z-index: 75; overflow: hidden; display: grid; place-items: center; align-content: center; gap: 18px;
+  background: radial-gradient(circle at 50% 40%, #1b2a5e 0%, #0a1030 55%, #05051a 100%);
+  border: 6px solid #4fc3f7; box-sizing: border-box; text-align: center; padding: 20px;
+  animation: subojCelebIn .35s ease both;
+}
+.suboj-sad-rain i { position: absolute; top: -40px; font-style: normal; font-size: 26px; opacity: .8; animation: subojSadRain 1.6s linear infinite; }
+@keyframes subojSadRain { to { transform: translateY(112vh); } }
+.suboj-sad-title {
+  font-family: "Courier New", monospace; font-weight: 900; letter-spacing: 2px;
+  font-size: clamp(34px, 8vw, 84px); color: #9be7ff; text-shadow: 4px 4px 0 #1368ce, 8px 8px 0 rgba(0,0,0,.45);
+}
+.suboj-sad-avatars { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; max-width: 94vw; }
+.suboj-sad-avatar { position: relative; display: grid; justify-items: center; gap: 6px; animation: subojSadSob .6s ease infinite alternate; }
+.suboj-sad-avatar img { width: min(24vw, 150px) !important; height: min(24vw, 150px) !important; filter: grayscale(.45) brightness(.85); }
+@keyframes subojSadSob { from { transform: translateY(0) rotate(-2deg); } to { transform: translateY(8px) rotate(2deg); } }
+.suboj-sad-tears { position: absolute; top: 34%; font-size: clamp(20px, 4vw, 34px); animation: subojSadTears .7s ease infinite alternate; }
+@keyframes subojSadTears { from { transform: translateY(0); opacity: .6; } to { transform: translateY(16px); opacity: 1; } }
+.suboj-sad-team { font-weight: 900; color: #fff; text-transform: uppercase; font-size: clamp(14px, 2.6vw, 24px); max-width: 170px; overflow-wrap: anywhere; }
+.suboj-sad-sub { font-size: clamp(17px, 3.2vw, 28px); font-weight: 800; color: #aab4e8; }
+@media (prefers-reduced-motion: reduce) { .suboj-sad, .suboj-sad-avatar, .suboj-sad-tears, .suboj-sad-rain i { animation: none; } }

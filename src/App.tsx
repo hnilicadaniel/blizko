@@ -5497,6 +5497,7 @@ export default function App() {
     const onInteract = () => unlockAudio()
     window.addEventListener('pointerdown', onInteract)
     window.addEventListener('keydown', onInteract)
+    try { localStorage.removeItem('blizko-last-party') } catch { /* ignore */ }
     const s = game.loadSession()
     if (s && game.isSessionStale(s)) {
       // Viac ako 2 hodiny nečinnosti — stará hra sa ukončí sama.
@@ -5504,7 +5505,6 @@ export default function App() {
     } else if (s) {
       sessionRef.current = s
       setSession(s)
-      try { localStorage.setItem('blizko-last-party', s.code) } catch { /* ignore */ }
       void refresh()
     } else {
       setLoading(false)
@@ -8277,7 +8277,6 @@ export default function App() {
               {homeView === 'grid' && (
                 <>
                   <p className="mode-note">Ťukni na hru</p>
-                  {(()=>{try{const c=(localStorage.getItem('blizko-last-party')||'').split(':').pop()||'';if(c.length!==4)return null;return <button type="button" className="btn ghost big remembered-party" disabled={acting} onClick={()=>{const saved=readLastName().trim();setJoinCode(c);if(saved.length>=2){setJoinName(saved);performJoin(c,saved)}else setJoinOpen(true)}}>🔁 Hrať znova s rovnakou partiou ({c})</button>}catch{return null}})()}
                   {gameGrid}
                 </>
               )}

@@ -6011,7 +6011,6 @@ html, body { background: #042416 !important; }
 .quick-start{display:grid;gap:10px;margin:14px 0;text-align:center}
 .preset-pills{justify-content:center}
 .quick-create{font-size:1.15rem}
-.remembered-party{margin:10px 0}
 .bottom-nav button{transition:transform .2s ease,background .25s ease}
 .bottom-nav button.active{transform:translateY(-3px)}
 @media (prefers-reduced-motion:reduce){.card,.newgame-mascot,.scoreboard li,.points-pop,.kviz-option.correct{animation:none}.btn,.pill,.game-tile{transition:none}}

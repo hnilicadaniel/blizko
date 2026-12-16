@@ -31,7 +31,7 @@
   z-index: 1;
   max-width: 860px;
   margin: 0 auto;
-  padding: 14px 14px 90px;
+  padding: calc(14px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(90px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
 }
 .suboj.tv .suboj-inner { max-width: 1280px; }
 .suboj-top {
@@ -250,13 +250,14 @@
 .suboj-intro {
   position: fixed; inset: 0; z-index: 70; display: grid; place-items: center;
   background: radial-gradient(circle at 50% 40%, #1b2a7a, #05051a 70%);
-  cursor: pointer; text-align: center; padding: 20px;
+  cursor: pointer; text-align: center;
+  padding: calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom));
 }
 .suboj-intro img { height: 180px; animation: subojBounce 1s ease infinite alternate; }
 @keyframes subojBounce { from { transform: translateY(0) rotate(-3deg); } to { transform: translateY(-22px) rotate(3deg); } }
 .suboj-toast {
   position: fixed; left: 50%; transform: translateX(-50%);
-  bottom: 22px; z-index: 80; background: #ffe600; color: #141414;
+  bottom: calc(22px + env(safe-area-inset-bottom)); z-index: 80; background: #ffe600; color: #141414;
   border: 3px solid #000; border-radius: 999px; padding: 12px 20px;
   font-weight: 900; max-width: 92vw; text-align: center;
   box-shadow: 0 6px 0 #000;

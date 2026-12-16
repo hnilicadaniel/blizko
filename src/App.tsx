@@ -79,7 +79,7 @@ import {
 // Slovné schody (sólo, lokálne) sa načítajú až po otvorení hry —
 // slovník sk_SK (~15-tisíc slov) tak nespomalí štart ostatných hier.
 const SlovneSchody = lazy(() => import('./components/SlovneSchody'))
-// Súboj mozgov (16. 12. 2026): krčmový kvízový večer v Krčmovom kvíze.
+// Súboj mozgov (16. 12. 2026): krčmový kvízový večer, vstup dlaždicou na domovskej obrazovke.
 const SubojMozgov = lazy(() => import('./components/SubojMozgov'))
 
 import {

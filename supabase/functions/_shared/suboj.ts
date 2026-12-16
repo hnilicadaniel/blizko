@@ -9,7 +9,7 @@
 // večer nedal pokaziť cez normálne pripojenie do Krčmového kvízu.
 //
 // Pravidlá z brožúry (poznámky majú prednosť):
-// - vstup tlačidlom „Súboj mozgov" v Krčmovom kvíze, adresa blizko.win,
+// - vstup dlaždicou „Súboj mozgov" na domovskej obrazovke, adresa blizko.win,
 //   QR kód priamo do kvízu (?suboj=KÓD);
 // - kolá a finále ostávajú (predvolene 5 kôl × 10), ale kategórie kôl
 //   nie sú pevné a typy otázok (klasická/obrázková/hudobná/zoraďovačka)

@@ -233,9 +233,15 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
   }
 
   const weakSignal = session != null && now - lastOkAt > 6000
+  // Počas otázky musí tím na telefóne vidieť všetky možnosti A–D naraz
+  // bez posúvania — hlavička aj karta s kódom sa vtedy zmenšia.
+  const compact =
+    session?.role === 'team' &&
+    view != null &&
+    (view.phase === 'practice' || view.phase === 'question' || view.phase === 'reveal')
 
   return (
-    <div className={`suboj ${session?.role === 'tv' ? 'tv' : ''}`}>
+    <div className={`suboj ${session?.role === 'tv' ? 'tv' : ''} ${compact ? 'compact' : ''}`}>
       <div className="suboj-inner">
         <div className="suboj-top suboj-noprint">
           <button type="button" className="suboj-btn ghost" onClick={onClose}>
@@ -1103,7 +1109,7 @@ function EveningScreen({
 
   return (
     <>
-      <div className="suboj-card" style={{ textAlign: 'center' }}>
+      <div className="suboj-card suboj-code-card" style={{ textAlign: 'center' }}>
         <div className="muted small">
           {view.venue ? `${view.venue} · ` : ''}Kód večera
           {view.test ? ' · TEST' : ''}
@@ -1117,7 +1123,7 @@ function EveningScreen({
             </div>
             <p className="muted small">
               Naskenujte QR a pripojte tím priamo do kvízu — alebo otvorte blizko.win,
-              Krčmový kvíz → tlačidlo Súboj mozgov a zadajte kód.
+              dlaždica Súboj mozgov na domovskej obrazovke a zadajte kód.
             </p>
           </>
         )}
@@ -1505,7 +1511,7 @@ function HostPanel({
 📅 ${poster.date || 'dátum'} o ${poster.time}
 👥 Tímy 2–6 ľudí, jeden telefón na tím. Štartovné zatiaľ zadarmo.
 🎮 Počas prestávok hry z ?BLIZKO! a Čmáranica na TV.
-Pripojte sa na blizko.win → Krčmový kvíz → Súboj mozgov.`
+Pripojte sa na blizko.win → dlaždica Súboj mozgov na domovskej obrazovke.`
 
   const exportResults = () => {
     const data = {
@@ -1963,7 +1969,7 @@ Pripojte sa na blizko.win → Krčmový kvíz → Súboj mozgov.`
           <div className="suboj-qr">
             <QRCodeSVG value={`https://blizko.win/?suboj=${code}`} size={150} level="M" />
           </div>
-          <p className="muted small">blizko.win → Krčmový kvíz → Súboj mozgov</p>
+          <p className="muted small">blizko.win → dlaždica Súboj mozgov na domovskej obrazovke</p>
         </div>
         <div className="suboj-row" style={{ marginTop: 10 }}>
           <button

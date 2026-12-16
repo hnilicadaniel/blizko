@@ -278,6 +278,38 @@
 }
 .suboj details { margin: 8px 0; }
 .suboj summary { cursor: pointer; font-weight: 900; color: #9be7ff; padding: 8px 0; }
+/* Kompaktná tímová obrazovka počas otázky (16. 12. 2026): všetky možnosti
+   A–D musia byť na telefóne viditeľné naraz bez posúvania. Hlavička a
+   karta s kódom večera sa zmenšia, tlačidlá ostanú veľké a klikateľné.
+   TV a moderátor kompaktný režim nemajú. */
+.suboj.compact .suboj-inner {
+  padding-top: calc(8px + env(safe-area-inset-top));
+  padding-bottom: calc(24px + env(safe-area-inset-bottom));
+}
+.suboj.compact .suboj-top .suboj-btn { min-height: 40px; padding: 7px 14px; font-size: 15px; }
+.suboj.compact .suboj-title { font-size: 24px; margin: 2px 0 0; }
+.suboj.compact .suboj-sub { display: none; }
+.suboj.compact .suboj-card { padding: 12px; margin: 10px 0; }
+.suboj.compact .suboj-code-card { padding: 7px 12px; }
+.suboj.compact .suboj-code-card .muted { display: inline; }
+.suboj.compact .suboj-code {
+  display: inline-block; font-size: 26px; letter-spacing: 6px; margin: 0 0 0 10px;
+  vertical-align: middle;
+}
+.suboj.compact .suboj-qmeta { gap: 6px; margin-bottom: 4px; }
+.suboj.compact .suboj-chip { font-size: 11px; padding: 3px 9px; }
+.suboj.compact .suboj-question { font-size: clamp(21px, 5.6vw, 28px); margin: 6px 0 10px; }
+.suboj.compact .suboj-qimg { max-height: 24vh; margin-bottom: 8px; }
+.suboj.compact .suboj-timer-num { font-size: 26px; margin: -2px 0 4px; }
+.suboj.compact .suboj-timer { height: 14px; margin: 4px 0 10px; }
+.suboj.compact .suboj-answers { gap: 9px; }
+.suboj.compact .suboj-answer {
+  min-height: 74px; padding: 13px 14px; font-size: clamp(19px, 5vw, 23px);
+}
+.suboj.compact .suboj-hidden-options { padding: 18px 14px; }
+.suboj.compact .suboj-order-item { padding: 10px 12px; font-size: 17px; }
+.suboj.compact .suboj-fact { font-size: 16px; margin: 10px 0; }
+.suboj.compact .suboj-fact img { max-height: 20vh; }
 @media (prefers-reduced-motion: reduce) {
   .suboj-blink, .suboj-live-badge, .suboj-intro img, .suboj-confetti i { animation: none; }
 }

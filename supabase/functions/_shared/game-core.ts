@@ -86,7 +86,7 @@ export {
 } from './suboj.ts'
 
 const SUBOJ_GUARD_MSG =
-  'Tento kód patrí večeru Súboj mozgov — pripojte sa tlačidlom „Súboj mozgov" v Krčmovom kvíze.'
+  'Tento kód patrí večeru Súboj mozgov — pripojte sa cez dlaždicu „Súboj mozgov" na domovskej obrazovke.'
 export type { GameMode } from './db.ts'
 
 /** Maximálny počet hráčov v jednej hre (od 10. 12. 2026: 10, predtým 12). */

@@ -95,50 +95,50 @@ function useNow(intervalMs = 250): number {
   return now
 }
 
-// Avatary tímu (Daniel, 16. 12. 2026): 20 športových tímových log (v4)
-// + 20 detských maskotov (v1). Obrázky sú malé webp v public/ ako
+// Avatary tímu (Daniel, 16. 12. 2026): len v5 pixel-art (20)
+// + v6 kovové odznaky (20). Predchádzajúce sady sa nepoužívajú. Obrázky sú malé webp v public/ ako
 // base64 text (ako maskoti), načítajú sa len raz a cachujú sa.
 const TEAM_AVATARS: { id: string; file: string; label: string }[] = [
-  { id: 'tim:tiger', file: '/timove-avatary/tiger.b64.txt', label: 'Tiger' },
-  { id: 'tim:jaguar', file: '/timove-avatary/jaguar.b64.txt', label: 'Jaguár' },
-  { id: 'tim:rys', file: '/timove-avatary/rys.b64.txt', label: 'Rys' },
-  { id: 'tim:bizon', file: '/timove-avatary/bizon.b64.txt', label: 'Bizón' },
-  { id: 'tim:nosorozec', file: '/timove-avatary/nosorozec.b64.txt', label: 'Nosorožec' },
-  { id: 'tim:krokodil', file: '/timove-avatary/krokodil.b64.txt', label: 'Krokodíl' },
-  { id: 'tim:gorila', file: '/timove-avatary/gorila.b64.txt', label: 'Gorila' },
-  { id: 'tim:skorpion', file: '/timove-avatary/skorpion.b64.txt', label: 'Škorpión' },
-  { id: 'tim:netopier', file: '/timove-avatary/netopier.b64.txt', label: 'Netopier' },
-  { id: 'tim:jelen', file: '/timove-avatary/jelen.b64.txt', label: 'Jeleň' },
-  { id: 'tim:zrebec', file: '/timove-avatary/zrebec.b64.txt', label: 'Žrebec' },
-  { id: 'tim:baran', file: '/timove-avatary/baran.b64.txt', label: 'Baran' },
-  { id: 'tim:blesk', file: '/timove-avatary/blesk.b64.txt', label: 'Blesk' },
-  { id: 'tim:plamen', file: '/timove-avatary/plamen.b64.txt', label: 'Plameň' },
-  { id: 'tim:vlna', file: '/timove-avatary/vlna.b64.txt', label: 'Vlna' },
-  { id: 'tim:hora', file: '/timove-avatary/hora.b64.txt', label: 'Hora' },
-  { id: 'tim:kometa', file: '/timove-avatary/kometa.b64.txt', label: 'Kométa' },
-  { id: 'tim:tornado', file: '/timove-avatary/tornado.b64.txt', label: 'Tornádo' },
-  { id: 'tim:sopka', file: '/timove-avatary/sopka.b64.txt', label: 'Sopka' },
-  { id: 'tim:krystal', file: '/timove-avatary/krystal.b64.txt', label: 'Kryštál' },
-  { id: 'maskot:mozog', file: '/maskoti/mozog.b64.txt', label: 'Mozog' },
-  { id: 'maskot:pivko', file: '/maskoti/pivko.b64.txt', label: 'Pivko' },
-  { id: 'maskot:pivko-plast', file: '/maskoti/pivko-plast.b64.txt', label: 'Pivko v plášti' },
-  { id: 'maskot:sova', file: '/maskoti/sova.b64.txt', label: 'Sova' },
-  { id: 'maskot:papagaj', file: '/maskoti/papagaj.b64.txt', label: 'Papagáj' },
-  { id: 'maskot:chameleon', file: '/maskoti/chameleon.b64.txt', label: 'Chameleón' },
-  { id: 'maskot:ceruzka', file: '/maskoti/ceruzka.b64.txt', label: 'Ceruzka' },
-  { id: 'maskot:detektiv', file: '/maskoti/detektiv.b64.txt', label: 'Detektív' },
-  { id: 'maskot:vevericka', file: '/maskoti/vevericka.b64.txt', label: 'Veverička' },
-  { id: 'maskot:zamok', file: '/maskoti/zamok.b64.txt', label: 'Zámok' },
-  { id: 'maskot:vinyl', file: '/maskoti/vinyl.b64.txt', label: 'Vinyl' },
-  { id: 'maskot:robot-objektiv', file: '/maskoti/robot-objektiv.b64.txt', label: 'Robot' },
-  { id: 'maskot:reflektor', file: '/maskoti/reflektor.b64.txt', label: 'Reflektor' },
-  { id: 'tim:liska', file: '/timove-avatary/liska.b64.txt', label: 'Líška' },
-  { id: 'tim:panda', file: '/timove-avatary/panda.b64.txt', label: 'Panda' },
-  { id: 'tim:zaba', file: '/timove-avatary/zaba.b64.txt', label: 'Žaba' },
-  { id: 'tim:chobotnica', file: '/timove-avatary/chobotnica.b64.txt', label: 'Chobotnica' },
-  { id: 'tim:drak', file: '/timove-avatary/drak.b64.txt', label: 'Drak' },
-  { id: 'tim:jednorozec', file: '/timove-avatary/jednorozec.b64.txt', label: 'Jednorožec' },
-  { id: 'tim:lev', file: '/timove-avatary/lev.b64.txt', label: 'Lev' },
+  { id: 'tim:pixel-joystick', file: '/timove-avatary/pixel-joystick.b64.txt', label: 'Joystick' },
+  { id: 'tim:pixel-mimozemstan', file: '/timove-avatary/pixel-mimozemstan.b64.txt', label: 'Mimozemšťan' },
+  { id: 'tim:pixel-raketa', file: '/timove-avatary/pixel-raketa.b64.txt', label: 'Raketa' },
+  { id: 'tim:pixel-mec', file: '/timove-avatary/pixel-mec.b64.txt', label: 'Meč' },
+  { id: 'tim:pixel-stit', file: '/timove-avatary/pixel-stit.b64.txt', label: 'Štít' },
+  { id: 'tim:pixel-kluc', file: '/timove-avatary/pixel-kluc.b64.txt', label: 'Kľúč' },
+  { id: 'tim:pixel-pivo', file: '/timove-avatary/pixel-pivo.b64.txt', label: 'Pivo' },
+  { id: 'tim:pixel-pizza', file: '/timove-avatary/pixel-pizza.b64.txt', label: 'Pizza' },
+  { id: 'tim:pixel-gitara', file: '/timove-avatary/pixel-gitara.b64.txt', label: 'Gitara' },
+  { id: 'tim:pixel-sluchadla', file: '/timove-avatary/pixel-sluchadla.b64.txt', label: 'Slúchadlá' },
+  { id: 'tim:pixel-kazeta', file: '/timove-avatary/pixel-kazeta.b64.txt', label: 'Kazeta' },
+  { id: 'tim:pixel-televizor', file: '/timove-avatary/pixel-televizor.b64.txt', label: 'Televízor' },
+  { id: 'tim:pixel-pretekarske-auto', file: '/timove-avatary/pixel-pretekarske-auto.b64.txt', label: 'Pretekárske auto' },
+  { id: 'tim:pixel-motorka', file: '/timove-avatary/pixel-motorka.b64.txt', label: 'Motorka' },
+  { id: 'tim:pixel-ninja', file: '/timove-avatary/pixel-ninja.b64.txt', label: 'Ninja' },
+  { id: 'tim:pixel-carodejnicky-klobuk', file: '/timove-avatary/pixel-carodejnicky-klobuk.b64.txt', label: 'Čarodejnícky klobúk' },
+  { id: 'tim:pixel-drak', file: '/timove-avatary/pixel-drak.b64.txt', label: 'Drak' },
+  { id: 'tim:pixel-lebka', file: '/timove-avatary/pixel-lebka.b64.txt', label: 'Lebka' },
+  { id: 'tim:pixel-srdce', file: '/timove-avatary/pixel-srdce.b64.txt', label: 'Srdce' },
+  { id: 'tim:pixel-pohar', file: '/timove-avatary/pixel-pohar.b64.txt', label: 'Pohár' },
+  { id: 'tim:kov-kompas', file: '/timove-avatary/kov-kompas.b64.txt', label: 'Kompas' },
+  { id: 'tim:kov-kotva', file: '/timove-avatary/kov-kotva.b64.txt', label: 'Kotva' },
+  { id: 'tim:kov-majak', file: '/timove-avatary/kov-majak.b64.txt', label: 'Maják' },
+  { id: 'tim:kov-balon', file: '/timove-avatary/kov-balon.b64.txt', label: 'Balón' },
+  { id: 'tim:kov-sachovy-kon', file: '/timove-avatary/kov-sachovy-kon.b64.txt', label: 'Šachový kôň' },
+  { id: 'tim:kov-presypacie-hodiny', file: '/timove-avatary/kov-presypacie-hodiny.b64.txt', label: 'Presýpacie hodiny' },
+  { id: 'tim:kov-lupa', file: '/timove-avatary/kov-lupa.b64.txt', label: 'Lupa' },
+  { id: 'tim:kov-ziarovka', file: '/timove-avatary/kov-ziarovka.b64.txt', label: 'Žiarovka' },
+  { id: 'tim:kov-magnet', file: '/timove-avatary/kov-magnet.b64.txt', label: 'Magnet' },
+  { id: 'tim:kov-ozubene-koleso', file: '/timove-avatary/kov-ozubene-koleso.b64.txt', label: 'Ozubené koleso' },
+  { id: 'tim:kov-teleskop', file: '/timove-avatary/kov-teleskop.b64.txt', label: 'Teleskop' },
+  { id: 'tim:kov-globus', file: '/timove-avatary/kov-globus.b64.txt', label: 'Glóbus' },
+  { id: 'tim:kov-kniha', file: '/timove-avatary/kov-kniha.b64.txt', label: 'Kniha' },
+  { id: 'tim:kov-zvon', file: '/timove-avatary/kov-zvon.b64.txt', label: 'Zvon' },
+  { id: 'tim:kov-diamant', file: '/timove-avatary/kov-diamant.b64.txt', label: 'Diamant' },
+  { id: 'tim:kov-mesiac', file: '/timove-avatary/kov-mesiac.b64.txt', label: 'Mesiac' },
+  { id: 'tim:kov-slnko', file: '/timove-avatary/kov-slnko.b64.txt', label: 'Slnko' },
+  { id: 'tim:kov-kaktus', file: '/timove-avatary/kov-kaktus.b64.txt', label: 'Kaktus' },
+  { id: 'tim:kov-huba', file: '/timove-avatary/kov-huba.b64.txt', label: 'Huba' },
+  { id: 'tim:kov-papierove-lietadlo', file: '/timove-avatary/kov-papierove-lietadlo.b64.txt', label: 'Papierové lietadlo' },
 ]
 const avatarUrlCache = new Map<string, Promise<string>>()
 function loadAvatarUrl(file: string): Promise<string> {
@@ -170,15 +170,7 @@ function TeamAvatar({ avatar, size = 40 }: { avatar: string; size?: number }) {
 }
 
 function defaultTeamAvatar(profileAvatar: string): string {
-  if (TEAM_AVATARS.some((a) => a.id === profileAvatar)) return profileAvatar
-  const emojiMap: Record<string, string> = {
-    '🧠': 'maskot:mozog', '🍺': 'maskot:pivko', '🦉': 'maskot:sova',
-    '🦎': 'maskot:chameleon', '✏️': 'maskot:ceruzka', '🕵️': 'maskot:detektiv',
-    '🔒': 'maskot:zamok', '🎵': 'maskot:vinyl', '🤖': 'maskot:robot-objektiv',
-    '🦊': 'tim:liska', '🐼': 'tim:panda', '🐸': 'tim:zaba', '🐙': 'tim:chobotnica',
-    '🐲': 'tim:drak', '🦄': 'tim:jednorozec', '🦁': 'tim:lev',
-  }
-  return emojiMap[profileAvatar] ?? TEAM_AVATARS[0].id
+  return TEAM_AVATARS.some((a) => a.id === profileAvatar) ? profileAvatar : TEAM_AVATARS[0].id
 }
 
 function MascotBrain({ size = 110 }: { size?: number }) {

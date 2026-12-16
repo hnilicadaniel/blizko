@@ -148,7 +148,7 @@ export interface SubojState {
   breakEndsAt: string | null
   breakAfterRound: number | null
   cmaranica: SubojCmaranica | null
-  ratings: Record<string, { sum: number; count: number }>
+  ratings: Record<string, { sum: number; count: number; ratedBy?: string[] }>
   teamQuestions: {
     id: string
     teamName: string
@@ -1787,7 +1787,15 @@ export async function subojAdjustScore(
   await updateSuboj(code, (s) => {
     const team = s.teams.find((t) => t.id === teamId && !t.removed)
     if (!team) throw new Error('Tím neexistuje.')
-    team.score = Math.max(0, team.score + d)
+    const applied = Math.max(0, team.score + d) - team.score
+    team.score += applied
+    // Súčty kôl musia sedieť s celkovým skóre (kontrola kódu 16. 12. 2026).
+    if (team.roundScores.length > 0) {
+      team.roundScores[team.roundScores.length - 1] = Math.max(
+        0,
+        team.roundScores[team.roundScores.length - 1] + applied,
+      )
+    }
     s.log.push(`Moderátor upravil body tímu „${team.name}" o ${d > 0 ? '+' : ''}${d}.`)
     return s
   }, { initial })
@@ -1802,6 +1810,13 @@ export async function subojRemoveTeam(code: string, hostToken: string, teamId: s
     if (!team) return null
     team.removed = true
     s.log.push(`Tím „${team.name}" odstránený moderátorom.`)
+    const cur = s.current
+    if (
+      cur && !cur.revealed && cur.startedAt &&
+      (s.phase === 'question' || s.phase === 'practice') &&
+      activeTeams(s).length > 0 &&
+      activeTeams(s).every((t) => cur.answers[t.id])
+    ) revealCurrent(s)
     return s
   }, { initial })
 }
@@ -1809,12 +1824,15 @@ export async function subojRemoveTeam(code: string, hostToken: string, teamId: s
 export async function subojRateQuestion(code: string, teamToken: string, stars: number): Promise<void> {
   const initial = await fetchSubojGame(code)
   const { state } = initial
-  await findTeam(state, teamToken)
+  const team = await findTeam(state, teamToken)
   const value = Math.min(5, Math.max(1, Math.round(Number(stars) || 0)))
   await updateSuboj(code, (s) => {
     const q = currentQuestion(s)
     if (!q || !s.current?.revealed) throw new Error('Otázku hodnotíte až po odhalení.')
-    const r = s.ratings[q.key] ?? { sum: 0, count: 0 }
+    const r = s.ratings[q.key] ?? { sum: 0, count: 0, ratedBy: [] }
+    r.ratedBy = r.ratedBy ?? []
+    if (r.ratedBy.includes(team.id)) return null
+    r.ratedBy.push(team.id)
     r.sum += value
     r.count += 1
     s.ratings[q.key] = r

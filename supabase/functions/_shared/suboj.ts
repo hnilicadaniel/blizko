@@ -746,6 +746,7 @@ function lazyTransitions(state: SubojState): boolean {
     // moderátor, nie automaticky priamo otázka.
     state.phase = 'standings'
     state.breakEndsAt = null
+    state.breakAfterRound = null
     state.cmaranica = null
     state.log.push('Prestávka skončila, čaká sa na moderátora.')
     changed = true

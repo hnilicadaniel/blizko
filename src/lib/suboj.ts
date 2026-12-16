@@ -1,0 +1,292 @@
+// Klient Súboja mozgov — tenké volania game-api akcií suboj*
+// (server: supabase/functions/_shared/suboj.ts). Session večera sa ukladá
+// do localStorage, telefón si tím/moderátora/TV pamätá aj po obnove.
+import { callGameApi, isTestMode } from './game'
+
+export type SubojRole = 'host' | 'tv' | 'team'
+export type SubojPhase =
+  | 'lobby' | 'practice' | 'question' | 'reveal' | 'standings' | 'break' | 'tiebreak' | 'finished'
+
+export interface SubojSession {
+  code: string
+  role: SubojRole
+  token: string
+  teamId?: string
+  teamName?: string
+  at: number
+}
+
+const SESSION_KEY = 'blizko-suboj-session'
+export const SUBOJ_STATS_KEY = 'blizko-suboj-stats'
+
+export function loadSubojSession(): SubojSession | null {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY)
+    if (!raw) return null
+    const s = JSON.parse(raw) as SubojSession
+    if (!s.code || !s.token || !s.role) return null
+    // Večer starší ako 12 hodín je určite včerajší.
+    if (Date.now() - (s.at ?? 0) > 12 * 60 * 60 * 1000) return null
+    return s
+  } catch {
+    return null
+  }
+}
+
+export function saveSubojSession(s: SubojSession): void {
+  try {
+    localStorage.setItem(SESSION_KEY, JSON.stringify({ ...s, at: Date.now() }))
+  } catch {
+    /* ignore */
+  }
+}
+
+export function clearSubojSession(): void {
+  try {
+    localStorage.removeItem(SESSION_KEY)
+  } catch {
+    /* ignore */
+  }
+}
+
+export interface SubojStats {
+  evenings: number
+  wins: number
+  points: number
+  best: number
+  lastCode: string
+}
+
+export function readSubojStats(): SubojStats | null {
+  try {
+    const raw = localStorage.getItem(SUBOJ_STATS_KEY)
+    return raw ? (JSON.parse(raw) as SubojStats) : null
+  } catch {
+    return null
+  }
+}
+
+/** Štatistiky do profilu — zapíše sa raz za večer (podľa kódu). */
+export function recordSubojResult(code: string, points: number, won: boolean): void {
+  try {
+    const prev = readSubojStats() ?? { evenings: 0, wins: 0, points: 0, best: 0, lastCode: '' }
+    if (prev.lastCode === code) return
+    const next: SubojStats = {
+      evenings: prev.evenings + 1,
+      wins: prev.wins + (won ? 1 : 0),
+      points: prev.points + points,
+      best: Math.max(prev.best, points),
+      lastCode: code,
+    }
+    localStorage.setItem(SUBOJ_STATS_KEY, JSON.stringify(next))
+  } catch {
+    /* ignore */
+  }
+}
+
+export interface SubojTeamView {
+  id: string
+  name: string
+  color: string
+  avatar: string
+  captain: string
+  members: number
+  score: number
+  roundScores: number[]
+  correct: number
+  fastestMs: number | null
+  joinedAt: string
+}
+
+export interface SubojQuestionView {
+  index: number
+  practice: boolean
+  round: number
+  rounds: number
+  perRound: number
+  numberInRound: number
+  total: number
+  finale: boolean
+  type: 'klasicka' | 'obrazkova' | 'hudobna' | 'zoradovacka'
+  category: string
+  question: string
+  difficulty: number
+  imageUrl: string | null
+  previewUrl: string | null
+  options: string[]
+  optionsHidden: boolean
+  startedAt: string | null
+  endsAt: string | null
+  seconds: number
+  revealed: boolean
+  correct: number | null
+  correctItems: string[] | null
+  notes: string[] | null
+  fact: string | null
+  factImage: string | null
+  artist: string | null
+  answeredCount: number
+  teamCount: number
+  myAnswer: number | number[] | null
+  myPoints: number | null
+  answers: { teamId: string; teamName: string; color: string; choice: number | number[]; ms: number; points: number | null }[]
+  points: { teamId: string; teamName: string; points: number }[]
+}
+
+export interface SubojView {
+  code: string
+  phase: SubojPhase
+  venue: string
+  theme: string
+  test: boolean
+  settings: { rounds: number; perRound: number; breakMinutes: number }
+  breakVote: {
+    open: boolean
+    result: string | null
+    counts: Record<string, number>
+    myVote: string | null
+    votedCount: number
+  }
+  teams: SubojTeamView[]
+  myTeamId: string | null
+  question: SubojQuestionView | null
+  nextIndex: number
+  totalQuestions: number
+  breakEndsAt: string | null
+  breakAfterRound: number | null
+  cmaranica: {
+    drawerTeamId: string
+    drawerTeamName: string
+    category: string
+    word: string | null
+    strokes: { c: string; w: number; p: number[] }[]
+    buzzes: { teamId: string; teamName: string; at: string }[]
+    state: 'drawing' | 'revealed'
+    roundNo: number
+    isDrawer: boolean
+  } | null
+  winnerIds: string[]
+  tiebreak: {
+    question: string
+    tiedIds: string[]
+    guesses: Record<string, number>
+    myGuess: number | null
+    answer: number | null
+  } | null
+  host: {
+    questions: {
+      index: number
+      round: number
+      type: string
+      category: string
+      question: string
+      options: string[]
+      correct: number
+      items: string[] | null
+      notes: string[] | null
+      fact: string
+      difficulty: number
+      source: string
+      rating: { sum: number; count: number } | null
+    }[]
+    practice: { type: string; question: string; options: string[]; correct: number; items: string[] | null }[]
+    teamQuestions: {
+      id: string
+      teamName: string
+      text: string
+      options: string[]
+      correct: number
+      at: string
+      status: string
+    }[]
+    log: string[]
+  } | null
+}
+
+async function call<T>(action: string, args: unknown[]): Promise<T> {
+  return (await callGameApi(action, args)) as T
+}
+
+export const subojApi = {
+  createEvening: (pin: string, venue: string, theme: string) =>
+    call<{ code: string; hostToken: string }>('subojCreateEvening', [pin, venue, theme, isTestMode()]),
+  unlock: (code: string, pin: string, role: 'host' | 'tv') =>
+    call<{ token: string; role: 'host' | 'tv' }>('subojUnlock', [code, pin, role]),
+  joinTeam: (code: string, name: string, color: string, avatar: string, captain: string, members: number) =>
+    call<{ teamId: string; token: string }>('subojJoinTeam', [code, name, color, avatar, captain, members]),
+  rejoinTeam: (code: string, name: string) =>
+    call<{ teamId: string; token: string }>('subojRejoinTeam', [code, name]),
+  getState: (code: string, role: string, token: string) =>
+    call<SubojView>('subojGetState', [code, role, token]),
+  updateSettings: (code: string, token: string, opts: Record<string, unknown>) =>
+    call<void>('subojUpdateSettings', [code, token, opts]),
+  regenerateSet: (code: string, token: string) => call<void>('subojRegenerateSet', [code, token]),
+  replaceQuestion: (code: string, token: string, index: number) =>
+    call<void>('subojReplaceQuestion', [code, token, index]),
+  addVenueQuestion: (code: string, token: string, q: Record<string, unknown>) =>
+    call<void>('subojAddVenueQuestion', [code, token, q]),
+  openBreakVote: (code: string, token: string) => call<void>('subojOpenBreakVote', [code, token]),
+  voteBreak: (code: string, token: string, choice: string) =>
+    call<void>('subojVoteBreak', [code, token, choice]),
+  closeBreakVote: (code: string, token: string, override?: string) =>
+    call<void>('subojCloseBreakVote', [code, token, override ?? null]),
+  startPractice: (code: string, token: string) => call<void>('subojStartPractice', [code, token]),
+  startEvening: (code: string, token: string) => call<void>('subojStartEvening', [code, token]),
+  startTimer: (code: string, token: string) => call<void>('subojStartTimer', [code, token]),
+  answer: (code: string, token: string, choice: number | number[]) =>
+    call<void>('subojAnswer', [code, token, choice]),
+  reveal: (code: string, token: string) => call<void>('subojReveal', [code, token]),
+  next: (code: string, token: string) => call<void>('subojNext', [code, token]),
+  tieGuess: (code: string, token: string, guess: number) =>
+    call<void>('subojTieGuess', [code, token, guess]),
+  tieReveal: (code: string, token: string) => call<void>('subojTieReveal', [code, token]),
+  adjustScore: (code: string, token: string, teamId: string, delta: number) =>
+    call<void>('subojAdjustScore', [code, token, teamId, delta]),
+  removeTeam: (code: string, token: string, teamId: string) =>
+    call<void>('subojRemoveTeam', [code, token, teamId]),
+  rateQuestion: (code: string, token: string, stars: number) =>
+    call<void>('subojRateQuestion', [code, token, stars]),
+  submitTeamQuestion: (code: string, token: string, text: string, options: string[], correct: number) =>
+    call<void>('subojSubmitTeamQuestion', [code, token, text, options, correct]),
+  approveTeamQuestion: (code: string, token: string, id: string, approve: boolean) =>
+    call<void>('subojApproveTeamQuestion', [code, token, id, approve]),
+  cmaranicaStart: (code: string, token: string) => call<void>('subojCmaranicaStart', [code, token]),
+  cmaranicaStrokes: (code: string, token: string, strokes: unknown[]) =>
+    call<void>('subojCmaranicaStrokes', [code, token, strokes]),
+  cmaranicaBuzz: (code: string, token: string) => call<void>('subojCmaranicaBuzz', [code, token]),
+  cmaranicaJudge: (code: string, token: string, correct: boolean) =>
+    call<void>('subojCmaranicaJudge', [code, token, correct]),
+  endEvening: (code: string, token: string) => call<void>('subojEndEvening', [code, token]),
+  deleteEvening: (code: string, token: string) => call<void>('subojDeleteEvening', [code, token]),
+  liveStatus: () => call<{ live: boolean; teams: number }>('subojLiveStatus', []),
+  highScores: () =>
+    call<{ code: string; venue: string; at: string; winners: { name: string; score: number }[] }[]>(
+      'subojHighScores',
+      [],
+    ),
+}
+
+export const SUBOJ_THEMES: { id: string; label: string }[] = [
+  { id: 'mix', label: '🎲 Mix všetkého' },
+  { id: 'slovensko', label: '🇸🇰 Slovensko' },
+  { id: 'sport', label: '⚽ Šport' },
+  { id: 'film', label: '🎬 Film a TV' },
+  { id: 'hudba', label: '🎵 Hudba' },
+  { id: 'veda', label: '🔬 Veda' },
+  { id: 'historia', label: '🏛️ História' },
+  { id: 'priroda', label: '🦁 Príroda a zvieratá' },
+]
+
+export const BREAK_CHOICES: { id: string; label: string; desc: string }[] = [
+  { id: 'kazde', label: 'Po každom kole', desc: 'Krátka prestávka po každom kole' },
+  { id: 'dve-styri', label: 'Po 2. a 4. kole', desc: 'Dve dlhšie prestávky (odporúčané)' },
+  { id: 'polovica', label: 'Jedna v polovici', desc: 'Jedna prestávka uprostred večera' },
+]
+
+export function breakModeLabel(mode: string | null): string {
+  if (mode === 'kazde') return 'po každom kole'
+  if (mode === 'dve-styri') return 'po 2. a 4. kole'
+  if (mode === 'polovica') return 'jedna v polovici'
+  if (mode === 'ziadne') return 'bez prestávok'
+  return 'ešte nerozhodnuté'
+}

@@ -1,0 +1,1650 @@
+// Súboj mozgov — krčmový kvízový večer implementovaný do ?BLIZKO!
+// (brožúra „Súboj mozgov 100 návrhov", zaklikaná Danielom 16. 12. 2026).
+//
+// Architektúra: večer je riadok v tabuľke games s mode='kviz' a celý stav
+// (tímy, otázky vrátane správnych odpovedí, PIN hash, tokeny hashované)
+// žije v kviz_state JSONB s príznakom suboj:true — rovnaký vzor ako
+// Kto z nás? v režime asociacie. Netreba žiadnu migráciu. Bežné akcie
+// Blizka na takýto kód game-core odmietne (isSubojGame guard), aby sa
+// večer nedal pokaziť cez normálne pripojenie do Krčmového kvízu.
+//
+// Pravidlá z brožúry (poznámky majú prednosť):
+// - vstup tlačidlom „Súboj mozgov" v Krčmovom kvíze, adresa blizko.win,
+//   QR kód priamo do kvízu (?suboj=KÓD);
+// - kolá a finále ostávajú (predvolene 5 kôl × 10), ale kategórie kôl
+//   nie sú pevné a typy otázok (klasická/obrázková/hudobná/zoraďovačka)
+//   sa miešajú kdekoľvek; finále = posledné kolo, dvojnásobné body;
+// - 20 s časomieru spúšťa moderátor po prečítaní otázky, možnosti A–D
+//   sa zobrazia až po spustení časomiery (zoraďovačka má 45 s);
+// - prvá odpoveď je konečná, bonus za rýchlosť do 5 b z času prvej
+//   odpovede; body 10 + bonus, finále 20 + bonus, maximum 850 b;
+// - bez žolíka, štartovné zatiaľ zadarmo (žiadna platobná brána);
+// - prestávky: tímy hlasujú o frekvencii, moderátor môže zmeniť;
+//   počas čakania/prestávok hry z ?BLIZKO!, počas otázky zamknuté;
+//   prestávkové body sa vôbec nerátajú, len minihra (Čmáranica na TV);
+// - moderátor/TV zamknuté PIN-om (nastaví sa pri vytvorení večera),
+//   hráči vidia len tímovú obrazovku; správna odpoveď sa medzi A–D
+//   mieša úplne náhodne na serveri.
+// deno-lint-ignore-file no-explicit-any
+import { supabase, generateGameCode, generateToken, hashToken, type Game } from './db.ts'
+import { KVIZ_QUESTIONS } from './data/kvizQuestions.ts'
+import { KVIZ_FACT_IMAGES } from './data/kvizFactImages.ts'
+import { OBRAZKY, OBRAZOK_KATEGORIE } from './data/obrazky.ts'
+import { PESNICKY } from './data/pesnicky.ts'
+import { KRESLI_WORDS } from './data/kresliWords.ts'
+import { SUBOJ_ZORADOVACKY } from './data/subojZoradovacka.ts'
+
+export const SUBOJ_MAX_TEAMS = 15
+export const SUBOJ_QUESTION_SECONDS = 20
+export const SUBOJ_ORDER_SECONDS = 45
+const ANSWER_GRACE_MS = 2000
+const TIEBREAK_ANSWER = 2494 // výška Kriváňa v metroch
+
+export type SubojPhase =
+  | 'lobby'
+  | 'practice'
+  | 'question'
+  | 'reveal'
+  | 'standings'
+  | 'break'
+  | 'tiebreak'
+  | 'finished'
+
+export type SubojQType = 'klasicka' | 'obrazkova' | 'hudobna' | 'zoradovacka'
+export type SubojBreakMode = 'kazde' | 'dve-styri' | 'polovica' | 'ziadne'
+
+export interface SubojQuestion {
+  key: string
+  type: SubojQType
+  category: string
+  question: string
+  /** Možnosti v pôvodnom poradí (správna = correct). Server ich pri
+   *  otvorení otázky náhodne premieša (current.order). */
+  options: string[]
+  correct: number
+  /** Zoraďovačka: položky v správnom poradí + poznámky (roky/hodnoty),
+   *  poznámky sa ukážu až pri odhalení. */
+  items?: string[]
+  notes?: string[]
+  /** Obrázková: id obrázka z banky Čo je to? (proxy ?img=<id>). */
+  imageId?: number
+  /** Zaujímavosť + obrázok k nej — až po odhalení. */
+  fact: string
+  factImage?: string | null
+  /** Hudobná: iTunes preview (stream, nič sa neukladá). */
+  previewUrl?: string | null
+  artist?: string
+  difficulty: 1 | 2 | 3
+  source: 'banka' | 'podnik' | 'tim'
+}
+
+export interface SubojTeam {
+  id: string
+  name: string
+  color: string
+  avatar: string
+  captain: string
+  members: number
+  tokenHash: string
+  score: number
+  roundScores: number[]
+  correct: number
+  fastestMs: number | null
+  joinedAt: string
+  lastSeenAt: string
+  removed?: boolean
+}
+
+export interface SubojCurrent {
+  /** Index do questions (resp. practice pri cvičných). */
+  index: number
+  practice: boolean
+  /** Permutácia možností/položiek, ako ich vidia telefóny a TV. */
+  order: number[]
+  /** Časomiera: null = moderátor ešte číta otázku, možnosti skryté. */
+  startedAt: string | null
+  endsAt: string | null
+  seconds: number
+  answers: Record<string, { choice: number | number[]; at: string; ms: number }>
+  revealed: boolean
+  points: Record<string, number>
+}
+
+export interface SubojCmaranica {
+  drawerTeamId: string
+  drawerTeamName: string
+  word: string
+  category: string
+  strokes: unknown[]
+  buzzes: { teamId: string; teamName: string; at: string }[]
+  state: 'drawing' | 'revealed'
+  roundNo: number
+  usedWords: string[]
+}
+
+export interface SubojState {
+  suboj: true
+  version: number
+  phase: SubojPhase
+  createdAt: string
+  test: boolean
+  pinHash: string
+  hostTokenHash: string
+  tvTokenHashes: string[]
+  venue: string
+  theme: string
+  settings: { rounds: number; perRound: number; breakMinutes: number }
+  breakVote: { open: boolean; votes: Record<string, SubojBreakMode>; result: SubojBreakMode | null }
+  teams: SubojTeam[]
+  questions: SubojQuestion[]
+  practice: SubojQuestion[]
+  /** Ďalšia otázka na otvorenie (0-based do questions). */
+  nextIndex: number
+  current: SubojCurrent | null
+  breakEndsAt: string | null
+  breakAfterRound: number | null
+  cmaranica: SubojCmaranica | null
+  ratings: Record<string, { sum: number; count: number }>
+  teamQuestions: {
+    id: string
+    teamName: string
+    text: string
+    options: string[]
+    correct: number
+    at: string
+    status: 'nova' | 'schvalena' | 'zamietnuta'
+  }[]
+  tieGuesses: Record<string, number>
+  winnerIds: string[]
+  log: string[]
+}
+
+export function isSubojGame(game: Game): boolean {
+  if (game.mode !== 'kviz') return false
+  const raw = game.kviz_state as { suboj?: unknown } | null
+  return !!raw && typeof raw === 'object' && raw.suboj === true
+}
+
+function shuffle<T>(arr: T[]): T[] {
+  const a = [...arr]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
+}
+
+function pick<T>(arr: T[]): T {
+  return arr[Math.floor(Math.random() * arr.length)]
+}
+
+function uid(): string {
+  return generateToken().slice(0, 12)
+}
+
+async function fetchSubojGame(code: string): Promise<{ game: Game; state: SubojState }> {
+  const { data, error } = await supabase
+    .from('games')
+    .select('*')
+    .eq('code', code.trim().toUpperCase())
+    .maybeSingle()
+  if (error || !data) throw new Error('Večer s týmto kódom neexistuje. Skontroluj kód na TV obrazovke.')
+  const game = data as Game
+  if (!isSubojGame(game)) {
+    throw new Error('Tento kód patrí bežnej hre ?BLIZKO!, nie Súboju mozgov.')
+  }
+  return { game, state: game.kviz_state as SubojState }
+}
+
+/** Verziou strážený zápis stavu večera (vzor updateModeState). */
+async function updateSuboj(
+  code: string,
+  mutate: (s: SubojState) => SubojState | null,
+  tries = 30,
+): Promise<{ game: Game; state: SubojState; changed: boolean }> {
+  for (let attempt = 0; attempt < tries; attempt++) {
+    const { game, state } = await fetchSubojGame(code)
+    const next = mutate(JSON.parse(JSON.stringify(state)) as SubojState)
+    if (!next) return { game, state, changed: false }
+    next.version = state.version + 1
+    const { data: updated, error } = await supabase
+      .from('games')
+      .update({ kviz_state: next, status: next.phase === 'finished' ? 'finished' : next.phase === 'lobby' ? 'lobby' : 'playing' })
+      .eq('id', game.id)
+      .eq('kviz_state->>version', String(state.version))
+      .select('*')
+      .maybeSingle()
+    if (error) throw new Error('Stav večera sa nepodarilo uložiť — skús to znova.')
+    if (updated) {
+      return { game: updated as Game, state: next, changed: true }
+    }
+    if (attempt + 1 < tries) {
+      await new Promise((r) => setTimeout(r, 15 + Math.random() * 60))
+    }
+  }
+  throw new Error('Stav večera sa nepodarilo aktualizovať — skús to znova.')
+}
+
+async function assertHost(state: SubojState, token: string): Promise<void> {
+  if (!token || (await hashToken(token)) !== state.hostTokenHash) {
+    throw new Error('Moderátorská verzia je zamknutá PIN-om.')
+  }
+}
+
+async function assertTvOrHost(state: SubojState, token: string): Promise<void> {
+  const h = token ? await hashToken(token) : ''
+  if (h !== state.hostTokenHash && !state.tvTokenHashes.includes(h)) {
+    throw new Error('TV obrazovka je zamknutá moderátorským PIN-om.')
+  }
+}
+
+async function findTeam(state: SubojState, token: string): Promise<SubojTeam> {
+  const h = token ? await hashToken(token) : ''
+  const team = state.teams.find((t) => !t.removed && t.tokenHash === h)
+  if (!team) throw new Error('Tento telefón nie je pripojený ako tím. Pripoj sa kódom večera.')
+  return team
+}
+
+function activeTeams(state: SubojState): SubojTeam[] {
+  return state.teams.filter((t) => !t.removed)
+}
+
+function roundOf(state: SubojState, index: number): number {
+  return Math.floor(index / state.settings.perRound) + 1
+}
+
+function isFinaleRound(state: SubojState, index: number): boolean {
+  return roundOf(state, index) >= state.settings.rounds
+}
+
+function breakDueAfterRound(state: SubojState, round: number): boolean {
+  if (round >= state.settings.rounds) return false
+  const mode = state.breakVote.result ?? 'dve-styri'
+  if (mode === 'kazde') return true
+  if (mode === 'dve-styri') return round === 2 || round === 4
+  if (mode === 'polovica') return round === Math.ceil(state.settings.rounds / 2)
+  return false
+}
+
+// ---------------------------------------------------------------------------
+// Generovanie setu otázok: typy sa miešajú kdekoľvek, kategórie kôl nie sú
+// pevné. Obtiažnosť mix 30 % ľahké / 50 % stredné / 20 % ťažké.
+// Banka: Krčmový kvíz 1010 + Čo je to? 1222 obrázkov + Hádaj pesničku 615
+// + zoraďovačky — spolu výrazne nad cieľom 400–500 otázok pre Súboj mozgov.
+// ---------------------------------------------------------------------------
+
+const THEMES: Record<string, string | null> = {
+  mix: null,
+  slovensko: 'Slovensko',
+  sport: 'Šport',
+  film: 'Film a TV',
+  hudba: 'Hudba',
+  veda: 'Veda',
+  historia: 'História',
+  priroda: 'Príroda a zvieratá',
+}
+
+function difficultyPlan(total: number): (1 | 2 | 3)[] {
+  const easy = Math.round(total * 0.3)
+  const hard = Math.round(total * 0.2)
+  const mid = total - easy - hard
+  return shuffle([
+    ...Array<1>(easy).fill(1),
+    ...Array<2>(mid).fill(2),
+    ...Array<3>(hard).fill(3),
+  ])
+}
+
+function classicQuestion(difficulty: 1 | 2 | 3, theme: string, used: Set<string>): SubojQuestion | null {
+  const themeCat = THEMES[theme] ?? null
+  let pool = KVIZ_QUESTIONS.filter((q) => q.difficulty === difficulty && !used.has(`k${q.id}`))
+  // Tematický večer: zhruba polovica klasických otázok z témy.
+  if (themeCat && Math.random() < 0.55) {
+    const themed = pool.filter((q) => q.category === themeCat)
+    if (themed.length > 0) pool = themed
+  }
+  if (pool.length === 0) pool = KVIZ_QUESTIONS.filter((q) => !used.has(`k${q.id}`))
+  if (pool.length === 0) return null
+  const q = pick(pool)
+  used.add(`k${q.id}`)
+  return {
+    key: `k${q.id}`,
+    type: 'klasicka',
+    category: q.category,
+    question: q.question,
+    options: [...q.options],
+    correct: q.correct,
+    fact: q.fact ?? `Správna odpoveď: ${q.options[q.correct]}.`,
+    factImage: KVIZ_FACT_IMAGES[q.id] ?? null,
+    difficulty: q.difficulty,
+    source: 'banka',
+  }
+}
+
+function pictureQuestion(difficulty: 1 | 2 | 3, used: Set<string>): SubojQuestion | null {
+  let pool = OBRAZKY.filter((o) => o.difficulty === difficulty && !used.has(`o${o.id}`))
+  if (pool.length === 0) pool = OBRAZKY.filter((o) => !used.has(`o${o.id}`))
+  if (pool.length === 0) return null
+  const img = pick(pool)
+  used.add(`o${img.id}`)
+  const distractors = shuffle(
+    OBRAZKY.filter((o) => o.category === img.category && o.id !== img.id && o.name !== img.name),
+  ).slice(0, 3)
+  if (distractors.length < 3) return null
+  const options = shuffle([img.name, ...distractors.map((d) => d.name)])
+  return {
+    key: `o${img.id}`,
+    type: 'obrazkova',
+    category: OBRAZOK_KATEGORIE[img.category],
+    question: 'Čo je na obrázku?',
+    options,
+    correct: options.indexOf(img.name),
+    imageId: img.id,
+    fact: `Na obrázku je ${img.name} (kategória ${OBRAZOK_KATEGORIE[img.category]}).`,
+    difficulty: img.difficulty,
+    source: 'banka',
+  }
+}
+
+async function musicPreview(songId: number): Promise<string | null> {
+  try {
+    const ctrl = new AbortController()
+    const timer = setTimeout(() => ctrl.abort(), 6000)
+    try {
+      const res = await fetch(`https://itunes.apple.com/lookup?id=${songId}&country=SK`, {
+        signal: ctrl.signal,
+        headers: { 'User-Agent': 'Blizko/1.0 (blizko.win)' },
+      })
+      if (!res.ok) return null
+      const data = (await res.json()) as { results?: { trackId?: number; previewUrl?: string }[] }
+      const hit = (data.results ?? []).find((r) => r.trackId === songId) ?? data.results?.[0]
+      return hit?.previewUrl ?? null
+    } finally {
+      clearTimeout(timer)
+    }
+  } catch {
+    return null
+  }
+}
+
+async function musicQuestion(used: Set<string>): Promise<SubojQuestion | null> {
+  // Hudobná ukážka: známe skladby (obtiažnosť 1–3 z banky Hádaj pesničku),
+  // možnosti sú názvy skladieb, ukážka sa streamuje z Apple.
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const pool = PESNICKY.filter((s) => s.difficulty <= 3 && !used.has(`p${s.id}`))
+    if (pool.length === 0) return null
+    const song = pick(pool)
+    const previewUrl = await musicPreview(song.id)
+    if (!previewUrl) {
+      used.add(`p${song.id}`)
+      continue
+    }
+    used.add(`p${song.id}`)
+    const distractors = shuffle(
+      PESNICKY.filter((s) => s.category === song.category && s.id !== song.id && s.title !== song.title),
+    ).slice(0, 3)
+    if (distractors.length < 3) continue
+    const options = shuffle([song.title, ...distractors.map((d) => d.title)])
+    return {
+      key: `p${song.id}`,
+      type: 'hudobna',
+      category: song.category,
+      question: 'Ktorá pesnička hrá?',
+      options,
+      correct: options.indexOf(song.title),
+      fact: `Hrala skladba „${song.title}" od ${song.artist}.`,
+      previewUrl,
+      artist: song.artist,
+      difficulty: song.difficulty <= 1 ? 1 : song.difficulty === 2 ? 2 : 3,
+      source: 'banka',
+    }
+  }
+  return null
+}
+
+function orderingQuestion(difficulty: 1 | 2 | 3, used: Set<string>): SubojQuestion | null {
+  let pool = SUBOJ_ZORADOVACKY.filter((z) => z.difficulty === difficulty && !used.has(`z${z.id}`))
+  if (pool.length === 0) pool = SUBOJ_ZORADOVACKY.filter((z) => !used.has(`z${z.id}`))
+  if (pool.length === 0) return null
+  const z = pick(pool)
+  used.add(`z${z.id}`)
+  return {
+    key: `z${z.id}`,
+    type: 'zoradovacka',
+    category: 'Zoraďovačka',
+    question: z.prompt,
+    options: [],
+    correct: -1,
+    items: [...z.items],
+    notes: [...z.notes],
+    fact: z.fact,
+    difficulty: z.difficulty,
+    source: 'banka',
+  }
+}
+
+async function generateQuestion(
+  type: SubojQType,
+  difficulty: 1 | 2 | 3,
+  theme: string,
+  used: Set<string>,
+): Promise<SubojQuestion | null> {
+  if (type === 'obrazkova') return pictureQuestion(difficulty, used) ?? classicQuestion(difficulty, theme, used)
+  if (type === 'zoradovacka') return orderingQuestion(difficulty, used) ?? classicQuestion(difficulty, theme, used)
+  if (type === 'hudobna') return (await musicQuestion(used)) ?? classicQuestion(difficulty, theme, used)
+  return classicQuestion(difficulty, theme, used)
+}
+
+async function generateSet(
+  rounds: number,
+  perRound: number,
+  theme: string,
+): Promise<{ questions: SubojQuestion[]; practice: SubojQuestion[] }> {
+  const total = rounds * perRound
+  const used = new Set<string>()
+  // Typy kdekoľvek: ~60 % klasické, 15 % obrázkové, 10 % hudobné, 15 % zoraďovačky.
+  const nPicture = Math.max(1, Math.round(total * 0.15))
+  const nMusic = Math.max(1, Math.round(total * 0.1))
+  const nOrder = Math.max(1, Math.round(total * 0.15))
+  const types = shuffle<SubojQType>([
+    ...Array<SubojQType>(total - nPicture - nMusic - nOrder).fill('klasicka'),
+    ...Array<SubojQType>(nPicture).fill('obrazkova'),
+    ...Array<SubojQType>(nMusic).fill('hudobna'),
+    ...Array<SubojQType>(nOrder).fill('zoradovacka'),
+  ])
+  const difficulties = difficultyPlan(total)
+  const questions: SubojQuestion[] = []
+  for (let i = 0; i < total; i++) {
+    const q = await generateQuestion(types[i], difficulties[i], theme, used)
+    if (q) questions.push(q)
+  }
+  // Cvičné otázky: z každého typu jedna, bez bodov.
+  const practice: SubojQuestion[] = []
+  for (const t of ['klasicka', 'obrazkova', 'hudobna', 'zoradovacka'] as SubojQType[]) {
+    const q = await generateQuestion(t, 1, theme, used)
+    if (q) practice.push(q)
+  }
+  return { questions, practice }
+}
+
+// ---------------------------------------------------------------------------
+// Pohľad pre rolu — tajné dáta sa cudzím telefónom neposielajú:
+// tím/TV pred spustením časomiery nevidia možnosti, správnu odpoveď
+// nevidia nikdy pred odhalením, cudzie odpovede až po odhalení.
+// ---------------------------------------------------------------------------
+
+export type SubojRole = 'host' | 'tv' | 'team' | 'guest'
+
+function standings(state: SubojState) {
+  return activeTeams(state)
+    .map((t) => ({
+      id: t.id,
+      name: t.name,
+      color: t.color,
+      avatar: t.avatar,
+      captain: t.captain,
+      members: t.members,
+      score: t.score,
+      roundScores: t.roundScores,
+      correct: t.correct,
+      fastestMs: t.fastestMs,
+      joinedAt: t.joinedAt,
+    }))
+    .sort((a, b) => b.score - a.score || a.joinedAt.localeCompare(b.joinedAt))
+}
+
+function currentQuestion(state: SubojState): SubojQuestion | null {
+  if (!state.current) return null
+  return state.current.practice
+    ? (state.practice[state.current.index] ?? null)
+    : (state.questions[state.current.index] ?? null)
+}
+
+function questionView(state: SubojState, role: SubojRole, myTeamId: string | null) {
+  const cur = state.current
+  const q = currentQuestion(state)
+  if (!cur || !q) return null
+  const isHost = role === 'host'
+  const timerRunning = !!cur.startedAt
+  const showOptions = isHost || timerRunning || cur.revealed
+  const displayOptions =
+    q.type === 'zoradovacka'
+      ? cur.order.map((i) => (q.items ?? [])[i])
+      : cur.order.map((i) => q.options[i])
+  const correctDisplay =
+    q.type === 'zoradovacka' ? null : cur.order.indexOf(q.correct)
+  const myAnswer = myTeamId ? (cur.answers[myTeamId] ?? null) : null
+  return {
+    index: cur.index,
+    practice: cur.practice,
+    round: cur.practice ? 0 : roundOf(state, cur.index),
+    rounds: state.settings.rounds,
+    perRound: state.settings.perRound,
+    numberInRound: cur.practice ? cur.index + 1 : (cur.index % state.settings.perRound) + 1,
+    total: state.questions.length,
+    finale: !cur.practice && isFinaleRound(state, cur.index),
+    type: q.type,
+    category: q.category,
+    question: q.question,
+    difficulty: q.difficulty,
+    imageUrl:
+      q.type === 'obrazkova' && q.imageId != null
+        ? `${typeof Deno !== 'undefined' ? (Deno.env.get('SUPABASE_URL') ?? '') : ''}/functions/v1/game-api?img=${q.imageId}`
+        : null,
+    // Hudobná ukážka sa prehráva až po spustení časomiery (moderátor
+    // najprv povie, čo sa bude diať); moderátor ju má vždy.
+    previewUrl: q.type === 'hudobna' && (isHost || timerRunning || cur.revealed) ? (q.previewUrl ?? null) : null,
+    options: showOptions ? displayOptions : [],
+    optionsHidden: !showOptions,
+    startedAt: cur.startedAt,
+    endsAt: cur.endsAt,
+    seconds: cur.seconds,
+    revealed: cur.revealed,
+    correct: cur.revealed || isHost ? correctDisplay : null,
+    correctOrder: cur.revealed || isHost ? (q.type === 'zoradovacka' ? cur.order.map((_, pos) => cur.order.indexOf(pos)) : null) : null,
+    correctItems: cur.revealed || isHost ? (q.items ?? null) : null,
+    notes: cur.revealed || isHost ? (q.notes ?? null) : null,
+    fact: cur.revealed || isHost ? q.fact : null,
+    factImage: cur.revealed ? (q.factImage ?? null) : null,
+    artist: cur.revealed || isHost ? (q.artist ?? null) : null,
+    answeredCount: Object.keys(cur.answers).length,
+    teamCount: activeTeams(state).length,
+    myAnswer: myAnswer ? myAnswer.choice : null,
+    myPoints: myTeamId && cur.revealed ? (cur.points[myTeamId] ?? 0) : null,
+    // Živé odpovede vidí len moderátor; ostatní až po odhalení.
+    answers:
+      isHost || cur.revealed
+        ? Object.entries(cur.answers).map(([teamId, a]) => {
+            const team = state.teams.find((t) => t.id === teamId)
+            return {
+              teamId,
+              teamName: team?.name ?? '?',
+              color: team?.color ?? '#fff',
+              choice: a.choice,
+              ms: a.ms,
+              points: cur.revealed ? (cur.points[teamId] ?? 0) : null,
+            }
+          })
+        : [],
+    points: cur.revealed
+      ? Object.entries(cur.points).map(([teamId, points]) => ({
+          teamId,
+          teamName: state.teams.find((t) => t.id === teamId)?.name ?? '?',
+          points,
+        }))
+      : [],
+  }
+}
+
+function cmaranicaView(state: SubojState, role: SubojRole, myTeamId: string | null) {
+  const c = state.cmaranica
+  if (!c) return null
+  const isDrawer = myTeamId === c.drawerTeamId
+  return {
+    drawerTeamId: c.drawerTeamId,
+    drawerTeamName: c.drawerTeamName,
+    category: c.category,
+    // Tajné slovo vidí len kresliaci tím a moderátor.
+    word: isDrawer || role === 'host' || c.state === 'revealed' ? c.word : null,
+    strokes: c.strokes,
+    buzzes: c.buzzes,
+    state: c.state,
+    roundNo: c.roundNo,
+    isDrawer,
+  }
+}
+
+export function subojView(code: string, state: SubojState, role: SubojRole, myTeamId: string | null) {
+  const isHost = role === 'host'
+  const voteCounts: Record<string, number> = {}
+  for (const v of Object.values(state.breakVote.votes)) voteCounts[v] = (voteCounts[v] ?? 0) + 1
+  return {
+    code,
+    phase: state.phase,
+    venue: state.venue,
+    theme: state.theme,
+    test: state.test,
+    settings: state.settings,
+    breakVote: {
+      open: state.breakVote.open,
+      result: state.breakVote.result,
+      counts: voteCounts,
+      myVote: myTeamId ? (state.breakVote.votes[myTeamId] ?? null) : null,
+      votedCount: Object.keys(state.breakVote.votes).length,
+    },
+    teams: standings(state),
+    myTeamId,
+    question: questionView(state, role, myTeamId),
+    nextIndex: state.nextIndex,
+    totalQuestions: state.questions.length,
+    breakEndsAt: state.breakEndsAt,
+    breakAfterRound: state.breakAfterRound,
+    cmaranica: cmaranicaView(state, role, myTeamId),
+    winnerIds: state.winnerIds,
+    tiebreak:
+      state.phase === 'tiebreak' || state.phase === 'finished'
+        ? {
+            question: 'Aká je výška Kriváňa v metroch nad morom?',
+            tiedIds: standings(state)
+              .filter((t) => t.score === Math.max(0, ...standings(state).map((x) => x.score)))
+              .map((t) => t.id),
+            guesses: isHost || state.phase === 'finished' ? state.tieGuesses : {},
+            myGuess: myTeamId ? (state.tieGuesses[myTeamId] ?? null) : null,
+            answer: state.phase === 'finished' ? TIEBREAK_ANSWER : null,
+          }
+        : null,
+    // Moderátor: celý set na kontrolu pred večerom (kontrola-otazok,
+    // moderator-schvaluje), scenár, otázky od tímov, hodnotenia, log.
+    host: isHost
+      ? {
+          questions: state.questions.map((q, i) => ({
+            index: i,
+            round: roundOf(state, i),
+            type: q.type,
+            category: q.category,
+            question: q.question,
+            options: q.options,
+            correct: q.correct,
+            items: q.items ?? null,
+            notes: q.notes ?? null,
+            fact: q.fact,
+            difficulty: q.difficulty,
+            source: q.source,
+            rating: state.ratings[q.key] ?? null,
+          })),
+          practice: state.practice.map((q) => ({
+            type: q.type,
+            question: q.question,
+            options: q.options,
+            correct: q.correct,
+            items: q.items ?? null,
+          })),
+          teamQuestions: state.teamQuestions,
+          log: state.log.slice(-40),
+        }
+      : null,
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Lenivé prechody: vypršaná časomiera → odhalenie, koniec prestávky →
+// poradie (čakacia obrazovka), všetci odpovedali → odhalenie.
+// ---------------------------------------------------------------------------
+
+function revealCurrent(state: SubojState): void {
+  const cur = state.current
+  const q = currentQuestion(state)
+  if (!cur || !q || cur.revealed) return
+  cur.revealed = true
+  const finale = !cur.practice && isFinaleRound(state, cur.index)
+  const base = finale ? 20 : 10
+  const limitMs = cur.seconds * 1000
+  for (const team of activeTeams(state)) {
+    const ans = cur.answers[team.id]
+    let points = 0
+    if (ans) {
+      const bonus = Math.max(0, Math.min(5, Math.round(5 * (1 - ans.ms / limitMs))))
+      if (q.type === 'zoradovacka') {
+        // ans.choice = poradie zobrazených položiek, ako ich tím zoradil
+        // (indexy do cur.order). Správna pozícia = položka patrí na to miesto.
+        const chosen = Array.isArray(ans.choice) ? ans.choice : []
+        let right = 0
+        chosen.forEach((displayIdx, pos) => {
+          if (cur.order[displayIdx] === pos) right++
+        })
+        points = Math.round((base * right) / 4) + (right === 4 ? bonus : 0)
+        if (!cur.practice && right === 4) team.correct += 1
+      } else {
+        const correctDisplay = cur.order.indexOf(q.correct)
+        if (ans.choice === correctDisplay) {
+          points = base + bonus
+          if (!cur.practice) team.correct += 1
+        }
+      }
+      if (!cur.practice && points > 0 && (team.fastestMs == null || ans.ms < team.fastestMs)) {
+        team.fastestMs = ans.ms
+      }
+    }
+    cur.points[team.id] = cur.practice ? 0 : points
+    if (!cur.practice && points > 0) {
+      team.score += points
+      const r = roundOf(state, cur.index) - 1
+      while (team.roundScores.length <= r) team.roundScores.push(0)
+      team.roundScores[r] += points
+    }
+  }
+  if (!cur.practice) {
+    state.phase = 'reveal'
+    state.log.push(
+      `Otázka ${cur.index + 1}/${state.questions.length} odhalená (${q.type}, ${q.category}).`,
+    )
+  }
+}
+
+function lazyTransitions(state: SubojState): boolean {
+  let changed = false
+  const cur = state.current
+  if (
+    (state.phase === 'question' || state.phase === 'practice') &&
+    cur &&
+    !cur.revealed &&
+    cur.endsAt &&
+    Date.now() >= Date.parse(cur.endsAt) + ANSWER_GRACE_MS
+  ) {
+    revealCurrent(state)
+    changed = true
+  }
+  if (state.phase === 'break' && state.breakEndsAt && Date.now() >= Date.parse(state.breakEndsAt)) {
+    // Po prestávke čakacia obrazovka s poradím — ďalšiu otázku spúšťa
+    // moderátor, nie automaticky priamo otázka.
+    state.phase = 'standings'
+    state.breakEndsAt = null
+    state.cmaranica = null
+    state.log.push('Prestávka skončila, čaká sa na moderátora.')
+    changed = true
+  }
+  return changed
+}
+
+async function withLazy(code: string): Promise<{ game: Game; state: SubojState }> {
+  const first = await fetchSubojGame(code)
+  const probe = JSON.parse(JSON.stringify(first.state)) as SubojState
+  if (!lazyTransitions(probe)) return first
+  const { game, state } = await updateSuboj(code, (s) => (lazyTransitions(s) ? s : null))
+  return { game, state }
+}
+
+function openQuestion(state: SubojState, index: number, practice: boolean): void {
+  const q = practice ? state.practice[index] : state.questions[index]
+  if (!q) throw new Error('Otázka neexistuje.')
+  const count = q.type === 'zoradovacka' ? (q.items ?? []).length : q.options.length
+  state.current = {
+    index,
+    practice,
+    order: shuffle(Array.from({ length: count }, (_, i) => i)),
+    startedAt: null,
+    endsAt: null,
+    seconds: q.type === 'zoradovacka' ? SUBOJ_ORDER_SECONDS : SUBOJ_QUESTION_SECONDS,
+    answers: {},
+    revealed: false,
+    points: {},
+  }
+  state.phase = practice ? 'practice' : 'question'
+  if (!practice) state.nextIndex = index + 1
+}
+
+// ---------------------------------------------------------------------------
+// Akcie
+// ---------------------------------------------------------------------------
+
+export async function subojCreateEvening(
+  pin: string,
+  venue: string,
+  theme: string,
+  testMode?: boolean,
+): Promise<{ code: string; hostToken: string }> {
+  const cleanPin = String(pin ?? '').trim()
+  if (!/^\d{4,8}$/.test(cleanPin)) {
+    throw new Error('Moderátorský PIN musí mať 4–8 číslic.')
+  }
+  const cleanTheme = THEMES[theme] !== undefined ? theme : 'mix'
+  const { questions, practice } = await generateSet(5, 10, cleanTheme)
+  const hostToken = generateToken()
+  const state: SubojState = {
+    suboj: true,
+    version: 1,
+    phase: 'lobby',
+    createdAt: new Date().toISOString(),
+    test: testMode === true,
+    pinHash: await hashToken(cleanPin),
+    hostTokenHash: await hashToken(hostToken),
+    tvTokenHashes: [],
+    venue: String(venue ?? '').trim().slice(0, 60),
+    theme: cleanTheme,
+    settings: { rounds: 5, perRound: 10, breakMinutes: 5 },
+    breakVote: { open: false, votes: {}, result: null },
+    teams: [],
+    questions,
+    practice,
+    nextIndex: 0,
+    current: null,
+    breakEndsAt: null,
+    breakAfterRound: null,
+    cmaranica: null,
+    ratings: {},
+    teamQuestions: [],
+    tieGuesses: {},
+    winnerIds: [],
+    log: ['Večer vytvorený. Set otázok čaká na kontrolu moderátora.'],
+  }
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const code = generateGameCode()
+    const { error } = await supabase.from('games').insert({
+      code,
+      status: 'lobby',
+      mode: 'kviz',
+      duration_seconds: null,
+      ends_at: null,
+      round: 1,
+      target_score: null,
+      kviz_state: state,
+      ...(state.test ? { is_test: true } : {}),
+    })
+    if (!error) return { code, hostToken }
+    if ((error as { code?: string }).code !== '23505') {
+      console.error('subojCreateEvening insert zlyhal:', JSON.stringify(error))
+      throw new Error('Večer sa nepodarilo vytvoriť.')
+    }
+  }
+  throw new Error('Večer sa nepodarilo vytvoriť.')
+}
+
+export async function subojUnlock(
+  code: string,
+  pin: string,
+  role: string,
+): Promise<{ token: string; role: 'host' | 'tv' }> {
+  const { state } = await fetchSubojGame(code)
+  if ((await hashToken(String(pin ?? '').trim())) !== state.pinHash) {
+    throw new Error('Nesprávny moderátorský PIN.')
+  }
+  const token = generateToken()
+  const h = await hashToken(token)
+  await updateSuboj(code, (s) => {
+    if (role === 'tv') {
+      s.tvTokenHashes = [...s.tvTokenHashes.slice(-4), h]
+    } else {
+      s.hostTokenHash = h
+    }
+    return s
+  })
+  return { token, role: role === 'tv' ? 'tv' : 'host' }
+}
+
+const TEAM_COLORS = [
+  '#ff4fa3', '#ffd23f', '#4fc3f7', '#7be495', '#b388ff', '#ff8a65',
+  '#ff5252', '#ff9800', '#69f0ae', '#26c6da', '#42a5f5', '#ec407a',
+  '#d4e157', '#ab47bc', '#26a69a',
+]
+
+export async function subojJoinTeam(
+  code: string,
+  name: string,
+  color: string,
+  avatar: string,
+  captain: string,
+  members: number,
+): Promise<{ teamId: string; token: string }> {
+  const clean = String(name ?? '').trim()
+  if (clean.length < 2 || clean.length > 24) {
+    throw new Error('Názov tímu musí mať 2–24 znakov.')
+  }
+  const size = Math.round(Number(members) || 0)
+  if (size < 2 || size > 6) throw new Error('Tím má 2–6 ľudí (jeden telefón na tím).')
+  const token = generateToken()
+  const teamId = uid()
+  const { state } = await updateSuboj(code, (s) => {
+    if (s.phase === 'finished') throw new Error('Tento večer už skončil.')
+    const teams = activeTeams(s)
+    if (teams.length >= SUBOJ_MAX_TEAMS) {
+      throw new Error(`Večer je plný (najviac ${SUBOJ_MAX_TEAMS} tímov).`)
+    }
+    if (teams.some((t) => t.name.toLowerCase() === clean.toLowerCase())) {
+      throw new Error('Tím s týmto názvom už hrá. Vyberte si iný názov.')
+    }
+    const usedColors = new Set(teams.map((t) => t.color))
+    const teamColor =
+      typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color) && !usedColors.has(color)
+        ? color
+        : (TEAM_COLORS.find((c) => !usedColors.has(c)) ?? TEAM_COLORS[teams.length % TEAM_COLORS.length])
+    s.teams.push({
+      id: teamId,
+      name: clean,
+      color: teamColor,
+      avatar: String(avatar ?? '🧠').slice(0, 40) || '🧠',
+      captain: String(captain ?? '').trim().slice(0, 20),
+      members: size,
+      tokenHash: '',
+      score: 0,
+      roundScores: [],
+      correct: 0,
+      fastestMs: null,
+      joinedAt: new Date().toISOString(),
+      lastSeenAt: new Date().toISOString(),
+    })
+    s.log.push(`Tím „${clean}" sa pripojil (${size} ľudí).`)
+    return s
+  })
+  // Token hash sa zapisuje zvlášť, aby plaintext token nikdy nešiel do stavu.
+  const h = await hashToken(token)
+  await updateSuboj(code, (s) => {
+    const team = s.teams.find((t) => t.id === teamId)
+    if (team) team.tokenHash = h
+    return s
+  })
+  void state
+  return { teamId, token }
+}
+
+/** Odovzdanie telefónu / návrat tímu kódom a názvom (nový token). */
+export async function subojRejoinTeam(
+  code: string,
+  name: string,
+): Promise<{ teamId: string; token: string }> {
+  const { state } = await fetchSubojGame(code)
+  const team = activeTeams(state).find(
+    (t) => t.name.toLowerCase() === String(name ?? '').trim().toLowerCase(),
+  )
+  if (!team) throw new Error('Žiadny tím s týmto názvom v tomto večeri nie je.')
+  if (Date.now() - Date.parse(team.lastSeenAt) < 30_000) {
+    throw new Error(
+      `Tím „${team.name}" je práve pripojený na inom telefóne. Ak je to váš telefón, počkajte chvíľu a skúste znova.`,
+    )
+  }
+  const token = generateToken()
+  const h = await hashToken(token)
+  await updateSuboj(code, (s) => {
+    const t = s.teams.find((x) => x.id === team.id)
+    if (t) {
+      t.tokenHash = h
+      t.lastSeenAt = new Date().toISOString()
+    }
+    s.log.push(`Tím „${team.name}" sa vrátil (nový telefón).`)
+    return s
+  })
+  return { teamId: team.id, token }
+}
+
+export async function subojGetState(code: string, role: string, token: string) {
+  const { state } = await withLazy(code)
+  const r: SubojRole = role === 'host' || role === 'tv' || role === 'team' ? role : 'guest'
+  let myTeamId: string | null = null
+  if (r === 'host') await assertHost(state, token)
+  else if (r === 'tv') await assertTvOrHost(state, token)
+  else if (r === 'team') {
+    const team = await findTeam(state, token)
+    myTeamId = team.id
+    // Heartbeat tímu (najviac raz za 15 s) pre návrat/odovzdanie telefónu.
+    if (Date.now() - Date.parse(team.lastSeenAt) > 15_000) {
+      await updateSuboj(code, (s) => {
+        const t = s.teams.find((x) => x.id === team.id)
+        if (t) t.lastSeenAt = new Date().toISOString()
+        return s
+      }).catch(() => null)
+    }
+  }
+  return subojView(code.trim().toUpperCase(), state, r, myTeamId)
+}
+
+export async function subojUpdateSettings(
+  code: string,
+  hostToken: string,
+  opts: { rounds?: number; perRound?: number; breakMinutes?: number; theme?: string; venue?: string },
+): Promise<void> {
+  const { state } = await fetchSubojGame(code)
+  await assertHost(state, hostToken)
+  if (state.phase !== 'lobby') throw new Error('Nastavenia sa menia len pred začiatkom večera.')
+  const rounds = Math.min(7, Math.max(3, Math.round(Number(opts.rounds ?? state.settings.rounds))))
+  const perRound = Math.min(15, Math.max(5, Math.round(Number(opts.perRound ?? state.settings.perRound))))
+  const breakMinutes = Math.min(10, Math.max(3, Math.round(Number(opts.breakMinutes ?? state.settings.breakMinutes))))
+  const theme = opts.theme && THEMES[opts.theme] !== undefined ? opts.theme : state.theme
+  const venue = typeof opts.venue === 'string' ? opts.venue.trim().slice(0, 60) : state.venue
+  const needRegen =
+    rounds !== state.settings.rounds || perRound !== state.settings.perRound || theme !== state.theme
+  const generated = needRegen ? await generateSet(rounds, perRound, theme) : null
+  await updateSuboj(code, (s) => {
+    if (s.phase !== 'lobby') return null
+    s.settings = { rounds, perRound, breakMinutes }
+    s.theme = theme
+    s.venue = venue
+    if (generated) {
+      s.questions = generated.questions
+      s.practice = generated.practice
+      s.nextIndex = 0
+      s.log.push(`Set pregenerovaný: ${rounds} kôl × ${perRound} otázok, téma ${theme}.`)
+    }
+    return s
+  })
+}
+
+export async function subojRegenerateSet(code: string, hostToken: string): Promise<void> {
+  const { state } = await fetchSubojGame(code)
+  await assertHost(state, hostToken)
+  if (state.phase !== 'lobby') throw new Error('Set sa dá pregenerovať len pred začiatkom.')
+  const generated = await generateSet(state.settings.rounds, state.settings.perRound, state.theme)
+  await updateSuboj(code, (s) => {
+    if (s.phase !== 'lobby') return null
+    s.questions = generated.questions
+    s.practice = generated.practice
+    s.nextIndex = 0
+    s.log.push('Moderátor pregeneroval celý set otázok.')
+    return s
+  })
+}
+
+export async function subojReplaceQuestion(code: string, hostToken: string, index: number): Promise<void> {
+  const { state } = await fetchSubojGame(code)
+  await assertHost(state, hostToken)
+  if (state.phase !== 'lobby') throw new Error('Otázky sa menia len pred začiatkom večera.')
+  const old = state.questions[index]
+  if (!old) throw new Error('Otázka neexistuje.')
+  const used = new Set(state.questions.map((q) => q.key))
+  const fresh = await generateQuestion(old.type, old.difficulty, state.theme, used)
+  if (!fresh) throw new Error('Náhradnú otázku sa nepodarilo nájsť.')
+  await updateSuboj(code, (s) => {
+    if (s.phase !== 'lobby' || !s.questions[index]) return null
+    s.questions[index] = fresh
+    s.log.push(`Moderátor vymenil otázku č. ${index + 1}.`)
+    return s
+  })
+}
+
+/** Otázky podniku: zopár otázok zamiešaných do celého kvízu (nie celé kolo). */
+export async function subojAddVenueQuestion(
+  code: string,
+  hostToken: string,
+  q: { question: string; options: string[]; correct: number; fact?: string },
+): Promise<void> {
+  const { state } = await fetchSubojGame(code)
+  await assertHost(state, hostToken)
+  if (state.phase !== 'lobby') throw new Error('Otázky podniku sa pridávajú pred začiatkom.')
+  const question = String(q?.question ?? '').trim()
+  const options = (Array.isArray(q?.options) ? q.options : []).map((o) => String(o).trim()).filter(Boolean)
+  const correct = Math.round(Number(q?.correct))
+  if (question.length < 5 || options.length !== 4 || correct < 0 || correct > 3) {
+    throw new Error('Otázka podniku potrebuje text, 4 možnosti a označenú správnu.')
+  }
+  await updateSuboj(code, (s) => {
+    if (s.phase !== 'lobby') return null
+    const venueCount = s.questions.filter((x) => x.source === 'podnik').length
+    if (venueCount >= 5) throw new Error('Otázok podniku môže byť najviac 5.')
+    // Nahradí náhodnú klasickú otázku z banky — zamieša sa do celého kvízu.
+    const candidates = s.questions
+      .map((x, i) => ({ x, i }))
+      .filter(({ x }) => x.type === 'klasicka' && x.source === 'banka')
+    if (candidates.length === 0) throw new Error('Nie je kam otázku zamiešať.')
+    const target = pick(candidates)
+    s.questions[target.i] = {
+      key: `podnik-${uid()}`,
+      type: 'klasicka',
+      category: 'Otázka podniku',
+      question,
+      options,
+      correct,
+      fact: String(q?.fact ?? '').trim() || `Správna odpoveď: ${options[correct]}.`,
+      difficulty: 2,
+      source: 'podnik',
+    }
+    s.log.push('Pridaná otázka podniku (zamiešaná do kvízu).')
+    return s
+  })
+}
+
+export async function subojOpenBreakVote(code: string, hostToken: string): Promise<void> {
+  const { state } = await fetchSubojGame(code)
+  await assertHost(state, hostToken)
+  await updateSuboj(code, (s) => {
+    s.breakVote = { open: true, votes: {}, result: null }
+    s.log.push('Hlasovanie stolov o prestávkach otvorené.')
+    return s
+  })
+}
+
+export async function subojVoteBreak(code: string, teamToken: string, choice: string): Promise<void> {
+  const { state } = await fetchSubojGame(code)
+  const team = await findTeam(state, teamToken)
+  if (!['kazde', 'dve-styri', 'polovica'].includes(choice)) {
+    throw new Error('Neplatná voľba prestávok.')
+  }
+  await updateSuboj(code, (s) => {
+    if (!s.breakVote.open) throw new Error('Hlasovanie o prestávkach práve nebeží.')
+    s.breakVote.votes[team.id] = choice as SubojBreakMode
+    return s
+  })
+}
+
+export async function subojCloseBreakVote(
+  code: string,
+  hostToken: string,
+  override?: string,
+): Promise<void> {
+  const { state } = await fetchSubojGame(code)
+  await assertHost(state, hostToken)
+  await updateSuboj(code, (s) => {
+    let result: SubojBreakMode
+    if (override && ['kazde', 'dve-styri', 'polovica', 'ziadne'].includes(override)) {
+      result = override as SubojBreakMode
+    } else {
+      const counts: Record<string, number> = {}
+      for (const v of Object.values(s.breakVote.votes)) counts[v] = (counts[v] ?? 0) + 1
+      const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1])
+      result =
+        sorted.length === 0 || (sorted[1] && sorted[0][1] === sorted[1][1])
+          ? 'dve-styri'
+          : (sorted[0][0] as SubojBreakMode)
+    }
+    s.breakVote.open = false
+    s.breakVote.result = result
+    s.log.push(`Prestávky rozhodnuté: ${result}.`)
+    return s
+  })
+}
+
+export async function subojStartPractice(code: string, hostToken: string): Promise<void> {
+  const { state } = await fetchSubojGame(code)
+  await assertHost(state, hostToken)
+  await updateSuboj(code, (s) => {
+    if (s.phase !== 'lobby') throw new Error('Cvičné otázky bežia len pred večerom.')
+    if (s.practice.length === 0) throw new Error('Cvičné otázky chýbajú.')
+    openQuestion(s, 0, true)
+    s.log.push('Cvičné otázky spustené (bez bodov).')
+    return s
+  })
+}
+
+export async function subojStartEvening(code: string, hostToken: string): Promise<void> {
+  const { state } = await fetchSubojGame(code)
+  await assertHost(state, hostToken)
+  await updateSuboj(code, (s) => {
+    if (s.phase !== 'lobby' && s.phase !== 'practice') {
+      throw new Error('Večer už beží.')
+    }
+    if (activeTeams(s).length === 0) throw new Error('Najprv sa musí pripojiť aspoň jeden tím.')
+    if (!s.breakVote.result) s.breakVote.result = 'dve-styri'
+    s.breakVote.open = false
+    for (const t of s.teams) {
+      t.score = 0
+      t.roundScores = []
+      t.correct = 0
+      t.fastestMs = null
+    }
+    openQuestion(s, 0, false)
+    s.log.push('Večer spustený. Moderátor číta prvú otázku.')
+    return s
+  })
+}
+
+export async function subojStartTimer(code: string, hostToken: string): Promise<void> {
+  const { state } = await fetchSubojGame(code)
+  await assertHost(state, hostToken)
+  await updateSuboj(code, (s) => {
+    const cur = s.current
+    if (!cur || cur.revealed || (s.phase !== 'question' && s.phase !== 'practice')) {
+      throw new Error('Časomiera sa spúšťa pri otvorenej otázke.')
+    }
+    if (cur.startedAt) throw new Error('Časomiera už beží.')
+    const now = Date.now()
+    cur.startedAt = new Date(now).toISOString()
+    cur.endsAt = new Date(now + cur.seconds * 1000).toISOString()
+    return s
+  })
+}
+
+export async function subojAnswer(
+  code: string,
+  teamToken: string,
+  choice: number | number[],
+): Promise<void> {
+  const { state } = await fetchSubojGame(code)
+  const team = await findTeam(state, teamToken)
+  await updateSuboj(code, (s) => {
+    const cur = s.current
+    const q = currentQuestion(s)
+    if (!cur || !q || cur.revealed || (s.phase !== 'question' && s.phase !== 'practice')) {
+      throw new Error('Otázka práve nebeží.')
+    }
+    if (!cur.startedAt || !cur.endsAt) {
+      throw new Error('Počkajte, kým moderátor spustí časomieru — až vtedy sa zobrazia možnosti.')
+    }
+    if (cur.answers[team.id]) {
+      throw new Error('Odpoveď už máte odoslanú — prvá odpoveď je konečná.')
+    }
+    const now = Date.now()
+    if (now > Date.parse(cur.endsAt) + ANSWER_GRACE_MS) {
+      throw new Error('Čas na odpoveď vypršal.')
+    }
+    if (q.type === 'zoradovacka') {
+      const arr = Array.isArray(choice) ? choice.map((n) => Math.round(Number(n))) : []
+      const valid =
+        arr.length === 4 && new Set(arr).size === 4 && arr.every((n) => n >= 0 && n <= 3)
+      if (!valid) throw new Error('Zoraďte všetky 4 položky.')
+      cur.answers[team.id] = {
+        choice: arr,
+        at: new Date(now).toISOString(),
+        ms: Math.min(cur.seconds * 1000, Math.max(0, now - Date.parse(cur.startedAt))),
+      }
+    } else {
+      const c = Math.round(Number(choice))
+      if (!(c >= 0 && c <= 3)) throw new Error('Neplatná odpoveď.')
+      cur.answers[team.id] = {
+        choice: c,
+        at: new Date(now).toISOString(),
+        ms: Math.min(cur.seconds * 1000, Math.max(0, now - Date.parse(cur.startedAt))),
+      }
+    }
+    // Všetci odpovedali → odhalenie hneď (automatický priebeh).
+    if (activeTeams(s).every((t) => cur.answers[t.id])) {
+      revealCurrent(s)
+    }
+    return s
+  })
+}
+
+export async function subojReveal(code: string, hostToken: string): Promise<void> {
+  const { state } = await fetchSubojGame(code)
+  await assertHost(state, hostToken)
+  await updateSuboj(code, (s) => {
+    if (!s.current || s.current.revealed) return null
+    revealCurrent(s)
+    return s
+  })
+}
+
+/** Ďalší krok moderátora: ďalšia otázka / poradie / prestávka / finále. */
+export async function subojNext(code: string, hostToken: string): Promise<void> {
+  const { state } = await fetchSubojGame(code)
+  await assertHost(state, hostToken)
+  await updateSuboj(code, (s) => {
+    // Cvičné otázky: ďalšia cvičná, po poslednej späť do lobby.
+    if (s.phase === 'practice' && s.current?.practice) {
+      if (!s.current.revealed) revealCurrent(s)
+      const next = s.current.index + 1
+      if (next < s.practice.length) {
+        openQuestion(s, next, true)
+      } else {
+        s.current = null
+        s.phase = 'lobby'
+        s.log.push('Cvičné otázky skončili.')
+      }
+      return s
+    }
+    if (s.phase === 'question' && s.current && !s.current.revealed) {
+      revealCurrent(s)
+      return s
+    }
+    if (s.phase === 'reveal' && s.current) {
+      const idx = s.current.index
+      const round = roundOf(s, idx)
+      const lastOfRound = (idx + 1) % s.settings.perRound === 0
+      const lastOverall = idx + 1 >= s.questions.length
+      if (lastOverall) {
+        finishEvening(s)
+        return s
+      }
+      if (lastOfRound) {
+        s.phase = 'standings'
+        s.breakAfterRound = breakDueAfterRound(s, round) ? round : null
+        s.log.push(`Poradie po ${round}. kole.`)
+        return s
+      }
+      openQuestion(s, idx + 1, false)
+      return s
+    }
+    if (s.phase === 'standings') {
+      if (s.breakAfterRound != null) {
+        s.phase = 'break'
+        s.breakEndsAt = new Date(Date.now() + s.settings.breakMinutes * 60_000).toISOString()
+        s.log.push(`Prestávka ${s.settings.breakMinutes} min — hry z ?BLIZKO! a Čmáranica na TV.`)
+        return s
+      }
+      openQuestion(s, s.nextIndex, false)
+      return s
+    }
+    if (s.phase === 'break') {
+      s.phase = 'standings'
+      s.breakEndsAt = null
+      s.cmaranica = null
+      s.breakAfterRound = null
+      return s
+    }
+    if (s.phase === 'lobby') {
+      throw new Error('Večer spustíte tlačidlom Štart večera.')
+    }
+    return s
+  })
+}
+
+function finishEvening(s: SubojState): void {
+  const teams = activeTeams(s)
+  const max = Math.max(0, ...teams.map((t) => t.score))
+  const leaders = teams.filter((t) => t.score === max && max > 0)
+  if (leaders.length > 1) {
+    s.phase = 'tiebreak'
+    s.tieGuesses = {}
+    s.log.push('Remíza o víťaza — tipovačka: výška Kriváňa.')
+  } else {
+    s.phase = 'finished'
+    s.winnerIds = leaders.map((t) => t.id)
+    s.log.push(
+      leaders.length === 1 ? `Víťaz večera: ${leaders[0].name} (${max} b).` : 'Večer skončil bez víťaza.',
+    )
+  }
+}
+
+export async function subojTieGuess(code: string, teamToken: string, guess: number): Promise<void> {
+  const { state } = await fetchSubojGame(code)
+  const team = await findTeam(state, teamToken)
+  const value = Math.round(Number(guess))
+  if (!Number.isFinite(value) || value < 0 || value > 10000) {
+    throw new Error('Tip musí byť číslo v metroch.')
+  }
+  await updateSuboj(code, (s) => {
+    if (s.phase !== 'tiebreak') throw new Error('Tipovačka práve nebeží.')
+    if (s.tieGuesses[team.id] != null) throw new Error('Tip už máte odoslaný.')
+    s.tieGuesses[team.id] = value
+    return s
+  })
+}
+
+export async function subojTieReveal(code: string, hostToken: string): Promise<void> {
+  const { state } = await fetchSubojGame(code)
+  await assertHost(state, hostToken)
+  await updateSuboj(code, (s) => {
+    if (s.phase !== 'tiebreak') return null
+    const teams = activeTeams(s)
+    const max = Math.max(0, ...teams.map((t) => t.score))
+    const leaders = teams.filter((t) => t.score === max)
+    let best: SubojTeam[] = []
+    let bestDiff = Infinity
+    for (const t of leaders) {
+      const g = s.tieGuesses[t.id]
+      if (g == null) continue
+      const diff = Math.abs(g - TIEBREAK_ANSWER)
+      if (diff < bestDiff) {
+        bestDiff = diff
+        best = [t]
+      } else if (diff === bestDiff) {
+        best.push(t)
+      }
+    }
+    s.winnerIds = (best.length > 0 ? best : leaders).map((t) => t.id)
+    s.phase = 'finished'
+    s.log.push(`Tipovačka vyhodnotená (Kriváň ${TIEBREAK_ANSWER} m).`)
+    return s
+  })
+}
+
+export async function subojAdjustScore(
+  code: string,
+  hostToken: string,
+  teamId: string,
+  delta: number,
+): Promise<void> {
+  const { state } = await fetchSubojGame(code)
+  await assertHost(state, hostToken)
+  const d = Math.max(-50, Math.min(50, Math.round(Number(delta) || 0)))
+  if (d === 0) throw new Error('Úprava bodov nesmie byť 0.')
+  await updateSuboj(code, (s) => {
+    const team = s.teams.find((t) => t.id === teamId && !t.removed)
+    if (!team) throw new Error('Tím neexistuje.')
+    team.score = Math.max(0, team.score + d)
+    s.log.push(`Moderátor upravil body tímu „${team.name}" o ${d > 0 ? '+' : ''}${d}.`)
+    return s
+  })
+}
+
+export async function subojRemoveTeam(code: string, hostToken: string, teamId: string): Promise<void> {
+  const { state } = await fetchSubojGame(code)
+  await assertHost(state, hostToken)
+  await updateSuboj(code, (s) => {
+    const team = s.teams.find((t) => t.id === teamId)
+    if (!team) return null
+    team.removed = true
+    s.log.push(`Tím „${team.name}" odstránený moderátorom.`)
+    return s
+  })
+}
+
+export async function subojRateQuestion(code: string, teamToken: string, stars: number): Promise<void> {
+  const { state } = await fetchSubojGame(code)
+  await findTeam(state, teamToken)
+  const value = Math.min(5, Math.max(1, Math.round(Number(stars) || 0)))
+  await updateSuboj(code, (s) => {
+    const q = currentQuestion(s)
+    if (!q || !s.current?.revealed) throw new Error('Otázku hodnotíte až po odhalení.')
+    const r = s.ratings[q.key] ?? { sum: 0, count: 0 }
+    r.sum += value
+    r.count += 1
+    s.ratings[q.key] = r
+    return s
+  })
+}
+
+export async function subojSubmitTeamQuestion(
+  code: string,
+  teamToken: string,
+  text: string,
+  options: string[],
+  correct: number,
+): Promise<void> {
+  const { state } = await fetchSubojGame(code)
+  const team = await findTeam(state, teamToken)
+  const cleanText = String(text ?? '').trim().slice(0, 200)
+  const cleanOptions = (Array.isArray(options) ? options : []).map((o) => String(o).trim().slice(0, 60))
+  if (cleanText.length < 5 || cleanOptions.filter(Boolean).length !== 4) {
+    throw new Error('Otázka od tímu potrebuje text a 4 možnosti.')
+  }
+  await updateSuboj(code, (s) => {
+    s.teamQuestions.push({
+      id: uid(),
+      teamName: team.name,
+      text: cleanText,
+      options: cleanOptions,
+      correct: Math.min(3, Math.max(0, Math.round(Number(correct) || 0))),
+      at: new Date().toISOString(),
+      status: 'nova',
+    })
+    return s
+  })
+}
+
+export async function subojApproveTeamQuestion(
+  code: string,
+  hostToken: string,
+  id: string,
+  approve: boolean,
+): Promise<void> {
+  const { state } = await fetchSubojGame(code)
+  await assertHost(state, hostToken)
+  await updateSuboj(code, (s) => {
+    const tq = s.teamQuestions.find((x) => x.id === id)
+    if (!tq) return null
+    tq.status = approve ? 'schvalena' : 'zamietnuta'
+    if (approve && s.phase === 'lobby') {
+      // Schválená otázka od tímu sa zamieša do setu namiesto klasickej z banky.
+      const candidates = s.questions
+        .map((x, i) => ({ x, i }))
+        .filter(({ x }) => x.type === 'klasicka' && x.source === 'banka')
+      if (candidates.length > 0) {
+        const target = pick(candidates)
+        s.questions[target.i] = {
+          key: `tim-${tq.id}`,
+          type: 'klasicka',
+          category: 'Otázka od tímu',
+          question: tq.text,
+          options: tq.options,
+          correct: tq.correct,
+          fact: `Správna odpoveď: ${tq.options[tq.correct]}. Otázku poslal tím ${tq.teamName}.`,
+          difficulty: 2,
+          source: 'tim',
+        }
+      }
+    }
+    s.log.push(`Otázka od tímu ${tq.teamName} ${approve ? 'schválená' : 'zamietnutá'}.`)
+    return s
+  })
+}
+
+// --- Čmáranica na TV počas prestávky (minihra bez bodov) -------------------
+
+export async function subojCmaranicaStart(code: string, hostToken: string): Promise<void> {
+  const { state } = await fetchSubojGame(code)
+  await assertHost(state, hostToken)
+  await updateSuboj(code, (s) => {
+    if (s.phase !== 'break' && s.phase !== 'lobby' && s.phase !== 'standings') {
+      throw new Error('Čmáranica na TV beží počas prestávky alebo čakania.')
+    }
+    const teams = activeTeams(s)
+    if (teams.length === 0) throw new Error('Najprv sa musí pripojiť aspoň jeden tím.')
+    const drawer = pick(teams)
+    const used = new Set(s.cmaranica?.usedWords ?? [])
+    const pool = KRESLI_WORDS.filter((w) => !used.has(w.word))
+    const word = pick(pool.length > 0 ? pool : KRESLI_WORDS)
+    s.cmaranica = {
+      drawerTeamId: drawer.id,
+      drawerTeamName: drawer.name,
+      word: word.word,
+      category: String(word.category),
+      strokes: [],
+      buzzes: [],
+      state: 'drawing',
+      roundNo: (s.cmaranica?.roundNo ?? 0) + 1,
+      usedWords: [...used, word.word].slice(-50),
+    }
+    s.log.push(`Čmáranica na TV: kreslí tím „${drawer.name}".`)
+    return s
+  })
+}
+
+export async function subojCmaranicaStrokes(
+  code: string,
+  teamToken: string,
+  strokes: unknown[],
+): Promise<void> {
+  const { state } = await fetchSubojGame(code)
+  const team = await findTeam(state, teamToken)
+  if (!Array.isArray(strokes) || strokes.length > 400) {
+    throw new Error('Kresba je príliš veľká.')
+  }
+  await updateSuboj(code, (s) => {
+    if (!s.cmaranica || s.cmaranica.state !== 'drawing') return null
+    if (s.cmaranica.drawerTeamId !== team.id) {
+      throw new Error('Kreslí len vylosovaný tím.')
+    }
+    s.cmaranica.strokes = strokes
+    return s
+  })
+}
+
+/** Tlačidlo na prihlásenie sa: tím pri inom stole vie odpoveď. */
+export async function subojCmaranicaBuzz(code: string, teamToken: string): Promise<void> {
+  const { state } = await fetchSubojGame(code)
+  const team = await findTeam(state, teamToken)
+  await updateSuboj(code, (s) => {
+    if (!s.cmaranica || s.cmaranica.state !== 'drawing') {
+      throw new Error('Čmáranica práve nebeží.')
+    }
+    if (s.cmaranica.drawerTeamId === team.id) {
+      throw new Error('Kresliaci tím sa neprihlasuje.')
+    }
+    if (!s.cmaranica.buzzes.some((b) => b.teamId === team.id)) {
+      s.cmaranica.buzzes.push({
+        teamId: team.id,
+        teamName: team.name,
+        at: new Date().toISOString(),
+      })
+    }
+    return s
+  })
+}
+
+/** Moderátor schvaľuje: správny tip ukončí a odhalí, nesprávny pustí ďalšieho. */
+export async function subojCmaranicaJudge(
+  code: string,
+  hostToken: string,
+  correct: boolean,
+): Promise<void> {
+  const { state } = await fetchSubojGame(code)
+  await assertHost(state, hostToken)
+  await updateSuboj(code, (s) => {
+    if (!s.cmaranica) return null
+    if (correct) {
+      s.cmaranica.state = 'revealed'
+      const winner = s.cmaranica.buzzes[0]
+      s.log.push(
+        `Čmáranica uhádnutá${winner ? ` (tím „${winner.teamName}")` : ''} — bez bodov, len minihra.`,
+      )
+    } else {
+      s.cmaranica.buzzes = s.cmaranica.buzzes.slice(1)
+    }
+    return s
+  })
+}
+
+export async function subojEndEvening(code: string, hostToken: string): Promise<void> {
+  const { state } = await fetchSubojGame(code)
+  await assertHost(state, hostToken)
+  await updateSuboj(code, (s) => {
+    if (s.phase !== 'finished') finishEvening(s)
+    if (s.phase === 'tiebreak') {
+      const teams = activeTeams(s)
+      const max = Math.max(0, ...teams.map((t) => t.score))
+      s.winnerIds = teams.filter((t) => t.score === max && max > 0).map((t) => t.id)
+      s.phase = 'finished'
+    }
+    s.log.push('Večer ukončený moderátorom.')
+    return s
+  })
+}
+
+export async function subojDeleteEvening(code: string, hostToken: string): Promise<void> {
+  const { game, state } = await fetchSubojGame(code)
+  await assertHost(state, hostToken)
+  await supabase.from('games').delete().eq('id', game.id)
+}
+
+/** Odznak NAŽIVO na tlačidle Súboj mozgov (bez prezradenia kódu). */
+export async function subojLiveStatus(): Promise<{ live: boolean; teams: number }> {
+  try {
+    const { data } = await supabase
+      .from('games')
+      .select('kviz_state, status, created_at')
+      .eq('mode', 'kviz')
+      .eq('status', 'playing')
+      .order('created_at', { ascending: false })
+      .limit(30)
+    for (const row of data ?? []) {
+      const st = (row as { kviz_state?: SubojState }).kviz_state
+      if (st?.suboj && !st.test && st.phase !== 'finished') {
+        return { live: true, teams: activeTeams(st).length }
+      }
+    }
+  } catch {
+    /* odznak je doplnok */
+  }
+  return { live: false, teams: 0 }
+}
+
+/** High-scores: víťazi posledných večerov (záloha výsledkov v DB). */
+export async function subojHighScores(): Promise<
+  { code: string; venue: string; at: string; winners: { name: string; score: number }[] }[]
+> {
+  try {
+    const { data } = await supabase
+      .from('games')
+      .select('code, kviz_state, created_at')
+      .eq('mode', 'kviz')
+      .eq('status', 'finished')
+      .order('created_at', { ascending: false })
+      .limit(60)
+    const out: { code: string; venue: string; at: string; winners: { name: string; score: number }[] }[] = []
+    for (const row of data ?? []) {
+      const st = (row as { kviz_state?: SubojState }).kviz_state
+      if (!st?.suboj || st.test) continue
+      const winners = st.teams
+        .filter((t) => st.winnerIds.includes(t.id))
+        .map((t) => ({ name: t.name, score: t.score }))
+      if (winners.length === 0) continue
+      out.push({
+        code: (row as { code: string }).code,
+        venue: st.venue,
+        at: (row as { created_at: string }).created_at,
+        winners,
+      })
+      if (out.length >= 10) break
+    }
+    return out
+  } catch {
+    return []
+  }
+}

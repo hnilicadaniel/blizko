@@ -1,0 +1,2066 @@
+// Súboj mozgov — krčmový kvízový večer v ?BLIZKO! (brožúra 16. 12. 2026).
+// Tri obrazovky: tím (jeden telefón na tím), moderátor a TV (obe zamknuté
+// PIN-om). Hráči vidia len tímovú obrazovku; počas čakania a prestávok
+// môžu hrať hry z ?BLIZKO!, počas otázky sú hry zamknuté.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { QRCodeSVG } from 'qrcode.react'
+import './suboj.css'
+import {
+  subojApi,
+  loadSubojSession,
+  saveSubojSession,
+  clearSubojSession,
+  readSubojStats,
+  recordSubojResult,
+  SUBOJ_THEMES,
+  BREAK_CHOICES,
+  breakModeLabel,
+  type SubojSession,
+  type SubojView,
+} from '../lib/suboj'
+import { isTestMode } from '../lib/game'
+import { soundEnabled } from '../lib/sounds'
+
+export interface SubojProfile {
+  name: string
+  avatar: string
+  color: string
+}
+
+interface Props {
+  initialCode?: string
+  profile: SubojProfile
+  onClose: () => void
+  /** Otvorí hru z ?BLIZKO! počas čakania/prestávky (návrat cez banner). */
+  onPlayGame: (mode: string) => void
+}
+
+const LETTERS = ['A', 'B', 'C', 'D']
+const SHAPES = ['▲', '◆', '●', '■']
+const ANSWER_CLS = ['a', 'b', 'c', 'd']
+
+const BREAK_GAMES: { mode: string; label: string; color: string }[] = [
+  { mode: 'blizko', label: '🕵️ ?BLIZKO!', color: '#ffd23f' },
+  { mode: 'hadaj', label: '🦜 Hádaj slovo', color: '#7be495' },
+  { mode: 'chameleon', label: '🦎 Chameleón', color: '#69f0ae' },
+  { mode: 'cmaranica', label: '✏️ Čmáranica', color: '#ff8a65' },
+  { mode: 'hadajkto', label: '🔍 Hádaj kto', color: '#ff4fa3' },
+  { mode: 'schody', label: '🐿️ Slovné schody', color: '#d4e157' },
+  { mode: 'asociacie', label: '🧠 Na jednej vlne', color: '#b388ff' },
+  { mode: 'neprezrad', label: '🔒 Neprezraď!', color: '#90caf9' },
+  { mode: 'kviz', label: '🦉 Krčmový kvíz', color: '#ffcc80' },
+  { mode: 'pesnicka', label: '🎵 Hádaj pesničku', color: '#f48fb1' },
+  { mode: 'obrazok', label: '🤖 Čo je to?', color: '#80deea' },
+]
+
+function errMsg(e: unknown): string {
+  return e instanceof Error ? e.message : 'Niečo sa pokazilo — skúste to znova.'
+}
+
+/** Zvuky automatu (retro pípnutia) — rešpektujú vypnutý zvuk v profile. */
+let audioCtx: AudioContext | null = null
+function beep(freq: number, ms = 120, delay = 0, type: OscillatorType = 'square') {
+  if (!soundEnabled()) return
+  try {
+    audioCtx = audioCtx ?? new AudioContext()
+    const t = audioCtx.currentTime + delay
+    const osc = audioCtx.createOscillator()
+    const gain = audioCtx.createGain()
+    osc.type = type
+    osc.frequency.value = freq
+    gain.gain.setValueAtTime(0.06, t)
+    gain.gain.exponentialRampToValueAtTime(0.001, t + ms / 1000)
+    osc.connect(gain).connect(audioCtx.destination)
+    osc.start(t)
+    osc.stop(t + ms / 1000)
+  } catch {
+    /* zvuk je doplnok */
+  }
+}
+const sfx = {
+  coin: () => { beep(988, 90); beep(1319, 160, 0.09) },
+  start: () => { beep(523, 110); beep(659, 110, 0.11); beep(784, 180, 0.22) },
+  correct: () => { beep(784, 110); beep(1047, 110, 0.11); beep(1319, 220, 0.22) },
+  wrong: () => beep(196, 260, 0, 'sawtooth'),
+  tick: () => beep(1568, 50),
+  fanfare: () => { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => beep(f, 170, i * 0.16)) },
+}
+
+function useNow(intervalMs = 250): number {
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), intervalMs)
+    return () => clearInterval(id)
+  }, [intervalMs])
+  return now
+}
+
+function MascotBrain({ size = 110 }: { size?: number }) {
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    let alive = true
+    fetch('/maskoti/mozog.b64.txt')
+      .then((r) => (r.ok ? r.text() : Promise.reject(new Error('mozog'))))
+      .then((t) => {
+        if (alive) setUrl(`data:image/webp;base64,${t.replace(/\s/g, '')}`)
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [])
+  if (!url) return <div style={{ fontSize: size * 0.8 }} aria-hidden="true">🧠</div>
+  return <img src={url} alt="" aria-hidden="true" draggable={false} style={{ height: size, width: 'auto' }} />
+}
+
+export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame }: Props) {
+  const [session, setSession] = useState<SubojSession | null>(() => loadSubojSession())
+  const [view, setView] = useState<SubojView | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [toast, setToast] = useState<string | null>(null)
+  const [intro, setIntro] = useState(true)
+  const [lastOkAt, setLastOkAt] = useState(Date.now())
+  const [acting, setActing] = useState(false)
+  const now = useNow(250)
+  const sessionRef = useRef(session)
+  sessionRef.current = session
+  const prevPhaseRef = useRef<string>('')
+  const prevTimerRef = useRef<string | null>(null)
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg)
+    setTimeout(() => setToast(null), 3600)
+  }, [])
+
+  const refresh = useCallback(async () => {
+    const s = sessionRef.current
+    if (!s) return
+    try {
+      const v = await subojApi.getState(s.code, s.role, s.token)
+      setView(v)
+      setLastOkAt(Date.now())
+      setError(null)
+    } catch (e) {
+      setError(errMsg(e))
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!session) return
+    void refresh()
+    const id = setInterval(() => void refresh(), 1500)
+    return () => clearInterval(id)
+  }, [session, refresh])
+
+  useEffect(() => {
+    const id = setTimeout(() => setIntro(false), 2600)
+    return () => clearTimeout(id)
+  }, [])
+
+  // Zvuky + vibrovanie pri novej otázke, spustení časomiery a odhalení.
+  useEffect(() => {
+    if (!view) return
+    const phaseKey = `${view.phase}:${view.question?.index ?? '-'}:${view.question?.practice ?? ''}`
+    if (prevPhaseRef.current && prevPhaseRef.current !== phaseKey) {
+      if (view.phase === 'question' || view.phase === 'practice') {
+        sfx.coin()
+        navigator.vibrate?.(120)
+      }
+      if (view.phase === 'reveal') {
+        const mine = view.question?.myPoints
+        if (mine != null && mine > 0) sfx.correct()
+        else if (session?.role === 'team') sfx.wrong()
+        else sfx.coin()
+      }
+      if (view.phase === 'finished') sfx.fanfare()
+      if (view.phase === 'break') sfx.start()
+    }
+    prevPhaseRef.current = phaseKey
+    const started = view.question?.startedAt ?? null
+    if (started && started !== prevTimerRef.current) {
+      sfx.start()
+      navigator.vibrate?.([80, 60, 80])
+    }
+    prevTimerRef.current = started
+  }, [view, session?.role])
+
+  // Štatistiky do profilu po finále (raz za večer).
+  useEffect(() => {
+    if (!view || view.phase !== 'finished' || session?.role !== 'team' || !view.myTeamId) return
+    const me = view.teams.find((t) => t.id === view.myTeamId)
+    if (me) recordSubojResult(view.code, me.score, view.winnerIds.includes(me.id))
+  }, [view, session?.role])
+
+  const act = useCallback(
+    async (fn: () => Promise<void>, okMsg?: string) => {
+      setActing(true)
+      try {
+        await fn()
+        if (okMsg) showToast(okMsg)
+        await refresh()
+      } catch (e) {
+        showToast(errMsg(e))
+      } finally {
+        setActing(false)
+      }
+    },
+    [refresh, showToast],
+  )
+
+  const startSession = (s: SubojSession) => {
+    saveSubojSession(s)
+    setSession(s)
+    setView(null)
+  }
+
+  const leave = () => {
+    clearSubojSession()
+    setSession(null)
+    setView(null)
+  }
+
+  if (intro) {
+    return (
+      <div className="suboj-intro" onClick={() => setIntro(false)} role="button" aria-label="Preskočiť intro">
+        <div>
+          <MascotBrain size={190} />
+          <h1 className="suboj-title">Súboj mozgov</h1>
+          <p className="suboj-sub suboj-blink">Vhoď mincu · stlač štart</p>
+          <p className="muted small" style={{ color: '#aab4e8' }}>Ťuknutím preskočíš</p>
+        </div>
+      </div>
+    )
+  }
+
+  const weakSignal = session != null && now - lastOkAt > 6000
+
+  return (
+    <div className={`suboj ${session?.role === 'tv' ? 'tv' : ''}`}>
+      <div className="suboj-inner">
+        <div className="suboj-top suboj-noprint">
+          <button type="button" className="suboj-btn ghost" onClick={onClose}>
+            ← ?BLIZKO!
+          </button>
+          {view && (view.phase === 'question' || view.phase === 'reveal') && (
+            <span className="suboj-live-badge">● NAŽIVO</span>
+          )}
+          {weakSignal && <span className="suboj-chip">📶 Slabý signál — skúšam znova…</span>}
+        </div>
+        <h1 className="suboj-title">🧠 Súboj mozgov</h1>
+        <p className="suboj-sub">Krčmový kvíz · blizko.win</p>
+
+        {!session && (
+          <EntryScreen
+            initialCode={initialCode ?? ''}
+            profile={profile}
+            onSession={startSession}
+            showToast={showToast}
+          />
+        )}
+
+        {session && !view && (
+          <div className="suboj-card">
+            <p>{error ?? 'Načítavam večer…'}</p>
+            {error && (
+              <div className="suboj-row">
+                <button type="button" className="suboj-btn" onClick={() => void refresh()}>
+                  Skúsiť znova
+                </button>
+                <button type="button" className="suboj-btn ghost" onClick={leave}>
+                  Odpojiť tento telefón
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {session && view && (
+          <EveningScreen
+            session={session}
+            view={view}
+            now={now}
+            acting={acting}
+            act={act}
+            refresh={refresh}
+            onLeave={leave}
+            onPlayGame={onPlayGame}
+            showToast={showToast}
+          />
+        )}
+      </div>
+      {toast && <div className="suboj-toast">{toast}</div>}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Vstup: tím / moderátor / TV. Hráči moderátora ani TV bez PIN-u nevidia.
+// ---------------------------------------------------------------------------
+
+function EntryScreen({
+  initialCode,
+  profile,
+  onSession,
+  showToast,
+}: {
+  initialCode: string
+  profile: SubojProfile
+  onSession: (s: SubojSession) => void
+  showToast: (m: string) => void
+}) {
+  const [tab, setTab] = useState<'tim' | 'moderator' | 'tv'>('tim')
+  const [code, setCode] = useState(initialCode.toUpperCase())
+  const [teamName, setTeamName] = useState('')
+  const [members, setMembers] = useState(4)
+  const [pin, setPin] = useState('')
+  const [venue, setVenue] = useState('')
+  const [theme, setTheme] = useState('mix')
+  const [busy, setBusy] = useState(false)
+  const [high, setHigh] = useState<{ venue: string; at: string; winners: { name: string; score: number }[] }[]>([])
+  const stats = readSubojStats()
+
+  useEffect(() => {
+    subojApi.highScores().then(setHigh).catch(() => {})
+  }, [])
+
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true)
+    try {
+      await fn()
+    } catch (e) {
+      showToast(errMsg(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <div style={{ textAlign: 'center' }}>
+        <MascotBrain size={120} />
+      </div>
+      <div className="suboj-card">
+        <p style={{ marginTop: 0 }}>
+          Kvízový večer v krčme: tímy 2–6 ľudí, jeden telefón na tím, moderátor číta otázky
+          a spúšťa 20-sekundovú časomieru. Počas čakania a prestávok hráte hry z ?BLIZKO!.
+          <strong> Štartovné je zatiaľ zadarmo.</strong>
+        </p>
+        {stats && stats.evenings > 0 && (
+          <p className="muted small">
+            Tvoje štatistiky: {stats.evenings}× večer · {stats.wins}× výhra · najlepšie {stats.best} b
+          </p>
+        )}
+        <div className="suboj-pills" role="tablist" aria-label="Kto si">
+          <button type="button" className={`suboj-pill ${tab === 'tim' ? 'active' : ''}`} onClick={() => setTab('tim')}>
+            👥 Sme tím
+          </button>
+          <button type="button" className={`suboj-pill ${tab === 'moderator' ? 'active' : ''}`} onClick={() => setTab('moderator')}>
+            🎤 Moderátor
+          </button>
+          <button type="button" className={`suboj-pill ${tab === 'tv' ? 'active' : ''}`} onClick={() => setTab('tv')}>
+            📺 TV obrazovka
+          </button>
+        </div>
+
+        {tab === 'tim' && (
+          <>
+            <label htmlFor="suboj-code">Kód večera (z TV obrazovky alebo QR)</label>
+            <input
+              id="suboj-code"
+              type="text"
+              value={code}
+              onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4))}
+              placeholder="ABCD"
+              autoCapitalize="characters"
+              style={{ textAlign: 'center', fontSize: 30, letterSpacing: 8, fontFamily: 'Courier New, monospace' }}
+            />
+            <label htmlFor="suboj-team">Názov tímu</label>
+            <input
+              id="suboj-team"
+              type="text"
+              value={teamName}
+              onChange={(e) => setTeamName(e.target.value.slice(0, 24))}
+              placeholder="Napr. Pivné mozgy"
+            />
+            <label>Koľko vás je pri stole? (2–6)</label>
+            <div className="suboj-pills">
+              {[2, 3, 4, 5, 6].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  className={`suboj-pill ${members === n ? 'active' : ''}`}
+                  onClick={() => setMembers(n)}
+                >
+                  {n} ľudia
+                </button>
+              ))}
+            </div>
+            <p className="muted small">
+              Farba a avatar tímu sa vezmú z tvojho profilu ?BLIZKO!
+              {profile.name ? ` (${profile.name})` : ''}.
+            </p>
+            <button
+              type="button"
+              className="suboj-btn big"
+              disabled={busy || code.length !== 4 || teamName.trim().length < 2}
+              onClick={() =>
+                void run(async () => {
+                  const r = await subojApi.joinTeam(
+                    code,
+                    teamName.trim(),
+                    profile.color,
+                    profile.avatar,
+                    profile.name,
+                    members,
+                  )
+                  onSession({ code, role: 'team', token: r.token, teamId: r.teamId, teamName: teamName.trim(), at: Date.now() })
+                })
+              }
+            >
+              Pripojiť tím do kvízu
+            </button>
+            <button
+              type="button"
+              className="suboj-btn ghost big"
+              style={{ marginTop: 10 }}
+              disabled={busy || code.length !== 4 || teamName.trim().length < 2}
+              onClick={() =>
+                void run(async () => {
+                  const r = await subojApi.rejoinTeam(code, teamName.trim())
+                  onSession({ code, role: 'team', token: r.token, teamId: r.teamId, teamName: teamName.trim(), at: Date.now() })
+                })
+              }
+            >
+              Už hráme — vrátiť sa (iný telefón)
+            </button>
+          </>
+        )}
+
+        {tab === 'moderator' && (
+          <>
+            <h3>Nový večer</h3>
+            <label htmlFor="suboj-venue">Podnik / miesto</label>
+            <input
+              id="suboj-venue"
+              type="text"
+              value={venue}
+              onChange={(e) => setVenue(e.target.value.slice(0, 60))}
+              placeholder="Napr. Krčma pod hrádzou"
+            />
+            <label>Téma večera</label>
+            <div className="suboj-pills">
+              {SUBOJ_THEMES.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={`suboj-pill ${theme === t.id ? 'active' : ''}`}
+                  onClick={() => setTheme(t.id)}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+            <label htmlFor="suboj-pin">Moderátorský PIN (4–8 číslic, nastavíš si ho teraz)</label>
+            <input
+              id="suboj-pin"
+              type="password"
+              inputMode="numeric"
+              value={pin}
+              onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 8))}
+              placeholder="••••"
+            />
+            <button
+              type="button"
+              className="suboj-btn big"
+              disabled={busy || pin.length < 4}
+              onClick={() =>
+                void run(async () => {
+                  const r = await subojApi.createEvening(pin, venue.trim(), theme)
+                  onSession({ code: r.code, role: 'host', token: r.hostToken, at: Date.now() })
+                })
+              }
+            >
+              🎤 Vytvoriť večer
+            </button>
+            <h3 style={{ marginTop: 22 }}>Pokračovať v existujúcom večeri</h3>
+            <label htmlFor="suboj-code2">Kód večera</label>
+            <input
+              id="suboj-code2"
+              type="text"
+              value={code}
+              onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4))}
+              placeholder="ABCD"
+              autoCapitalize="characters"
+            />
+            <button
+              type="button"
+              className="suboj-btn ghost big"
+              disabled={busy || code.length !== 4 || pin.length < 4}
+              onClick={() =>
+                void run(async () => {
+                  const r = await subojApi.unlock(code, pin, 'host')
+                  onSession({ code, role: 'host', token: r.token, at: Date.now() })
+                })
+              }
+            >
+              Odomknúť moderátora PIN-om
+            </button>
+          </>
+        )}
+
+        {tab === 'tv' && (
+          <>
+            <p className="muted">
+              TV obrazovku odomkne moderátor svojím PIN-om. Hráči ju na telefónoch nevidia.
+              Telku pripoj HDMI káblom z notebooku a otvor blizko.win.
+            </p>
+            <label htmlFor="suboj-code3">Kód večera</label>
+            <input
+              id="suboj-code3"
+              type="text"
+              value={code}
+              onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4))}
+              placeholder="ABCD"
+              autoCapitalize="characters"
+            />
+            <label htmlFor="suboj-pin3">Moderátorský PIN</label>
+            <input
+              id="suboj-pin3"
+              type="password"
+              inputMode="numeric"
+              value={pin}
+              onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 8))}
+              placeholder="••••"
+            />
+            <button
+              type="button"
+              className="suboj-btn big"
+              disabled={busy || code.length !== 4 || pin.length < 4}
+              onClick={() =>
+                void run(async () => {
+                  const r = await subojApi.unlock(code, pin, 'tv')
+                  onSession({ code, role: 'tv', token: r.token, at: Date.now() })
+                })
+              }
+            >
+              📺 Odomknúť TV obrazovku
+            </button>
+          </>
+        )}
+      </div>
+
+      <div className="suboj-card">
+        <h3>📖 Ako sa hrá</h3>
+        <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.55 }}>
+          <li>Predvolene 5 kôl × 10 otázok, kategórie nie sú pevné — klasické, obrázkové, hudobné aj zoraďovacie otázky sa miešajú kdekoľvek.</li>
+          <li>Moderátor prečíta otázku a spustí 20 s časomieru; až vtedy sa zobrazia možnosti A–D.</li>
+          <li>Správna odpoveď 10 b + bonus za rýchlosť do 5 b. Finále (posledné kolo) dvojnásobok: 20 b + bonus. Maximum 850 b.</li>
+          <li>Prvá odpoveď je konečná. Bez žolíka. Remízu o víťaza rozhodne tipovačka.</li>
+          <li>Počas čakania a prestávok hráte hry z ?BLIZKO!; prestávkové body sa do kvízu nerátajú.</li>
+        </ul>
+      </div>
+
+      {high.length > 0 && (
+        <div className="suboj-card">
+          <h3>🏆 High-scores — víťazi posledných večerov</h3>
+          <div className="suboj-teams">
+            {high.map((h, i) => (
+              <div key={i} className="suboj-team">
+                <span>{h.winners.map((w) => w.name).join(' + ')}</span>
+                <span className="muted small">{h.venue}</span>
+                <span className="score">{h.winners[0]?.score ?? 0} b</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Zdieľané časti: poradie, otázka, prestávka
+// ---------------------------------------------------------------------------
+
+function Standings({ view, title }: { view: SubojView; title?: string }) {
+  const medals = ['🥇', '🥈', '🥉']
+  return (
+    <div className="suboj-card">
+      <h2>{title ?? '📊 Poradie'}</h2>
+      {view.teams.length === 0 && <p className="muted">Zatiaľ žiadny tím. Pripojte sa kódom {view.code}.</p>}
+      <div className="suboj-teams">
+        {view.teams.map((t, i) => (
+          <div key={t.id} className="suboj-team" style={t.id === view.myTeamId ? { borderColor: '#ffe600' } : undefined}>
+            <span className="suboj-medal">{medals[i] ?? `${i + 1}.`}</span>
+            <span className="suboj-dot" style={{ background: t.color }} />
+            <span>
+              <strong>{t.name}</strong>
+              {t.id === view.myTeamId ? ' (vy)' : ''}
+              <span className="muted small"> · {t.members} ľudia{t.captain ? ` · ${t.captain}` : ''}</span>
+            </span>
+            <span className="score">{t.score} b</span>
+          </div>
+        ))}
+      </div>
+      {view.teams.some((t) => t.roundScores.length > 0) && (
+        <p className="muted small">
+          Body za kolá:{' '}
+          {view.teams
+            .map((t) => `${t.name}: ${t.roundScores.join(' + ') || '0'}`)
+            .join(' · ')}
+        </p>
+      )}
+    </div>
+  )
+}
+
+function QuestionCard({
+  view,
+  session,
+  now,
+  act,
+  acting,
+}: {
+  view: SubojView
+  session: SubojSession
+  now: number
+  act: (fn: () => Promise<void>, ok?: string) => Promise<void>
+  acting: boolean
+}) {
+  const q = view.question
+  const [order, setOrder] = useState<number[]>([0, 1, 2, 3])
+  const [rated, setRated] = useState(false)
+  const audioRef = useRef<HTMLAudioElement | null>(null)
+  const qKey = q ? `${q.practice ? 'p' : 'q'}${q.index}` : ''
+  useEffect(() => {
+    setOrder([0, 1, 2, 3])
+    setRated(false)
+  }, [qKey])
+  if (!q) return null
+
+  const endsMs = q.endsAt ? Date.parse(q.endsAt) : null
+  const remainMs = endsMs != null ? Math.max(0, endsMs - now) : null
+  const remainSec = remainMs != null ? Math.ceil(remainMs / 1000) : null
+  const pct = remainMs != null ? Math.min(100, (remainMs / (q.seconds * 1000)) * 100) : 100
+  const isTeam = session.role === 'team'
+  const answered = q.myAnswer != null
+  const canAnswer = isTeam && !!q.startedAt && !q.revealed && !answered && (remainMs == null || remainMs > 0)
+
+  const move = (pos: number, dir: -1 | 1) => {
+    const next = [...order]
+    const target = pos + dir
+    if (target < 0 || target >= next.length) return
+    ;[next[pos], next[target]] = [next[target], next[pos]]
+    setOrder(next)
+  }
+
+  return (
+    <div className="suboj-card">
+      <div className="suboj-qmeta">
+        <span className="suboj-chip">
+          {q.practice ? `Cvičná ${q.numberInRound}/4` : `${q.round}. kolo · otázka ${q.numberInRound}/${q.perRound}`}
+        </span>
+        <span className="suboj-chip">{q.category}</span>
+        <span className="suboj-chip">{'⭐'.repeat(q.difficulty)}</span>
+        {q.finale && <span className="suboj-chip finale">🏁 Finále ×2</span>}
+        <span className="suboj-chip">Odpovedalo {q.answeredCount}/{q.teamCount}</span>
+      </div>
+
+      {q.imageUrl && <img className="suboj-qimg" src={q.imageUrl} alt="Obrázková úloha" draggable={false} />}
+      <p className="suboj-question">{q.question}</p>
+
+      {q.type === 'hudobna' && q.previewUrl && (
+        <div style={{ textAlign: 'center', marginBottom: 12 }}>
+          <audio ref={audioRef} src={q.previewUrl} preload="auto" />
+          <button
+            type="button"
+            className="suboj-btn"
+            onClick={() => {
+              const a = audioRef.current
+              if (a) {
+                a.currentTime = 0
+                void a.play().catch(() => {})
+              }
+            }}
+          >
+            ▶️ Prehrať ukážku
+          </button>
+          {q.revealed && q.artist && <p className="muted small">Interpret: {q.artist}</p>}
+        </div>
+      )}
+
+      {!q.startedAt && !q.revealed && (
+        <div className="suboj-hidden-options">
+          🎤 Moderátor číta otázku…
+          <br />
+          Možnosti A–D sa zobrazia, keď spustí {q.seconds}-sekundovú časomieru.
+        </div>
+      )}
+
+      {q.startedAt && !q.revealed && remainSec != null && (
+        <>
+          <div className="suboj-timer-num">{remainSec}</div>
+          <div className={`suboj-timer ${remainSec <= 5 ? 'low' : ''}`} aria-hidden="true">
+            <div style={{ width: `${pct}%` }} />
+          </div>
+        </>
+      )}
+
+      {q.type !== 'zoradovacka' && q.options.length > 0 && (
+        <div className="suboj-answers">
+          {q.options.map((opt, i) => {
+            const cls = [
+              'suboj-answer',
+              ANSWER_CLS[i],
+              answered && q.myAnswer === i ? 'selected' : '',
+              q.revealed && q.correct === i ? 'correct' : '',
+              q.revealed && q.correct !== i ? 'dim' : '',
+            ].join(' ')
+            return (
+              <button
+                key={i}
+                type="button"
+                className={cls}
+                disabled={!canAnswer || acting}
+                onClick={() => void act(() => subojApi.answer(view.code, session.token, i))}
+              >
+                <span className="letter">{SHAPES[i]} {LETTERS[i]}</span>
+                <span>{opt}{q.revealed && q.correct === i ? ' ✓' : ''}</span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+
+      {q.type === 'zoradovacka' && q.options.length > 0 && !q.revealed && (
+        <>
+          <div className="suboj-order">
+            {(answered && Array.isArray(q.myAnswer) ? q.myAnswer : order).map((displayIdx, pos) => (
+              <div key={displayIdx} className="suboj-order-item">
+                <span className="pos">{pos + 1}</span>
+                <span>{q.options[displayIdx]}</span>
+                {canAnswer && (
+                  <span className="arrows">
+                    <button type="button" aria-label="Posunúť hore" onClick={() => move(pos, -1)}>↑</button>
+                    <button type="button" aria-label="Posunúť dole" onClick={() => move(pos, 1)}>↓</button>
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+          {canAnswer && (
+            <button
+              type="button"
+              className="suboj-btn big"
+              style={{ marginTop: 12 }}
+              disabled={acting}
+              onClick={() => void act(() => subojApi.answer(view.code, session.token, order), 'Poradie odoslané.')}
+            >
+              Odoslať poradie
+            </button>
+          )}
+        </>
+      )}
+
+      {q.type === 'zoradovacka' && q.revealed && q.correctItems && (
+        <div className="suboj-order">
+          {q.correctItems.map((item, pos) => (
+            <div key={pos} className="suboj-order-item">
+              <span className="pos">{pos + 1}</span>
+              <span>
+                {item}
+                {q.notes?.[pos] ? <span className="muted"> — {q.notes[pos]}</span> : null}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {isTeam && answered && !q.revealed && (
+        <p style={{ textAlign: 'center', fontWeight: 900, fontSize: 19 }}>
+          ✅ Odpoveď odoslaná. Prvá odpoveď je konečná — čakajte na odhalenie.
+        </p>
+      )}
+
+      {q.revealed && (
+        <>
+          {isTeam && q.myPoints != null && (
+            <p style={{ textAlign: 'center', fontSize: 26, fontWeight: 900, color: q.myPoints > 0 ? '#37e08b' : '#ff8fa3' }}>
+              {q.practice ? 'Cvičná otázka — bez bodov.' : q.myPoints > 0 ? `+${q.myPoints} bodov! 🎉` : 'Bez bodov.'}
+            </p>
+          )}
+          {q.fact && (
+            <div className="suboj-fact">
+              {q.factImage && <img src={q.factImage} alt="" draggable={false} />}
+              💡 {q.fact}
+            </div>
+          )}
+          {q.points.length > 0 && (
+            <p className="muted" style={{ textAlign: 'center' }}>
+              {q.points
+                .slice()
+                .sort((a, b) => b.points - a.points)
+                .map((p) => `${p.teamName} +${p.points}`)
+                .join(' · ')}
+            </p>
+          )}
+          {isTeam && !q.practice && !rated && (
+            <div style={{ textAlign: 'center' }}>
+              <span className="muted small">Ako sa vám otázka páčila? </span>
+              {[1, 2, 3, 4, 5].map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  className="suboj-pill"
+                  style={{ padding: '6px 10px' }}
+                  onClick={() => {
+                    setRated(true)
+                    void act(() => subojApi.rateQuestion(view.code, session.token, s), 'Ďakujeme za hodnotenie.')
+                  }}
+                >
+                  {'⭐'.repeat(s)}
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+
+function BreakGames({ onPlayGame }: { onPlayGame: (mode: string) => void }) {
+  return (
+    <div className="suboj-card">
+      <h2>🎮 Hry z ?BLIZKO! počas čakania</h2>
+      <p className="muted small">
+        Zahrajte si so stolom, kým kvíz pokračuje. Hry sú počas otázky zamknuté
+        a prestávkové body sa do kvízu nerátajú — je to len minihra.
+        Pred koncom prestávky vás appka sama vráti do kvízu.
+      </p>
+      <div className="suboj-games">
+        {BREAK_GAMES.map((g) => (
+          <button
+            key={g.mode}
+            type="button"
+            className="suboj-game-tile"
+            style={{ background: g.color }}
+            onClick={() => onPlayGame(g.mode)}
+          >
+            {g.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+interface Stroke { c: string; w: number; p: number[] }
+
+function drawStrokes(canvas: HTMLCanvasElement, strokes: Stroke[]) {
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  ctx.fillStyle = '#ffffff'
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  const scale = canvas.width / 1000
+  for (const st of strokes) {
+    ctx.strokeStyle = st.c
+    ctx.lineWidth = Math.max(1, st.w * scale)
+    ctx.beginPath()
+    for (let i = 0; i + 1 < st.p.length; i += 2) {
+      const x = st.p[i] * scale
+      const y = st.p[i + 1] * scale
+      if (i === 0) ctx.moveTo(x, y)
+      else ctx.lineTo(x, y)
+    }
+    if (st.p.length === 2) ctx.lineTo(st.p[0] * scale + 0.1, st.p[1] * scale + 0.1)
+    ctx.stroke()
+  }
+}
+
+function CmaranicaPanel({
+  view,
+  session,
+  act,
+  acting,
+}: {
+  view: SubojView
+  session: SubojSession
+  act: (fn: () => Promise<void>, ok?: string) => Promise<void>
+  acting: boolean
+}) {
+  const c = view.cmaranica
+  const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const localStrokes = useRef<Stroke[]>([])
+  const drawing = useRef<Stroke | null>(null)
+  const sendTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [color, setColor] = useState('#111827')
+
+  useEffect(() => {
+    if (canvasRef.current && c) {
+      if (!c.isDrawer) localStrokes.current = c.strokes as Stroke[]
+      drawStrokes(canvasRef.current, (c.isDrawer ? localStrokes.current : c.strokes) as Stroke[])
+    }
+  }, [c])
+
+  useEffect(() => {
+    localStrokes.current = []
+  }, [c?.roundNo])
+
+  if (!c) {
+    if (session.role !== 'host') return null
+    return (
+      <div className="suboj-card">
+        <h2>🎨 Čmáranica na TV</h2>
+        <p className="muted small">
+          Náhodný tím kreslí na telefóne, kresba sa premieta na TV a háda celá krčma.
+          Minihra bez bodov.
+        </p>
+        <button
+          type="button"
+          className="suboj-btn big"
+          disabled={acting}
+          onClick={() => void act(() => subojApi.cmaranicaStart(view.code, session.token))}
+        >
+          Vylosovať kresliaceho
+        </button>
+      </div>
+    )
+  }
+
+  const toPoint = (e: React.PointerEvent) => {
+    const rect = (e.currentTarget as HTMLCanvasElement).getBoundingClientRect()
+    return [
+      Math.round(((e.clientX - rect.left) / rect.width) * 1000),
+      Math.round(((e.clientY - rect.top) / rect.height) * 750),
+    ]
+  }
+  const scheduleSend = () => {
+    if (sendTimer.current) return
+    sendTimer.current = setTimeout(() => {
+      sendTimer.current = null
+      void subojApi
+        .cmaranicaStrokes(view.code, session.token, localStrokes.current.slice(-300))
+        .catch(() => {})
+    }, 350)
+  }
+
+  return (
+    <div className="suboj-card">
+      <h2>🎨 Čmáranica na TV — kreslí tím {c.drawerTeamName}</h2>
+      {c.isDrawer && c.state === 'drawing' && (
+        <p style={{ fontSize: 20 }}>
+          Tvoje tajné slovo: <strong style={{ color: '#ffe600' }}>{c.word}</strong>{' '}
+          <span className="muted small">(kategória {c.category}) — kresli, nehovor!</span>
+        </p>
+      )}
+      {!c.isDrawer && c.state === 'drawing' && (
+        <p className="muted">Kategória: {c.category}. Hádajte nahlas — kto vie, prihlási sa tlačidlom.</p>
+      )}
+      {c.state === 'revealed' && (
+        <p style={{ fontSize: 22, fontWeight: 900 }}>🎉 Bolo to: {c.word}</p>
+      )}
+      <div className="suboj-canvas-wrap">
+        <canvas
+          ref={canvasRef}
+          width={1000}
+          height={750}
+          onPointerDown={(e) => {
+            if (!c.isDrawer || c.state !== 'drawing') return
+            ;(e.currentTarget as HTMLCanvasElement).setPointerCapture(e.pointerId)
+            const [x, y] = toPoint(e)
+            drawing.current = { c: color, w: 10, p: [x, y] }
+            localStrokes.current = [...localStrokes.current, drawing.current]
+            if (canvasRef.current) drawStrokes(canvasRef.current, localStrokes.current)
+          }}
+          onPointerMove={(e) => {
+            if (!drawing.current) return
+            const [x, y] = toPoint(e)
+            drawing.current.p.push(x, y)
+            if (canvasRef.current) drawStrokes(canvasRef.current, localStrokes.current)
+            scheduleSend()
+          }}
+          onPointerUp={() => {
+            drawing.current = null
+            scheduleSend()
+          }}
+        />
+      </div>
+      {c.isDrawer && c.state === 'drawing' && (
+        <div className="suboj-pills" style={{ marginTop: 10 }}>
+          {['#111827', '#e21b3c', '#1368ce', '#26890c', '#d89e00', '#7b1fa2'].map((col) => (
+            <button
+              key={col}
+              type="button"
+              aria-label={`Farba ${col}`}
+              className={`suboj-pill ${color === col ? 'active' : ''}`}
+              style={{ background: col, width: 46, height: 40 }}
+              onClick={() => setColor(col)}
+            />
+          ))}
+          <button
+            type="button"
+            className="suboj-pill"
+            onClick={() => {
+              localStrokes.current = []
+              if (canvasRef.current) drawStrokes(canvasRef.current, [])
+              scheduleSend()
+            }}
+          >
+            🧹 Zmazať
+          </button>
+        </div>
+      )}
+      {session.role === 'team' && !c.isDrawer && c.state === 'drawing' && (
+        <button
+          type="button"
+          className="suboj-btn big"
+          style={{ marginTop: 12 }}
+          disabled={acting || c.buzzes.some((b) => b.teamId === view.myTeamId)}
+          onClick={() => void act(() => subojApi.cmaranicaBuzz(view.code, session.token), 'Prihlásení! Povedzte tip nahlas.')}
+        >
+          🙋 Vieme odpoveď!
+        </button>
+      )}
+      {c.buzzes.length > 0 && (
+        <p className="muted">
+          Prihlásení v poradí: {c.buzzes.map((b, i) => `${i + 1}. ${b.teamName}`).join(' · ')}
+        </p>
+      )}
+      {session.role === 'host' && (
+        <div className="suboj-row" style={{ marginTop: 10 }}>
+          {c.state === 'drawing' && c.buzzes.length > 0 && (
+            <>
+              <button
+                type="button"
+                className="suboj-btn green"
+                disabled={acting}
+                onClick={() => void act(() => subojApi.cmaranicaJudge(view.code, session.token, true))}
+              >
+                ✅ {c.buzzes[0].teamName} uhádli
+              </button>
+              <button
+                type="button"
+                className="suboj-btn danger"
+                disabled={acting}
+                onClick={() => void act(() => subojApi.cmaranicaJudge(view.code, session.token, false))}
+              >
+                ❌ Nie — ďalší prihlásený
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            className="suboj-btn ghost"
+            disabled={acting}
+            onClick={() => void act(() => subojApi.cmaranicaStart(view.code, session.token))}
+          >
+            🎲 Ďalší kresliaci
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Večer podľa fázy a roly
+// ---------------------------------------------------------------------------
+
+function EveningScreen({
+  session,
+  view,
+  now,
+  acting,
+  act,
+  refresh,
+  onLeave,
+  onPlayGame,
+  showToast,
+}: {
+  session: SubojSession
+  view: SubojView
+  now: number
+  acting: boolean
+  act: (fn: () => Promise<void>, ok?: string) => Promise<void>
+  refresh: () => Promise<void>
+  onLeave: () => void
+  onPlayGame: (mode: string) => void
+  showToast: (m: string) => void
+}) {
+  const isHost = session.role === 'host'
+  const isTv = session.role === 'tv'
+  const isTeam = session.role === 'team'
+  const joinUrl = `https://blizko.win/?suboj=${view.code}`
+  const breakRemain =
+    view.phase === 'break' && view.breakEndsAt
+      ? Math.max(0, Math.ceil((Date.parse(view.breakEndsAt) - now) / 1000))
+      : null
+  const [tieGuess, setTieGuess] = useState('')
+  const [teamQ, setTeamQ] = useState({ text: '', options: ['', '', '', ''], correct: 0 })
+
+  return (
+    <>
+      <div className="suboj-card" style={{ textAlign: 'center' }}>
+        <div className="muted small">
+          {view.venue ? `${view.venue} · ` : ''}Kód večera
+          {view.test ? ' · TEST' : ''}
+          {isHost ? ' · 🎤 moderátor' : isTv ? ' · 📺 TV' : session.teamName ? ` · tím ${session.teamName}` : ''}
+        </div>
+        <div className="suboj-code">{view.code}</div>
+        {(isHost || isTv || view.phase === 'lobby') && (
+          <>
+            <div className="suboj-qr">
+              <QRCodeSVG value={joinUrl} size={isTv ? 240 : 170} level="M" />
+            </div>
+            <p className="muted small">
+              Naskenujte QR a pripojte tím priamo do kvízu — alebo otvorte blizko.win,
+              Krčmový kvíz → tlačidlo Súboj mozgov a zadajte kód.
+            </p>
+          </>
+        )}
+      </div>
+
+      {view.phase === 'lobby' && (
+        <>
+          <Standings view={view} title="👥 Pripojené tímy" />
+          {view.breakVote.open && isTeam && (
+            <div className="suboj-card">
+              <h2>🗳️ Hlasovanie stolov: ako často prestávky?</h2>
+              <div className="suboj-pills">
+                {BREAK_CHOICES.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    className={`suboj-pill ${view.breakVote.myVote === c.id ? 'active' : ''}`}
+                    onClick={() => void act(() => subojApi.voteBreak(view.code, session.token, c.id), 'Hlas započítaný.')}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+              <p className="muted small">
+                {BREAK_CHOICES.map((c) => `${c.label}: ${view.breakVote.counts[c.id] ?? 0}`).join(' · ')}
+                {' '}· hlasovalo {view.breakVote.votedCount}/{view.teams.length} tímov.
+                Moderátor môže výsledok zmeniť.
+              </p>
+            </div>
+          )}
+          {view.breakVote.result && !view.breakVote.open && (
+            <p style={{ textAlign: 'center' }} className="muted">
+              Prestávky: <strong>{breakModeLabel(view.breakVote.result)}</strong>
+            </p>
+          )}
+          {isTeam && (
+            <>
+              <p style={{ textAlign: 'center', fontSize: 19 }}>
+                ⏳ Čakáte na štart kvízu. Zatiaľ si zahrajte hry z ?BLIZKO! pri stole.
+              </p>
+              <BreakGames onPlayGame={onPlayGame} />
+              <CmaranicaPanel view={view} session={session} act={act} acting={acting} />
+            </>
+          )}
+          {isTv && (
+            <p style={{ textAlign: 'center', fontSize: 26 }}>
+              Pripojte svoje tímy kódom <strong>{view.code}</strong> — začíname čoskoro! 🍺
+            </p>
+          )}
+        </>
+      )}
+
+      {(view.phase === 'practice' || view.phase === 'question' || view.phase === 'reveal') && (
+        <QuestionCard view={view} session={session} now={now} act={act} acting={acting} />
+      )}
+
+      {view.phase === 'standings' && (
+        <>
+          <Standings view={view} title="📊 Poradie po kole" />
+          <p style={{ textAlign: 'center' }} className="muted">
+            {view.breakAfterRound != null
+              ? 'Nasleduje prestávka — moderátor ju spustí.'
+              : 'Čaká sa na moderátora, ďalšie kolo začína čoskoro.'}
+          </p>
+          {isTeam && <BreakGames onPlayGame={onPlayGame} />}
+          {(isTeam || isTv) && <CmaranicaPanel view={view} session={session} act={act} acting={acting} />}
+        </>
+      )}
+
+      {view.phase === 'break' && (
+        <>
+          <div className="suboj-card" style={{ textAlign: 'center' }}>
+            <h2>🍺 Prestávka</h2>
+            {breakRemain != null && (
+              <>
+                <div className="suboj-timer-num">
+                  {Math.floor(breakRemain / 60)}:{String(breakRemain % 60).padStart(2, '0')}
+                </div>
+                {breakRemain <= 30 && breakRemain > 10 && (
+                  <p style={{ color: '#ffb3c1', fontWeight: 900 }}>⚠️ Prestávka končí o {breakRemain} s — vráťte sa k telefónom!</p>
+                )}
+                {breakRemain <= 10 && (
+                  <p style={{ color: '#ffe600', fontWeight: 900 }}>🧠 Kvíz pokračuje o {breakRemain} s!</p>
+                )}
+              </>
+            )}
+            <p className="muted">Objednajte si, zahrajte hry z ?BLIZKO! alebo hádajte Čmáranicu na TV.</p>
+          </div>
+          <Standings view={view} />
+          {(isTeam || isTv) && <CmaranicaPanel view={view} session={session} act={act} acting={acting} />}
+          {isTeam && <BreakGames onPlayGame={onPlayGame} />}
+        </>
+      )}
+
+      {view.phase === 'tiebreak' && view.tiebreak && (
+        <div className="suboj-card" style={{ textAlign: 'center' }}>
+          <h2>🤝 Remíza o víťaza — tipovačka</h2>
+          <p className="suboj-question">{view.tiebreak.question}</p>
+          {isTeam && view.myTeamId && view.tiebreak.tiedIds.includes(view.myTeamId) && view.tiebreak.myGuess == null && (
+            <>
+              <input
+                type="number"
+                value={tieGuess}
+                onChange={(e) => setTieGuess(e.target.value)}
+                placeholder="Tip v metroch"
+                style={{ textAlign: 'center', fontSize: 26 }}
+              />
+              <button
+                type="button"
+                className="suboj-btn big"
+                disabled={acting || !tieGuess}
+                onClick={() => void act(() => subojApi.tieGuess(view.code, session.token, Number(tieGuess)), 'Tip odoslaný.')}
+              >
+                Odoslať tip
+              </button>
+            </>
+          )}
+          {isTeam && view.tiebreak.myGuess != null && <p>✅ Váš tip: {view.tiebreak.myGuess} m</p>}
+          {isTeam && view.myTeamId && !view.tiebreak.tiedIds.includes(view.myTeamId) && (
+            <p className="muted">Tipujú len remizujúce tímy. Držte palce!</p>
+          )}
+          <Standings view={view} />
+        </div>
+      )}
+
+      {view.phase === 'finished' && (
+        <Finale view={view} session={session} showToast={showToast} />
+      )}
+
+      {isTeam && view.phase !== 'finished' && (
+        <details className="suboj-card">
+          <summary>💡 Poslať otázku od tímu</summary>
+          <p className="muted small">Moderátor ju schváli a môže sa objaviť v kvíze.</p>
+          <input
+            type="text"
+            value={teamQ.text}
+            onChange={(e) => setTeamQ({ ...teamQ, text: e.target.value })}
+            placeholder="Text otázky"
+          />
+          {teamQ.options.map((opt, i) => (
+            <div key={i} className="suboj-row" style={{ alignItems: 'center' }}>
+              <button
+                type="button"
+                className={`suboj-pill ${teamQ.correct === i ? 'active' : ''}`}
+                onClick={() => setTeamQ({ ...teamQ, correct: i })}
+                aria-label={`Možnosť ${LETTERS[i]} je správna`}
+              >
+                {LETTERS[i]}{teamQ.correct === i ? ' ✓' : ''}
+              </button>
+              <input
+                type="text"
+                value={opt}
+                onChange={(e) => {
+                  const options = [...teamQ.options]
+                  options[i] = e.target.value
+                  setTeamQ({ ...teamQ, options })
+                }}
+                placeholder={`Možnosť ${LETTERS[i]}`}
+              />
+            </div>
+          ))}
+          <button
+            type="button"
+            className="suboj-btn"
+            disabled={acting}
+            onClick={() =>
+              void act(
+                () => subojApi.submitTeamQuestion(view.code, session.token, teamQ.text, teamQ.options, teamQ.correct),
+                'Otázka odoslaná moderátorovi.',
+              )
+            }
+          >
+            Odoslať otázku
+          </button>
+        </details>
+      )}
+
+      {isHost && (
+        <HostPanel
+          session={session}
+          view={view}
+          acting={acting}
+          act={act}
+          refresh={refresh}
+          showToast={showToast}
+        />
+      )}
+
+      <div className="suboj-row suboj-noprint" style={{ marginTop: 18 }}>
+        <button type="button" className="suboj-btn ghost" onClick={onLeave}>
+          Odpojiť tento telefón
+        </button>
+      </div>
+      <p className="muted small" style={{ textAlign: 'center' }}>
+        {isTestMode() ? 'Testovací režim — štatistiky sa nepočítajú. ' : ''}
+        Štartovné zatiaľ zadarmo.
+      </p>
+    </>
+  )
+}
+
+function Finale({
+  view,
+  session,
+  showToast,
+}: {
+  view: SubojView
+  session: SubojSession
+  showToast: (m: string) => void
+}) {
+  const winners = view.teams.filter((t) => view.winnerIds.includes(t.id))
+  const top3 = view.teams.slice(0, 3)
+  const heights = [150, 105, 75]
+  const order = top3.length >= 3 ? [top3[1], top3[0], top3[2]] : top3
+  const confetti = useMemo(
+    () =>
+      Array.from({ length: 70 }, (_, i) => ({
+        left: `${(i * 37) % 100}%`,
+        delay: `${(i % 20) * 0.18}s`,
+        duration: `${2.6 + (i % 10) * 0.35}s`,
+        color: ['#ffe600', '#ff4fa3', '#19d3da', '#37e08b', '#ff8c1a'][i % 5],
+      })),
+    [],
+  )
+  const photoRef = useRef<HTMLInputElement | null>(null)
+
+  const makeWinnerPhoto = (file: File) => {
+    const img = new Image()
+    img.onload = () => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 1080
+      canvas.height = 1350
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return
+      ctx.fillStyle = '#0a1030'
+      ctx.fillRect(0, 0, 1080, 1350)
+      const scale = Math.max(1080 / img.width, 1050 / img.height)
+      const w = img.width * scale
+      const h = img.height * scale
+      ctx.drawImage(img, (1080 - w) / 2, (1050 - h) / 2, w, h)
+      ctx.strokeStyle = '#ff8c1a'
+      ctx.lineWidth = 18
+      ctx.strokeRect(9, 9, 1062, 1332)
+      ctx.strokeStyle = '#19d3da'
+      ctx.lineWidth = 6
+      ctx.strokeRect(30, 30, 1020, 1290)
+      ctx.fillStyle = '#ffe600'
+      ctx.font = '900 64px "Courier New", monospace'
+      ctx.textAlign = 'center'
+      ctx.fillText('SÚBOJ MOZGOV', 540, 1150)
+      ctx.fillStyle = '#ffffff'
+      ctx.font = '900 54px sans-serif'
+      ctx.fillText(winners.map((t) => t.name).join(' + ') || 'Víťazi', 540, 1225)
+      ctx.fillStyle = '#9be7ff'
+      ctx.font = '700 36px sans-serif'
+      ctx.fillText(`${winners[0]?.score ?? 0} bodov · blizko.win`, 540, 1285)
+      const a = document.createElement('a')
+      a.href = canvas.toDataURL('image/png')
+      a.download = 'suboj-mozgov-vitazi.png'
+      a.click()
+      showToast('Fotka víťazov s rámom je stiahnutá.')
+    }
+    img.src = URL.createObjectURL(file)
+  }
+
+  return (
+    <>
+      <div className="suboj-confetti" aria-hidden="true">
+        {confetti.map((c, i) => (
+          <i key={i} style={{ left: c.left, background: c.color, animationDelay: c.delay, animationDuration: c.duration }} />
+        ))}
+      </div>
+      <div className="suboj-card" style={{ textAlign: 'center' }}>
+        <div style={{ fontSize: 64 }}>🏆</div>
+        <h2 style={{ fontSize: 34 }}>
+          {winners.length > 0 ? `Víťaz: ${winners.map((t) => t.name).join(' + ')}` : 'Večer skončil'}
+        </h2>
+        {view.tiebreak?.answer != null && (
+          <p className="muted">Tipovačka: Kriváň meria {view.tiebreak.answer} m.</p>
+        )}
+        <div className="suboj-podium">
+          {order.map((t) => {
+            const place = view.teams.indexOf(t)
+            return (
+              <div key={t.id} className="step">
+                <div style={{ fontSize: 30 }}>{['🥇', '🥈', '🥉'][place] ?? ''}</div>
+                <strong>{t.name}</strong>
+                <div className="muted small">{t.score} b</div>
+                <div
+                  className="block"
+                  style={{
+                    height: heights[place] ?? 60,
+                    background: ['#ffd23f', '#cfd8dc', '#ffab91'][place] ?? '#90caf9',
+                  }}
+                >
+                  {place + 1}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+        <div className="suboj-row">
+          <button
+            type="button"
+            className="suboj-btn"
+            onClick={() => {
+              const text = `🧠 Súboj mozgov${view.venue ? ` (${view.venue})` : ''}: vyhral tím ${winners.map((t) => t.name).join(' + ')} s ${winners[0]?.score ?? 0} bodmi! 🏆 blizko.win`
+              void navigator.clipboard?.writeText(text).then(
+                () => showToast('Text výsledku skopírovaný.'),
+                () => showToast(text),
+              )
+            }}
+          >
+            📋 Kopírovať výsledok
+          </button>
+          <button type="button" className="suboj-btn ghost" onClick={() => photoRef.current?.click()}>
+            📸 Fotka víťazov s rámom
+          </button>
+          <input
+            ref={photoRef}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              if (f) makeWinnerPhoto(f)
+            }}
+          />
+        </div>
+        {session.role === 'team' && view.myTeamId && (
+          <p className="muted">
+            Váš výsledok: {view.teams.find((t) => t.id === view.myTeamId)?.score ?? 0} b ·{' '}
+            {view.teams.findIndex((t) => t.id === view.myTeamId) + 1}. miesto
+          </p>
+        )}
+      </div>
+      <Standings view={view} title="🏁 Konečné poradie" />
+    </>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Moderátorský panel — veľké tlačidlá, živé odpovede, kontrola setu,
+// scenár, plagát, zálohy a núdzové tlačidlá.
+// ---------------------------------------------------------------------------
+
+function HostPanel({
+  session,
+  view,
+  acting,
+  act,
+  refresh,
+  showToast,
+}: {
+  session: SubojSession
+  view: SubojView
+  acting: boolean
+  act: (fn: () => Promise<void>, ok?: string) => Promise<void>
+  refresh: () => Promise<void>
+  showToast: (m: string) => void
+}) {
+  const code = view.code
+  const token = session.token
+  const q = view.question
+  const [venueQ, setVenueQ] = useState({ question: '', options: ['', '', '', ''], correct: 0, fact: '' })
+  const [poster, setPoster] = useState({ date: '', time: '19:00', place: view.venue })
+  const [checklist, setChecklist] = useState<Record<string, boolean>>({})
+
+  const nextLabel =
+    view.phase === 'practice'
+      ? 'Ďalšia cvičná otázka →'
+      : view.phase === 'question'
+        ? 'Odhaľ odpoveď'
+        : view.phase === 'reveal'
+          ? 'Ďalej →'
+          : view.phase === 'standings'
+            ? view.breakAfterRound != null
+              ? '🍺 Spustiť prestávku'
+              : 'Ďalšie kolo →'
+            : view.phase === 'break'
+              ? 'Ukončiť prestávku skôr'
+              : null
+
+  const posterText = `🧠 SÚBOJ MOZGOV — krčmový kvíz${poster.place ? ` v ${poster.place}` : ''}!
+📅 ${poster.date || 'dátum'} o ${poster.time}
+👥 Tímy 2–6 ľudí, jeden telefón na tím. Štartovné zatiaľ zadarmo.
+🎮 Počas prestávok hry z ?BLIZKO! a Čmáranica na TV.
+Pripojte sa na blizko.win → Krčmový kvíz → Súboj mozgov.`
+
+  const exportResults = () => {
+    const data = {
+      code: view.code,
+      venue: view.venue,
+      exportedAt: new Date().toISOString(),
+      teams: view.teams,
+      winnerIds: view.winnerIds,
+      log: view.host?.log ?? [],
+    }
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = `suboj-mozgov-${view.code}-vysledky.json`
+    a.click()
+    showToast('Záloha výsledkov stiahnutá.')
+  }
+
+  return (
+    <div className="suboj-card suboj-noprint">
+      <h2>🎤 Moderátor</h2>
+
+      {/* Hlavné ovládanie — veľké tlačidlá */}
+      <div className="suboj-row">
+        {view.phase === 'lobby' && (
+          <>
+            <button
+              type="button"
+              className="suboj-btn green"
+              disabled={acting}
+              onClick={() => void act(() => subojApi.startPractice(code, token))}
+            >
+              🧪 Cvičné otázky (z každého typu)
+            </button>
+            <button
+              type="button"
+              className="suboj-btn"
+              disabled={acting || view.teams.length === 0}
+              onClick={() => void act(() => subojApi.startEvening(code, token), 'Večer spustený!')}
+            >
+              ▶️ Štart večera
+            </button>
+          </>
+        )}
+        {(view.phase === 'question' || view.phase === 'practice') && q && !q.startedAt && !q.revealed && (
+          <button
+            type="button"
+            className="suboj-btn green"
+            disabled={acting}
+            onClick={() => void act(() => subojApi.startTimer(code, token))}
+          >
+            ⏱️ Prečítané — spustiť {q.seconds} s časomieru
+          </button>
+        )}
+        {nextLabel && (
+          <button
+            type="button"
+            className="suboj-btn"
+            disabled={acting}
+            onClick={() => void act(() => subojApi.next(code, token))}
+          >
+            {nextLabel}
+          </button>
+        )}
+        {view.phase === 'tiebreak' && (
+          <button
+            type="button"
+            className="suboj-btn"
+            disabled={acting}
+            onClick={() => void act(() => subojApi.tieReveal(code, token))}
+          >
+            Vyhodnotiť tipovačku
+          </button>
+        )}
+      </div>
+
+      {q && (view.phase === 'question' || view.phase === 'practice' || view.phase === 'reveal') && (
+        <div style={{ marginTop: 12 }}>
+          <strong>Živé odpovede ({q.answeredCount}/{q.teamCount}):</strong>
+          {q.answers.length === 0 && <span className="muted"> zatiaľ nikto</span>}
+          <div className="suboj-teams" style={{ marginTop: 6 }}>
+            {q.answers.map((a) => (
+              <div key={a.teamId} className="suboj-team">
+                <span className="suboj-dot" style={{ background: a.color }} />
+                <span>{a.teamName}</span>
+                <span className="muted small">
+                  {Array.isArray(a.choice)
+                    ? 'poradie odoslané'
+                    : `${LETTERS[a.choice as number]} — ${q.options[a.choice as number] ?? ''}`}
+                  {' '}· {(a.ms / 1000).toFixed(1)} s
+                </span>
+                {a.points != null && <span className="score">+{a.points}</span>}
+              </div>
+            ))}
+          </div>
+          <p className="muted small">
+            Správna odpoveď:{' '}
+            <strong style={{ color: '#37e08b' }}>
+              {q.type === 'zoradovacka'
+                ? (q.correctItems ?? []).join(' → ')
+                : q.correct != null
+                  ? `${LETTERS[q.correct]} — ${q.options[q.correct]}`
+                  : '—'}
+            </strong>
+          </p>
+        </div>
+      )}
+
+      {(view.phase === 'break' || view.phase === 'lobby' || view.phase === 'standings') && (
+        <CmaranicaPanel view={view} session={session} act={act} acting={acting} />
+      )}
+
+      {view.phase === 'lobby' && (
+        <>
+          <h3 style={{ marginTop: 18 }}>⚙️ Nastavenia večera</h3>
+          <div className="suboj-row">
+            <div>
+              <label>Kolá</label>
+              <div className="suboj-pills">
+                {[3, 4, 5, 6, 7].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    className={`suboj-pill ${view.settings.rounds === n ? 'active' : ''}`}
+                    onClick={() => void act(() => subojApi.updateSettings(code, token, { rounds: n }))}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <label>Otázok v kole</label>
+              <div className="suboj-pills">
+                {[5, 8, 10, 12, 15].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    className={`suboj-pill ${view.settings.perRound === n ? 'active' : ''}`}
+                    onClick={() => void act(() => subojApi.updateSettings(code, token, { perRound: n }))}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <label>Prestávka (min)</label>
+              <div className="suboj-pills">
+                {[3, 5, 7, 10].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    className={`suboj-pill ${view.settings.breakMinutes === n ? 'active' : ''}`}
+                    onClick={() => void act(() => subojApi.updateSettings(code, token, { breakMinutes: n }))}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+          <label>Téma večera</label>
+          <div className="suboj-pills">
+            {SUBOJ_THEMES.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                className={`suboj-pill ${view.theme === t.id ? 'active' : ''}`}
+                onClick={() => void act(() => subojApi.updateSettings(code, token, { theme: t.id }))}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <p className="muted small">
+            Predvolene 5 kôl × 10 otázok bez pevných kategórií; typy otázok sa miešajú kdekoľvek.
+            Večer trvá do 2 hodín. Zmena kôl/témy pregeneruje set.
+          </p>
+
+          <h3>🗳️ Prestávky</h3>
+          {!view.breakVote.open ? (
+            <div className="suboj-row">
+              <button
+                type="button"
+                className="suboj-btn ghost"
+                disabled={acting}
+                onClick={() => void act(() => subojApi.openBreakVote(code, token), 'Hlasovanie otvorené na telefónoch tímov.')}
+              >
+                Otvoriť hlasovanie stolov
+              </button>
+              {BREAK_CHOICES.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  className={`suboj-pill ${view.breakVote.result === c.id ? 'active' : ''}`}
+                  onClick={() => void act(() => subojApi.closeBreakVote(code, token, c.id))}
+                >
+                  {c.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                className={`suboj-pill ${view.breakVote.result === 'ziadne' ? 'active' : ''}`}
+                onClick={() => void act(() => subojApi.closeBreakVote(code, token, 'ziadne'))}
+              >
+                Bez prestávok
+              </button>
+            </div>
+          ) : (
+            <div className="suboj-row">
+              <span className="muted">
+                Hlasuje sa: {BREAK_CHOICES.map((c) => `${c.label} ${view.breakVote.counts[c.id] ?? 0}`).join(' · ')}
+              </span>
+              <button
+                type="button"
+                className="suboj-btn"
+                disabled={acting}
+                onClick={() => void act(() => subojApi.closeBreakVote(code, token), 'Prestávky rozhodnuté.')}
+              >
+                Uzavrieť hlasovanie
+              </button>
+            </div>
+          )}
+
+          <details>
+            <summary>✅ Kontrola setu otázok ({view.host?.questions.length ?? 0}) — schváľ pred večerom</summary>
+            <p className="muted small">
+              Otázky musí pred večerom skontrolovať moderátor. Nevhodnú vymeň, celý set
+              vieš pregenerovať. Témy sa v rámci večera neopakujú.
+            </p>
+            <button
+              type="button"
+              className="suboj-btn ghost"
+              disabled={acting}
+              onClick={() => void act(() => subojApi.regenerateSet(code, token), 'Nový set vygenerovaný.')}
+            >
+              🎲 Pregenerovať celý set
+            </button>
+            <div className="suboj-setlist" style={{ marginTop: 10 }}>
+              {(view.host?.questions ?? []).map((hq) => (
+                <div key={hq.index} className="suboj-setitem">
+                  <strong>
+                    {hq.index + 1}. [{hq.round}. kolo · {hq.type} · {hq.category} · {'⭐'.repeat(hq.difficulty)}
+                    {hq.source !== 'banka' ? ` · ${hq.source}` : ''}]
+                  </strong>{' '}
+                  {hq.question}
+                  <div className="muted small">
+                    {hq.type === 'zoradovacka'
+                      ? (hq.items ?? []).map((it, i) => `${it} (${hq.notes?.[i] ?? ''})`).join(' → ')
+                      : hq.options.map((o, i) => `${LETTERS[i]} ${o}${i === hq.correct ? ' ✓' : ''}`).join(' · ')}
+                  </div>
+                  <div className="muted small">💡 {hq.fact}</div>
+                  {hq.rating && (
+                    <div className="muted small">
+                      Hodnotenie tímov: {(hq.rating.sum / hq.rating.count).toFixed(1)} ⭐ ({hq.rating.count}×)
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    className="suboj-pill"
+                    style={{ padding: '5px 12px', marginTop: 4 }}
+                    disabled={acting}
+                    onClick={() => void act(() => subojApi.replaceQuestion(code, token, hq.index), 'Otázka vymenená.')}
+                  >
+                    🔄 Vymeniť
+                  </button>
+                </div>
+              ))}
+            </div>
+          </details>
+
+          <details>
+            <summary>🍺 Otázka podniku (zopár otázok zamiešaných do kvízu)</summary>
+            <input
+              type="text"
+              value={venueQ.question}
+              onChange={(e) => setVenueQ({ ...venueQ, question: e.target.value })}
+              placeholder="Text otázky podniku"
+            />
+            {venueQ.options.map((opt, i) => (
+              <div key={i} className="suboj-row" style={{ alignItems: 'center' }}>
+                <button
+                  type="button"
+                  className={`suboj-pill ${venueQ.correct === i ? 'active' : ''}`}
+                  onClick={() => setVenueQ({ ...venueQ, correct: i })}
+                >
+                  {LETTERS[i]}{venueQ.correct === i ? ' ✓' : ''}
+                </button>
+                <input
+                  type="text"
+                  value={opt}
+                  onChange={(e) => {
+                    const options = [...venueQ.options]
+                    options[i] = e.target.value
+                    setVenueQ({ ...venueQ, options })
+                  }}
+                  placeholder={`Možnosť ${LETTERS[i]}`}
+                />
+              </div>
+            ))}
+            <input
+              type="text"
+              value={venueQ.fact}
+              onChange={(e) => setVenueQ({ ...venueQ, fact: e.target.value })}
+              placeholder="Zaujímavosť po odhalení (nepovinné)"
+            />
+            <button
+              type="button"
+              className="suboj-btn"
+              disabled={acting}
+              onClick={() =>
+                void act(
+                  () => subojApi.addVenueQuestion(code, token, venueQ),
+                  'Otázka podniku zamiešaná do kvízu.',
+                )
+              }
+            >
+              Pridať otázku podniku
+            </button>
+          </details>
+        </>
+      )}
+
+      {(view.host?.teamQuestions ?? []).some((t) => t.status === 'nova') && (
+        <>
+          <h3>💡 Otázky od tímov na schválenie</h3>
+          {(view.host?.teamQuestions ?? [])
+            .filter((t) => t.status === 'nova')
+            .map((t) => (
+              <div key={t.id} className="suboj-setitem">
+                <strong>{t.teamName}:</strong> {t.text}
+                <div className="muted small">
+                  {t.options.map((o, i) => `${LETTERS[i]} ${o}${i === t.correct ? ' ✓' : ''}`).join(' · ')}
+                </div>
+                <div className="suboj-row" style={{ marginTop: 6 }}>
+                  <button
+                    type="button"
+                    className="suboj-btn green"
+                    disabled={acting}
+                    onClick={() => void act(() => subojApi.approveTeamQuestion(code, token, t.id, true), 'Schválené.')}
+                  >
+                    Schváliť
+                  </button>
+                  <button
+                    type="button"
+                    className="suboj-btn danger"
+                    disabled={acting}
+                    onClick={() => void act(() => subojApi.approveTeamQuestion(code, token, t.id, false), 'Zamietnuté.')}
+                  >
+                    Zamietnuť
+                  </button>
+                </div>
+              </div>
+            ))}
+        </>
+      )}
+
+      <details>
+        <summary>👥 Tímy — úprava bodov a odstránenie</summary>
+        <div className="suboj-teams">
+          {view.teams.map((t) => (
+            <div key={t.id} className="suboj-team">
+              <span className="suboj-dot" style={{ background: t.color }} />
+              <span>{t.name}</span>
+              <span className="score">{t.score} b</span>
+              <button type="button" className="suboj-pill" onClick={() => void act(() => subojApi.adjustScore(code, token, t.id, 5))}>+5</button>
+              <button type="button" className="suboj-pill" onClick={() => void act(() => subojApi.adjustScore(code, token, t.id, -5))}>−5</button>
+              <button
+                type="button"
+                className="suboj-pill"
+                onClick={() => {
+                  if (window.confirm(`Odstrániť tím ${t.name}?`)) {
+                    void act(() => subojApi.removeTeam(code, token, t.id), 'Tím odstránený.')
+                  }
+                }}
+              >
+                🗑️
+              </button>
+            </div>
+          ))}
+        </div>
+        <p className="muted small">Úprava bodov je na reklamácie — zapíše sa do logu večera.</p>
+      </details>
+
+      <details>
+        <summary>📋 Kontrolný zoznam a záložný plán</summary>
+        {[
+          'TV/notebook pripojený cez HDMI, obraz čitateľný z najvzdialenejšieho stola',
+          'Zvuk z notebooku/TV ide, hudobná ukážka je počuť',
+          'Set otázok skontrolovaný a schválený',
+          'QR kód a kód večera viditeľné na TV',
+          'Nabíjačka pre moderátorský telefón',
+          'Záloha: hotspot v telefóne pripravený, scenár vytlačený (offline plán)',
+          'Test zariadenia: jeden tím pripojený a cvičná otázka prešla',
+        ].map((item) => (
+          <label key={item} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 0', color: '#f4f6ff' }}>
+            <input
+              type="checkbox"
+              checked={!!checklist[item]}
+              onChange={(e) => setChecklist({ ...checklist, [item]: e.target.checked })}
+              style={{ width: 24, height: 24 }}
+            />
+            {item}
+          </label>
+        ))}
+        <p className="muted small">
+          Bez internetu: scenár (otázky so správnymi odpoveďami) vytlač pred večerom —
+          tlačidlo nižšie. Tímy môžu odpovedať na papier a body zapíšeš úpravou bodov.
+          Hotspot z moderátorského telefónu je záloha pre TV aj tímy.
+        </p>
+        <div className="suboj-row">
+          <button type="button" className="suboj-btn ghost" onClick={() => window.print()}>
+            🖨️ Vytlačiť scenár (offline záloha)
+          </button>
+          <button type="button" className="suboj-btn ghost" onClick={exportResults}>
+            💾 Záloha výsledkov (JSON)
+          </button>
+        </div>
+      </details>
+
+      <details>
+        <summary>🪧 Plagát a texty pre podnik</summary>
+        <div className="suboj-row">
+          <div>
+            <label>Dátum</label>
+            <input type="text" value={poster.date} onChange={(e) => setPoster({ ...poster, date: e.target.value })} placeholder="piatok 19. decembra" />
+          </div>
+          <div>
+            <label>Čas</label>
+            <input type="text" value={poster.time} onChange={(e) => setPoster({ ...poster, time: e.target.value })} />
+          </div>
+          <div>
+            <label>Miesto</label>
+            <input type="text" value={poster.place} onChange={(e) => setPoster({ ...poster, place: e.target.value })} />
+          </div>
+        </div>
+        <div
+          style={{
+            background: 'linear-gradient(180deg,#0a1030,#12082e)',
+            border: '4px solid #ff8c1a',
+            borderRadius: 16,
+            padding: 22,
+            textAlign: 'center',
+          }}
+        >
+          <MascotBrain size={110} />
+          <div className="suboj-title">Súboj mozgov</div>
+          <p style={{ fontSize: 20, margin: '6px 0' }}>
+            Krčmový kvíz{poster.place ? ` · ${poster.place}` : ''}
+            <br />
+            {poster.date || 'dátum'} o {poster.time}
+          </p>
+          <p className="muted">Tímy 2–6 · jeden telefón na tím · štartovné zadarmo</p>
+          <div className="suboj-qr">
+            <QRCodeSVG value={`https://blizko.win/?suboj=${code}`} size={150} level="M" />
+          </div>
+          <p className="muted small">blizko.win → Krčmový kvíz → Súboj mozgov</p>
+        </div>
+        <div className="suboj-row" style={{ marginTop: 10 }}>
+          <button
+            type="button"
+            className="suboj-btn"
+            onClick={() =>
+              void navigator.clipboard?.writeText(posterText).then(
+                () => showToast('Text plagátu skopírovaný.'),
+                () => showToast('Kopírovanie zlyhalo.'),
+              )
+            }
+          >
+            📋 Kopírovať text na sociálne siete
+          </button>
+          <button
+            type="button"
+            className="suboj-btn ghost"
+            onClick={() =>
+              void navigator.clipboard
+                ?.writeText(
+                  `Dobrý deň, v ${poster.place || 'podniku'} sme odohrali Súboj mozgov (${view.teams.length} tímov). Víťaz: ${view.teams[0]?.name ?? '—'} (${view.teams[0]?.score ?? 0} b). Ďakujeme za priestor — ďalší termín radi dohodneme. Tím BLIZKO, blizko.win`,
+                )
+                .then(
+                  () => showToast('Správa podniku skopírovaná.'),
+                  () => showToast('Kopírovanie zlyhalo.'),
+                )
+            }
+          >
+            ✉️ Správa podniku po večeri
+          </button>
+        </div>
+      </details>
+
+      <details>
+        <summary>📜 Scenár moderátora a log večera</summary>
+        <ol style={{ lineHeight: 1.6, paddingLeft: 22 }}>
+          <li>Privítaj tímy, ukáž QR kód a kód {code} na TV.</li>
+          <li>Hlasovanie o prestávkach, potom cvičné otázky z každého typu.</li>
+          <li>Každú otázku prečítaj nahlas, až potom spusti časomieru — možnosti sa zobrazia tímom aj na TV.</li>
+          <li>Po odhalení prečítaj zaujímavosť. Poradie ukáž po každom kole.</li>
+          <li>Prestávky: hry z ?BLIZKO! a Čmáranica na TV (bez bodov).</li>
+          <li>Finále má dvojnásobné body. Remízu rozhodne tipovačka (výška Kriváňa).</li>
+          <li>Vyhlás víťaza, fotka s rámom, poďakuj podniku.</li>
+        </ol>
+        <div className="suboj-setlist">
+          {(view.host?.log ?? []).map((line, i) => (
+            <div key={i} className="suboj-setitem">{line}</div>
+          ))}
+        </div>
+        <button type="button" className="suboj-btn ghost" onClick={() => void refresh()}>
+          Obnoviť stav
+        </button>
+      </details>
+
+      <h3 style={{ marginTop: 18 }}>🆘 Núdzové tlačidlá</h3>
+      <div className="suboj-row">
+        <button
+          type="button"
+          className="suboj-btn ghost"
+          disabled={acting}
+          onClick={() => void act(() => subojApi.reveal(code, token), 'Otázka odhalená.')}
+        >
+          Odhaľ hneď
+        </button>
+        <button
+          type="button"
+          className="suboj-btn ghost"
+          disabled={acting}
+          onClick={() => {
+            if (window.confirm('Ukončiť večer a vyhlásiť poradie?')) {
+              void act(() => subojApi.endEvening(code, token), 'Večer ukončený.')
+            }
+          }}
+        >
+          Ukončiť večer
+        </button>
+        <button
+          type="button"
+          className="suboj-btn danger"
+          disabled={acting}
+          onClick={() => {
+            if (window.confirm('Naozaj vymazať celý večer? Nedá sa vrátiť.')) {
+              void act(async () => {
+                await subojApi.deleteEvening(code, token)
+                clearSubojSession()
+                window.location.reload()
+              })
+            }
+          }}
+        >
+          Vymazať večer
+        </button>
+      </div>
+      <p className="muted small">
+        Aktualizácie appky robíme mimo večerov. Chybu nahlás cez Viac → Nahlásiť chybu
+        v ?BLIZKO! a uveď kód večera {code}.
+      </p>
+    </div>
+  )
+}

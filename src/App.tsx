@@ -6,6 +6,7 @@ const SUPPORT_QR_PAYLOAD =
   '0804400068PGVIQ09C97P8IB3OO91L09H9VE7VT5E8J0JKR4U9VLUTGCK9MV5JBLF912OASGTJ7GDQCCDTFHMD1S6ML0U8G726HHT5T78Q27ANVU75O00'
 import jsQR from 'jsqr'
 import * as game from './lib/game'
+import { loadSubojSession, readSubojStats, subojApi } from './lib/suboj'
 import type {
   ArchiveEntry,
   ChameleonDifficulty,
@@ -78,6 +79,8 @@ import {
 // Slovné schody (sólo, lokálne) sa načítajú až po otvorení hry —
 // slovník sk_SK (~15-tisíc slov) tak nespomalí štart ostatných hier.
 const SlovneSchody = lazy(() => import('./components/SlovneSchody'))
+// Súboj mozgov (16. 12. 2026): krčmový kvízový večer v Krčmovom kvíze.
+const SubojMozgov = lazy(() => import('./components/SubojMozgov'))
 
 import {
   AsociaciePanel,
@@ -5168,12 +5171,83 @@ export default function App() {
   // aj keď má hráč rozrobenú úlohu Slovných schodov — v nej pokračuje
   // až po ťuknutí na hru (Daniel 13. 12. 2026).
   const [homeView, setHomeView] = useState<'grid' | 'game'>('grid')
+  // Súboj mozgov: overlay z tlačidla v Krčmovom kvíze / QR ?suboj=KÓD.
+  const [subojOpen, setSubojOpen] = useState(false)
+  const [subojInitialCode, setSubojInitialCode] = useState('')
+  const [subojLive, setSubojLive] = useState<{ live: boolean; teams: number } | null>(null)
+  const [subojBanner, setSubojBanner] = useState<{
+    code: string
+    phase: string
+    breakEndsAt: string | null
+  } | null>(null)
+  // Návratový banner počas hier z ?BLIZKO! v prestávke/čakaní:
+  // varovanie 30 s pred koncom prestávky, automatický návrat do kvízu
+  // na čakaciu obrazovku 10 s pred koncom (nie priamo na otázku);
+  // počas otázky sú hry zamknuté — banner vráti hneď.
+  useEffect(() => {
+    if (subojOpen) {
+      setSubojBanner(null)
+      return
+    }
+    const sess = loadSubojSession()
+    if (!sess || sess.role !== 'team') {
+      setSubojBanner(null)
+      return
+    }
+    let alive = true
+    const check = async () => {
+      try {
+        const v = await subojApi.getState(sess.code, sess.role, sess.token)
+        if (!alive) return
+        if (v.phase === 'finished') {
+          setSubojBanner(null)
+          return
+        }
+        setSubojBanner({ code: v.code, phase: v.phase, breakEndsAt: v.breakEndsAt })
+        const breakLeft = v.breakEndsAt ? Date.parse(v.breakEndsAt) - Date.now() : null
+        if (
+          v.phase === 'question' ||
+          v.phase === 'reveal' ||
+          v.phase === 'tiebreak' ||
+          (v.phase === 'break' && breakLeft != null && breakLeft <= 10_000)
+        ) {
+          setSubojOpen(true)
+        }
+      } catch {
+        /* banner je doplnok */
+      }
+    }
+    void check()
+    const id = setInterval(() => void check(), 4000)
+    return () => {
+      alive = false
+      clearInterval(id)
+    }
+  }, [subojOpen])
   const [moreOpen, setMoreOpen] = useState<string | null>(null)
   // Celoobrazovková animácia podpory po kliknutí na „Páči sa ti hra?".
   const [supportOpen, setSupportOpen] = useState(false)
   const [faqOpen, setFaqOpen] = useState<number | null>(null)
   const rulesOrder: HomeMode[] = RULES_ORDER
   const [homeMode, setHomeModeState] = useState<HomeMode>(readHomeMode)
+  // Odznak NAŽIVO na tlačidle Súboj mozgov (stránka Krčmového kvízu).
+  useEffect(() => {
+    if (homeView !== 'game' || homeMode !== 'kviz') return
+    let alive = true
+    const load = () =>
+      subojApi
+        .liveStatus()
+        .then((r) => {
+          if (alive) setSubojLive(r)
+        })
+        .catch(() => {})
+    load()
+    const id = setInterval(load, 15000)
+    return () => {
+      alive = false
+      clearInterval(id)
+    }
+  }, [homeView, homeMode])
   // Hra zobrazená na obrazovke Pravidlá — vlastný stav, aby listovanie
   // pravidlami nemenilo vybranú hru na domove ani localStorage.
   // Pri otvorení Pravidiel sa nastaví na posledný vybraný režim (homeMode).
@@ -5390,10 +5464,20 @@ export default function App() {
       game.isTestMode()
       const params = new URLSearchParams(window.location.search)
       const raw = params.get('code')
+      // QR kód Súboja mozgov: ?suboj=KÓD pripojí priamo do kvízu v krčme.
+      const subojRaw = params.get('suboj')
+      if (subojRaw) {
+        const c = subojRaw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4)
+        if (c.length === 4) {
+          setSubojInitialCode(c)
+          setSubojOpen(true)
+        }
+      }
       const hadTest = params.has('test')
-      if (!raw && !hadTest) return
+      if (!raw && !hadTest && !subojRaw) return
       params.delete('code')
       params.delete('test')
+      params.delete('suboj')
       const rest = params.toString()
       window.history.replaceState(null, '', window.location.pathname + (rest ? `?${rest}` : ''))
       if (raw) {
@@ -7418,6 +7502,59 @@ export default function App() {
     }
   }
 
+  // Súboj mozgov overlay + návratový banner (prestávkové hry z ?BLIZKO!).
+  const subojOverlay = subojOpen ? (
+    <Suspense fallback={null}>
+      <SubojMozgov
+        initialCode={subojInitialCode}
+        profile={profile}
+        onClose={() => setSubojOpen(false)}
+        onPlayGame={(mode) => {
+          setSubojOpen(false)
+          setHomeTab('domov')
+          setHomeMode(mode as HomeMode)
+          setHomeView('game')
+        }}
+      />
+    </Suspense>
+  ) : null
+  const subojBreakLeft =
+    subojBanner?.phase === 'break' && subojBanner.breakEndsAt
+      ? Math.max(0, Math.ceil((Date.parse(subojBanner.breakEndsAt) - Date.now()) / 1000))
+      : null
+  const subojBannerEl =
+    !subojOpen && subojBanner ? (
+      <button
+        type="button"
+        onClick={() => setSubojOpen(true)}
+        style={{
+          position: 'fixed',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          bottom: 84,
+          zIndex: 55,
+          background: subojBreakLeft != null && subojBreakLeft <= 30 ? '#ff3b57' : '#0a1030',
+          color: '#fff',
+          border: '3px solid #ffe600',
+          borderRadius: 999,
+          padding: '12px 20px',
+          fontWeight: 900,
+          fontSize: 16,
+          boxShadow: '0 6px 0 rgba(0,0,0,.6)',
+          maxWidth: '94vw',
+        }}
+      >
+        🧠 Súboj mozgov {subojBanner.code}
+        {subojBanner.phase === 'break'
+          ? subojBreakLeft != null && subojBreakLeft <= 30
+            ? ` — prestávka končí o ${subojBreakLeft} s, vráť sa!`
+            : ' — prestávka, ťuknutím späť do kvízu'
+          : subojBanner.phase === 'lobby'
+            ? ' — čaká sa na štart, ťuknutím späť'
+            : ' — ťuknutím späť do kvízu'}
+      </button>
+    ) : null
+
   if (!session) {
     // Mriežka hier má vždy fialovú tému ?BLIZKO!; farebná téma režimu patrí
     // stránke vybranej hry a obrazovkám Pravidlá/Viac (posledný režim).
@@ -7531,6 +7668,8 @@ export default function App() {
                       )
     return (
       <div className={homeClass}>
+        {subojOverlay}
+        {subojBannerEl}
         {!(homeTab === 'domov' && homeView === 'grid') && <Doodles variant={effMode} />}
         {homeTab === 'domov' && homeView === 'grid' && <NeonDoodles />}
         {homeTab === 'domov' && homeView === 'game' && <MascotRunner mode={homeMode} />}
@@ -7709,6 +7848,45 @@ export default function App() {
                 <div className="newgame-mascot mascot-bounce" aria-hidden="true">
                   <MascotImg mode="kviz" size={110} />
                 </div>
+              )}
+
+              {homeView === 'game' && homeMode === 'kviz' && (
+                <section className="card" aria-label="Súboj mozgov" style={{ textAlign: 'center' }}>
+                  <p style={{ margin: '0 0 10px' }}>
+                    <strong>🧠 Kvízový večer v krčme?</strong> Tímy pri stoloch, moderátor,
+                    TV obrazovka a počas prestávok hry z ?BLIZKO!.
+                  </p>
+                  <button
+                    type="button"
+                    className="btn primary big"
+                    onClick={() => setSubojOpen(true)}
+                    style={{
+                      background: 'linear-gradient(180deg, #ffe600, #ffb300)',
+                      color: '#141414',
+                      border: '3px solid #141414',
+                      fontWeight: 900,
+                    }}
+                  >
+                    🧠 Súboj mozgov
+                    {subojLive?.live ? (
+                      <span
+                        style={{
+                          marginLeft: 10,
+                          background: '#ff3b57',
+                          color: '#fff',
+                          borderRadius: 999,
+                          padding: '2px 10px',
+                          fontSize: 13,
+                        }}
+                      >
+                        ● NAŽIVO{subojLive.teams > 0 ? ` · ${subojLive.teams} tímov` : ''}
+                      </span>
+                    ) : null}
+                  </button>
+                  <p className="muted small" style={{ marginBottom: 0 }}>
+                    Priame pripojenie ku kvízu v krčme kódom alebo QR. Štartovné zatiaľ zadarmo.
+                  </p>
+                </section>
               )}
 
               {homeView === 'game' && homeMode === 'pesnicka' && (
@@ -8351,6 +8529,15 @@ export default function App() {
 
                         <p className="label">📊 Tvoje štatistiky</p>
                         <ProfileStats stats={playerStats} />
+                        {(() => {
+                          const ss = readSubojStats()
+                          return ss && ss.evenings > 0 ? (
+                            <p className="muted">
+                              🧠 Súboj mozgov: {ss.evenings}× večer · {ss.wins}× výhra ·
+                              najlepšie {ss.best} b · spolu {ss.points} b
+                            </p>
+                          ) : null
+                        })()}
                         {playerStats.totalGames > 0 &&
                           (statsResetConfirm ? (
                             <span className="row">
@@ -8920,6 +9107,8 @@ export default function App() {
                       : 'app'
       }
     >
+      {subojOverlay}
+      {subojBannerEl}
       <Doodles
         variant={
           state?.mode === 'guess'

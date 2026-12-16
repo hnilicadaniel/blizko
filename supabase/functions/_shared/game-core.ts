@@ -45,6 +45,48 @@ export { HADAJKTO_THEME_LABELS }
 export type { HadajKtoCharacter, HadajKtoTheme }
 
 export { REACTION_EMOJIS }
+
+// Súboj mozgov (16. 12. 2026): krčmový kvízový večer v režime kviz
+// so stavom v kviz_state (príznak suboj) — logika v suboj.ts.
+import { isSubojGame } from './suboj.ts'
+export {
+  subojCreateEvening,
+  subojUnlock,
+  subojJoinTeam,
+  subojRejoinTeam,
+  subojGetState,
+  subojUpdateSettings,
+  subojRegenerateSet,
+  subojReplaceQuestion,
+  subojAddVenueQuestion,
+  subojOpenBreakVote,
+  subojVoteBreak,
+  subojCloseBreakVote,
+  subojStartPractice,
+  subojStartEvening,
+  subojStartTimer,
+  subojAnswer,
+  subojReveal,
+  subojNext,
+  subojTieGuess,
+  subojTieReveal,
+  subojAdjustScore,
+  subojRemoveTeam,
+  subojRateQuestion,
+  subojSubmitTeamQuestion,
+  subojApproveTeamQuestion,
+  subojCmaranicaStart,
+  subojCmaranicaStrokes,
+  subojCmaranicaBuzz,
+  subojCmaranicaJudge,
+  subojEndEvening,
+  subojDeleteEvening,
+  subojLiveStatus,
+  subojHighScores,
+} from './suboj.ts'
+
+const SUBOJ_GUARD_MSG =
+  'Tento kód patrí večeru Súboj mozgov — pripojte sa tlačidlom „Súboj mozgov" v Krčmovom kvíze.'
 export type { GameMode } from './db.ts'
 
 /** Maximálny počet hráčov v jednej hre (od 10. 12. 2026: 10, predtým 12). */
@@ -1373,6 +1415,7 @@ interface LoadedGame {
 
 async function loadGame(code: string, token: string, expire = true): Promise<LoadedGame> {
   let game = await fetchGame(code)
+  if (isSubojGame(game)) throw new Error(SUBOJ_GUARD_MSG)
   if (expire) game = await expireIfNeeded(game)
   // Brána intra: počas intra žiadne herné akcie (odchod/ukončenie
   // idú mimo loadGame alebo so statusom mimo 'playing').
@@ -2425,6 +2468,7 @@ export async function joinGame(
 ): Promise<{ code: string; token: string; playerId: string }> {
   const clean = validateName(name)
   const game = await fetchGame(code)
+  if (isSubojGame(game)) throw new Error(SUBOJ_GUARD_MSG)
   if (game.status !== 'lobby') {
     throw new Error('Táto hra už beží — pripojiť sa dá len pred štartom.')
   }
@@ -2607,6 +2651,7 @@ export async function rejoinGame(
 ): Promise<{ code: string; token: string; playerId: string }> {
   const clean = name.trim()
   const game = await fetchGame(code)
+  if (isSubojGame(game)) throw new Error(SUBOJ_GUARD_MSG)
   // D1: hľadá sa aj medzi odídenými (active=false) — návrat po odchode
   // do bežiacej hry. Aktívny hráč s tým istým menom má prednosť.
   const all = await fetchAllPlayers(game.id)
@@ -2763,6 +2808,7 @@ async function maybeSpecialRound(game: Game): Promise<void> {
 
 export async function getState(code: string, token: string): Promise<GameState> {
   let game = await fetchGame(code)
+  if (isSubojGame(game)) throw new Error(SUBOJ_GUARD_MSG)
   game = await expireIfNeeded(game)
   await maybeSpecialRound(game).catch(() => undefined)
   // Čmáranica: lenivé uzavretie výberu slova / kola po vypršaní času
@@ -9801,6 +9847,7 @@ async function expireNewGamesIfNeeded(game: Game): Promise<boolean> {
       return changed
     }
     if (game.mode === 'kviz') {
+      if (isSubojGame(game)) return false
       const st = parseModeState<KvizState>(game.kviz_state)
       if (!st || st.phase !== 'question' || !st.endsAt || Date.now() < Date.parse(st.endsAt)) {
         return false
@@ -11067,6 +11114,7 @@ async function removePlayerFromGame(game: Game, player: Player): Promise<void> {
 
 export async function leaveGame(code: string, token: string): Promise<void> {
   const game = await fetchGame(code)
+  if (isSubojGame(game)) throw new Error(SUBOJ_GUARD_MSG)
   const me = await fetchMe(game.id, token)
   await removePlayerFromGame(game, me)
 }

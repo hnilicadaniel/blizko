@@ -108,6 +108,40 @@ const ACTIONS: Record<string, (...args: any[]) => Promise<any>> = {
   savePushSubscription: core.savePushSubscription,
   saveDevicePushSubscription: core.saveDevicePushSubscription,
   deletePushSubscriptions: core.deletePushSubscriptions,
+  // Súboj mozgov (16. 12. 2026)
+  subojCreateEvening: core.subojCreateEvening,
+  subojUnlock: core.subojUnlock,
+  subojJoinTeam: core.subojJoinTeam,
+  subojRejoinTeam: core.subojRejoinTeam,
+  subojGetState: core.subojGetState,
+  subojUpdateSettings: core.subojUpdateSettings,
+  subojRegenerateSet: core.subojRegenerateSet,
+  subojReplaceQuestion: core.subojReplaceQuestion,
+  subojAddVenueQuestion: core.subojAddVenueQuestion,
+  subojOpenBreakVote: core.subojOpenBreakVote,
+  subojVoteBreak: core.subojVoteBreak,
+  subojCloseBreakVote: core.subojCloseBreakVote,
+  subojStartPractice: core.subojStartPractice,
+  subojStartEvening: core.subojStartEvening,
+  subojStartTimer: core.subojStartTimer,
+  subojAnswer: core.subojAnswer,
+  subojReveal: core.subojReveal,
+  subojNext: core.subojNext,
+  subojTieGuess: core.subojTieGuess,
+  subojTieReveal: core.subojTieReveal,
+  subojAdjustScore: core.subojAdjustScore,
+  subojRemoveTeam: core.subojRemoveTeam,
+  subojRateQuestion: core.subojRateQuestion,
+  subojSubmitTeamQuestion: core.subojSubmitTeamQuestion,
+  subojApproveTeamQuestion: core.subojApproveTeamQuestion,
+  subojCmaranicaStart: core.subojCmaranicaStart,
+  subojCmaranicaStrokes: core.subojCmaranicaStrokes,
+  subojCmaranicaBuzz: core.subojCmaranicaBuzz,
+  subojCmaranicaJudge: core.subojCmaranicaJudge,
+  subojEndEvening: core.subojEndEvening,
+  subojDeleteEvening: core.subojDeleteEvening,
+  subojLiveStatus: core.subojLiveStatus,
+  subojHighScores: core.subojHighScores,
 }
 
 // Akcie, po ktorých netreba pingovať ostatné telefóny (čítanie / mimo hry).
@@ -123,6 +157,9 @@ const NO_PING = new Set([
   'savePushSubscription',
   'saveDevicePushSubscription',
   'deletePushSubscriptions',
+  'subojGetState',
+  'subojLiveStatus',
+  'subojHighScores',
 ])
 
 // Jednoduchý rate-limit v pamäti izolátu: enumerácia kódov hier a
@@ -243,7 +280,7 @@ Deno.serve(async (req: Request) => {
     if (!NO_PING.has(action)) {
       // Kód hry je pri väčšine akcií prvý argument; pri createGame je vo výsledku.
       const code =
-        action === 'createGame'
+        action === 'createGame' || action === 'subojCreateEvening'
           ? (result as { code?: string })?.code
           : typeof args[0] === 'string'
             ? args[0].trim().toUpperCase()

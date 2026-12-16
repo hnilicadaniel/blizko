@@ -339,8 +339,12 @@ export const subojApi = {
   startPractice: (code: string, token: string) => call<void>('subojStartPractice', [code, token]),
   startEvening: (code: string, token: string) => call<void>('subojStartEvening', [code, token]),
   startTimer: (code: string, token: string) => call<void>('subojStartTimer', [code, token]),
-  answer: (code: string, token: string, choice: number | number[]) =>
-    call<void>('subojAnswer', [code, token, choice]),
+  answer: (
+    code: string,
+    token: string,
+    choice: number | number[],
+    meta?: { optionText?: string; optionTexts?: string[]; questionIndex: number; practice: boolean },
+  ) => call<void>('subojAnswer', [code, token, choice, meta ?? null]),
   reveal: (code: string, token: string) => call<void>('subojReveal', [code, token]),
   next: (code: string, token: string) => call<void>('subojNext', [code, token]),
   tieGuess: (code: string, token: string, guess: number) =>

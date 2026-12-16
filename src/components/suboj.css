@@ -531,3 +531,44 @@ button.suboj-order-pick:disabled { cursor: default; opacity: .75; }
 .suboj.tv .suboj-sad-avatar img { width: min(30vw, 34vh) !important; height: min(30vw, 34vh) !important; }
 .suboj.tv-playing .suboj-live-badge { display: none; }
 .suboj-celebration-skip { font-size: clamp(15px, 2.6vw, 22px); font-weight: 800; color: #aab4e8; opacity: .9; }
+
+/* Odhalenie (Danielove fotky 16. 12. 2026 večer): musí byť jasné, čo tím
+   vybral a čo je správne. Predtým správna možnosť svietila zeleným rámom
+   s fajkou a vlastná nesprávna bola stlmená, takže to vyzeralo, akoby tím
+   vybral správnu a nedostal body. */
+.suboj-answer-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.suboj-answer-badge {
+  flex: none; margin-left: auto; font-size: 14px; font-weight: 900;
+  border-radius: 999px; padding: 5px 12px; border: 3px solid #000;
+  text-transform: uppercase; letter-spacing: .5px; white-space: nowrap;
+}
+.suboj-answer-badge.good { background: #37e08b; color: #06281a; }
+.suboj-answer-badge.bad { background: #ff3b57; color: #fff; }
+.suboj-answer.mine-wrong { outline: 6px solid #ff3b57; outline-offset: 2px; opacity: 1; }
+.suboj-answer.correct { outline: 6px solid #37e08b; outline-offset: 2px; opacity: 1; }
+.suboj-reveal-summary {
+  text-align: center; font-weight: 900; font-size: clamp(17px, 4.4vw, 22px);
+  margin: 8px 0 0; overflow-wrap: anywhere;
+}
+/* Zaujímavosť po odhalení sa nesmie orezávať (moderátor mal text odrezaný
+   vpravo a ľavú polovicu karty prázdnu): obrázok vľavo, text vedľa neho
+   s min-width 0, na mobile pod sebou. */
+.suboj-fact { display: flex; gap: 14px; align-items: center; max-width: 100%; overflow: hidden; }
+.suboj-fact img {
+  flex: 0 1 38%; min-width: 0; max-width: 38%; max-height: 24vh;
+  margin: 0; object-fit: contain;
+}
+.suboj-fact p { flex: 1 1 auto; min-width: 0; margin: 0; overflow-wrap: anywhere; line-height: 1.35; }
+@media (max-width: 560px) {
+  .suboj-fact { flex-direction: column; align-items: stretch; }
+  .suboj-fact img { flex: none; max-width: 100%; max-height: 18vh; margin: 0 auto; }
+  .suboj-answer-badge { font-size: 12px; padding: 4px 9px; }
+}
+/* Po odhalení na mobile všetko zmenšiť, aby správna odpoveď aj
+   zaujímavosť boli na obrazovke bez scrollovania. */
+.suboj.compact .suboj-card.revealed { padding: 10px 12px; }
+.suboj.compact .suboj-card.revealed .suboj-question { font-size: clamp(19px, 5vw, 24px); margin: 4px 0 8px; }
+.suboj.compact .suboj-card.revealed .suboj-answer { min-height: 54px; padding: 8px 12px; }
+.suboj.compact .suboj-card.revealed .suboj-fact { font-size: 15px; margin: 8px 0; padding: 10px 12px; }
+.suboj.compact .suboj-card.revealed .suboj-fact img { max-height: 15vh; }
+.suboj.compact .suboj-card.revealed .suboj-qimg { max-height: 10vh; }

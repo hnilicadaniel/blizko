@@ -1529,7 +1529,46 @@ export async function subojAnswer(
   code: string,
   teamToken: string,
   choice: number | number[],
+  meta?: { optionText?: string; optionTexts?: string[]; questionIndex?: number; practice?: boolean } | null,
 ): Promise<unknown> {
+  // Odpoveď podľa textu možnosti (Daniel 16. 12. 2026 večer: Pizza team
+  // ťukol C Louis Armstrong, server zapísal B a body nedal). Telefón posiela
+  // aj text vybranej možnosti a číslo otázky; server zapíše index tej
+  // možnosti v aktuálnom poradí, nie index zo zastaranej obrazovky.
+  // Ťuknutie na starú otázku sa odmietne namiesto zápisu do novej.
+  if (meta && typeof meta.optionText === 'string' && meta.optionText) {
+    const { state } = await fetchSubojGame(code)
+    const cur = state.current
+    const q = currentQuestion(state)
+    if (!cur || !q || cur.revealed) throw new Error('Otázka práve nebeží.')
+    if (
+      typeof meta.questionIndex === 'number' &&
+      (meta.questionIndex !== cur.index || !!meta.practice !== cur.practice)
+    ) {
+      throw new Error('Otázka sa medzitým zmenila — odpovedzte na aktuálnu otázku.')
+    }
+    const display = cur.order.map((i) => q.options[i])
+    const idx = display.indexOf(meta.optionText)
+    if (idx < 0) throw new Error('Možnosť sa medzitým zmenila — odpovedzte znova.')
+    choice = idx
+  } else if (meta && Array.isArray(meta.optionTexts) && meta.optionTexts.length === 4) {
+    const { state } = await fetchSubojGame(code)
+    const cur = state.current
+    const q = currentQuestion(state)
+    if (!cur || !q || cur.revealed) throw new Error('Otázka práve nebeží.')
+    if (
+      typeof meta.questionIndex === 'number' &&
+      (meta.questionIndex !== cur.index || !!meta.practice !== cur.practice)
+    ) {
+      throw new Error('Otázka sa medzitým zmenila — odpovedzte na aktuálnu otázku.')
+    }
+    const display = cur.order.map((i) => (q.items ?? [])[i])
+    const mapped = meta.optionTexts.map((t) => display.indexOf(t))
+    if (mapped.some((i) => i < 0) || new Set(mapped).size !== 4) {
+      throw new Error('Možnosti sa medzitým zmenili — odpovedzte znova.')
+    }
+    choice = mapped
+  }
   const rpc = await subojRpc('suboj_answer', {
     p_code: code.trim().toUpperCase(),
     p_token_hash: teamToken ? await hashToken(teamToken) : '',

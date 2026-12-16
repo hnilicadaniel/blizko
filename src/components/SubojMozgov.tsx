@@ -1366,7 +1366,7 @@ function QuestionCard({
 
 
   return (
-    <div className="suboj-card">
+    <div className={`suboj-card${q.revealed ? ' revealed' : ''}`}>
       <div className="suboj-qmeta">
         <span className="suboj-chip">
           {q.practice ? `Cvičná ${q.numberInRound}/4` : `${q.round}. kolo · otázka ${q.numberInRound}/${q.perRound}`}
@@ -1434,12 +1434,15 @@ function QuestionCard({
       {q.type !== 'zoradovacka' && q.options.length > 0 && (
         <div className="suboj-answers">
           {q.options.map((opt, i) => {
+            const mine = answered && q.myAnswer === i
+            const isCorrect = q.revealed && q.correct === i
             const cls = [
               'suboj-answer',
               ANSWER_CLS[i],
-              answered && q.myAnswer === i ? 'selected' : '',
-              q.revealed && q.correct === i ? 'correct' : '',
-              q.revealed && q.correct !== i ? 'dim' : '',
+              mine && !q.revealed ? 'selected' : '',
+              isCorrect ? 'correct' : '',
+              q.revealed && mine && !isCorrect ? 'mine-wrong' : '',
+              q.revealed && !isCorrect && !mine ? 'dim' : '',
             ].join(' ')
             return (
               <button
@@ -1447,10 +1450,21 @@ function QuestionCard({
                 type="button"
                 className={cls}
                 disabled={!canAnswer || acting}
-                onClick={() => void act(() => subojApi.answer(view.code, session.token, i))}
+                onClick={() =>
+                  void act(() =>
+                    subojApi.answer(view.code, session.token, i, {
+                      optionText: opt,
+                      questionIndex: q.index,
+                      practice: q.practice,
+                    }),
+                  )
+                }
               >
                 <span className="letter">{SHAPES[i]} {LETTERS[i]}</span>
-                <span>{opt}{q.revealed && q.correct === i ? ' ✓' : ''}</span>
+                <span className="suboj-answer-text">{opt}</span>
+                {q.revealed && mine && isCorrect && <span className="suboj-answer-badge good">Vaša odpoveď ✓</span>}
+                {q.revealed && mine && !isCorrect && <span className="suboj-answer-badge bad">Vaša odpoveď ✗</span>}
+                {q.revealed && !mine && isCorrect && <span className="suboj-answer-badge good">Správna odpoveď</span>}
               </button>
             )
           })}
@@ -1503,7 +1517,17 @@ function QuestionCard({
               className="suboj-btn big"
               style={{ marginTop: 12 }}
               disabled={acting}
-              onClick={() => void act(() => subojApi.answer(view.code, session.token, picked), 'Poradie odoslané.')}
+              onClick={() =>
+                void act(
+                  () =>
+                    subojApi.answer(view.code, session.token, picked, {
+                      optionTexts: picked.map((d) => q.options[d]),
+                      questionIndex: q.index,
+                      practice: q.practice,
+                    }),
+                  'Poradie odoslané.',
+                )
+              }
             >
               Odoslať poradie
             </button>
@@ -1538,10 +1562,17 @@ function QuestionCard({
               {q.practice ? 'Cvičná otázka — bez bodov.' : q.myPoints > 0 ? `+${q.myPoints} bodov! 🎉` : 'Bez bodov.'}
             </p>
           )}
+          {isTeam && q.type !== 'zoradovacka' && typeof q.myAnswer === 'number' && q.correct != null && (
+            <p className="suboj-reveal-summary">
+              {q.myAnswer === q.correct
+                ? `Vybrali ste ${LETTERS[q.myAnswer]} — ${q.options[q.myAnswer]}. Správne! ✓`
+                : `Vybrali ste ${LETTERS[q.myAnswer]} — ${q.options[q.myAnswer]}. Správna odpoveď je ${LETTERS[q.correct]} — ${q.options[q.correct]}.`}
+            </p>
+          )}
           {q.fact && (
             <div className="suboj-fact">
               {q.factImage && <img src={q.factImage} alt="" draggable={false} />}
-              💡 {q.fact}
+              <p>💡 {q.fact}</p>
             </div>
           )}
           {q.points.length > 0 && (

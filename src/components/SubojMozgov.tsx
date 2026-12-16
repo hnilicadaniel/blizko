@@ -95,6 +95,92 @@ function useNow(intervalMs = 250): number {
   return now
 }
 
+// Avatary tímu (Daniel, 16. 12. 2026): 20 športových tímových log (v4)
+// + 20 detských maskotov (v1). Obrázky sú malé webp v public/ ako
+// base64 text (ako maskoti), načítajú sa len raz a cachujú sa.
+const TEAM_AVATARS: { id: string; file: string; label: string }[] = [
+  { id: 'tim:tiger', file: '/timove-avatary/tiger.b64.txt', label: 'Tiger' },
+  { id: 'tim:jaguar', file: '/timove-avatary/jaguar.b64.txt', label: 'Jaguár' },
+  { id: 'tim:rys', file: '/timove-avatary/rys.b64.txt', label: 'Rys' },
+  { id: 'tim:bizon', file: '/timove-avatary/bizon.b64.txt', label: 'Bizón' },
+  { id: 'tim:nosorozec', file: '/timove-avatary/nosorozec.b64.txt', label: 'Nosorožec' },
+  { id: 'tim:krokodil', file: '/timove-avatary/krokodil.b64.txt', label: 'Krokodíl' },
+  { id: 'tim:gorila', file: '/timove-avatary/gorila.b64.txt', label: 'Gorila' },
+  { id: 'tim:skorpion', file: '/timove-avatary/skorpion.b64.txt', label: 'Škorpión' },
+  { id: 'tim:netopier', file: '/timove-avatary/netopier.b64.txt', label: 'Netopier' },
+  { id: 'tim:jelen', file: '/timove-avatary/jelen.b64.txt', label: 'Jeleň' },
+  { id: 'tim:zrebec', file: '/timove-avatary/zrebec.b64.txt', label: 'Žrebec' },
+  { id: 'tim:baran', file: '/timove-avatary/baran.b64.txt', label: 'Baran' },
+  { id: 'tim:blesk', file: '/timove-avatary/blesk.b64.txt', label: 'Blesk' },
+  { id: 'tim:plamen', file: '/timove-avatary/plamen.b64.txt', label: 'Plameň' },
+  { id: 'tim:vlna', file: '/timove-avatary/vlna.b64.txt', label: 'Vlna' },
+  { id: 'tim:hora', file: '/timove-avatary/hora.b64.txt', label: 'Hora' },
+  { id: 'tim:kometa', file: '/timove-avatary/kometa.b64.txt', label: 'Kométa' },
+  { id: 'tim:tornado', file: '/timove-avatary/tornado.b64.txt', label: 'Tornádo' },
+  { id: 'tim:sopka', file: '/timove-avatary/sopka.b64.txt', label: 'Sopka' },
+  { id: 'tim:krystal', file: '/timove-avatary/krystal.b64.txt', label: 'Kryštál' },
+  { id: 'maskot:mozog', file: '/maskoti/mozog.b64.txt', label: 'Mozog' },
+  { id: 'maskot:pivko', file: '/maskoti/pivko.b64.txt', label: 'Pivko' },
+  { id: 'maskot:pivko-plast', file: '/maskoti/pivko-plast.b64.txt', label: 'Pivko v plášti' },
+  { id: 'maskot:sova', file: '/maskoti/sova.b64.txt', label: 'Sova' },
+  { id: 'maskot:papagaj', file: '/maskoti/papagaj.b64.txt', label: 'Papagáj' },
+  { id: 'maskot:chameleon', file: '/maskoti/chameleon.b64.txt', label: 'Chameleón' },
+  { id: 'maskot:ceruzka', file: '/maskoti/ceruzka.b64.txt', label: 'Ceruzka' },
+  { id: 'maskot:detektiv', file: '/maskoti/detektiv.b64.txt', label: 'Detektív' },
+  { id: 'maskot:vevericka', file: '/maskoti/vevericka.b64.txt', label: 'Veverička' },
+  { id: 'maskot:zamok', file: '/maskoti/zamok.b64.txt', label: 'Zámok' },
+  { id: 'maskot:vinyl', file: '/maskoti/vinyl.b64.txt', label: 'Vinyl' },
+  { id: 'maskot:robot-objektiv', file: '/maskoti/robot-objektiv.b64.txt', label: 'Robot' },
+  { id: 'maskot:reflektor', file: '/maskoti/reflektor.b64.txt', label: 'Reflektor' },
+  { id: 'tim:liska', file: '/timove-avatary/liska.b64.txt', label: 'Líška' },
+  { id: 'tim:panda', file: '/timove-avatary/panda.b64.txt', label: 'Panda' },
+  { id: 'tim:zaba', file: '/timove-avatary/zaba.b64.txt', label: 'Žaba' },
+  { id: 'tim:chobotnica', file: '/timove-avatary/chobotnica.b64.txt', label: 'Chobotnica' },
+  { id: 'tim:drak', file: '/timove-avatary/drak.b64.txt', label: 'Drak' },
+  { id: 'tim:jednorozec', file: '/timove-avatary/jednorozec.b64.txt', label: 'Jednorožec' },
+  { id: 'tim:lev', file: '/timove-avatary/lev.b64.txt', label: 'Lev' },
+]
+const avatarUrlCache = new Map<string, Promise<string>>()
+function loadAvatarUrl(file: string): Promise<string> {
+  let pr = avatarUrlCache.get(file)
+  if (!pr) {
+    pr = fetch(file)
+      .then((r) => (r.ok ? r.text() : Promise.reject(new Error(file))))
+      .then((t) => `data:image/webp;base64,${t.replace(/\s/g, '')}`)
+    avatarUrlCache.set(file, pr)
+  }
+  return pr
+}
+
+/** Avatar tímu; staré večery s emoji avatarom z profilu fungujú ďalej. */
+function TeamAvatar({ avatar, size = 40 }: { avatar: string; size?: number }) {
+  const def = TEAM_AVATARS.find((a) => a.id === avatar)
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    if (!def) return
+    let alive = true
+    loadAvatarUrl(def.file).then((u) => { if (alive) setUrl(u) }).catch(() => {})
+    return () => { alive = false }
+  }, [def?.file])
+  if (!def) {
+    return <span className="suboj-team-avatar" style={{ width: size, height: size, fontSize: size * 0.72 }} aria-hidden="true">{avatar || '🧠'}</span>
+  }
+  if (!url) return <span className="suboj-team-avatar" style={{ width: size, height: size }} aria-hidden="true" />
+  return <img className="suboj-team-avatar" src={url} alt={def.label} title={def.label} loading="lazy" draggable={false} style={{ width: size, height: size }} />
+}
+
+function defaultTeamAvatar(profileAvatar: string): string {
+  if (TEAM_AVATARS.some((a) => a.id === profileAvatar)) return profileAvatar
+  const emojiMap: Record<string, string> = {
+    '🧠': 'maskot:mozog', '🍺': 'maskot:pivko', '🦉': 'maskot:sova',
+    '🦎': 'maskot:chameleon', '✏️': 'maskot:ceruzka', '🕵️': 'maskot:detektiv',
+    '🔒': 'maskot:zamok', '🎵': 'maskot:vinyl', '🤖': 'maskot:robot-objektiv',
+    '🦊': 'tim:liska', '🐼': 'tim:panda', '🐸': 'tim:zaba', '🐙': 'tim:chobotnica',
+    '🐲': 'tim:drak', '🦄': 'tim:jednorozec', '🦁': 'tim:lev',
+  }
+  return emojiMap[profileAvatar] ?? TEAM_AVATARS[0].id
+}
+
 function MascotBrain({ size = 110 }: { size?: number }) {
   const [url, setUrl] = useState<string | null>(null)
   useEffect(() => {
@@ -378,6 +464,7 @@ function EntryScreen({
   const [code, setCode] = useState(initialCode.toUpperCase())
   const [teamName, setTeamName] = useState('')
   const [members, setMembers] = useState(4)
+  const [teamAvatar, setTeamAvatar] = useState(() => defaultTeamAvatar(profile.avatar))
   const [pin, setPin] = useState('')
   // Predvolený PIN nového večera (Daniel, 16. 12. 2026) – len pri vytváraní,
   // odomykanie existujúceho večera/TV ostáva prázdne, aby sa tam nikto nedostal.
@@ -464,8 +551,25 @@ function EntryScreen({
                 </button>
               ))}
             </div>
+            <label>Avatar tímu (vyberte si svoj)</label>
+            <div className="suboj-avatar-grid" role="radiogroup" aria-label="Avatar tímu">
+              {TEAM_AVATARS.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={teamAvatar === a.id}
+                  className={`suboj-avatar-pick ${teamAvatar === a.id ? 'active' : ''}`}
+                  onClick={() => setTeamAvatar(a.id)}
+                  title={a.label}
+                >
+                  <TeamAvatar avatar={a.id} size={52} />
+                  <span>{a.label}</span>
+                </button>
+              ))}
+            </div>
             <p className="muted small">
-              Farba a avatar tímu sa vezmú z tvojho profilu ?BLIZKO!
+              Farba tímu sa vezme z tvojho profilu ?BLIZKO!
               {profile.name ? ` (${profile.name})` : ''}.
             </p>
             <button
@@ -478,7 +582,7 @@ function EntryScreen({
                     code,
                     teamName.trim(),
                     profile.color,
-                    profile.avatar,
+                    teamAvatar,
                     profile.name,
                     members,
                   )
@@ -661,6 +765,7 @@ function Standings({ view, title }: { view: SubojView; title?: string }) {
         {view.teams.map((t, i) => (
           <div key={t.id} className="suboj-team" style={t.id === view.myTeamId ? { borderColor: '#ffe600' } : undefined}>
             <span className="suboj-medal">{medals[i] ?? `${i + 1}.`}</span>
+            <TeamAvatar avatar={t.avatar} size={44} />
             <span className="suboj-dot" style={{ background: t.color }} />
             <span>
               <strong>{t.name}</strong>
@@ -1473,6 +1578,7 @@ function Finale({
             return (
               <div key={t.id} className="step">
                 <div style={{ fontSize: 30 }}>{['🥇', '🥈', '🥉'][place] ?? ''}</div>
+                <div><TeamAvatar avatar={t.avatar} size={72} /></div>
                 <strong>{t.name}</strong>
                 <div className="muted small">{t.score} b</div>
                 <div
@@ -1658,6 +1764,7 @@ Pripojte sa na blizko.win → dlaždica Súboj mozgov na domovskej obrazovke.`
           <div className="suboj-teams" style={{ marginTop: 6 }}>
             {q.answers.map((a) => (
               <div key={a.teamId} className="suboj-team">
+                <TeamAvatar avatar={view.teams.find((t) => t.id === a.teamId)?.avatar ?? '🧠'} size={36} />
                 <span className="suboj-dot" style={{ background: a.color }} />
                 <span>{a.teamName}</span>
                 <span className="muted small">
@@ -1938,6 +2045,7 @@ Pripojte sa na blizko.win → dlaždica Súboj mozgov na domovskej obrazovke.`
         <div className="suboj-teams">
           {view.teams.map((t) => (
             <div key={t.id} className="suboj-team">
+              <TeamAvatar avatar={t.avatar} size={40} />
               <span className="suboj-dot" style={{ background: t.color }} />
               <span>{t.name}</span>
               <span className="score">{t.score} b</span>

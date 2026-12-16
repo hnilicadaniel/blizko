@@ -318,3 +318,16 @@
   .suboj::after { display: none; }
   .suboj-noprint { display: none !important; }
 }
+/* Avatary tímu (16. 12. 2026): výber zo 40 pri pripojení + ikona pri tíme. */
+.suboj-avatar-grid {
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 6px 0 12px;
+}
+@media (min-width: 700px) { .suboj-avatar-grid { grid-template-columns: repeat(8, 1fr); } }
+.suboj-avatar-pick {
+  display: grid; justify-items: center; gap: 3px; padding: 7px 2px 5px;
+  background: #0a1030; border: 3px solid rgba(25, 211, 218, .45); border-radius: 14px;
+  color: #cfe9ff; font-size: 11px; font-weight: 800; cursor: pointer; line-height: 1.15;
+}
+.suboj-avatar-pick.active { border-color: #ffe600; background: #2a1a5e; color: #ffe600; box-shadow: 0 0 0 2px #000, 0 4px 0 #000; }
+.suboj-team-avatar { object-fit: contain; flex: none; display: inline-grid; place-items: center; }
+.suboj.tv .suboj-team-avatar { width: 64px !important; height: 64px !important; }

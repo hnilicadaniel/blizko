@@ -503,8 +503,26 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
           )}
           {weakSignal && <span className="suboj-chip">📶 Slabý signál — skúšam znova…</span>}
         </div>
-        <h1 className="suboj-title">🧠 Súboj mozgov</h1>
-        <p className="suboj-sub">Krčmový kvíz · blizko.win</p>
+        {session?.role === 'tv' && view && view.phase !== 'lobby' ? (
+          /* Po začatí hry (Daniel 16. 12. 2026): malý QR vľavo pri mozgu
+             a kód večera vpravo od názvu, nech sa neskoré tímy pripoja
+             aj počas hry. Malé v hlavičke, otázky to neruší. */
+          <div className="suboj-tv-header">
+            <div className="suboj-tv-header-qr" aria-label={`QR kód na pripojenie, kód večera ${view.code}`}>
+              <QRCodeSVG value={`https://blizko.win/?suboj=${view.code}`} size={76} level="M" />
+            </div>
+            <h1 className="suboj-title">🧠 Súboj mozgov</h1>
+            <div className="suboj-tv-header-code">
+              <span>Kód večera</span>
+              <strong>{view.code}</strong>
+            </div>
+          </div>
+        ) : (
+          <>
+            <h1 className="suboj-title">🧠 Súboj mozgov</h1>
+            <p className="suboj-sub">Krčmový kvíz · blizko.win</p>
+          </>
+        )}
 
         {!session && (
           <EntryScreen

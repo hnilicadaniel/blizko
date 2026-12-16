@@ -848,6 +848,9 @@ function EntryScreen({
 
 function Standings({ view, title }: { view: SubojView; title?: string }) {
   const medals = ['🥇', '🥈', '🥉']
+  // Medaily až do tabuľky po prvom kole (Daniel 16. 12. 2026) —
+  // pri pripájaní/v lobby sa pri tímoch nezobrazujú.
+  const showMedals = view.teams.some((t) => t.roundScores.length > 0)
   return (
     <div className="suboj-card">
       <h2>{title ?? '📊 Poradie'}</h2>
@@ -855,7 +858,7 @@ function Standings({ view, title }: { view: SubojView; title?: string }) {
       <div className="suboj-teams">
         {view.teams.map((t, i) => (
           <div key={t.id} className="suboj-team" style={t.id === view.myTeamId ? { borderColor: '#ffe600' } : undefined}>
-            <span className="suboj-medal">{medals[i] ?? `${i + 1}.`}</span>
+            <span className="suboj-medal">{showMedals ? (medals[i] ?? `${i + 1}.`) : `${i + 1}.`}</span>
             <TeamAvatar avatar={t.avatar} size={44} />
             <span className="suboj-dot" style={{ background: t.color }} />
             <span>

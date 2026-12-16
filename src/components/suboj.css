@@ -572,3 +572,6 @@ button.suboj-order-pick:disabled { cursor: default; opacity: .75; }
 .suboj.compact .suboj-card.revealed .suboj-fact { font-size: 15px; margin: 8px 0; padding: 10px 12px; }
 .suboj.compact .suboj-card.revealed .suboj-fact img { max-height: 15vh; }
 .suboj.compact .suboj-card.revealed .suboj-qimg { max-height: 10vh; }
+.suboj.compact .suboj-card.revealed .suboj-answer { min-height: 48px; }
+.suboj.compact .suboj-card.revealed .suboj-fact img { max-height: 11vh; }
+.suboj.compact .suboj-card.revealed .suboj-qmeta { margin-bottom: 0; }

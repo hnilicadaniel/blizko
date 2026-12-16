@@ -592,6 +592,22 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
     celebrationTimerRef.current = setTimeout(() => setCelebration(null), 3500)
   }, [view, session?.role])
 
+  // Poistka synchronizácie: keď moderátor prejde na ďalšiu otázku/fázu,
+  // oslava ani smutná animácia nesmú blokovať zariadenia (Daniel 16. 12. 2026
+  // večer: TV aj mobil viseli na oslave, moderátor už bol na ďalšej otázke).
+  useEffect(() => {
+    const q = view?.question
+    const key = view && q ? `${view.code}:${q.practice ? 'p' : 'q'}${q.index}` : ''
+    if (celebration && (!q?.revealed || celebratedRef.current !== key)) {
+      if (celebrationTimerRef.current) clearTimeout(celebrationTimerRef.current)
+      setCelebration(null)
+    }
+    if (sad && (!q?.revealed || sadRef.current !== `${view?.code}:q${q?.index}`)) {
+      if (sadTimerRef.current) clearTimeout(sadTimerRef.current)
+      setSad(false)
+    }
+  }, [view, celebration, sad])
+
   // Smutná animácia: po odhalení ani jeden tím správne (Daniel 16. 12. 2026).
   const sadRef = useRef<string>('')
   useEffect(() => {
@@ -1348,10 +1364,12 @@ function QuestionCard({
         <span className="suboj-chip">Odpovedalo {q.answeredCount}/{q.teamCount}</span>
       </div>
 
-      {q.imageUrl && !q.startedAt && !q.revealed ? (
+      {q.imageUrl && !q.startedAt && !q.revealed && session.role !== 'host' ? (
         /* Obrázková otázka pred časomierou (Daniel 16. 12. 2026): obrázok
            na celú obrazovku na TV aj mobile; po spustení časomiery sa
-           zmenší a zobrazia sa odpovede A–D. */
+           zmenší a zobrazia sa odpovede A–D. Moderátorovi celá obrazovka
+           blokovala ovládanie (hotdog, 16. 12. večer) — jemu sa obrázok
+           ukazuje zmenšený v karte a tlačidlá ostávajú viditeľné. */
         <div className="suboj-qimg-full">
           <img src={q.imageUrl} alt="Obrázková úloha" draggable={false} />
           <div className="suboj-qimg-caption">{q.question}</div>

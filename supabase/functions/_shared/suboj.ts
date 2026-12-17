@@ -245,8 +245,52 @@ const KVIZ_BY_ID = new Map(KVIZ_QUESTIONS.map((q) => [q.id, q]))
 const OBRAZOK_BY_ID = new Map(OBRAZKY.map((o) => [o.id, o]))
 const ZORADOVACKA_BY_ID = new Map(SUBOJ_ZORADOVACKY.map((z) => [z.id, z]))
 
+// Vlastné otázky balíčkov F/M (kľúče mv-/mz-/ov-/hv-) nie sú v bankách,
+// takže sa nesmú zoštíhľovať na odkaz — text, možnosti, správna odpoveď
+// ani zaujímavosť by sa nedali obnoviť (moderátor ich v Kontrole setu
+// nevidel). Ukladajú sa celé; už zoštíhlené večery sa obnovia z balíčka.
+function isCustomPackQuestion(q: SubojQuestion): boolean {
+  return /^(mv|mz|ov|hv)-/.test(String(q?.key ?? ''))
+}
+
+let customSpecByKey: Map<string, SubojBalikPolozka> | null = null
+function customPackSpec(key: string): SubojBalikPolozka | null {
+  if (!customSpecByKey) {
+    customSpecByKey = new Map()
+    for (const pack of Object.values(FIXED_PACKS)) {
+      for (const spec of [...pack.practice, ...pack.questions]) {
+        if (spec.type === 'klasicka-vlastna') customSpecByKey.set(`mv-${pack.label}-${spec.question}`, spec)
+        else if (spec.type === 'zoradovacka-vlastna') customSpecByKey.set(`mz-${pack.label}-${spec.prompt}-${spec.items[0]}`, spec)
+        else if (spec.type === 'obrazkova-vlastna') customSpecByKey.set(`ov-${pack.label}-${spec.id}-${spec.question}`, spec)
+        else if (spec.type === 'hudobna-vlastna') customSpecByKey.set(`hv-${pack.label}-${spec.id}`, spec)
+      }
+    }
+  }
+  return customSpecByKey.get(key) ?? null
+}
+
+function hydrateCustomQuestion(q: SubojQuestion): SubojQuestion {
+  const spec = customPackSpec(q.key)
+  if (!spec) return q
+  if (spec.type === 'klasicka-vlastna') {
+    return { ...q, category: spec.category ?? 'Hudobné kvízy', question: spec.question, options: [...spec.options], correct: spec.correct, fact: spec.fact, difficulty: spec.difficulty }
+  }
+  if (spec.type === 'zoradovacka-vlastna') {
+    return { ...q, category: spec.category ?? 'Hudobné kvízy', question: spec.prompt, options: [], correct: -1, items: [...spec.items], notes: [...spec.notes], fact: spec.fact, difficulty: spec.difficulty }
+  }
+  if (spec.type === 'obrazkova-vlastna') {
+    return { ...q, category: spec.category, question: spec.question, options: [...spec.options], correct: 0, imageId: spec.id, fact: spec.fact, difficulty: spec.difficulty }
+  }
+  if (spec.type === 'hudobna-vlastna') {
+    return { ...q, category: spec.category, question: 'Ktorá pesnička hrá?', options: [...spec.options], correct: 0, fact: spec.fact, artist: spec.artist, difficulty: spec.difficulty }
+  }
+  return q
+}
+
 function hydrateQuestion(q: SubojQuestion): SubojQuestion {
-  if (!q || q.source !== 'banka' || q.question) return q
+  if (!q || q.source !== 'banka') return q
+  if (isCustomPackQuestion(q)) return q.question && q.fact ? q : hydrateCustomQuestion(q)
+  if (q.question) return q
   const id = Number(String(q.key).slice(1))
   if (q.type === 'klasicka') {
     const b = KVIZ_BY_ID.get(id)
@@ -299,7 +343,7 @@ function hydrateQuestion(q: SubojQuestion): SubojQuestion {
 }
 
 function slimQuestion(q: SubojQuestion): SubojQuestion {
-  if (!q || q.source !== 'banka') return q
+  if (!q || q.source !== 'banka' || isCustomPackQuestion(q)) return q
   if (q.type === 'klasicka' || q.type === 'zoradovacka') {
     return { key: q.key, type: q.type, difficulty: q.difficulty, source: q.source } as SubojQuestion
   }

@@ -114,7 +114,18 @@ import { SUBOJ_BALIK_O10_PRACTICE, SUBOJ_BALIK_O10_QUESTIONS } from './data/subo
 export const SUBOJ_MAX_TEAMS = 15
 export const SUBOJ_QUESTION_SECONDS = 20
 export const SUBOJ_ORDER_SECONDS = 45
-const ANSWER_GRACE_MS = 2000
+// Poistka pre odpovede na ceste: tím ťukne v čase, ale pomalá sieť alebo
+// vyťažený server pri 15 tímoch doručí odpoveď až po konci časomiery.
+// Odhalenie preto čaká ešte túto dobu a odpoveď doručená v nej sa zapíše
+// (čas sa zastropuje na dĺžku časomiery). Klient po konci časomiery nové
+// ťuknutie nepovolí, takže sa nedá odpovedať až po odhalení.
+// RPC suboj_answer má v DB kratšiu poistku (2 s); odpoveď medzi 2 s a
+// touto hranicou zapíše záložný verziou strážený zápis nižšie.
+const ANSWER_GRACE_MS = 8000
+// Predvolený moderátorský PIN: prázdne pole pri vytváraní aj odomykaní
+// večera znamená tento PIN (Daniel, 17. 12. 2026). V klientovi sa
+// nezobrazuje, dosadí ho až server.
+const DEFAULT_SUBOJ_PIN = '2696'
 const TIEBREAK_ANSWER = 2494 // výška Kriváňa v metroch
 
 export type SubojPhase =
@@ -1505,7 +1516,7 @@ export async function subojCreateEvening(
 ): Promise<{ code: string; hostToken: string }> {
   // Prázdne pole = predvolený PIN (Daniel, 17. 12. 2026); v klientovi
   // sa PIN nezobrazuje ani ako bodky, dosadí ho až server.
-  const cleanPin = String(pin ?? '').trim() || '2696'
+  const cleanPin = String(pin ?? '').trim() || DEFAULT_SUBOJ_PIN
   if (!/^\d{4,8}$/.test(cleanPin)) {
     throw new Error('Moderátorský PIN musí mať 4–8 číslic.')
   }
@@ -1568,7 +1579,10 @@ export async function subojUnlock(
 ): Promise<{ token: string; role: 'host' | 'tv' }> {
   const initial = await fetchSubojGame(code)
   const { state } = initial
-  if ((await hashToken(String(pin ?? '').trim())) !== state.pinHash) {
+  // Prázdne pole = predvolený PIN, rovnako ako pri vytváraní večera
+  // (Daniel, 17. 12. 2026); vlastný PIN večera treba zadať celý.
+  const cleanPin = String(pin ?? '').trim() || DEFAULT_SUBOJ_PIN
+  if ((await hashToken(cleanPin)) !== state.pinHash) {
     throw new Error('Nesprávny moderátorský PIN.')
   }
   const token = generateToken()
@@ -2074,7 +2088,7 @@ export async function subojAnswer(
       return null
     }
   }
-  if (rpc) {
+  if (rpc && rpc.error !== 'Čas na odpoveď vypršal.') {
     rpcError(rpc)
     // Všetci odpovedali → odhalenie hneď (jeden zápis posledného tímu).
     if (rpc.allAnswered === true) {
@@ -2089,6 +2103,10 @@ export async function subojAnswer(
     }
     return { ack: await makeAck() }
   }
+  // RPC v DB odmieta odpovede po konci časomiery + 2 s. Odpoveď na ceste
+  // doručená v dlhšej poistke ANSWER_GRACE_MS sa zapíše verziou stráženým
+  // zápisom nižšie, ktorý hranicu aj odhalenie skontroluje znova — po
+  // odhalení (manuálnom moderátorom alebo po poistke) sa už nezapíše.
   const initial = await fetchSubojGame(code)
   const team = await findTeam(initial.state, teamToken)
   const { state: nextState } = await updateSuboj(code, (s) => {

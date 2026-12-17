@@ -1244,19 +1244,19 @@ function EntryScreen({
               placeholder="ABCD"
               autoCapitalize="characters"
             />
-            <label htmlFor="suboj-pin2">Moderátorský PIN</label>
+            <label htmlFor="suboj-pin2">Moderátorský PIN (prázdne = predvolený)</label>
             <input
               id="suboj-pin2"
               type="password"
               inputMode="numeric"
               value={pin}
               onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 8))}
-              placeholder=""
+              placeholder="Nechaj prázdne pre predvolený PIN"
             />
             <button
               type="button"
               className="suboj-btn ghost big"
-              disabled={busy || code.length !== 4 || pin.length < 4}
+              disabled={busy || code.length !== 4 || (pin.length > 0 && pin.length < 4)}
               onClick={() =>
                 void run(async () => {
                   const r = await subojApi.unlock(code, pin, 'host')
@@ -1284,19 +1284,19 @@ function EntryScreen({
               placeholder="ABCD"
               autoCapitalize="characters"
             />
-            <label htmlFor="suboj-pin3">Moderátorský PIN</label>
+            <label htmlFor="suboj-pin3">Moderátorský PIN (prázdne = predvolený)</label>
             <input
               id="suboj-pin3"
               type="password"
               inputMode="numeric"
               value={pin}
               onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 8))}
-              placeholder=""
+              placeholder="Nechaj prázdne pre predvolený PIN"
             />
             <button
               type="button"
               className="suboj-btn big"
-              disabled={busy || code.length !== 4 || pin.length < 4}
+              disabled={busy || code.length !== 4 || (pin.length > 0 && pin.length < 4)}
               onClick={() =>
                 void run(async () => {
                   const r = await subojApi.unlock(code, pin, 'tv')

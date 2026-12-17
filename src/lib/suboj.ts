@@ -399,6 +399,7 @@ export const subojApi = {
 }
 
 export const SUBOJ_THEMES: { id: string; label: string }[] = [
+  { id: 'balik1', label: '📦 Balík 1 – prvý večer' },
   { id: 'mix', label: '🎲 Mix všetkého' },
   { id: 'slovensko', label: '🇸🇰 Slovensko' },
   { id: 'sport', label: '⚽ Šport' },

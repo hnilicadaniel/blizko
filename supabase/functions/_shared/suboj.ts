@@ -35,6 +35,11 @@ import { OBRAZKY, OBRAZOK_KATEGORIE } from './data/obrazky.ts'
 import { PESNICKY } from './data/pesnicky.ts'
 import { KRESLI_WORDS } from './data/kresliWords.ts'
 import { SUBOJ_ZORADOVACKY } from './data/subojZoradovacka.ts'
+import {
+  SUBOJ_BALIK1_PRACTICE,
+  SUBOJ_BALIK1_QUESTIONS,
+  type SubojBalikPolozka,
+} from './data/subojBalik1.ts'
 
 export const SUBOJ_MAX_TEAMS = 15
 export const SUBOJ_QUESTION_SECONDS = 20
@@ -457,6 +462,7 @@ function breakDueAfterRound(state: SubojState, round: number): boolean {
 // ---------------------------------------------------------------------------
 
 const THEMES: Record<string, string | null> = {
+  balik1: null,
   mix: null,
   slovensko: 'Slovensko',
   sport: 'Šport',
@@ -625,11 +631,63 @@ async function generateQuestion(
   return classicQuestion(difficulty, theme, used)
 }
 
+async function balikQuestion(spec: SubojBalikPolozka): Promise<SubojQuestion> {
+  if (spec.type === 'klasicka') {
+    const q = KVIZ_BY_ID.get(spec.id)
+    if (!q) throw new Error(`Balík 1: klasická otázka ${spec.id} chýba.`)
+    return {
+      key: `k${q.id}`, type: 'klasicka', category: q.category, question: q.question,
+      options: [...q.options], correct: q.correct,
+      fact: q.fact ?? `Správna odpoveď: ${q.options[q.correct]}.`,
+      factImage: KVIZ_FACT_IMAGES[q.id] ?? null, difficulty: q.difficulty, source: 'banka',
+    }
+  }
+  if (spec.type === 'obrazkova') {
+    const img = OBRAZOK_BY_ID.get(spec.id)
+    if (!img || spec.options[0] !== img.name) throw new Error(`Balík 1: obrázok ${spec.id} nesedí.`)
+    return {
+      key: `o${img.id}`, type: 'obrazkova', category: OBRAZOK_KATEGORIE[img.category],
+      question: 'Čo je na obrázku?', options: [...spec.options], correct: 0, imageId: img.id,
+      fact: `Na obrázku je ${img.name} (kategória ${OBRAZOK_KATEGORIE[img.category]}).`,
+      difficulty: img.difficulty, source: 'banka',
+    }
+  }
+  if (spec.type === 'zoradovacka') {
+    const z = ZORADOVACKA_BY_ID.get(spec.id)
+    if (!z) throw new Error(`Balík 1: zoraďovačka ${spec.id} chýba.`)
+    return {
+      key: `z${z.id}`, type: 'zoradovacka', category: 'Zoraďovačka', question: z.prompt,
+      options: [], correct: -1, items: [...z.items], notes: [...z.notes], fact: z.fact,
+      difficulty: z.difficulty, source: 'banka',
+    }
+  }
+  const song = PESNICKY.find((s) => s.id === spec.id)
+  if (!song || spec.options[0] !== song.title) throw new Error(`Balík 1: pesnička ${spec.id} nesedí.`)
+  let previewUrl: string | null = null
+  for (let attempt = 0; attempt < 3 && !previewUrl; attempt++) previewUrl = await musicPreview(song.id)
+  if (!previewUrl) throw new Error(`Balík 1: ukážka skladby „${song.title}“ sa nepodarila načítať. Skús vytvoriť večer znova.`)
+  return {
+    key: `p${song.id}`, type: 'hudobna', category: song.category, question: 'Ktorá pesnička hrá?',
+    options: [...spec.options], correct: 0,
+    fact: `Hrala skladba „${song.title}" od ${song.artist}.`, previewUrl, artist: song.artist,
+    difficulty: song.difficulty <= 1 ? 1 : song.difficulty === 2 ? 2 : 3, source: 'banka',
+  }
+}
+
+async function generateBalik1(): Promise<{ questions: SubojQuestion[]; practice: SubojQuestion[] }> {
+  const practice: SubojQuestion[] = []
+  for (const spec of SUBOJ_BALIK1_PRACTICE) practice.push(await balikQuestion(spec))
+  const questions: SubojQuestion[] = []
+  for (const spec of SUBOJ_BALIK1_QUESTIONS) questions.push(await balikQuestion(spec))
+  return { questions, practice }
+}
+
 async function generateSet(
   rounds: number,
   perRound: number,
   theme: string,
 ): Promise<{ questions: SubojQuestion[]; practice: SubojQuestion[] }> {
+  if (theme === 'balik1') return generateBalik1()
   const total = rounds * perRound
   const used = new Set<string>()
   // Typy kdekoľvek: ~60 % klasické, 15 % obrázkové, 10 % hudobné, 15 % zoraďovačky.
@@ -1406,10 +1464,11 @@ export async function subojUpdateSettings(
   const { state } = initial
   await assertHost(state, hostToken)
   if (state.phase !== 'lobby') throw new Error('Nastavenia sa menia len pred začiatkom večera.')
-  const rounds = Math.min(7, Math.max(3, Math.round(Number(opts.rounds ?? state.settings.rounds))))
-  const perRound = Math.min(15, Math.max(5, Math.round(Number(opts.perRound ?? state.settings.perRound))))
-  const breakMinutes = Math.min(10, Math.max(3, Math.round(Number(opts.breakMinutes ?? state.settings.breakMinutes))))
   const theme = opts.theme && THEMES[opts.theme] !== undefined ? opts.theme : state.theme
+  // Balík 1 je pevný set 5 × 10; iný počet kôl/otázok by ho rozbil.
+  const rounds = theme === 'balik1' ? 5 : Math.min(7, Math.max(3, Math.round(Number(opts.rounds ?? state.settings.rounds))))
+  const perRound = theme === 'balik1' ? 10 : Math.min(15, Math.max(5, Math.round(Number(opts.perRound ?? state.settings.perRound))))
+  const breakMinutes = Math.min(10, Math.max(3, Math.round(Number(opts.breakMinutes ?? state.settings.breakMinutes))))
   const venue = typeof opts.venue === 'string' ? opts.venue.trim().slice(0, 60) : state.venue
   const needRegen =
     rounds !== state.settings.rounds || perRound !== state.settings.perRound || theme !== state.theme
@@ -1450,6 +1509,7 @@ export async function subojReplaceQuestion(code: string, hostToken: string, inde
   const { state } = initial
   await assertHost(state, hostToken)
   if (state.phase !== 'lobby') throw new Error('Otázky sa menia len pred začiatkom večera.')
+  if (state.theme === 'balik1') throw new Error('Balík 1 je pevný skontrolovaný set, otázky sa v ňom nemenia.')
   const old = state.questions[index]
   if (!old) throw new Error('Otázka neexistuje.')
   const used = new Set(state.questions.map((q) => q.key))
@@ -1473,6 +1533,7 @@ export async function subojAddVenueQuestion(
   const { state } = initial
   await assertHost(state, hostToken)
   if (state.phase !== 'lobby') throw new Error('Otázky podniku sa pridávajú pred začiatkom.')
+  if (state.theme === 'balik1') throw new Error('Do pevného Balíka 1 sa otázky podniku nepridávajú.')
   const question = String(q?.question ?? '').trim()
   const options = (Array.isArray(q?.options) ? q.options : []).map((o) => String(o).trim()).filter(Boolean)
   const correct = Math.round(Number(q?.correct))

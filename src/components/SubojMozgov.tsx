@@ -921,7 +921,7 @@ function EntryScreen({
   // odomykanie existujúceho večera/TV ostáva prázdne, aby sa tam nikto nedostal.
   const [createPin, setCreatePin] = useState('2696')
   const [venue, setVenue] = useState('')
-  const [theme, setTheme] = useState('mix')
+  const [theme, setTheme] = useState('balik1')
   const [busy, setBusy] = useState(false)
   const [scanOpen, setScanOpen] = useState(false)
   const [scanError, setScanError] = useState('')
@@ -2519,8 +2519,10 @@ Pripojte sa na blizko.win → dlaždica Súboj mozgov na domovskej obrazovke.`
             ))}
           </div>
           <p className="muted small">
-            Predvolene 5 kôl × 10 otázok bez pevných kategórií; typy otázok sa miešajú kdekoľvek.
-            Večer trvá do 2 hodín. Zmena kôl/témy pregeneruje set.
+            {view.theme === 'balik1'
+              ? 'Balík 1 je pevný skontrolovaný set 5 kôl × 10 otázok + 4 cvičné. Otázky sa v ňom nemenia.'
+              : 'Predvolene 5 kôl × 10 otázok bez pevných kategórií; typy otázok sa miešajú kdekoľvek. Zmena kôl/témy pregeneruje set.'}{' '}
+            Večer trvá do 2 hodín.
           </p>
 
           <h3>🗳️ Prestávky</h3>
@@ -2571,17 +2573,20 @@ Pripojte sa na blizko.win → dlaždica Súboj mozgov na domovskej obrazovke.`
           <details>
             <summary>✅ Kontrola setu otázok ({view.host?.questions.length ?? 0}) — schváľ pred večerom</summary>
             <p className="muted small">
-              Otázky musí pred večerom skontrolovať moderátor. Nevhodnú vymeň, celý set
-              vieš pregenerovať. Témy sa v rámci večera neopakujú.
+              {view.theme === 'balik1'
+                ? 'Balík 1 je pevný a skontrolovaný; tu si ho moderátor môže celý pozrieť aj so správnymi odpoveďami a zaujímavosťami.'
+                : 'Otázky musí pred večerom skontrolovať moderátor. Nevhodnú vymeň, celý set vieš pregenerovať. Témy sa v rámci večera neopakujú.'}
             </p>
-            <button
-              type="button"
-              className="suboj-btn ghost"
-              disabled={acting}
-              onClick={() => void act(() => subojApi.regenerateSet(code, token), 'Nový set vygenerovaný.')}
-            >
-              🎲 Pregenerovať celý set
-            </button>
+            {view.theme !== 'balik1' && (
+              <button
+                type="button"
+                className="suboj-btn ghost"
+                disabled={acting}
+                onClick={() => void act(() => subojApi.regenerateSet(code, token), 'Nový set vygenerovaný.')}
+              >
+                🎲 Pregenerovať celý set
+              </button>
+            )}
             <div className="suboj-setlist" style={{ marginTop: 10 }}>
               {(view.host?.questions ?? []).map((hq) => (
                 <div key={hq.index} className="suboj-setitem">
@@ -2601,15 +2606,17 @@ Pripojte sa na blizko.win → dlaždica Súboj mozgov na domovskej obrazovke.`
                       Hodnotenie tímov: {(hq.rating.sum / hq.rating.count).toFixed(1)} ⭐ ({hq.rating.count}×)
                     </div>
                   )}
-                  <button
-                    type="button"
-                    className="suboj-pill"
-                    style={{ padding: '5px 12px', marginTop: 4 }}
-                    disabled={acting}
-                    onClick={() => void act(() => subojApi.replaceQuestion(code, token, hq.index), 'Otázka vymenená.')}
-                  >
-                    🔄 Vymeniť
-                  </button>
+                  {view.theme !== 'balik1' && (
+                    <button
+                      type="button"
+                      className="suboj-pill"
+                      style={{ padding: '5px 12px', marginTop: 4 }}
+                      disabled={acting}
+                      onClick={() => void act(() => subojApi.replaceQuestion(code, token, hq.index), 'Otázka vymenená.')}
+                    >
+                      🔄 Vymeniť
+                    </button>
+                  )}
                 </div>
               ))}
             </div>

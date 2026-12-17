@@ -40,6 +40,7 @@ import {
   SUBOJ_BALIK1_QUESTIONS,
   type SubojBalikPolozka,
 } from './data/subojBalik1.ts'
+import { SUBOJ_BALIK2_PRACTICE, SUBOJ_BALIK2_QUESTIONS } from './data/subojBalik2.ts'
 
 export const SUBOJ_MAX_TEAMS = 15
 export const SUBOJ_QUESTION_SECONDS = 20
@@ -463,6 +464,7 @@ function breakDueAfterRound(state: SubojState, round: number): boolean {
 
 const THEMES: Record<string, string | null> = {
   balik1: null,
+  balik2: null,
   mix: null,
   slovensko: 'Slovensko',
   sport: 'Šport',
@@ -631,10 +633,10 @@ async function generateQuestion(
   return classicQuestion(difficulty, theme, used)
 }
 
-async function balikQuestion(spec: SubojBalikPolozka): Promise<SubojQuestion> {
+async function balikQuestion(spec: SubojBalikPolozka, label: string): Promise<SubojQuestion> {
   if (spec.type === 'klasicka') {
     const q = KVIZ_BY_ID.get(spec.id)
-    if (!q) throw new Error(`01 test: klasická otázka ${spec.id} chýba.`)
+    if (!q) throw new Error(`${label}: klasická otázka ${spec.id} chýba.`)
     return {
       key: `k${q.id}`, type: 'klasicka', category: q.category, question: q.question,
       options: [...q.options], correct: q.correct,
@@ -644,7 +646,7 @@ async function balikQuestion(spec: SubojBalikPolozka): Promise<SubojQuestion> {
   }
   if (spec.type === 'obrazkova') {
     const img = OBRAZOK_BY_ID.get(spec.id)
-    if (!img || spec.options[0] !== img.name) throw new Error(`01 test: obrázok ${spec.id} nesedí.`)
+    if (!img || spec.options[0] !== img.name) throw new Error(`${label}: obrázok ${spec.id} nesedí.`)
     return {
       key: `o${img.id}`, type: 'obrazkova', category: OBRAZOK_KATEGORIE[img.category],
       question: 'Čo je na obrázku?', options: [...spec.options], correct: 0, imageId: img.id,
@@ -654,7 +656,7 @@ async function balikQuestion(spec: SubojBalikPolozka): Promise<SubojQuestion> {
   }
   if (spec.type === 'zoradovacka') {
     const z = ZORADOVACKA_BY_ID.get(spec.id)
-    if (!z) throw new Error(`01 test: zoraďovačka ${spec.id} chýba.`)
+    if (!z) throw new Error(`${label}: zoraďovačka ${spec.id} chýba.`)
     return {
       key: `z${z.id}`, type: 'zoradovacka', category: 'Zoraďovačka', question: z.prompt,
       options: [], correct: -1, items: [...z.items], notes: [...z.notes], fact: z.fact,
@@ -662,10 +664,10 @@ async function balikQuestion(spec: SubojBalikPolozka): Promise<SubojQuestion> {
     }
   }
   const song = PESNICKY.find((s) => s.id === spec.id)
-  if (!song || spec.options[0] !== song.title) throw new Error(`01 test: pesnička ${spec.id} nesedí.`)
+  if (!song || spec.options[0] !== song.title) throw new Error(`${label}: pesnička ${spec.id} nesedí.`)
   let previewUrl: string | null = null
   for (let attempt = 0; attempt < 3 && !previewUrl; attempt++) previewUrl = await musicPreview(song.id)
-  if (!previewUrl) throw new Error(`01 test: ukážka skladby „${song.title}“ sa nepodarila načítať. Skús vytvoriť večer znova.`)
+  if (!previewUrl) throw new Error(`${label}: ukážka skladby „${song.title}“ sa nepodarila načítať. Skús vytvoriť večer znova.`)
   return {
     key: `p${song.id}`, type: 'hudobna', category: song.category, question: 'Ktorá pesnička hrá?',
     options: [...spec.options], correct: 0,
@@ -674,11 +676,21 @@ async function balikQuestion(spec: SubojBalikPolozka): Promise<SubojQuestion> {
   }
 }
 
-async function generateBalik1(): Promise<{ questions: SubojQuestion[]; practice: SubojQuestion[] }> {
+const FIXED_PACKS: Record<string, { label: string; practice: SubojBalikPolozka[]; questions: SubojBalikPolozka[] }> = {
+  balik1: { label: '01 test', practice: SUBOJ_BALIK1_PRACTICE, questions: SUBOJ_BALIK1_QUESTIONS },
+  balik2: { label: '02', practice: SUBOJ_BALIK2_PRACTICE, questions: SUBOJ_BALIK2_QUESTIONS },
+}
+
+function fixedPackLabel(theme: string): string | null {
+  return FIXED_PACKS[theme]?.label ?? null
+}
+
+async function generateFixedPack(theme: string): Promise<{ questions: SubojQuestion[]; practice: SubojQuestion[] }> {
+  const pack = FIXED_PACKS[theme]
   const practice: SubojQuestion[] = []
-  for (const spec of SUBOJ_BALIK1_PRACTICE) practice.push(await balikQuestion(spec))
+  for (const spec of pack.practice) practice.push(await balikQuestion(spec, pack.label))
   const questions: SubojQuestion[] = []
-  for (const spec of SUBOJ_BALIK1_QUESTIONS) questions.push(await balikQuestion(spec))
+  for (const spec of pack.questions) questions.push(await balikQuestion(spec, pack.label))
   return { questions, practice }
 }
 
@@ -687,7 +699,7 @@ async function generateSet(
   perRound: number,
   theme: string,
 ): Promise<{ questions: SubojQuestion[]; practice: SubojQuestion[] }> {
-  if (theme === 'balik1') return generateBalik1()
+  if (FIXED_PACKS[theme]) return generateFixedPack(theme)
   const total = rounds * perRound
   const used = new Set<string>()
   // Typy kdekoľvek: ~60 % klasické, 15 % obrázkové, 10 % hudobné, 15 % zoraďovačky.
@@ -1465,9 +1477,9 @@ export async function subojUpdateSettings(
   await assertHost(state, hostToken)
   if (state.phase !== 'lobby') throw new Error('Nastavenia sa menia len pred začiatkom večera.')
   const theme = opts.theme && THEMES[opts.theme] !== undefined ? opts.theme : state.theme
-  // 01 test je pevný set 5 × 10; iný počet kôl/otázok by ho rozbil.
-  const rounds = theme === 'balik1' ? 5 : Math.min(7, Math.max(3, Math.round(Number(opts.rounds ?? state.settings.rounds))))
-  const perRound = theme === 'balik1' ? 10 : Math.min(15, Math.max(5, Math.round(Number(opts.perRound ?? state.settings.perRound))))
+  // Pevné balíky sú set 5 × 10; iný počet kôl/otázok by ich rozbil.
+  const rounds = FIXED_PACKS[theme] ? 5 : Math.min(7, Math.max(3, Math.round(Number(opts.rounds ?? state.settings.rounds))))
+  const perRound = FIXED_PACKS[theme] ? 10 : Math.min(15, Math.max(5, Math.round(Number(opts.perRound ?? state.settings.perRound))))
   const breakMinutes = Math.min(10, Math.max(3, Math.round(Number(opts.breakMinutes ?? state.settings.breakMinutes))))
   const venue = typeof opts.venue === 'string' ? opts.venue.trim().slice(0, 60) : state.venue
   const needRegen =
@@ -1509,7 +1521,7 @@ export async function subojReplaceQuestion(code: string, hostToken: string, inde
   const { state } = initial
   await assertHost(state, hostToken)
   if (state.phase !== 'lobby') throw new Error('Otázky sa menia len pred začiatkom večera.')
-  if (state.theme === 'balik1') throw new Error('01 test je pevný skontrolovaný set, otázky sa v ňom nemenia.')
+  if (FIXED_PACKS[state.theme]) throw new Error(`${fixedPackLabel(state.theme)} je pevný skontrolovaný set, otázky sa v ňom nemenia.`)
   const old = state.questions[index]
   if (!old) throw new Error('Otázka neexistuje.')
   const used = new Set(state.questions.map((q) => q.key))
@@ -1533,7 +1545,7 @@ export async function subojAddVenueQuestion(
   const { state } = initial
   await assertHost(state, hostToken)
   if (state.phase !== 'lobby') throw new Error('Otázky podniku sa pridávajú pred začiatkom.')
-  if (state.theme === 'balik1') throw new Error('Do pevného balíka 01 test sa otázky podniku nepridávajú.')
+  if (FIXED_PACKS[state.theme]) throw new Error(`Do pevného balíka ${fixedPackLabel(state.theme)} sa otázky podniku nepridávajú.`)
   const question = String(q?.question ?? '').trim()
   const options = (Array.isArray(q?.options) ? q.options : []).map((o) => String(o).trim()).filter(Boolean)
   const correct = Math.round(Number(q?.correct))

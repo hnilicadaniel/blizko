@@ -14,9 +14,9 @@ export const SUBOJ_BALIK_M1_PRACTICE: SubojBalikPolozka[] = [
 
 export const SUBOJ_BALIK_M1_QUESTIONS: SubojBalikPolozka[] = [
   // 1. kolo
-  { type: 'klasicka-vlastna', question: "Ktorá skupina spieva pieseň „We Will Rock You“?", options: ["Queen", "U2", "Coldplay", "Radiohead"], correct: 0, difficulty: 1, fact: "„We Will Rock You“ od skupiny Queen vyšla v roku 1977 na albume News of the World." },
-  { type: 'klasicka-vlastna', question: "Ktorá slovenská speváčka spieva pieseň „Vyznanie“?", options: ["Jana Kirschner", "Katarína Knechtová", "Kristína", "Marika Gombitová"], correct: 3, difficulty: 1, fact: "„Vyznanie“ spieva Marika Gombitová a nachádza sa na jej debutovom albume Dievča do dažďa z roku 1979." },
-  { type: 'klasicka-vlastna', question: "Ktorý nástroj má zvyčajne 88 klávesov?", options: ["Flauta", "Klarinet", "Klavír", "Hoboj"], correct: 2, difficulty: 1, fact: "Moderný klavír má zvyčajne 88 klávesov – 52 bielych a 36 čiernych." },
+  { type: 'klasicka-vlastna', question: "Ktorá skupina nahrala pieseň „(I Can't Get No) Satisfaction“?", options: ["The Rolling Stones", "The Who", "The Kinks", "The Beach Boys"], correct: 0, difficulty: 1, fact: "„(I Can't Get No) Satisfaction“ vyšla v roku 1965 a jej gitarový riff patrí medzi najznámejšie v rockovej hudbe." },
+  { type: 'klasicka-vlastna', question: "Kto je frontman slovenskej skupiny Team?", options: ["Vašo Patejdl", "Pavol Habera", "Richard Müller", "Miroslav Žbirka"], correct: 1, difficulty: 1, fact: "Pavol Habera je frontmanom skupiny Team, medzi ktorej najznámejšie piesne patrí „Reklama na ticho“." },
+  { type: 'klasicka-vlastna', question: "Ktorá skupina spieva pieseň „Stayin' Alive“?", options: ["Boney M.", "ABBA", "Bee Gees", "Roxette"], correct: 2, difficulty: 1, fact: "„Stayin' Alive“ skupiny Bee Gees vyšla v roku 1977 a preslávila ju aj filmová Horúčka sobotňajšej noci." },
   { type: 'hudobna', id: 1440823965, options: ["Summer of '69", "The River", "Never Let Me Down Again", "Stripped"] },
   { type: 'zoradovacka-vlastna', prompt: "Zoraď slovenské skupiny podľa roku vzniku od najstaršej po najnovšiu.", items: ["Prúdy", "Modus", "Collegium Musicum", "Team"], notes: ["1963", "1967", "1969", "1980"], difficulty: 2, fact: "Prúdy vznikli v roku 1963, Modus v roku 1967, Collegium Musicum v roku 1969 a Team v roku 1980." },
   { type: 'zoradovacka-vlastna', prompt: "Zoraď piesne podľa roku vydania od najstaršej po najnovšiu.", items: ["Love Me Do", "Help!", "Hey Jude", "Let It Be"], notes: ["1962", "1965", "1968", "1970"], difficulty: 1, fact: "„Love Me Do“ vyšla v roku 1962, „Help!“ v roku 1965, „Strawberry Fields Forever“ v roku 1967 a „Let It Be“ v roku 1970." },
@@ -36,7 +36,7 @@ export const SUBOJ_BALIK_M1_QUESTIONS: SubojBalikPolozka[] = [
   { type: 'hudobna', id: 388127937, options: ["Jailhouse Rock", "Don't Be Cruel", "Bamboléo", "Jeanny"] },
   { type: 'klasicka-vlastna', question: "Ktorá švédska skupina spieva pieseň „Dancing Queen“?", options: ["Boney M.", "Bee Gees", "ABBA", "Roxette"], correct: 2, difficulty: 1, fact: "Švédska skupina ABBA vydala pieseň „Dancing Queen“ v roku 1976." },
   // 3. kolo
-  { type: 'klasicka-vlastna', question: "Kto vynašiel saxofón?", options: ["Adolphe Sax", "Bartolomeo Cristofori", "Antonio Stradivari", "Heinrich Steinweg"], correct: 0, difficulty: 2, fact: "Belgický výrobca nástrojov Adolphe Sax si saxofón patentoval v roku 1846." },
+  { type: 'klasicka-vlastna', question: "Kto zložil symfóniu „S úderom kotlov“?", options: ["Joseph Haydn", "Wolfgang Amadeus Mozart", "Ludwig van Beethoven", "Franz Schubert"], correct: 0, difficulty: 2, fact: "Joseph Haydn zložil svoju Symfóniu č. 94 „S úderom kotlov“ pre Londýn, kde mala premiéru v roku 1792." },
   { type: 'hudobna', id: 1440638155, options: ["You're Welcome", "My Heart Will Go On", "Under the Sea", "Reflection"] },
   { type: 'hudobna', id: 1440559604, options: ["Lights", "Happier", "Take Me to Church", "I Miss You"] },
   { type: 'hudobna', id: 1762481342, options: ["Domov", "Provenza", "BIRDS OF A FEATHER", "Patient Zero"] },
@@ -55,7 +55,7 @@ export const SUBOJ_BALIK_M1_QUESTIONS: SubojBalikPolozka[] = [
   { type: 'hudobna', id: 693610832, options: ["Save a Prayer", "The Best", "West End Girls", "Smooth Criminal"] },
   { type: 'klasicka-vlastna', question: "V ktorom americkom meste sa na prelome 19. a 20. storočia formoval jazz?", options: ["Chicago", "New Orleans", "Nashville", "Detroit"], correct: 1, difficulty: 2, fact: "Jazz sa formoval v New Orleanse spojením blues, ragtimu, pochodových kapiel a ďalších hudobných vplyvov." },
   { type: 'klasicka-vlastna', question: "Kto zložil symfóniu „Z Nového světa“?", options: ["Josef Suk", "Leoš Janáček", "Bohuslav Martinů", "Antonín Dvořák"], correct: 3, difficulty: 2, fact: "Antonín Dvořák zložil svoju 9. symfóniu „Z Nového světa“ v roku 1893 počas pobytu v Spojených štátoch." },
-  { type: 'klasicka-vlastna', question: "Ktorý hudobník získal v roku 2016 Nobelovu cenu za literatúru?", options: ["Leonard Cohen", "Paul Simon", "Bob Dylan", "Bruce Springsteen"], correct: 2, difficulty: 2, fact: "Bob Dylan získal Nobelovu cenu za literatúru v roku 2016 za nové poetické vyjadrenie v americkej piesňovej tradícii." },
+  { type: 'klasicka-vlastna', question: "Kto zložil piesňový cyklus „Zimná cesta“?", options: ["Robert Schumann", "Felix Mendelssohn", "Franz Schubert", "Johannes Brahms"], correct: 2, difficulty: 2, fact: "Franz Schubert zložil „Zimnú cestu“ v roku 1827; cyklus tvorí 24 piesní na básne Wilhelma Müllera." },
   { type: 'obrazkova', id: 1301, options: ["The Weeknd", "Shakira", "Drake", "Jennifer Lopez"] },
   // 5. kolo – finále
   { type: 'hudobna', id: 1615585012, options: ["Matilda", "Let Somebody Go", "CHIHIRO", "Bejby"] },

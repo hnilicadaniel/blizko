@@ -34,6 +34,7 @@ import { KVIZ_FACT_IMAGES } from './data/kvizFactImages.ts'
 import { OBRAZKY, OBRAZOK_KATEGORIE } from './data/obrazky.ts'
 import { PESNICKY } from './data/pesnicky.ts'
 import { KRESLI_WORDS } from './data/kresliWords.ts'
+import { CHAMELEON_CATEGORY_LABELS } from './data/chameleonWords.ts'
 import { SUBOJ_ZORADOVACKY } from './data/subojZoradovacka.ts'
 import {
   SUBOJ_BALIK1_PRACTICE,
@@ -243,6 +244,8 @@ export interface SubojState {
     status: 'nova' | 'schvalena' | 'zamietnuta'
   }[]
   tieGuesses: Record<string, number>
+  /** Tipovačka skutočne bežala (remíza o víťaza) — inak sa vo finále neukazuje. */
+  tiebreakRan?: boolean
   winnerIds: string[]
   log: string[]
   /** Súhrnné upozornenia pre moderátora z automatických poistiek —
@@ -1031,7 +1034,10 @@ function standings(state: SubojState) {
       captain: t.captain,
       members: t.members,
       score: Math.round(t.score),
-      roundScores: t.roundScores.map((n) => Math.round(n)),
+      roundScores: Array.from(
+        { length: Math.max(t.roundScores.length, state.phase === 'finished' || state.phase === 'tiebreak' ? state.settings.rounds : 0) },
+        (_, i) => Math.round(t.roundScores[i] ?? 0),
+      ),
       correct: t.correct,
       fastestMs: t.fastestMs,
       joinedAt: t.joinedAt,
@@ -1157,7 +1163,8 @@ function cmaranicaView(state: SubojState, role: SubojRole, myTeamId: string | nu
   return {
     drawerTeamId: c.drawerTeamId,
     drawerTeamName: c.drawerTeamName,
-    category: c.category,
+    category:
+      (CHAMELEON_CATEGORY_LABELS as Record<string, string>)[c.category] ?? c.category,
     // Tajné slovo vidí len kresliaci tím a moderátor.
     word: isDrawer || role === 'host' || c.state === 'revealed' ? c.word : null,
     strokes: c.strokes,
@@ -1200,7 +1207,7 @@ export function subojView(code: string, state: SubojState, role: SubojRole, myTe
     tvDisplay: state.tvDisplay ?? 'auto',
     countdownEndsAt: state.countdownEndsAt ?? null,
     tiebreak:
-      state.phase === 'tiebreak' || state.phase === 'finished'
+      state.phase === 'tiebreak' || (state.phase === 'finished' && state.tiebreakRan)
         ? {
             question: 'Aká je výška Kriváňa v metroch nad morom?',
             tiedIds: standings(state)
@@ -2215,6 +2222,7 @@ function finishEvening(s: SubojState): void {
   const leaders = teams.filter((t) => t.score === max && max > 0)
   if (leaders.length > 1) {
     s.phase = 'tiebreak'
+    s.tiebreakRan = true
     s.tieGuesses = {}
     s.log.push('Remíza o víťaza — tipovačka: výška Kriváňa.')
   } else {

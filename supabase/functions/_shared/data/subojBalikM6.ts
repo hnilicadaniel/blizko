@@ -7,7 +7,7 @@ import type { SubojBalikPolozka } from './subojBalik1.ts'
 
 export const SUBOJ_BALIK_M6_PRACTICE: SubojBalikPolozka[] = [
   { type: 'klasicka-vlastna', question: "Ktorá kapela naspievala pieseň Hotel California?", options: ["Fleetwood Mac", "Eagles", "The Doobie Brothers", "Boston"], correct: 1, difficulty: 1, fact: "Hotel California vyšla v roku 1977 a gitarové sólo na konci piesne patrí medzi najslávnejšie v rockovej histórii." },
-  { type: 'obrazkova', id: 1300, options: ["Harry Styles", "Kazeta", "Madonna", "Morgan Freeman"] },
+  { type: 'obrazkova', id: 861, options: ["Lady Gaga", "Harry Styles", "Selena Gomez", "Britney Spears"] },
   { type: 'hudobna', id: 1440821643, options: ["Without Me", "Halo", "Same Mistake", "Underneath Your Clothes"] },
   { type: 'zoradovacka-vlastna', prompt: "Zoraďte piesne podľa roku vydania od najstaršej po najnovšiu.", items: ["Hound Dog", "Respect", "Billie Jean", "Rolling in the Deep"], notes: ["1956 – Elvis Presley", "1967 – Aretha Franklin", "1983 – Michael Jackson", "2010 – Adele"], difficulty: 1, fact: "Pieseň Respect pôvodne napísal a naspieval Otis Redding, verzia Arethy Franklin sa však stala hymnou hnutia za občianske práva." },
 ]
@@ -15,7 +15,7 @@ export const SUBOJ_BALIK_M6_PRACTICE: SubojBalikPolozka[] = [
 export const SUBOJ_BALIK_M6_QUESTIONS: SubojBalikPolozka[] = [
   // 1. kolo
   { type: 'hudobna', id: 380081396, options: ["Tam, kde sa neumiera", "Cesta do rozprávky", "Kapely starnú", "Relatívny pokoj"] },
-  { type: 'klasicka-vlastna', question: "Kto spieva hit „As It Was“?", options: ["Shawn Mendes", "Charlie Puth", "Sam Smith", "Harry Styles"], correct: 3, difficulty: 1, fact: "Pieseň As It Was vyšla v roku 2022 na albume Harry’s House." },
+  { type: 'klasicka-vlastna', question: "Ktorá speváčka spieva hit „Havana“?", options: ["Selena Gomez", "Ariana Grande", "Billie Eilish", "Camila Cabello"], correct: 3, difficulty: 1, fact: "Singel „Havana“ vyšiel v roku 2017 a neskôr sa objavil na albume Camila." },
   { type: 'zoradovacka-vlastna', prompt: "Zoraďte albumy kapely Queen podľa roku vydania od najstaršieho po najnovší.", items: ["Queen II", "A Night at the Opera", "The Game", "Innuendo"], notes: ["1974", "1975", "1980", "1991"], difficulty: 2, fact: "Album The Game obsahuje hity Another One Bites the Dust a Crazy Little Thing Called Love." },
   { type: 'hudobna', id: 1481507900, options: ["My Heart Will Go On", "This Is Me", "Jdi za štěstím", "How Far I'll Go"] },
   { type: 'hudobna', id: 580708180, options: ["Stairway to Heaven", "Mr. Brightside", "Let's Get Rocked", "Black Sabbath"] },
@@ -42,7 +42,7 @@ export const SUBOJ_BALIK_M6_QUESTIONS: SubojBalikPolozka[] = [
   { type: 'hudobna', id: 1739659141, options: ["CHIHIRO", "Bed Chem", "Let Somebody Go", "Shivers"] },
   { type: 'klasicka-vlastna', question: "Ktorá speváčka a raperka vydala v roku 2021 album „Planet Her“?", options: ["Megan Thee Stallion", "Doja Cat", "Nicki Minaj", "Cardi B"], correct: 1, difficulty: 2, fact: "Na albume Planet Her hosťujú okrem iných Ariana Grande a The Weeknd." },
   { type: 'hudobna', id: 193085066, options: ["Careless Whisper", "Whenever You Need Somebody", "Smooth Criminal", "Sweet Sixteen"] },
-  { type: 'klasicka-vlastna', question: "Ktorý skladateľ skomponoval operu „Salome“?", options: ["Richard Strauss", "Gustav Mahler", "Anton Bruckner", "Johannes Brahms"], correct: 0, difficulty: 2, fact: "Opera Salome vznikla podľa hry Oscara Wildea a premiéru mala v Drážďanoch v roku 1905." },
+  { type: 'klasicka-vlastna', question: "Ktorý skladateľ skomponoval symfóniu „Titan“?", options: ["Gustav Mahler", "Anton Bruckner", "Johannes Brahms", "Richard Strauss"], correct: 0, difficulty: 2, fact: "Symfónia „Titan“ je prvou symfóniou Gustava Mahlera a premiéru mala v Budapešti v roku 1889." },
   { type: 'zoradovacka-vlastna', prompt: "Zoraďte interpretov podľa roku narodenia od najskôr narodeného po najneskôr narodeného.", items: ["Karel Gott", "Marika Gombitová", "Richard Müller", "Kristína"], notes: ["narodený v roku 1939", "narodená v roku 1956", "narodený v roku 1961", "narodená v roku 1987"], difficulty: 2, fact: "Marika Gombitová a Richard Müller spolu naspievali duet Tlaková níž." },
   { type: 'hudobna', id: 638039622, options: ["Đurđevdan je, a ja nisam s onom koju volim", "Bamboléo", "Georgia On My Mind", "Alors on danse"] },
   { type: 'obrazkova', id: 875, options: ["Eminem", "Kanye West", "Lady Gaga", "Taylor Swift"] },
@@ -51,7 +51,7 @@ export const SUBOJ_BALIK_M6_QUESTIONS: SubojBalikPolozka[] = [
   { type: 'klasicka-vlastna', question: "Ktorý hudobný žáner preslávil jamajský spevák Bob Marley?", options: ["Ska", "Reggae", "Calypso", "Dancehall"], correct: 1, difficulty: 2, fact: "Reggae vzniklo na Jamajke koncom 60. rokov a v roku 2018 ho UNESCO zapísalo na zoznam nehmotného kultúrneho dedičstva." },
   { type: 'obrazkova', id: 873, options: ["Paul McCartney", "Britney Spears", "Mick Jagger", "Morgan Freeman"] },
   { type: 'zoradovacka-vlastna', prompt: "Zoraďte hudobné žánre podľa obdobia vzniku od najstaršieho po najnovší.", items: ["Blues", "Rock and roll", "Disco", "Techno"], notes: ["vzniklo koncom 19. storočia na juhu USA", "vznikol v 50. rokoch 20. storočia", "vzniklo začiatkom 70. rokov 20. storočia", "vzniklo v 80. rokoch 20. storočia v Detroite"], difficulty: 2, fact: "Techno vzniklo v Detroite a jeho zakladateľmi boli Juan Atkins, Derrick May a Kevin Saunderson." },
-  { type: 'klasicka-vlastna', question: "Ktorý člen The Beatles je hlavným autorom piesne Yesterday?", options: ["John Lennon", "George Harrison", "Paul McCartney", "Ringo Starr"], correct: 2, difficulty: 2, fact: "Yesterday patrí medzi najčastejšie prerábané piesne v histórii, existuje viac než 2 000 coververzií." },
+  { type: 'klasicka-vlastna', question: "Ktorý člen skupiny The Police je autorom piesne „Every Breath You Take“?", options: ["Stewart Copeland", "Andy Summers", "Sting", "Henry Padovani"], correct: 2, difficulty: 2, fact: "Pieseň „Every Breath You Take“ napísal Sting a vyšla v roku 1983 na albume Synchronicity." },
   { type: 'hudobna', id: 716341186, options: ["California Gurls", "Thinking About You", "Crying in the Club", "Hate Me"] },
   { type: 'hudobna', id: 1437333914, options: ["You'll Be In My Heart", "Beauty and the Beast", "Friend Like Me", "Hakuna Matata"] },
   { type: 'klasicka-vlastna', question: "Ktorá česká speváčka naspievala hit „Láska je láska“?", options: ["Helena Vondráčková", "Marta Kubišová", "Iveta Bartošová", "Lucie Bílá"], correct: 3, difficulty: 2, fact: "Lucie Bílá sa vlastným menom volá Hana Zaňáková." },

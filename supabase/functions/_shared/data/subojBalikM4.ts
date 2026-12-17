@@ -31,9 +31,9 @@ export const SUBOJ_BALIK_M4_QUESTIONS: SubojBalikPolozka[] = [
   { type: 'zoradovacka-vlastna', prompt: "Zoraď albumy skupiny U2 podľa roku vydania od najstaršieho.", items: ["Boy", "War", "The Joshua Tree", "Achtung Baby"], notes: ["1980", "1983", "1987", "1991"], difficulty: 2, fact: "Album The Joshua Tree obsahuje skladbu With or Without You." },
   { type: 'klasicka-vlastna', question: "Ktorý český spevák naspieval pieseň „Stín katedrál“?", options: ["Jiří Korn", "Václav Neckář", "Petr Novák", "Michal Tučný"], correct: 1, difficulty: 1, fact: "Václav Neckář bol členom skupiny Golden Kids spolu s Martou Kubišovou a Helenou Vondráčkovou." },
   { type: 'hudobna', id: 714571946, options: ["Can You Feel the Love Tonight", "I Don't Want to Miss a Thing", "You've Got a Friend in Me", "Summer Nights"] },
-  { type: 'hudobna', id: 1442259731, options: ["Night Fever", "Crazy Baldhead", "\\\"Heroes\\\"", "Stayin' Alive"] },
+  { type: 'hudobna', id: 1442259731, options: ["Night Fever", "Crazy Baldhead", "\"Heroes\"", "Stayin' Alive"] },
   { type: 'hudobna', id: 1461478389, options: ["Sucker", "Ain't My Fault", "TiK ToK", "Waffle House"] },
-  { type: 'klasicka-vlastna', question: "Ktorá speváčka naspievala skladbu „Bad Romance“?", options: ["Madonna", "Katy Perry", "Lady Gaga", "Rihanna"], correct: 2, difficulty: 1, fact: "Skladba vyšla v roku 2009 na albume The Fame Monster." },
+  { type: 'klasicka-vlastna', question: "Kto naspieval skladbu „Stay With Me“?", options: ["Madonna", "Katy Perry", "Sam Smith", "Rihanna"], correct: 2, difficulty: 1, fact: "Skladba „Stay With Me“ vyšla v roku 2014 na albume In the Lonely Hour." },
   { type: 'obrazkova', id: 657, options: ["Saxofón", "Vinylová platňa", "Ústna harmonika", "Rádio"] },
   // 3. kolo
   { type: 'hudobna', id: 201274644, options: ["Crazy in Love", "What I've Done", "Fix You", "How You Remind Me"] },

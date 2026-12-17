@@ -1244,6 +1244,15 @@ function EntryScreen({
               placeholder="ABCD"
               autoCapitalize="characters"
             />
+            <label htmlFor="suboj-pin2">Moderátorský PIN</label>
+            <input
+              id="suboj-pin2"
+              type="password"
+              inputMode="numeric"
+              value={pin}
+              onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 8))}
+              placeholder=""
+            />
             <button
               type="button"
               className="suboj-btn ghost big"
@@ -2256,7 +2265,7 @@ function Finale({
         <h2 style={{ fontSize: 34 }}>
           {winners.length > 0 ? `Víťaz: ${winners.map((t) => t.name).join(' + ')}` : 'Večer skončil'}
         </h2>
-        {view.tiebreak?.answer != null && (
+        {view.tiebreak?.answer != null && view.tiebreak.tiedIds.length > 1 && (
           <p className="muted">Tipovačka: Kriváň meria {view.tiebreak.answer} m.</p>
         )}
         <div className="suboj-podium">

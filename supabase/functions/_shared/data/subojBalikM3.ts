@@ -7,7 +7,7 @@ import type { SubojBalikPolozka } from './subojBalik1.ts'
 
 export const SUBOJ_BALIK_M3_PRACTICE: SubojBalikPolozka[] = [
   { type: 'klasicka-vlastna', question: "Ktorý sláčikový nástroj je najmenší a najvyššie znejúci v symfonickom orchestri?", options: ["Viola", "Husle", "Violončelo", "Mandolína"], correct: 1, difficulty: 1, fact: "Husle majú štyri struny ladené v kvintách g – d – a – e." },
-  { type: 'obrazkova', id: 654, options: ["Husle", "Rádio", "Klavír", "Flauta"] },
+  { type: 'obrazkova', id: 656, options: ["Trúbka", "Rádio", "Klavír", "Flauta"] },
   { type: 'hudobna', id: 723398294, options: ["Wannabe", "Genie in a Bottle", "Come On Over Baby (All I Want Is You)", "You're Still the One"] },
   { type: 'zoradovacka-vlastna', prompt: "Zoraď albumy skupiny ABBA podľa roku vydania od najstaršieho.", items: ["Ring Ring", "Waterloo", "Arrival", "Super Trouper"], notes: ["1973", "1974", "1976", "1980"], difficulty: 1, fact: "Album Arrival obsahuje skladbu Dancing Queen." },
 ]

@@ -69,6 +69,46 @@ import { SUBOJ_BALIK_F7_PRACTICE, SUBOJ_BALIK_F7_QUESTIONS } from './data/subojB
 import { SUBOJ_BALIK_F8_PRACTICE, SUBOJ_BALIK_F8_QUESTIONS } from './data/subojBalikF8.ts'
 import { SUBOJ_BALIK_F9_PRACTICE, SUBOJ_BALIK_F9_QUESTIONS } from './data/subojBalikF9.ts'
 import { SUBOJ_BALIK_F10_PRACTICE, SUBOJ_BALIK_F10_QUESTIONS } from './data/subojBalikF10.ts'
+import { SUBOJ_BALIK11_PRACTICE, SUBOJ_BALIK11_QUESTIONS } from './data/subojBalik11.ts'
+import { SUBOJ_BALIK12_PRACTICE, SUBOJ_BALIK12_QUESTIONS } from './data/subojBalik12.ts'
+import { SUBOJ_BALIK13_PRACTICE, SUBOJ_BALIK13_QUESTIONS } from './data/subojBalik13.ts'
+import { SUBOJ_BALIK14_PRACTICE, SUBOJ_BALIK14_QUESTIONS } from './data/subojBalik14.ts'
+import { SUBOJ_BALIK15_PRACTICE, SUBOJ_BALIK15_QUESTIONS } from './data/subojBalik15.ts'
+import { SUBOJ_BALIK16_PRACTICE, SUBOJ_BALIK16_QUESTIONS } from './data/subojBalik16.ts'
+import { SUBOJ_BALIK17_PRACTICE, SUBOJ_BALIK17_QUESTIONS } from './data/subojBalik17.ts'
+import { SUBOJ_BALIK18_PRACTICE, SUBOJ_BALIK18_QUESTIONS } from './data/subojBalik18.ts'
+import { SUBOJ_BALIK19_PRACTICE, SUBOJ_BALIK19_QUESTIONS } from './data/subojBalik19.ts'
+import { SUBOJ_BALIK20_PRACTICE, SUBOJ_BALIK20_QUESTIONS } from './data/subojBalik20.ts'
+import { SUBOJ_BALIK_SK1_PRACTICE, SUBOJ_BALIK_SK1_QUESTIONS } from './data/subojBalikSK1.ts'
+import { SUBOJ_BALIK_SK2_PRACTICE, SUBOJ_BALIK_SK2_QUESTIONS } from './data/subojBalikSK2.ts'
+import { SUBOJ_BALIK_SK3_PRACTICE, SUBOJ_BALIK_SK3_QUESTIONS } from './data/subojBalikSK3.ts'
+import { SUBOJ_BALIK_SK4_PRACTICE, SUBOJ_BALIK_SK4_QUESTIONS } from './data/subojBalikSK4.ts'
+import { SUBOJ_BALIK_SK5_PRACTICE, SUBOJ_BALIK_SK5_QUESTIONS } from './data/subojBalikSK5.ts'
+import { SUBOJ_BALIK_SK6_PRACTICE, SUBOJ_BALIK_SK6_QUESTIONS } from './data/subojBalikSK6.ts'
+import { SUBOJ_BALIK_SK7_PRACTICE, SUBOJ_BALIK_SK7_QUESTIONS } from './data/subojBalikSK7.ts'
+import { SUBOJ_BALIK_SK8_PRACTICE, SUBOJ_BALIK_SK8_QUESTIONS } from './data/subojBalikSK8.ts'
+import { SUBOJ_BALIK_SK9_PRACTICE, SUBOJ_BALIK_SK9_QUESTIONS } from './data/subojBalikSK9.ts'
+import { SUBOJ_BALIK_SK10_PRACTICE, SUBOJ_BALIK_SK10_QUESTIONS } from './data/subojBalikSK10.ts'
+import { SUBOJ_BALIK_V1_PRACTICE, SUBOJ_BALIK_V1_QUESTIONS } from './data/subojBalikV1.ts'
+import { SUBOJ_BALIK_V2_PRACTICE, SUBOJ_BALIK_V2_QUESTIONS } from './data/subojBalikV2.ts'
+import { SUBOJ_BALIK_V3_PRACTICE, SUBOJ_BALIK_V3_QUESTIONS } from './data/subojBalikV3.ts'
+import { SUBOJ_BALIK_V4_PRACTICE, SUBOJ_BALIK_V4_QUESTIONS } from './data/subojBalikV4.ts'
+import { SUBOJ_BALIK_V5_PRACTICE, SUBOJ_BALIK_V5_QUESTIONS } from './data/subojBalikV5.ts'
+import { SUBOJ_BALIK_V6_PRACTICE, SUBOJ_BALIK_V6_QUESTIONS } from './data/subojBalikV6.ts'
+import { SUBOJ_BALIK_V7_PRACTICE, SUBOJ_BALIK_V7_QUESTIONS } from './data/subojBalikV7.ts'
+import { SUBOJ_BALIK_V8_PRACTICE, SUBOJ_BALIK_V8_QUESTIONS } from './data/subojBalikV8.ts'
+import { SUBOJ_BALIK_V9_PRACTICE, SUBOJ_BALIK_V9_QUESTIONS } from './data/subojBalikV9.ts'
+import { SUBOJ_BALIK_V10_PRACTICE, SUBOJ_BALIK_V10_QUESTIONS } from './data/subojBalikV10.ts'
+import { SUBOJ_BALIK_O1_PRACTICE, SUBOJ_BALIK_O1_QUESTIONS } from './data/subojBalikO1.ts'
+import { SUBOJ_BALIK_O2_PRACTICE, SUBOJ_BALIK_O2_QUESTIONS } from './data/subojBalikO2.ts'
+import { SUBOJ_BALIK_O3_PRACTICE, SUBOJ_BALIK_O3_QUESTIONS } from './data/subojBalikO3.ts'
+import { SUBOJ_BALIK_O4_PRACTICE, SUBOJ_BALIK_O4_QUESTIONS } from './data/subojBalikO4.ts'
+import { SUBOJ_BALIK_O5_PRACTICE, SUBOJ_BALIK_O5_QUESTIONS } from './data/subojBalikO5.ts'
+import { SUBOJ_BALIK_O6_PRACTICE, SUBOJ_BALIK_O6_QUESTIONS } from './data/subojBalikO6.ts'
+import { SUBOJ_BALIK_O7_PRACTICE, SUBOJ_BALIK_O7_QUESTIONS } from './data/subojBalikO7.ts'
+import { SUBOJ_BALIK_O8_PRACTICE, SUBOJ_BALIK_O8_QUESTIONS } from './data/subojBalikO8.ts'
+import { SUBOJ_BALIK_O9_PRACTICE, SUBOJ_BALIK_O9_QUESTIONS } from './data/subojBalikO9.ts'
+import { SUBOJ_BALIK_O10_PRACTICE, SUBOJ_BALIK_O10_QUESTIONS } from './data/subojBalikO10.ts'
 
 export const SUBOJ_MAX_TEAMS = 15
 export const SUBOJ_QUESTION_SECONDS = 20
@@ -104,6 +144,9 @@ export interface SubojQuestion {
   notes?: string[]
   /** Obrázková: id obrázka z banky Čo je to? (proxy ?img=<id>). */
   imageId?: number
+  /** Obrázkové balíčky O01–O10 (Daniel 17. 12. 2026): obrázok je
+   *  najprv rozmazaný a počas časomiery sa postupne odkrýva. */
+  imageReveal?: boolean
   /** Zaujímavosť + obrázok k nej — až po odhalení. */
   fact: string
   factImage?: string | null
@@ -565,6 +608,46 @@ const THEMES: Record<string, string | null> = {
   balikF8: null,
   balikF9: null,
   balikF10: null,
+  balik11: null,
+  balik12: null,
+  balik13: null,
+  balik14: null,
+  balik15: null,
+  balik16: null,
+  balik17: null,
+  balik18: null,
+  balik19: null,
+  balik20: null,
+  balikSK1: null,
+  balikSK2: null,
+  balikSK3: null,
+  balikSK4: null,
+  balikSK5: null,
+  balikSK6: null,
+  balikSK7: null,
+  balikSK8: null,
+  balikSK9: null,
+  balikSK10: null,
+  balikV1: null,
+  balikV2: null,
+  balikV3: null,
+  balikV4: null,
+  balikV5: null,
+  balikV6: null,
+  balikV7: null,
+  balikV8: null,
+  balikV9: null,
+  balikV10: null,
+  balikO1: null,
+  balikO2: null,
+  balikO3: null,
+  balikO4: null,
+  balikO5: null,
+  balikO6: null,
+  balikO7: null,
+  balikO8: null,
+  balikO9: null,
+  balikO10: null,
   mix: null,
   slovensko: 'Slovensko',
   sport: 'Šport',
@@ -754,6 +837,7 @@ async function balikQuestion(spec: SubojBalikPolozka, label: string): Promise<Su
     return {
       key: `ov-${label}-${spec.id}-${spec.question}`, type: 'obrazkova', category: spec.category,
       question: spec.question, options: [...spec.options], correct: 0, imageId: img.id,
+      imageReveal: /^O\d/.test(label) || undefined,
       fact: spec.fact, difficulty: spec.difficulty, source: 'banka',
     }
   }
@@ -841,6 +925,46 @@ const FIXED_PACKS: Record<string, { label: string; practice: SubojBalikPolozka[]
   balikF8: { label: 'F08', practice: SUBOJ_BALIK_F8_PRACTICE, questions: SUBOJ_BALIK_F8_QUESTIONS },
   balikF9: { label: 'F09', practice: SUBOJ_BALIK_F9_PRACTICE, questions: SUBOJ_BALIK_F9_QUESTIONS },
   balikF10: { label: 'F10', practice: SUBOJ_BALIK_F10_PRACTICE, questions: SUBOJ_BALIK_F10_QUESTIONS },
+  balik11: { label: '11 test', practice: SUBOJ_BALIK11_PRACTICE, questions: SUBOJ_BALIK11_QUESTIONS },
+  balik12: { label: '12', practice: SUBOJ_BALIK12_PRACTICE, questions: SUBOJ_BALIK12_QUESTIONS },
+  balik13: { label: '13', practice: SUBOJ_BALIK13_PRACTICE, questions: SUBOJ_BALIK13_QUESTIONS },
+  balik14: { label: '14', practice: SUBOJ_BALIK14_PRACTICE, questions: SUBOJ_BALIK14_QUESTIONS },
+  balik15: { label: '15', practice: SUBOJ_BALIK15_PRACTICE, questions: SUBOJ_BALIK15_QUESTIONS },
+  balik16: { label: '16', practice: SUBOJ_BALIK16_PRACTICE, questions: SUBOJ_BALIK16_QUESTIONS },
+  balik17: { label: '17', practice: SUBOJ_BALIK17_PRACTICE, questions: SUBOJ_BALIK17_QUESTIONS },
+  balik18: { label: '18', practice: SUBOJ_BALIK18_PRACTICE, questions: SUBOJ_BALIK18_QUESTIONS },
+  balik19: { label: '19', practice: SUBOJ_BALIK19_PRACTICE, questions: SUBOJ_BALIK19_QUESTIONS },
+  balik20: { label: '20', practice: SUBOJ_BALIK20_PRACTICE, questions: SUBOJ_BALIK20_QUESTIONS },
+  balikSK1: { label: 'SK01 test', practice: SUBOJ_BALIK_SK1_PRACTICE, questions: SUBOJ_BALIK_SK1_QUESTIONS },
+  balikSK2: { label: 'SK02', practice: SUBOJ_BALIK_SK2_PRACTICE, questions: SUBOJ_BALIK_SK2_QUESTIONS },
+  balikSK3: { label: 'SK03', practice: SUBOJ_BALIK_SK3_PRACTICE, questions: SUBOJ_BALIK_SK3_QUESTIONS },
+  balikSK4: { label: 'SK04', practice: SUBOJ_BALIK_SK4_PRACTICE, questions: SUBOJ_BALIK_SK4_QUESTIONS },
+  balikSK5: { label: 'SK05', practice: SUBOJ_BALIK_SK5_PRACTICE, questions: SUBOJ_BALIK_SK5_QUESTIONS },
+  balikSK6: { label: 'SK06', practice: SUBOJ_BALIK_SK6_PRACTICE, questions: SUBOJ_BALIK_SK6_QUESTIONS },
+  balikSK7: { label: 'SK07', practice: SUBOJ_BALIK_SK7_PRACTICE, questions: SUBOJ_BALIK_SK7_QUESTIONS },
+  balikSK8: { label: 'SK08', practice: SUBOJ_BALIK_SK8_PRACTICE, questions: SUBOJ_BALIK_SK8_QUESTIONS },
+  balikSK9: { label: 'SK09', practice: SUBOJ_BALIK_SK9_PRACTICE, questions: SUBOJ_BALIK_SK9_QUESTIONS },
+  balikSK10: { label: 'SK10', practice: SUBOJ_BALIK_SK10_PRACTICE, questions: SUBOJ_BALIK_SK10_QUESTIONS },
+  balikV1: { label: 'V01 test', practice: SUBOJ_BALIK_V1_PRACTICE, questions: SUBOJ_BALIK_V1_QUESTIONS },
+  balikV2: { label: 'V02', practice: SUBOJ_BALIK_V2_PRACTICE, questions: SUBOJ_BALIK_V2_QUESTIONS },
+  balikV3: { label: 'V03', practice: SUBOJ_BALIK_V3_PRACTICE, questions: SUBOJ_BALIK_V3_QUESTIONS },
+  balikV4: { label: 'V04', practice: SUBOJ_BALIK_V4_PRACTICE, questions: SUBOJ_BALIK_V4_QUESTIONS },
+  balikV5: { label: 'V05', practice: SUBOJ_BALIK_V5_PRACTICE, questions: SUBOJ_BALIK_V5_QUESTIONS },
+  balikV6: { label: 'V06', practice: SUBOJ_BALIK_V6_PRACTICE, questions: SUBOJ_BALIK_V6_QUESTIONS },
+  balikV7: { label: 'V07', practice: SUBOJ_BALIK_V7_PRACTICE, questions: SUBOJ_BALIK_V7_QUESTIONS },
+  balikV8: { label: 'V08', practice: SUBOJ_BALIK_V8_PRACTICE, questions: SUBOJ_BALIK_V8_QUESTIONS },
+  balikV9: { label: 'V09', practice: SUBOJ_BALIK_V9_PRACTICE, questions: SUBOJ_BALIK_V9_QUESTIONS },
+  balikV10: { label: 'V10', practice: SUBOJ_BALIK_V10_PRACTICE, questions: SUBOJ_BALIK_V10_QUESTIONS },
+  balikO1: { label: 'O01 test', practice: SUBOJ_BALIK_O1_PRACTICE, questions: SUBOJ_BALIK_O1_QUESTIONS },
+  balikO2: { label: 'O02', practice: SUBOJ_BALIK_O2_PRACTICE, questions: SUBOJ_BALIK_O2_QUESTIONS },
+  balikO3: { label: 'O03', practice: SUBOJ_BALIK_O3_PRACTICE, questions: SUBOJ_BALIK_O3_QUESTIONS },
+  balikO4: { label: 'O04', practice: SUBOJ_BALIK_O4_PRACTICE, questions: SUBOJ_BALIK_O4_QUESTIONS },
+  balikO5: { label: 'O05', practice: SUBOJ_BALIK_O5_PRACTICE, questions: SUBOJ_BALIK_O5_QUESTIONS },
+  balikO6: { label: 'O06', practice: SUBOJ_BALIK_O6_PRACTICE, questions: SUBOJ_BALIK_O6_QUESTIONS },
+  balikO7: { label: 'O07', practice: SUBOJ_BALIK_O7_PRACTICE, questions: SUBOJ_BALIK_O7_QUESTIONS },
+  balikO8: { label: 'O08', practice: SUBOJ_BALIK_O8_PRACTICE, questions: SUBOJ_BALIK_O8_QUESTIONS },
+  balikO9: { label: 'O09', practice: SUBOJ_BALIK_O9_PRACTICE, questions: SUBOJ_BALIK_O9_QUESTIONS },
+  balikO10: { label: 'O10', practice: SUBOJ_BALIK_O10_PRACTICE, questions: SUBOJ_BALIK_O10_QUESTIONS },
 }
 
 function fixedPackLabel(theme: string): string | null {
@@ -954,6 +1078,7 @@ function questionView(state: SubojState, role: SubojRole, myTeamId: string | nul
     category: q.category,
     question: q.question,
     difficulty: q.difficulty,
+    imageReveal: q.type === 'obrazkova' && !!q.imageReveal,
     imageUrl:
       q.type === 'obrazkova' && q.imageId != null
         ? `${typeof Deno !== 'undefined' ? (Deno.env.get('SUPABASE_URL') ?? '') : ''}/functions/v1/game-api?img=${q.imageId}`

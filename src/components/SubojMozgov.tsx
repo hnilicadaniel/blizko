@@ -46,6 +46,9 @@ const ANSWER_CLS = ['a', 'b', 'c', 'd']
 /** Pripravené balíčky rozdelené na kategórie (len moderátor pri vytváraní). */
 const PACK_GROUPS: { label: string; test: (id: string) => boolean }[] = [
   { label: 'Všeobecné', test: (id) => /^balik\d+$/.test(id) },
+  { label: '🇸🇰 Slovensko', test: (id) => /^balikSK\d+$/.test(id) },
+  { label: '🎄 Vianočné', test: (id) => /^balikV\d+$/.test(id) },
+  { label: '🖼️ Obrázkové', test: (id) => /^balikO\d+$/.test(id) },
   { label: '🎬 Filmy, rozprávky a seriály', test: (id) => /^balikF\d+$/.test(id) },
   { label: '🎵 Hudobné kvízy', test: (id) => /^balikM\d+$/.test(id) },
 ]
@@ -1406,6 +1409,19 @@ function QuestionCard({
   const remainMs = endsMs != null ? Math.max(0, endsMs - now) : null
   const remainSec = remainMs != null ? Math.ceil(remainMs / 1000) : null
   const pct = remainMs != null ? Math.min(100, (remainMs / (q.seconds * 1000)) * 100) : 100
+  // Obrázkové balíčky O01–O10 (Daniel 17. 12. 2026): obrázok je najprv
+  // rozmazaný a počas časomiery sa postupne odkrýva (úplne ostrý je
+  // v poslednej pätine času). Moderátor a odhalenie vidia ostrý obrázok.
+  const revealBlur =
+    q.imageReveal && !q.revealed && session.role !== 'host'
+      ? q.startedAt && remainMs != null
+        ? Math.max(0, Math.min(1, (remainMs / (q.seconds * 1000) - 0.2) / 0.8)) * 36
+        : 36
+      : 0
+  const revealStyle =
+    revealBlur > 0
+      ? { filter: `blur(${revealBlur.toFixed(1)}px)`, transform: 'scale(1.08)', transition: 'filter .3s linear' }
+      : undefined
   const isTeam = session.role === 'team'
   const answered = q.myAnswer != null
   const canAnswer = isTeam && !!q.startedAt && !q.revealed && !answered && (remainMs == null || remainMs > 0)
@@ -1447,12 +1463,12 @@ function QuestionCard({
            blokovala ovládanie (hotdog, 16. 12. večer) — jemu sa obrázok
            ukazuje zmenšený v karte a tlačidlá ostávajú viditeľné. */
         <div className="suboj-qimg-full">
-          <img src={q.imageUrl} alt="Obrázková úloha" draggable={false} />
+          <img src={q.imageUrl} alt="Obrázková úloha" draggable={false} style={revealStyle} />
           <div className="suboj-qimg-caption">{q.question}</div>
         </div>
       ) : (
         <>
-          {q.imageUrl && <img className="suboj-qimg shrunk" src={q.imageUrl} alt="Obrázková úloha" draggable={false} />}
+          {q.imageUrl && <img className="suboj-qimg shrunk" src={q.imageUrl} alt="Obrázková úloha" draggable={false} style={revealStyle} />}
           <p className="suboj-question">{q.question}</p>
         </>
       )}

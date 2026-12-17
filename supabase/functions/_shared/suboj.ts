@@ -44,6 +44,11 @@ import { SUBOJ_BALIK2_PRACTICE, SUBOJ_BALIK2_QUESTIONS } from './data/subojBalik
 import { SUBOJ_BALIK3_PRACTICE, SUBOJ_BALIK3_QUESTIONS } from './data/subojBalik3.ts'
 import { SUBOJ_BALIK4_PRACTICE, SUBOJ_BALIK4_QUESTIONS } from './data/subojBalik4.ts'
 import { SUBOJ_BALIK5_PRACTICE, SUBOJ_BALIK5_QUESTIONS } from './data/subojBalik5.ts'
+import { SUBOJ_BALIK6_PRACTICE, SUBOJ_BALIK6_QUESTIONS } from './data/subojBalik6.ts'
+import { SUBOJ_BALIK7_PRACTICE, SUBOJ_BALIK7_QUESTIONS } from './data/subojBalik7.ts'
+import { SUBOJ_BALIK8_PRACTICE, SUBOJ_BALIK8_QUESTIONS } from './data/subojBalik8.ts'
+import { SUBOJ_BALIK9_PRACTICE, SUBOJ_BALIK9_QUESTIONS } from './data/subojBalik9.ts'
+import { SUBOJ_BALIK10_PRACTICE, SUBOJ_BALIK10_QUESTIONS } from './data/subojBalik10.ts'
 import { SUBOJ_BALIK_M1_PRACTICE, SUBOJ_BALIK_M1_QUESTIONS } from './data/subojBalikM1.ts'
 import { SUBOJ_BALIK_M2_PRACTICE, SUBOJ_BALIK_M2_QUESTIONS } from './data/subojBalikM2.ts'
 import { SUBOJ_BALIK_M3_PRACTICE, SUBOJ_BALIK_M3_QUESTIONS } from './data/subojBalikM3.ts'
@@ -491,6 +496,11 @@ const THEMES: Record<string, string | null> = {
   balik3: null,
   balik4: null,
   balik5: null,
+  balik6: null,
+  balik7: null,
+  balik8: null,
+  balik9: null,
+  balik10: null,
   balikM1: null,
   balikM2: null,
   balikM3: null,
@@ -762,6 +772,11 @@ const FIXED_PACKS: Record<string, { label: string; practice: SubojBalikPolozka[]
   balik3: { label: '03', practice: SUBOJ_BALIK3_PRACTICE, questions: SUBOJ_BALIK3_QUESTIONS },
   balik4: { label: '04', practice: SUBOJ_BALIK4_PRACTICE, questions: SUBOJ_BALIK4_QUESTIONS },
   balik5: { label: '05', practice: SUBOJ_BALIK5_PRACTICE, questions: SUBOJ_BALIK5_QUESTIONS },
+  balik6: { label: '06', practice: SUBOJ_BALIK6_PRACTICE, questions: SUBOJ_BALIK6_QUESTIONS },
+  balik7: { label: '07', practice: SUBOJ_BALIK7_PRACTICE, questions: SUBOJ_BALIK7_QUESTIONS },
+  balik8: { label: '08', practice: SUBOJ_BALIK8_PRACTICE, questions: SUBOJ_BALIK8_QUESTIONS },
+  balik9: { label: '09', practice: SUBOJ_BALIK9_PRACTICE, questions: SUBOJ_BALIK9_QUESTIONS },
+  balik10: { label: '10', practice: SUBOJ_BALIK10_PRACTICE, questions: SUBOJ_BALIK10_QUESTIONS },
   balikM1: { label: 'M01', practice: SUBOJ_BALIK_M1_PRACTICE, questions: SUBOJ_BALIK_M1_QUESTIONS },
   balikM2: { label: 'M02', practice: SUBOJ_BALIK_M2_PRACTICE, questions: SUBOJ_BALIK_M2_QUESTIONS },
   balikM3: { label: 'M03', practice: SUBOJ_BALIK_M3_PRACTICE, questions: SUBOJ_BALIK_M3_QUESTIONS },

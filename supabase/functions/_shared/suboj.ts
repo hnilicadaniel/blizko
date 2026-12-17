@@ -122,10 +122,17 @@ export const SUBOJ_ORDER_SECONDS = 45
 // RPC suboj_answer má v DB kratšiu poistku (2 s); odpoveď medzi 2 s a
 // touto hranicou zapíše záložný verziou strážený zápis nižšie.
 const ANSWER_GRACE_MS = 8000
-// Predvolený moderátorský PIN: prázdne pole pri vytváraní aj odomykaní
-// večera znamená tento PIN (Daniel, 17. 12. 2026). V klientovi sa
-// nezobrazuje, dosadí ho až server.
-const DEFAULT_SUBOJ_PIN = '2696'
+// Predvolený moderátorský PIN je tajné nastavenie servera (Supabase
+// secret SUBOJ_DEFAULT_PIN), nie je v kóde ani v klientovi. Prázdne pole
+// pri vytváraní večera znamená tento PIN; pri odomykaní moderátora aj TV
+// ho treba zadať, prázdne pole nestačí (Daniel, 17. 12. 2026).
+function defaultSubojPin(): string {
+  const pin = typeof Deno !== 'undefined' ? (Deno.env.get('SUBOJ_DEFAULT_PIN') ?? '').trim() : ''
+  if (!/^\d{4,8}$/.test(pin)) {
+    throw new Error('Predvolený PIN nie je nastavený na serveri. Zadaj vlastný PIN.')
+  }
+  return pin
+}
 const TIEBREAK_ANSWER = 2494 // výška Kriváňa v metroch
 
 export type SubojPhase =
@@ -1516,7 +1523,7 @@ export async function subojCreateEvening(
 ): Promise<{ code: string; hostToken: string }> {
   // Prázdne pole = predvolený PIN (Daniel, 17. 12. 2026); v klientovi
   // sa PIN nezobrazuje ani ako bodky, dosadí ho až server.
-  const cleanPin = String(pin ?? '').trim() || DEFAULT_SUBOJ_PIN
+  const cleanPin = String(pin ?? '').trim() || defaultSubojPin()
   if (!/^\d{4,8}$/.test(cleanPin)) {
     throw new Error('Moderátorský PIN musí mať 4–8 číslic.')
   }
@@ -1579,9 +1586,9 @@ export async function subojUnlock(
 ): Promise<{ token: string; role: 'host' | 'tv' }> {
   const initial = await fetchSubojGame(code)
   const { state } = initial
-  // Prázdne pole = predvolený PIN, rovnako ako pri vytváraní večera
-  // (Daniel, 17. 12. 2026); vlastný PIN večera treba zadať celý.
-  const cleanPin = String(pin ?? '').trim() || DEFAULT_SUBOJ_PIN
+  // Odomknutie moderátora aj TV vyžaduje zadaný PIN; prázdne pole
+  // nestačí, aby sa tam dostal iba Daniel (17. 12. 2026).
+  const cleanPin = String(pin ?? '').trim()
   if ((await hashToken(cleanPin)) !== state.pinHash) {
     throw new Error('Nesprávny moderátorský PIN.')
   }

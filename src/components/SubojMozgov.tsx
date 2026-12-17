@@ -927,9 +927,12 @@ function EntryScreen({
   const [members, setMembers] = useState(4)
   const [teamAvatar, setTeamAvatar] = useState(() => defaultTeamAvatar(profile.avatar))
   const [pin, setPin] = useState('')
-  // Pole PIN-u pri vytváraní ostáva prázdne (Daniel, 17. 12. 2026) –
-  // prázdne pole znamená predvolený PIN, ktorý dosadí server.
-  const [createPin, setCreatePin] = useState('')
+  // Brána pred kartou moderátora aj TV (Daniel, 17. 12. 2026): po
+  // stlačení záložky sa hneď pýta PIN a bez správneho PIN-u sa karta
+  // vôbec neukáže. Overený PIN sa drží len v pamäti obrazovky.
+  const [gateTab, setGateTab] = useState<'moderator' | 'tv' | null>(null)
+  const [gatePin, setGatePin] = useState('')
+  const [verifiedPin, setVerifiedPin] = useState('')
   const [venue, setVenue] = useState('')
   const [theme, setTheme] = useState('balik1')
   const [busy, setBusy] = useState(false)
@@ -1041,18 +1044,58 @@ function EntryScreen({
           </p>
         )}
         <div className="suboj-pills" role="tablist" aria-label="Kto si">
-          <button type="button" className={`suboj-pill ${tab === 'tim' ? 'active' : ''}`} onClick={() => setTab('tim')}>
+          <button type="button" className={`suboj-pill ${tab === 'tim' && !gateTab ? 'active' : ''}`} onClick={() => { setGateTab(null); setTab('tim') }}>
             👥 Sme tím
           </button>
-          <button type="button" className={`suboj-pill ${tab === 'moderator' ? 'active' : ''}`} onClick={() => setTab('moderator')}>
+          <button type="button" className={`suboj-pill ${tab === 'moderator' || gateTab === 'moderator' ? 'active' : ''}`} onClick={() => { setGatePin(''); setGateTab('moderator') }}>
             🎤 Moderátor
           </button>
-          <button type="button" className={`suboj-pill ${tab === 'tv' ? 'active' : ''}`} onClick={() => setTab('tv')}>
+          <button type="button" className={`suboj-pill ${tab === 'tv' || gateTab === 'tv' ? 'active' : ''}`} onClick={() => { setGatePin(''); setGateTab('tv') }}>
             📺 TV obrazovka
           </button>
         </div>
 
-        {tab === 'tim' && (
+        {gateTab && (
+          <>
+            <h3>{gateTab === 'moderator' ? '🎤 Moderátor' : '📺 TV obrazovka'}</h3>
+            <p className="muted">Sem sa dostane iba osoba s moderátorským PIN-om.</p>
+            <label htmlFor="suboj-gate-pin">Moderátorský PIN</label>
+            <input
+              id="suboj-gate-pin"
+              type="password"
+              inputMode="numeric"
+              autoFocus
+              value={gatePin}
+              onChange={(e) => setGatePin(e.target.value.replace(/\D/g, '').slice(0, 8))}
+              placeholder="Zadaj moderátorský PIN"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && gatePin.length >= 4 && !busy) {
+                  document.getElementById('suboj-gate-btn')?.click()
+                }
+              }}
+            />
+            <button
+              id="suboj-gate-btn"
+              type="button"
+              className="suboj-btn big"
+              disabled={busy || gatePin.length < 4}
+              onClick={() =>
+                void run(async () => {
+                  await subojApi.verifyPin(gatePin)
+                  setVerifiedPin(gatePin)
+                  setPin(gatePin)
+                  setTab(gateTab)
+                  setGateTab(null)
+                  setGatePin('')
+                })
+              }
+            >
+              🔐 Odomknúť
+            </button>
+          </>
+        )}
+
+        {!gateTab && tab === 'tim' && (
           <>
             <label htmlFor="suboj-code">Kód večera (z TV obrazovky alebo QR)</label>
             <div className="suboj-code-row">
@@ -1163,7 +1206,7 @@ function EntryScreen({
           </>
         )}
 
-        {tab === 'moderator' && (
+        {!gateTab && tab === 'moderator' && (
           <>
             <h3>Nový večer</h3>
             <label htmlFor="suboj-venue">Podnik / miesto</label>
@@ -1212,22 +1255,13 @@ function EntryScreen({
                 </div>
               ))}
             </details>
-            <label htmlFor="suboj-pin">Moderátorský PIN (prázdne = predvolený)</label>
-            <input
-              id="suboj-pin"
-              type="password"
-              inputMode="numeric"
-              value={createPin}
-              onChange={(e) => setCreatePin(e.target.value.replace(/\D/g, '').slice(0, 8))}
-              placeholder="Nechaj prázdne pre predvolený PIN"
-            />
             <button
               type="button"
               className="suboj-btn big"
-              disabled={busy || (createPin.length > 0 && createPin.length < 4)}
+              disabled={busy || !verifiedPin}
               onClick={() =>
                 void run(async () => {
-                  const r = await subojApi.createEvening(createPin, venue.trim(), theme)
+                  const r = await subojApi.createEvening(verifiedPin, venue.trim(), theme)
                   onSession({ code: r.code, role: 'host', token: r.hostToken, at: Date.now() })
                 })
               }
@@ -1269,7 +1303,7 @@ function EntryScreen({
           </>
         )}
 
-        {tab === 'tv' && (
+        {!gateTab && tab === 'tv' && (
           <>
             <p className="muted">
               TV obrazovku odomkne moderátor svojím PIN-om. Hráči ju na telefónoch nevidia.

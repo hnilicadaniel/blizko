@@ -322,6 +322,7 @@ export interface SubojAnswerAck {
 }
 
 export const subojApi = {
+  verifyPin: (pin: string) => call<{ ok: true }>('subojVerifyPin', [pin]),
   createEvening: (pin: string, venue: string, theme: string) =>
     call<{ code: string; hostToken: string }>('subojCreateEvening', [pin, venue, theme, isTestMode()]),
   unlock: (code: string, pin: string, role: 'host' | 'tv') =>

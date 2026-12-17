@@ -1519,17 +1519,28 @@ function openQuestion(state: SubojState, index: number, practice: boolean): void
 // Akcie
 // ---------------------------------------------------------------------------
 
+// Brána pred kartou moderátora aj TV (Daniel, 17. 12. 2026): hneď po
+// stlačení záložky sa pýta PIN a bez správneho PIN-u sa karta vôbec
+// neukáže. Overuje sa na serveri proti secretu, PIN nie je v klientovi.
+export async function subojVerifyPin(pin: string): Promise<{ ok: true }> {
+  if (String(pin ?? '').trim() !== defaultSubojPin()) {
+    throw new Error('Nesprávny moderátorský PIN.')
+  }
+  return { ok: true }
+}
+
 export async function subojCreateEvening(
   pin: string,
   venue: string,
   theme: string,
   testMode?: boolean,
 ): Promise<{ code: string; hostToken: string }> {
-  // Prázdne pole = predvolený PIN (Daniel, 17. 12. 2026); v klientovi
-  // sa PIN nezobrazuje ani ako bodky, dosadí ho až server.
-  const cleanPin = String(pin ?? '').trim() || defaultSubojPin()
-  if (!/^\d{4,8}$/.test(cleanPin) || cleanPin === LEGACY_SUBOJ_PIN) {
-    throw new Error('Moderátorský PIN musí mať 4–8 číslic a nesmie byť starý predvolený PIN.')
+  // Večer vie vytvoriť iba osoba s predvoleným PIN-om (Daniel,
+  // 17. 12. 2026) — vlastný PIN sa už nastaviť nedá, inak by si
+  // ktokoľvek vytvoril večer s vlastným PIN-om a dostal sa dnu.
+  const cleanPin = String(pin ?? '').trim()
+  if (cleanPin !== defaultSubojPin()) {
+    throw new Error('Nesprávny moderátorský PIN.')
   }
   const cleanTheme = THEMES[theme] !== undefined ? theme : 'mix'
   const { questions, practice } = await generateSet(5, 10, cleanTheme)

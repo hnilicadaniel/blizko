@@ -109,6 +109,7 @@ const ACTIONS: Record<string, (...args: any[]) => Promise<any>> = {
   saveDevicePushSubscription: core.saveDevicePushSubscription,
   deletePushSubscriptions: core.deletePushSubscriptions,
   // Súboj mozgov (16. 12. 2026)
+  subojVerifyPin: core.subojVerifyPin,
   subojCreateEvening: core.subojCreateEvening,
   subojUnlock: core.subojUnlock,
   subojJoinTeam: core.subojJoinTeam,

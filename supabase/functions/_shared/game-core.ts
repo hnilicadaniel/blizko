@@ -50,6 +50,7 @@ export { REACTION_EMOJIS }
 // so stavom v kviz_state (príznak suboj) — logika v suboj.ts.
 import { isSubojGame } from './suboj.ts'
 export {
+  subojVerifyPin,
   subojCreateEvening,
   subojUnlock,
   subojJoinTeam,

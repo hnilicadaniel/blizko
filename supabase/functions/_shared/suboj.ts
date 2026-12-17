@@ -44,6 +44,16 @@ import { SUBOJ_BALIK2_PRACTICE, SUBOJ_BALIK2_QUESTIONS } from './data/subojBalik
 import { SUBOJ_BALIK3_PRACTICE, SUBOJ_BALIK3_QUESTIONS } from './data/subojBalik3.ts'
 import { SUBOJ_BALIK4_PRACTICE, SUBOJ_BALIK4_QUESTIONS } from './data/subojBalik4.ts'
 import { SUBOJ_BALIK5_PRACTICE, SUBOJ_BALIK5_QUESTIONS } from './data/subojBalik5.ts'
+import { SUBOJ_BALIK_M1_PRACTICE, SUBOJ_BALIK_M1_QUESTIONS } from './data/subojBalikM1.ts'
+import { SUBOJ_BALIK_M2_PRACTICE, SUBOJ_BALIK_M2_QUESTIONS } from './data/subojBalikM2.ts'
+import { SUBOJ_BALIK_M3_PRACTICE, SUBOJ_BALIK_M3_QUESTIONS } from './data/subojBalikM3.ts'
+import { SUBOJ_BALIK_M4_PRACTICE, SUBOJ_BALIK_M4_QUESTIONS } from './data/subojBalikM4.ts'
+import { SUBOJ_BALIK_M5_PRACTICE, SUBOJ_BALIK_M5_QUESTIONS } from './data/subojBalikM5.ts'
+import { SUBOJ_BALIK_M6_PRACTICE, SUBOJ_BALIK_M6_QUESTIONS } from './data/subojBalikM6.ts'
+import { SUBOJ_BALIK_M7_PRACTICE, SUBOJ_BALIK_M7_QUESTIONS } from './data/subojBalikM7.ts'
+import { SUBOJ_BALIK_M8_PRACTICE, SUBOJ_BALIK_M8_QUESTIONS } from './data/subojBalikM8.ts'
+import { SUBOJ_BALIK_M9_PRACTICE, SUBOJ_BALIK_M9_QUESTIONS } from './data/subojBalikM9.ts'
+import { SUBOJ_BALIK_M10_PRACTICE, SUBOJ_BALIK_M10_QUESTIONS } from './data/subojBalikM10.ts'
 
 export const SUBOJ_MAX_TEAMS = 15
 export const SUBOJ_QUESTION_SECONDS = 20
@@ -471,6 +481,16 @@ const THEMES: Record<string, string | null> = {
   balik3: null,
   balik4: null,
   balik5: null,
+  balikM1: null,
+  balikM2: null,
+  balikM3: null,
+  balikM4: null,
+  balikM5: null,
+  balikM6: null,
+  balikM7: null,
+  balikM8: null,
+  balikM9: null,
+  balikM10: null,
   mix: null,
   slovensko: 'Slovensko',
   sport: 'Šport',
@@ -640,6 +660,20 @@ async function generateQuestion(
 }
 
 async function balikQuestion(spec: SubojBalikPolozka, label: string): Promise<SubojQuestion> {
+  if (spec.type === 'klasicka-vlastna') {
+    return {
+      key: `mv-${label}-${spec.question}`, type: 'klasicka', category: 'Hudobné kvízy', question: spec.question,
+      options: [...spec.options], correct: spec.correct, fact: spec.fact,
+      difficulty: spec.difficulty, source: 'banka',
+    }
+  }
+  if (spec.type === 'zoradovacka-vlastna') {
+    return {
+      key: `mz-${label}-${spec.prompt}-${spec.items[0]}`, type: 'zoradovacka', category: 'Hudobné kvízy', question: spec.prompt,
+      options: [], correct: -1, items: [...spec.items], notes: [...spec.notes], fact: spec.fact,
+      difficulty: spec.difficulty, source: 'banka',
+    }
+  }
   if (spec.type === 'klasicka') {
     const q = KVIZ_BY_ID.get(spec.id)
     if (!q) throw new Error(`${label}: klasická otázka ${spec.id} chýba.`)
@@ -688,6 +722,16 @@ const FIXED_PACKS: Record<string, { label: string; practice: SubojBalikPolozka[]
   balik3: { label: '03', practice: SUBOJ_BALIK3_PRACTICE, questions: SUBOJ_BALIK3_QUESTIONS },
   balik4: { label: '04', practice: SUBOJ_BALIK4_PRACTICE, questions: SUBOJ_BALIK4_QUESTIONS },
   balik5: { label: '05', practice: SUBOJ_BALIK5_PRACTICE, questions: SUBOJ_BALIK5_QUESTIONS },
+  balikM1: { label: 'M01', practice: SUBOJ_BALIK_M1_PRACTICE, questions: SUBOJ_BALIK_M1_QUESTIONS },
+  balikM2: { label: 'M02', practice: SUBOJ_BALIK_M2_PRACTICE, questions: SUBOJ_BALIK_M2_QUESTIONS },
+  balikM3: { label: 'M03', practice: SUBOJ_BALIK_M3_PRACTICE, questions: SUBOJ_BALIK_M3_QUESTIONS },
+  balikM4: { label: 'M04', practice: SUBOJ_BALIK_M4_PRACTICE, questions: SUBOJ_BALIK_M4_QUESTIONS },
+  balikM5: { label: 'M05', practice: SUBOJ_BALIK_M5_PRACTICE, questions: SUBOJ_BALIK_M5_QUESTIONS },
+  balikM6: { label: 'M06', practice: SUBOJ_BALIK_M6_PRACTICE, questions: SUBOJ_BALIK_M6_QUESTIONS },
+  balikM7: { label: 'M07', practice: SUBOJ_BALIK_M7_PRACTICE, questions: SUBOJ_BALIK_M7_QUESTIONS },
+  balikM8: { label: 'M08', practice: SUBOJ_BALIK_M8_PRACTICE, questions: SUBOJ_BALIK_M8_QUESTIONS },
+  balikM9: { label: 'M09', practice: SUBOJ_BALIK_M9_PRACTICE, questions: SUBOJ_BALIK_M9_QUESTIONS },
+  balikM10: { label: 'M10', practice: SUBOJ_BALIK_M10_PRACTICE, questions: SUBOJ_BALIK_M10_QUESTIONS },
 }
 
 function fixedPackLabel(theme: string): string | null {

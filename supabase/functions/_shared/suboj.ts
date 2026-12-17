@@ -54,6 +54,16 @@ import { SUBOJ_BALIK_M7_PRACTICE, SUBOJ_BALIK_M7_QUESTIONS } from './data/subojB
 import { SUBOJ_BALIK_M8_PRACTICE, SUBOJ_BALIK_M8_QUESTIONS } from './data/subojBalikM8.ts'
 import { SUBOJ_BALIK_M9_PRACTICE, SUBOJ_BALIK_M9_QUESTIONS } from './data/subojBalikM9.ts'
 import { SUBOJ_BALIK_M10_PRACTICE, SUBOJ_BALIK_M10_QUESTIONS } from './data/subojBalikM10.ts'
+import { SUBOJ_BALIK_F1_PRACTICE, SUBOJ_BALIK_F1_QUESTIONS } from './data/subojBalikF1.ts'
+import { SUBOJ_BALIK_F2_PRACTICE, SUBOJ_BALIK_F2_QUESTIONS } from './data/subojBalikF2.ts'
+import { SUBOJ_BALIK_F3_PRACTICE, SUBOJ_BALIK_F3_QUESTIONS } from './data/subojBalikF3.ts'
+import { SUBOJ_BALIK_F4_PRACTICE, SUBOJ_BALIK_F4_QUESTIONS } from './data/subojBalikF4.ts'
+import { SUBOJ_BALIK_F5_PRACTICE, SUBOJ_BALIK_F5_QUESTIONS } from './data/subojBalikF5.ts'
+import { SUBOJ_BALIK_F6_PRACTICE, SUBOJ_BALIK_F6_QUESTIONS } from './data/subojBalikF6.ts'
+import { SUBOJ_BALIK_F7_PRACTICE, SUBOJ_BALIK_F7_QUESTIONS } from './data/subojBalikF7.ts'
+import { SUBOJ_BALIK_F8_PRACTICE, SUBOJ_BALIK_F8_QUESTIONS } from './data/subojBalikF8.ts'
+import { SUBOJ_BALIK_F9_PRACTICE, SUBOJ_BALIK_F9_QUESTIONS } from './data/subojBalikF9.ts'
+import { SUBOJ_BALIK_F10_PRACTICE, SUBOJ_BALIK_F10_QUESTIONS } from './data/subojBalikF10.ts'
 
 export const SUBOJ_MAX_TEAMS = 15
 export const SUBOJ_QUESTION_SECONDS = 20
@@ -491,6 +501,16 @@ const THEMES: Record<string, string | null> = {
   balikM8: null,
   balikM9: null,
   balikM10: null,
+  balikF1: null,
+  balikF2: null,
+  balikF3: null,
+  balikF4: null,
+  balikF5: null,
+  balikF6: null,
+  balikF7: null,
+  balikF8: null,
+  balikF9: null,
+  balikF10: null,
   mix: null,
   slovensko: 'Slovensko',
   sport: 'Šport',
@@ -662,15 +682,35 @@ async function generateQuestion(
 async function balikQuestion(spec: SubojBalikPolozka, label: string): Promise<SubojQuestion> {
   if (spec.type === 'klasicka-vlastna') {
     return {
-      key: `mv-${label}-${spec.question}`, type: 'klasicka', category: 'Hudobné kvízy', question: spec.question,
+      key: `mv-${label}-${spec.question}`, type: 'klasicka', category: spec.category ?? 'Hudobné kvízy', question: spec.question,
       options: [...spec.options], correct: spec.correct, fact: spec.fact,
       difficulty: spec.difficulty, source: 'banka',
     }
   }
   if (spec.type === 'zoradovacka-vlastna') {
     return {
-      key: `mz-${label}-${spec.prompt}-${spec.items[0]}`, type: 'zoradovacka', category: 'Hudobné kvízy', question: spec.prompt,
+      key: `mz-${label}-${spec.prompt}-${spec.items[0]}`, type: 'zoradovacka', category: spec.category ?? 'Hudobné kvízy', question: spec.prompt,
       options: [], correct: -1, items: [...spec.items], notes: [...spec.notes], fact: spec.fact,
+      difficulty: spec.difficulty, source: 'banka',
+    }
+  }
+  if (spec.type === 'obrazkova-vlastna') {
+    const img = OBRAZOK_BY_ID.get(spec.id)
+    if (!img) throw new Error(`${label}: obrázok ${spec.id} chýba.`)
+    return {
+      key: `ov-${label}-${spec.id}-${spec.question}`, type: 'obrazkova', category: spec.category,
+      question: spec.question, options: [...spec.options], correct: 0, imageId: img.id,
+      fact: spec.fact, difficulty: spec.difficulty, source: 'banka',
+    }
+  }
+  if (spec.type === 'hudobna-vlastna') {
+    let previewUrl: string | null = null
+    for (let attempt = 0; attempt < 3 && !previewUrl; attempt++) previewUrl = await musicPreview(spec.id)
+    if (!previewUrl) throw new Error(`${label}: ukážka skladby „${spec.title}“ sa nepodarila načítať. Skús vytvoriť večer znova.`)
+    return {
+      key: `hv-${label}-${spec.id}`, type: 'hudobna', category: spec.category, question: 'Ktorá pesnička hrá?',
+      options: [...spec.options], correct: 0,
+      fact: spec.fact, previewUrl, artist: spec.artist,
       difficulty: spec.difficulty, source: 'banka',
     }
   }
@@ -732,6 +772,16 @@ const FIXED_PACKS: Record<string, { label: string; practice: SubojBalikPolozka[]
   balikM8: { label: 'M08', practice: SUBOJ_BALIK_M8_PRACTICE, questions: SUBOJ_BALIK_M8_QUESTIONS },
   balikM9: { label: 'M09', practice: SUBOJ_BALIK_M9_PRACTICE, questions: SUBOJ_BALIK_M9_QUESTIONS },
   balikM10: { label: 'M10', practice: SUBOJ_BALIK_M10_PRACTICE, questions: SUBOJ_BALIK_M10_QUESTIONS },
+  balikF1: { label: 'F01', practice: SUBOJ_BALIK_F1_PRACTICE, questions: SUBOJ_BALIK_F1_QUESTIONS },
+  balikF2: { label: 'F02', practice: SUBOJ_BALIK_F2_PRACTICE, questions: SUBOJ_BALIK_F2_QUESTIONS },
+  balikF3: { label: 'F03', practice: SUBOJ_BALIK_F3_PRACTICE, questions: SUBOJ_BALIK_F3_QUESTIONS },
+  balikF4: { label: 'F04', practice: SUBOJ_BALIK_F4_PRACTICE, questions: SUBOJ_BALIK_F4_QUESTIONS },
+  balikF5: { label: 'F05', practice: SUBOJ_BALIK_F5_PRACTICE, questions: SUBOJ_BALIK_F5_QUESTIONS },
+  balikF6: { label: 'F06', practice: SUBOJ_BALIK_F6_PRACTICE, questions: SUBOJ_BALIK_F6_QUESTIONS },
+  balikF7: { label: 'F07', practice: SUBOJ_BALIK_F7_PRACTICE, questions: SUBOJ_BALIK_F7_QUESTIONS },
+  balikF8: { label: 'F08', practice: SUBOJ_BALIK_F8_PRACTICE, questions: SUBOJ_BALIK_F8_QUESTIONS },
+  balikF9: { label: 'F09', practice: SUBOJ_BALIK_F9_PRACTICE, questions: SUBOJ_BALIK_F9_QUESTIONS },
+  balikF10: { label: 'F10', practice: SUBOJ_BALIK_F10_PRACTICE, questions: SUBOJ_BALIK_F10_QUESTIONS },
 }
 
 function fixedPackLabel(theme: string): string | null {

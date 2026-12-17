@@ -11,8 +11,10 @@ export type SubojBalikPolozka =
   | { type: 'obrazkova'; id: number; options: [string, string, string, string] }
   | { type: 'hudobna'; id: number; options: [string, string, string, string] }
   | { type: 'zoradovacka'; id: number }
-  | { type: 'klasicka-vlastna'; question: string; options: [string, string, string, string]; correct: number; difficulty: 1 | 2 | 3; fact: string }
-  | { type: 'zoradovacka-vlastna'; prompt: string; items: [string, string, string, string]; notes: [string, string, string, string]; difficulty: 1 | 2 | 3; fact: string }
+  | { type: 'klasicka-vlastna'; category?: string; question: string; options: [string, string, string, string]; correct: number; difficulty: 1 | 2 | 3; fact: string }
+  | { type: 'obrazkova-vlastna'; category: string; id: number; question: string; options: [string, string, string, string]; difficulty: 1 | 2 | 3; fact: string }
+  | { type: 'hudobna-vlastna'; category: string; id: number; title: string; artist: string; options: [string, string, string, string]; difficulty: 1 | 2 | 3; fact: string }
+  | { type: 'zoradovacka-vlastna'; category?: string; prompt: string; items: [string, string, string, string]; notes: [string, string, string, string]; difficulty: 1 | 2 | 3; fact: string }
 
 export const SUBOJ_BALIK1_PRACTICE: SubojBalikPolozka[] = [
   { type: 'klasicka', id: 40 },

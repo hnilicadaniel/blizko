@@ -232,6 +232,8 @@
 .suboj-prepared-packs summary { font-size: 16px; }
 .suboj-prepared-packs summary span { color: #ffe600; }
 .suboj-prepared-packs .suboj-pills { margin: 8px 0 10px; }
+.suboj-pack-group h4 { margin: 12px 0 0; font-size: 15px; color: #ffe600; }
+.suboj-pack-group:last-child .suboj-pills { margin-bottom: 12px; }
 .suboj-games { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .suboj-game-tile {
   border: 3px solid #000; border-radius: 14px; padding: 16px 10px;

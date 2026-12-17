@@ -43,6 +43,13 @@ const LETTERS = ['A', 'B', 'C', 'D']
 const SHAPES = ['▲', '◆', '●', '■']
 const ANSWER_CLS = ['a', 'b', 'c', 'd']
 
+/** Pripravené balíčky rozdelené na kategórie (len moderátor pri vytváraní). */
+const PACK_GROUPS: { label: string; test: (id: string) => boolean }[] = [
+  { label: 'Všeobecné', test: (id) => /^balik\d+$/.test(id) },
+  { label: '🎬 Filmy, rozprávky a seriály', test: (id) => /^balikF\d+$/.test(id) },
+  { label: '🎵 Hudobné kvízy', test: (id) => /^balikM\d+$/.test(id) },
+]
+
 /** Body sú vždy celé čísla — žiadne desatinné čísla. */
 function fmtPts(n: number): string {
   return String(Math.round(n))
@@ -1184,18 +1191,23 @@ function EntryScreen({
                   <span> · vybrané: {SUBOJ_THEMES.find((t) => t.id === theme)?.label.replace('📦 ', '')}</span>
                 )}
               </summary>
-              <div className="suboj-pills">
-                {SUBOJ_THEMES.filter((t) => t.id.startsWith('balik')).map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    className={`suboj-pill ${theme === t.id ? 'active' : ''}`}
-                    onClick={() => setTheme(t.id)}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
+              {PACK_GROUPS.map((g) => (
+                <div key={g.label} className="suboj-pack-group">
+                  <h4>{g.label}</h4>
+                  <div className="suboj-pills">
+                    {SUBOJ_THEMES.filter((t) => g.test(t.id)).map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        className={`suboj-pill ${theme === t.id ? 'active' : ''}`}
+                        onClick={() => setTheme(t.id)}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
             </details>
             <label htmlFor="suboj-pin">Moderátorský PIN (predvolený, môžeš si ho zmeniť)</label>
             <input

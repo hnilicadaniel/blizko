@@ -126,6 +126,10 @@ const ANSWER_GRACE_MS = 8000
 // secret SUBOJ_DEFAULT_PIN), nie je v kóde ani v klientovi. Prázdne pole
 // pri vytváraní večera znamená tento PIN; pri odomykaní moderátora aj TV
 // ho treba zadať, prázdne pole nestačí (Daniel, 17. 12. 2026).
+// Starý predvolený PIN spred 17. 12. 2026. Večery vytvorené s ním majú
+// v stave jeho hash; pri odomykaní sa taký večer prevedie na nový
+// predvolený PIN zo secretu a starý PIN už nikde nefunguje.
+const LEGACY_SUBOJ_PIN = '1111'
 function defaultSubojPin(): string {
   const pin = typeof Deno !== 'undefined' ? (Deno.env.get('SUBOJ_DEFAULT_PIN') ?? '').trim() : ''
   if (!/^\d{4,8}$/.test(pin)) {
@@ -1524,8 +1528,8 @@ export async function subojCreateEvening(
   // Prázdne pole = predvolený PIN (Daniel, 17. 12. 2026); v klientovi
   // sa PIN nezobrazuje ani ako bodky, dosadí ho až server.
   const cleanPin = String(pin ?? '').trim() || defaultSubojPin()
-  if (!/^\d{4,8}$/.test(cleanPin)) {
-    throw new Error('Moderátorský PIN musí mať 4–8 číslic.')
+  if (!/^\d{4,8}$/.test(cleanPin) || cleanPin === LEGACY_SUBOJ_PIN) {
+    throw new Error('Moderátorský PIN musí mať 4–8 číslic a nesmie byť starý predvolený PIN.')
   }
   const cleanTheme = THEMES[theme] !== undefined ? theme : 'mix'
   const { questions, practice } = await generateSet(5, 10, cleanTheme)
@@ -1589,12 +1593,26 @@ export async function subojUnlock(
   // Odomknutie moderátora aj TV vyžaduje zadaný PIN; prázdne pole
   // nestačí, aby sa tam dostal iba Daniel (17. 12. 2026).
   const cleanPin = String(pin ?? '').trim()
-  if ((await hashToken(cleanPin)) !== state.pinHash) {
+  const enteredHash = await hashToken(cleanPin)
+  // Večer vytvorený so starým predvoleným PIN-om: starý PIN už
+  // neodomyká, platí nový predvolený PIN zo secretu a hash v stave
+  // sa pri úspešnom odomknutí prepíše naň.
+  const legacyHash = await hashToken(LEGACY_SUBOJ_PIN)
+  const isLegacyEvening = state.pinHash === legacyHash
+  let migratedPinHash: string | null = null
+  if (isLegacyEvening) {
+    const currentDefault = defaultSubojPin()
+    if (cleanPin !== currentDefault) {
+      throw new Error('Nesprávny moderátorský PIN.')
+    }
+    migratedPinHash = await hashToken(currentDefault)
+  } else if (enteredHash !== state.pinHash) {
     throw new Error('Nesprávny moderátorský PIN.')
   }
   const token = generateToken()
   const h = await hashToken(token)
   await updateSuboj(code, (s) => {
+    if (migratedPinHash) s.pinHash = migratedPinHash
     if (role === 'tv') {
       s.tvTokenHashes = [...s.tvTokenHashes.slice(-4), h]
       s.tvEnded = false

@@ -924,9 +924,9 @@ function EntryScreen({
   const [members, setMembers] = useState(4)
   const [teamAvatar, setTeamAvatar] = useState(() => defaultTeamAvatar(profile.avatar))
   const [pin, setPin] = useState('')
-  // Predvolený PIN nového večera (Daniel, 16. 12. 2026) – len pri vytváraní,
-  // odomykanie existujúceho večera/TV ostáva prázdne, aby sa tam nikto nedostal.
-  const [createPin, setCreatePin] = useState('2696')
+  // Pole PIN-u pri vytváraní ostáva prázdne (Daniel, 17. 12. 2026) –
+  // prázdne pole znamená predvolený PIN, ktorý dosadí server.
+  const [createPin, setCreatePin] = useState('')
   const [venue, setVenue] = useState('')
   const [theme, setTheme] = useState('balik1')
   const [busy, setBusy] = useState(false)
@@ -1209,19 +1209,19 @@ function EntryScreen({
                 </div>
               ))}
             </details>
-            <label htmlFor="suboj-pin">Moderátorský PIN (predvolený, môžeš si ho zmeniť)</label>
+            <label htmlFor="suboj-pin">Moderátorský PIN (prázdne = predvolený)</label>
             <input
               id="suboj-pin"
               type="password"
               inputMode="numeric"
               value={createPin}
               onChange={(e) => setCreatePin(e.target.value.replace(/\D/g, '').slice(0, 8))}
-              placeholder="••••"
+              placeholder="Nechaj prázdne pre predvolený PIN"
             />
             <button
               type="button"
               className="suboj-btn big"
-              disabled={busy || createPin.length < 4}
+              disabled={busy || (createPin.length > 0 && createPin.length < 4)}
               onClick={() =>
                 void run(async () => {
                   const r = await subojApi.createEvening(createPin, venue.trim(), theme)
@@ -1279,7 +1279,7 @@ function EntryScreen({
               inputMode="numeric"
               value={pin}
               onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 8))}
-              placeholder="••••"
+              placeholder=""
             />
             <button
               type="button"

@@ -1371,7 +1371,9 @@ export async function subojCreateEvening(
   theme: string,
   testMode?: boolean,
 ): Promise<{ code: string; hostToken: string }> {
-  const cleanPin = String(pin ?? '').trim()
+  // Prázdne pole = predvolený PIN (Daniel, 17. 12. 2026); v klientovi
+  // sa PIN nezobrazuje ani ako bodky, dosadí ho až server.
+  const cleanPin = String(pin ?? '').trim() || '2696'
   if (!/^\d{4,8}$/.test(cleanPin)) {
     throw new Error('Moderátorský PIN musí mať 4–8 číslic.')
   }

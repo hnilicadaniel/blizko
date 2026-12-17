@@ -1166,7 +1166,7 @@ function EntryScreen({
             />
             <label>Téma večera</label>
             <div className="suboj-pills">
-              {SUBOJ_THEMES.filter((t) => t.id !== 'balik1' && t.id !== 'balik2').map((t) => (
+              {SUBOJ_THEMES.filter((t) => !t.id.startsWith('balik')).map((t) => (
                 <button
                   key={t.id}
                   type="button"
@@ -1180,12 +1180,12 @@ function EntryScreen({
             <details className="suboj-prepared-packs">
               <summary>
                 📦 Pripravené balíčky
-                {(theme === 'balik1' || theme === 'balik2') && (
-                  <span> · vybrané: {theme === 'balik1' ? '01 test' : '02'}</span>
+                {theme.startsWith('balik') && (
+                  <span> · vybrané: {SUBOJ_THEMES.find((t) => t.id === theme)?.label.replace('📦 ', '')}</span>
                 )}
               </summary>
               <div className="suboj-pills">
-                {SUBOJ_THEMES.filter((t) => t.id === 'balik1' || t.id === 'balik2').map((t) => (
+                {SUBOJ_THEMES.filter((t) => t.id.startsWith('balik')).map((t) => (
                   <button
                     key={t.id}
                     type="button"
@@ -2539,8 +2539,8 @@ Pripojte sa na blizko.win → dlaždica Súboj mozgov na domovskej obrazovke.`
             ))}
           </div>
           <p className="muted small">
-            {view.theme === 'balik1' || view.theme === 'balik2'
-              ? `${view.theme === 'balik1' ? '01 test' : '02'} je pevný skontrolovaný set 5 kôl × 10 otázok + 4 cvičné. Otázky sa v ňom nemenia.`
+            {view.theme.startsWith('balik')
+              ? `${SUBOJ_THEMES.find((t) => t.id === view.theme)?.label.replace('📦 ', '')} je pevný skontrolovaný set 5 kôl × 10 otázok + 4 cvičné. Otázky sa v ňom nemenia.`
               : 'Predvolene 5 kôl × 10 otázok bez pevných kategórií; typy otázok sa miešajú kdekoľvek. Zmena kôl/témy pregeneruje set.'}{' '}
             Večer trvá do 2 hodín.
           </p>
@@ -2593,11 +2593,11 @@ Pripojte sa na blizko.win → dlaždica Súboj mozgov na domovskej obrazovke.`
           <details>
             <summary>✅ Kontrola setu otázok ({view.host?.questions.length ?? 0}) — schváľ pred večerom</summary>
             <p className="muted small">
-              {view.theme === 'balik1' || view.theme === 'balik2'
-                ? `${view.theme === 'balik1' ? '01 test' : '02'} je pevný a skontrolovaný; tu si ho moderátor môže celý pozrieť aj so správnymi odpoveďami a zaujímavosťami.`
+              {view.theme.startsWith('balik')
+                ? `${SUBOJ_THEMES.find((t) => t.id === view.theme)?.label.replace('📦 ', '')} je pevný a skontrolovaný; tu si ho moderátor môže celý pozrieť aj so správnymi odpoveďami a zaujímavosťami.`
                 : 'Otázky musí pred večerom skontrolovať moderátor. Nevhodnú vymeň, celý set vieš pregenerovať. Témy sa v rámci večera neopakujú.'}
             </p>
-            {view.theme !== 'balik1' && view.theme !== 'balik2' && (
+            {!view.theme.startsWith('balik') && (
               <button
                 type="button"
                 className="suboj-btn ghost"
@@ -2626,7 +2626,7 @@ Pripojte sa na blizko.win → dlaždica Súboj mozgov na domovskej obrazovke.`
                       Hodnotenie tímov: {(hq.rating.sum / hq.rating.count).toFixed(1)} ⭐ ({hq.rating.count}×)
                     </div>
                   )}
-                  {view.theme !== 'balik1' && view.theme !== 'balik2' && (
+                  {!view.theme.startsWith('balik') && (
                     <button
                       type="button"
                       className="suboj-pill"

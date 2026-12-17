@@ -41,6 +41,9 @@ import {
   type SubojBalikPolozka,
 } from './data/subojBalik1.ts'
 import { SUBOJ_BALIK2_PRACTICE, SUBOJ_BALIK2_QUESTIONS } from './data/subojBalik2.ts'
+import { SUBOJ_BALIK3_PRACTICE, SUBOJ_BALIK3_QUESTIONS } from './data/subojBalik3.ts'
+import { SUBOJ_BALIK4_PRACTICE, SUBOJ_BALIK4_QUESTIONS } from './data/subojBalik4.ts'
+import { SUBOJ_BALIK5_PRACTICE, SUBOJ_BALIK5_QUESTIONS } from './data/subojBalik5.ts'
 
 export const SUBOJ_MAX_TEAMS = 15
 export const SUBOJ_QUESTION_SECONDS = 20
@@ -465,6 +468,9 @@ function breakDueAfterRound(state: SubojState, round: number): boolean {
 const THEMES: Record<string, string | null> = {
   balik1: null,
   balik2: null,
+  balik3: null,
+  balik4: null,
+  balik5: null,
   mix: null,
   slovensko: 'Slovensko',
   sport: 'Šport',
@@ -679,6 +685,9 @@ async function balikQuestion(spec: SubojBalikPolozka, label: string): Promise<Su
 const FIXED_PACKS: Record<string, { label: string; practice: SubojBalikPolozka[]; questions: SubojBalikPolozka[] }> = {
   balik1: { label: '01 test', practice: SUBOJ_BALIK1_PRACTICE, questions: SUBOJ_BALIK1_QUESTIONS },
   balik2: { label: '02', practice: SUBOJ_BALIK2_PRACTICE, questions: SUBOJ_BALIK2_QUESTIONS },
+  balik3: { label: '03', practice: SUBOJ_BALIK3_PRACTICE, questions: SUBOJ_BALIK3_QUESTIONS },
+  balik4: { label: '04', practice: SUBOJ_BALIK4_PRACTICE, questions: SUBOJ_BALIK4_QUESTIONS },
+  balik5: { label: '05', practice: SUBOJ_BALIK5_PRACTICE, questions: SUBOJ_BALIK5_QUESTIONS },
 }
 
 function fixedPackLabel(theme: string): string | null {

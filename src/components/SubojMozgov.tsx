@@ -2520,7 +2520,7 @@ Pripojte sa na blizko.win → dlaždica Súboj mozgov na domovskej obrazovke.`
           </div>
           <p className="muted small">
             {view.theme === 'balik1'
-              ? 'Balík 1 je pevný skontrolovaný set 5 kôl × 10 otázok + 4 cvičné. Otázky sa v ňom nemenia.'
+              ? '01 test je pevný skontrolovaný set 5 kôl × 10 otázok + 4 cvičné. Otázky sa v ňom nemenia.'
               : 'Predvolene 5 kôl × 10 otázok bez pevných kategórií; typy otázok sa miešajú kdekoľvek. Zmena kôl/témy pregeneruje set.'}{' '}
             Večer trvá do 2 hodín.
           </p>
@@ -2574,7 +2574,7 @@ Pripojte sa na blizko.win → dlaždica Súboj mozgov na domovskej obrazovke.`
             <summary>✅ Kontrola setu otázok ({view.host?.questions.length ?? 0}) — schváľ pred večerom</summary>
             <p className="muted small">
               {view.theme === 'balik1'
-                ? 'Balík 1 je pevný a skontrolovaný; tu si ho moderátor môže celý pozrieť aj so správnymi odpoveďami a zaujímavosťami.'
+                ? '01 test je pevný a skontrolovaný; tu si ho moderátor môže celý pozrieť aj so správnymi odpoveďami a zaujímavosťami.'
                 : 'Otázky musí pred večerom skontrolovať moderátor. Nevhodnú vymeň, celý set vieš pregenerovať. Témy sa v rámci večera neopakujú.'}
             </p>
             {view.theme !== 'balik1' && (

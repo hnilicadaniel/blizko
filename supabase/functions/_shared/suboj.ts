@@ -634,7 +634,7 @@ async function generateQuestion(
 async function balikQuestion(spec: SubojBalikPolozka): Promise<SubojQuestion> {
   if (spec.type === 'klasicka') {
     const q = KVIZ_BY_ID.get(spec.id)
-    if (!q) throw new Error(`Balík 1: klasická otázka ${spec.id} chýba.`)
+    if (!q) throw new Error(`01 test: klasická otázka ${spec.id} chýba.`)
     return {
       key: `k${q.id}`, type: 'klasicka', category: q.category, question: q.question,
       options: [...q.options], correct: q.correct,
@@ -644,7 +644,7 @@ async function balikQuestion(spec: SubojBalikPolozka): Promise<SubojQuestion> {
   }
   if (spec.type === 'obrazkova') {
     const img = OBRAZOK_BY_ID.get(spec.id)
-    if (!img || spec.options[0] !== img.name) throw new Error(`Balík 1: obrázok ${spec.id} nesedí.`)
+    if (!img || spec.options[0] !== img.name) throw new Error(`01 test: obrázok ${spec.id} nesedí.`)
     return {
       key: `o${img.id}`, type: 'obrazkova', category: OBRAZOK_KATEGORIE[img.category],
       question: 'Čo je na obrázku?', options: [...spec.options], correct: 0, imageId: img.id,
@@ -654,7 +654,7 @@ async function balikQuestion(spec: SubojBalikPolozka): Promise<SubojQuestion> {
   }
   if (spec.type === 'zoradovacka') {
     const z = ZORADOVACKA_BY_ID.get(spec.id)
-    if (!z) throw new Error(`Balík 1: zoraďovačka ${spec.id} chýba.`)
+    if (!z) throw new Error(`01 test: zoraďovačka ${spec.id} chýba.`)
     return {
       key: `z${z.id}`, type: 'zoradovacka', category: 'Zoraďovačka', question: z.prompt,
       options: [], correct: -1, items: [...z.items], notes: [...z.notes], fact: z.fact,
@@ -662,10 +662,10 @@ async function balikQuestion(spec: SubojBalikPolozka): Promise<SubojQuestion> {
     }
   }
   const song = PESNICKY.find((s) => s.id === spec.id)
-  if (!song || spec.options[0] !== song.title) throw new Error(`Balík 1: pesnička ${spec.id} nesedí.`)
+  if (!song || spec.options[0] !== song.title) throw new Error(`01 test: pesnička ${spec.id} nesedí.`)
   let previewUrl: string | null = null
   for (let attempt = 0; attempt < 3 && !previewUrl; attempt++) previewUrl = await musicPreview(song.id)
-  if (!previewUrl) throw new Error(`Balík 1: ukážka skladby „${song.title}“ sa nepodarila načítať. Skús vytvoriť večer znova.`)
+  if (!previewUrl) throw new Error(`01 test: ukážka skladby „${song.title}“ sa nepodarila načítať. Skús vytvoriť večer znova.`)
   return {
     key: `p${song.id}`, type: 'hudobna', category: song.category, question: 'Ktorá pesnička hrá?',
     options: [...spec.options], correct: 0,
@@ -1465,7 +1465,7 @@ export async function subojUpdateSettings(
   await assertHost(state, hostToken)
   if (state.phase !== 'lobby') throw new Error('Nastavenia sa menia len pred začiatkom večera.')
   const theme = opts.theme && THEMES[opts.theme] !== undefined ? opts.theme : state.theme
-  // Balík 1 je pevný set 5 × 10; iný počet kôl/otázok by ho rozbil.
+  // 01 test je pevný set 5 × 10; iný počet kôl/otázok by ho rozbil.
   const rounds = theme === 'balik1' ? 5 : Math.min(7, Math.max(3, Math.round(Number(opts.rounds ?? state.settings.rounds))))
   const perRound = theme === 'balik1' ? 10 : Math.min(15, Math.max(5, Math.round(Number(opts.perRound ?? state.settings.perRound))))
   const breakMinutes = Math.min(10, Math.max(3, Math.round(Number(opts.breakMinutes ?? state.settings.breakMinutes))))
@@ -1509,7 +1509,7 @@ export async function subojReplaceQuestion(code: string, hostToken: string, inde
   const { state } = initial
   await assertHost(state, hostToken)
   if (state.phase !== 'lobby') throw new Error('Otázky sa menia len pred začiatkom večera.')
-  if (state.theme === 'balik1') throw new Error('Balík 1 je pevný skontrolovaný set, otázky sa v ňom nemenia.')
+  if (state.theme === 'balik1') throw new Error('01 test je pevný skontrolovaný set, otázky sa v ňom nemenia.')
   const old = state.questions[index]
   if (!old) throw new Error('Otázka neexistuje.')
   const used = new Set(state.questions.map((q) => q.key))
@@ -1533,7 +1533,7 @@ export async function subojAddVenueQuestion(
   const { state } = initial
   await assertHost(state, hostToken)
   if (state.phase !== 'lobby') throw new Error('Otázky podniku sa pridávajú pred začiatkom.')
-  if (state.theme === 'balik1') throw new Error('Do pevného Balíka 1 sa otázky podniku nepridávajú.')
+  if (state.theme === 'balik1') throw new Error('Do pevného balíka 01 test sa otázky podniku nepridávajú.')
   const question = String(q?.question ?? '').trim()
   const options = (Array.isArray(q?.options) ? q.options : []).map((o) => String(o).trim()).filter(Boolean)
   const correct = Math.round(Number(q?.correct))

@@ -225,6 +225,13 @@
   border-radius: 999px; padding: 10px 16px; font-weight: 800; cursor: pointer; font-size: 15px;
 }
 .suboj-pill.active { background: #ffe600; color: #141414; border-color: #000; }
+.suboj-prepared-packs {
+  border: 3px solid #19d3da; border-radius: 14px; padding: 4px 14px;
+  margin: 0 0 12px; background: rgba(25, 211, 218, .08);
+}
+.suboj-prepared-packs summary { font-size: 16px; }
+.suboj-prepared-packs summary span { color: #ffe600; }
+.suboj-prepared-packs .suboj-pills { margin: 8px 0 10px; }
 .suboj-games { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .suboj-game-tile {
   border: 3px solid #000; border-radius: 14px; padding: 16px 10px;

@@ -1166,7 +1166,7 @@ function EntryScreen({
             />
             <label>Téma večera</label>
             <div className="suboj-pills">
-              {SUBOJ_THEMES.map((t) => (
+              {SUBOJ_THEMES.filter((t) => t.id !== 'balik1' && t.id !== 'balik2').map((t) => (
                 <button
                   key={t.id}
                   type="button"
@@ -1177,6 +1177,26 @@ function EntryScreen({
                 </button>
               ))}
             </div>
+            <details className="suboj-prepared-packs">
+              <summary>
+                📦 Pripravené balíčky
+                {(theme === 'balik1' || theme === 'balik2') && (
+                  <span> · vybrané: {theme === 'balik1' ? '01 test' : '02'}</span>
+                )}
+              </summary>
+              <div className="suboj-pills">
+                {SUBOJ_THEMES.filter((t) => t.id === 'balik1' || t.id === 'balik2').map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    className={`suboj-pill ${theme === t.id ? 'active' : ''}`}
+                    onClick={() => setTheme(t.id)}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            </details>
             <label htmlFor="suboj-pin">Moderátorský PIN (predvolený, môžeš si ho zmeniť)</label>
             <input
               id="suboj-pin"

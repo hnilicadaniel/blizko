@@ -8796,18 +8796,8 @@ export default function App() {
                 {moreOpen === 'ohre' && (
                   <div className="more-body">
                     <p className="muted">
-                      ?BLIZKO! je tajná párty hra pre partiu pri stole — každý dostane
-                      tajnú úlohu na niekoho pri stole a nikto nevie, kto loví jeho. V appke
-                      nájdete 11 hier: klasiku ?BLIZKO! (tajné úlohy pri stole), Hádaj slovo
-                      (jeden opisuje, ostatní hádajú), Chameleóna (jeden nevie tajné slovo
-                      a partia ho musí odhaliť), Slovné schody (sólo slovná hra pre
-                      jedného), Hádaj kto (duel pre dvoch — uhádni tajnú postavu súpera),
-                      Čmáranicu (jeden kreslí, ostatní hádajú písaním v appke), Na jednej
-                      vlne (všetci tajne napíšu prvú asociáciu, body za zhodu), Neprezraď!
-                      (opíš slovo svojmu tímu, ale zakázané slová nesmieš povedať), Krčmový
-                      kvíz (vedomostné otázky pre celú partiu), Hádaj pesničku (pol sekundy
-                      pesničky — kto ju spozná prvý?) a Čo je to? (obrázok sa odkrýva po
-                      dlaždiciach — kto ho spozná prvý?). Vznikla v decembri 2026.
+                      ?BLIZKO! je párty hra pre partiu pri stole. Obsahuje viac hier pre
+                      partiu aj krčmový kvíz Súboj mozgov. Vznikla v decembri 2026.
                     </p>
                     <p className="muted">
                       Hra, jej názov, logo a obsah patria tímu BLIZKO a nesmú sa kopírovať,

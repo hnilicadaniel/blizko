@@ -651,7 +651,7 @@ button.suboj-order-pick:disabled { cursor: default; opacity: .75; }
   overflow: hidden;
 }
 .suboj.tv .suboj-top { min-height: 0; flex: none; }
-.suboj.tv .suboj-title { font-size: clamp(34px, 6.5vh, 72px); margin: 2px 0; flex: none; }
+.suboj.tv .suboj-title { font-size: clamp(32px, 5.8vh, 64px); margin: 2px 0; flex: none; }
 .suboj.tv .suboj-sub { margin: 0 0 8px; flex: none; }
 .suboj.tv .suboj-tv-header { flex: none; margin: 0 0 8px; }
 .suboj.tv .suboj-card {
@@ -668,13 +668,14 @@ button.suboj-order-pick:disabled { cursor: default; opacity: .75; }
   margin: 6px 0;
 }
 /* Lobby: kód + QR sa zmenšia podľa výšky okna. */
-.suboj.tv .suboj-code { font-size: clamp(38px, 8vh, 84px); margin: 2px 0; }
+.suboj.tv .suboj-code-card { flex: none; }
+.suboj.tv .suboj-code { font-size: clamp(36px, 7vh, 76px); line-height: 1.05; margin: 2px 0; }
 .suboj.tv .suboj-qr { padding: 10px; margin: 6px auto; }
-.suboj.tv .suboj-qr svg { width: min(240px, 30vh); height: auto; display: block; }
+.suboj.tv .suboj-qr svg { width: min(220px, 23vh); height: auto; display: block; }
 .suboj.tv .suboj-code-card p { margin: 4px 0 0; font-size: clamp(13px, 2vh, 17px); }
 /* Tabuľka tímov vyplní zvyšok výšky a riadky sa stlačia (aj 15 tímov). */
 .suboj.tv .suboj-card:has(> .suboj-teams) {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   display: flex;
   flex-direction: column;
 }
@@ -683,27 +684,28 @@ button.suboj-order-pick:disabled { cursor: default; opacity: .75; }
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 .suboj.tv .suboj-team {
   flex: 1 1 0;
   min-height: 0;
-  font-size: clamp(16px, 2.7vh, 34px);
-  padding: 4px 16px;
+  font-size: clamp(15px, 2.5vh, 32px);
+  line-height: 1.12;
+  padding: 2px 16px;
   overflow: hidden;
 }
 .suboj.tv .suboj-team-avatar {
-  width: min(64px, 4.6vh) !important;
-  height: min(64px, 4.6vh) !important;
+  width: min(56px, 3.8vh) !important;
+  height: min(56px, 3.8vh) !important;
 }
-.suboj.tv .suboj-card:has(> .suboj-teams) > p { flex: none; margin: 6px 0 0; }
+.suboj.tv .suboj-card:has(> .suboj-teams) > p { display: none; }
 /* Prestávka a Čmáranica na TV. */
 .suboj.tv .suboj-timer-num { font-size: clamp(36px, 7vh, 72px); }
 .suboj.tv .suboj-canvas-wrap { width: fit-content; max-width: 100%; margin: 0 auto; }
 .suboj.tv .suboj-canvas-wrap canvas {
   width: auto;
   max-width: 100%;
-  height: min(44vh, 62vw);
+  height: min(36vh, 62vw);
 }
 /* Moderátorov prepínač TV pohľadu tiež bez posuvníka. */
 .suboj-tv-override { overflow: hidden; scrollbar-width: none; }

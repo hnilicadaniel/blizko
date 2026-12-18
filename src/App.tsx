@@ -1471,7 +1471,7 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
     { title: '30 sekúnd na jedno slovo', text: 'Každý tajne napíše jedno slovo z kategórie na dané písmeno. Odpoveď sa nedá zmeniť.' },
     { title: 'Jedinečné slovo vyhráva', text: 'Jedinečné slovo +3 body, rovnaké ako iný hráč +1, najrýchlejšie jedinečné ešte +1 bleskový bonus.' },
     { title: '5, 8 alebo 12 kôl', text: 'Hostiteľ v lobby zvolí počet kôl. Kategórie sa neopakujú.' },
-    { title: 'Partia je rozhodca', text: 'Či slovo do kategórie naozaj patrí, posúdi partia pri stole — appka kontroluje len prvé písmeno.' },
+    { title: 'Appka slovo skontroluje', text: 'Slovo musí dávať zmysel pre kategóriu aj písmeno. Neuznané slovo ti appka ukáže a môžeš ho opraviť, kým beží čas. Preklep appka opraví na uznané slovo, takže sa neráta ako jedinečné.' },
   ],
   kviz: [
     {
@@ -6826,14 +6826,14 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  async function runAction(fn: () => Promise<void>) {
+  async function runAction(fn: () => Promise<void>, opts?: { silentError?: boolean }): Promise<string | null> {
     // Klik počas bežiacej akcie sa nezahadzuje (13. 12. 2026: „Ďalšie
     // kolo“ reagovalo až na druhý klik, lebo prvý padol do refreshu
     // predošlej akcie). Iná akcia sa zaradí a vykoná hneď po nej;
     // dvojklik tej istej akcie sa ignoruje.
     if (actingRef.current) {
       if (actingFnRef.current !== fn.toString()) pendingActionRef.current = fn
-      return
+      return 'Počkaj chvíľu a skús to znova, čas beží.'
     }
     actingRef.current = true
     actingFnRef.current = fn.toString()
@@ -6844,9 +6844,12 @@ export default function App() {
       // telefónom; refresh neblokuje ďalšie kliknutie.
       if (state?.gameId) game.sendChangedPing(state.gameId)
       void refresh()
+      return null
     } catch (e) {
-      showToast(errMsg(e))
+      const message = errMsg(e)
+      if (!opts?.silentError) showToast(message)
       void refresh()
+      return message
     } finally {
       actingRef.current = false
       actingFnRef.current = null
@@ -7514,9 +7517,12 @@ export default function App() {
     if (!session) return
     void runAction(async () => { await game.updateKtoSettings(session.code, session.token, opts) })
   }
-  const submitBleskWord = (text: string) => {
-    if (!session) return
-    void runAction(async () => { await game.submitBleskWord(session.code, session.token, text) })
+  const submitBleskWord = async (text: string): Promise<string | null> => {
+    if (!session) return 'Hra práve nebeží.'
+    return runAction(
+      async () => { await game.submitBleskWord(session.code, session.token, text) },
+      { silentError: true },
+    )
   }
   const revealBleskRound = () => {
     if (!session) return

@@ -9,12 +9,14 @@ export function BleskPanel({ view, players, acting, isHost, onSubmit, onReveal, 
   players: PlayerView[]
   acting: boolean
   isHost: boolean
-  onSubmit: (text: string) => void
+  onSubmit: (text: string) => Promise<string | null>
   onReveal: () => void
   onNext: () => void
   onRematch: () => void
 }) {
   const [text, setText] = useState('')
+  const [reject, setReject] = useState<string | null>(null)
+  const [checking, setChecking] = useState(false)
   const [now, setNow] = useState(Date.now())
   const phaseRef = useRef(view.phase)
   const revealSentRef = useRef<string>('')
@@ -22,7 +24,7 @@ export function BleskPanel({ view, players, acting, isHost, onSubmit, onReveal, 
     if (phaseRef.current !== view.phase) {
       if (view.phase === 'reveal') playKtoReveal()
       if (view.phase === 'finished') playFinale()
-      if (view.phase === 'writing') setText('')
+      if (view.phase === 'writing') { setText(''); setReject(null) }
       phaseRef.current = view.phase
     }
   }, [view.phase])
@@ -67,18 +69,30 @@ export function BleskPanel({ view, players, acting, isHost, onSubmit, onReveal, 
           </p>
           <p className={`blesk-timer${remaining <= 5 ? ' blesk-timer-low' : ''}`}>⏱️ {remaining} s</p>
           {view.myAnswer ? (
-            <p className="blesk-my">Tvoje slovo: <strong>{view.myAnswer}</strong> ✓</p>
+            <p className="blesk-my">
+              {view.myCorrected && view.myOriginal && view.myOriginal !== view.myAnswer ? (
+                <>Appka opravila „{view.myOriginal}“ na <strong>{view.myAnswer}</strong> ✓</>
+              ) : (
+                <>Tvoje slovo: <strong>{view.myAnswer}</strong> ✓</>
+              )}
+            </p>
           ) : (
             <form
               className="blesk-form"
               onSubmit={(e) => {
                 e.preventDefault()
-                if (text.trim().length >= 2) onSubmit(text.trim())
+                const word = text.trim()
+                if (word.length < 2 || checking) return
+                setChecking(true)
+                void onSubmit(word).then((error) => {
+                  setChecking(false)
+                  setReject(error)
+                })
               }}
             >
               <input
                 value={text}
-                onChange={(e) => setText(e.target.value)}
+                onChange={(e) => { setText(e.target.value); setReject(null) }}
                 placeholder={`Slovo na ${view.letter}…`}
                 maxLength={30}
                 autoCapitalize="words"
@@ -86,9 +100,14 @@ export function BleskPanel({ view, players, acting, isHost, onSubmit, onReveal, 
                 spellCheck={false}
                 aria-label="Tvoje slovo"
               />
-              <button type="submit" className="btn primary big" disabled={acting || text.trim().length < 2}>
-                ⚡ Odoslať
+              <button type="submit" className="btn primary big" disabled={acting || checking || text.trim().length < 2}>
+                {checking ? '⏳ Kontrolujem…' : reject ? '⚡ Opraviť a odoslať' : '⚡ Odoslať'}
               </button>
+              {reject && (
+                <p className="blesk-reject" role="alert">
+                  ❌ {reject}
+                </p>
+              )}
             </form>
           )}
           <p className="muted small">
@@ -107,7 +126,8 @@ export function BleskPanel({ view, players, acting, isHost, onSubmit, onReveal, 
               {view.results.map((r) => (
                 <li key={r.name} className={r.unique ? 'blesk-result-unique' : ''}>
                   <span>
-                    {r.fastest ? '⚡ ' : ''}<strong>{r.text}</strong> — {r.name}
+                    {r.fastest ? '⚡ ' : ''}<strong>{r.canonical ?? r.text}</strong> — {r.name}
+                    {r.corrected && r.text !== (r.canonical ?? r.text) ? <span className="blesk-corrected"> (napísal „{r.text}“, appka opravila)</span> : null}
                     {r.mine ? ' (ty)' : ''}{r.unique ? ' · jedinečné' : ' · rovnaké'}
                   </span>
                   <strong>+{r.points}</strong>
@@ -115,7 +135,7 @@ export function BleskPanel({ view, players, acting, isHost, onSubmit, onReveal, 
               ))}
             </ul>
           )}
-          <p className="muted small">Či slovo do kategórie naozaj patrí, posúdi partia pri stole. 😉</p>
+          <p className="muted small">Appka skontrolovala kategóriu aj písmeno. Preklepy a skoro rovnaké slová sa rátajú ako rovnaké, nie jedinečné. ⚡</p>
           {view.phase === 'reveal' && (
             <button type="button" className="btn primary big" disabled={acting} onClick={onNext}>
               {view.round >= view.totalRounds ? '🏆 Finále' : '➡️ Ďalšie kolo'}

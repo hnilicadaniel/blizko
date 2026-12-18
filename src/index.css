@@ -6425,4 +6425,6 @@ html[data-season='autumn'] .app .bottom-nav { border-top: 2px solid rgba(249,115
 .blesk-my{text-align:center;font-size:1.15rem}
 .blesk-results li{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .blesk-result-unique{background:#ffedd5;border-radius:12px}
+.blesk-reject{margin:0;padding:12px 14px;border:2px solid #dc2626;border-radius:14px;background:#fef2f2;color:#991b1b;font-weight:800;text-align:center;animation:kto-pop .35s ease both}
+.blesk-corrected{color:#9a3412;font-size:.88em;font-weight:700}
 @media (prefers-reduced-motion:reduce){.blesk-letter,.blesk-timer-low{animation:none}}

@@ -756,9 +756,11 @@ export interface BleskView {
   letter: string
   endsAt: string | null
   myAnswer: string | null
+  myOriginal: string | null
+  myCorrected: boolean
   answeredCount: number
   answeredNames: string[]
-  results: { name: string; text: string; points: number; unique: boolean; fastest: boolean; mine: boolean }[]
+  results: { name: string; text: string; canonical: string; corrected: boolean; points: number; unique: boolean; fastest: boolean; mine: boolean }[]
   winnerNames: string[]
   mostUniqueName: string | null
   mostUniqueCount: number

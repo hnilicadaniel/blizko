@@ -43,6 +43,7 @@ import {
   type SymbolView,
 } from './symbol-logic.ts'
 import { KRESLI_WORDS, kresliWordDifficulty, type KresliCategory } from './data/kresliWords.ts'
+import { bleskGroupKey, bleskRoundOptions, validateBleskWord } from './blesk-validation.ts'
 import { NEPREZRAD_CARDS } from './data/neprezradCards.ts'
 import { KVIZ_QUESTIONS } from './data/kvizQuestions.ts'
 import { KVIZ_FACT_IMAGES } from './data/kvizFactImages.ts'
@@ -729,7 +730,7 @@ export interface BleskState {
   category: string
   letter: string
   used: string[]
-  answers: Record<string, { text: string; at: string }>
+  answers: Record<string, { text: string; canonical?: string; corrected?: boolean; at: string }>
   endsAt: string | null
   lastPoints: Record<string, number>
   uniqueCounts: Record<string, number>
@@ -743,9 +744,11 @@ export interface BleskView {
   letter: string
   endsAt: string | null
   myAnswer: string | null
+  myOriginal: string | null
+  myCorrected: boolean
   answeredCount: number
   answeredNames: string[]
-  results: { name: string; text: string; points: number; unique: boolean; fastest: boolean; mine: boolean }[]
+  results: { name: string; text: string; canonical: string; corrected: boolean; points: number; unique: boolean; fastest: boolean; mine: boolean }[]
   winnerNames: string[]
   mostUniqueName: string | null
   mostUniqueCount: number
@@ -7702,54 +7705,22 @@ export async function nextKtoRound(code: string, token: string): Promise<void> {
 // --- ⚡ Bleskové slová (13. hra, dávka 5, 18. 12. 2026) ----------------------
 // Kategória + písmeno, 30 sekúnd na jedno slovo. Jedinečné slovo +3,
 // rovnaké ako niekto iný +1, najrýchlejšie jedinečné ešte +1 bleskový
-// bonus. Či slovo do kategórie naozaj patrí, posúdi partia pri stole —
-// appka kontroluje len prvé písmeno (bez diakritiky). Dlaždica je
+// bonus. Appka kontroluje, či slovo patrí do kategórie a na písmeno
+// (banka ?BLIZKO! + slovenský slovník + doplnkové zoznamy); preklep
+// opraví na uznané slovo, aby sa nerátal ako jedinečné. Dlaždica je
 // zablokovaná ako Už čoskoro, kým Daniel hru neschváli; v test režime
 // (?test=1) sa dá otestovať.
-const BLESK_CATEGORIES: [string, string][] = [
-  ['Zviera', 'ABČDEFGHJKLMNPRSVZŽ'],
-  ['Jedlo', 'BČDEFGHJKLMNPRSTVZ'],
-  ['Nápoj', 'BCČKLMPRSTVZ'],
-  ['Povolanie', 'BCČDEFGHJKLMNPRSTVZ'],
-  ['Mesto alebo obec', 'ABČDEFGHJKLMNPRSTVZŽ'],
-  ['Vec v krčme', 'BCČDEFGHJKLMNPRSTVZ'],
-  ['Vec v kuchyni', 'BCČDEFGHJKLMNPRSTVZŽ'],
-  ['Šport', 'BCČDEFGHJKLMNPRSTVZ'],
-  ['Hudobný nástroj', 'BCČFGHJKLMNPRSTVZ'],
-  ['Film alebo seriál', 'ABČDEFGHJKLMNPRSTVZ'],
-  ['Ovocie alebo zelenina', 'ABČDEFGHJKLMNPRSTVZŽ'],
-  ['Dopravný prostriedok', 'ABČDEFGHJKLMNPRSTVZ'],
-  ['Oblečenie', 'BCČDEFGHJKLMNPRSTVZŽ'],
-  ['Časť tela', 'BCČDEFGHJKLMNPRSTVZŽ'],
-  ['Vec v škole', 'BCČDEFGHJKLMNPRSTVZŽ'],
-  ['Krajina', 'ABČDEFGHIJKLMNPRSTVZ'],
-  ['Krstné meno', 'ABČDEFGHIJKLMNPRSTVZŽ'],
-  ['Činnosť (sloveso)', 'BCČDEFGHJKLMNPRSTVZŽ'],
-  ['Vec na dovolenke', 'BCČDEFGHJKLMNPRSTVZŽ'],
-  ['Hračka', 'ABČDEFGHJKLMNPRSTVZ'],
-  ['Strom alebo kvetina', 'ABČDEFGHJKLMNPRSTVZŽ'],
-  ['Vec v kúpeľni', 'BCČDEFGHJKLMNPRSTVZŽ'],
-  ['Značka auta', 'ABČDEFGHIJKLMNPRSTVZ'],
-  ['Rozprávková postava', 'ABČDEFGHJKLMNPRSTVZŽ'],
-  ['Vec z prírody', 'BCČDEFGHJKLMNPRSTVZŽ'],
-  ['Sladkosť', 'BCČDEFGHJKLMNPRSTVZŽ'],
-  ['Vec v obývačke', 'BCČDEFGHJKLMNPRSTVZŽ'],
-  ['Prídavné meno', 'BCČDEFGHJKLMNPRSTVZŽ'],
-  ['Vec, ktorá je okrúhla', 'BCČDEFGHJKLMNPRSTVZ'],
-  ['Vec, ktorá robí hluk', 'BCČDEFGHJKLMNPRSTVZŽ'],
-]
 function emptyBleskState(): BleskState {
   return { phase: 'lobby', round: 0, totalRounds: 8, category: '', letter: '', used: [], answers: {}, endsAt: null, lastPoints: {}, uniqueCounts: {}, winnerIds: [] }
 }
-function bleskNorm(text: string): string {
-  return text.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ')
-}
 function setupBleskRound(b: BleskState): void {
-  const pool = BLESK_CATEGORIES.filter(([c]) => !b.used.includes(c))
-  const [category, letters] = pickRandom(pool.length ? pool : BLESK_CATEGORIES)
-  b.category = category
-  b.letter = letters[Math.floor(Math.random() * letters.length)]
-  b.used = [...b.used, category]
+  // Len kategórie a písmená s dosť uznanými slovami, aby kolo
+  // nebolo nemožné po zavedení kontroly slov.
+  const pool = bleskRoundOptions(b.used)
+  const picked = pickRandom(pool)
+  b.category = picked.category
+  b.letter = picked.letter
+  b.used = [...b.used, b.category]
   b.answers = {}; b.lastPoints = {}
   b.endsAt = new Date(Date.now() + 30000).toISOString()
   b.phase = 'writing'
@@ -7757,14 +7728,14 @@ function setupBleskRound(b: BleskState): void {
 function revealBlesk(b: BleskState): Record<string, number> {
   const groups = new Map<string, string[]>()
   for (const [id, a] of Object.entries(b.answers)) {
-    const key = bleskNorm(a.text)
+    const key = bleskGroupKey(a.canonical ?? a.text)
     groups.set(key, [...(groups.get(key) ?? []), id])
   }
   const points: Record<string, number> = {}
   let fastestUnique: string | null = null
   let fastestAt = Infinity
   for (const [id, a] of Object.entries(b.answers)) {
-    const unique = (groups.get(bleskNorm(a.text)) ?? []).length === 1
+    const unique = (groups.get(bleskGroupKey(a.canonical ?? a.text)) ?? []).length === 1
     points[id] = unique ? 3 : 1
     if (unique) {
       b.uniqueCounts = { ...b.uniqueCounts, [id]: (b.uniqueCounts[id] ?? 0) + 1 }
@@ -7785,19 +7756,22 @@ function bleskView(state: AsociacieState | null, me: Player, players: Player[]):
   const nameOf = (id: string) => names.get(id) ?? '???'
   const revealed = b.phase === 'reveal' || b.phase === 'finished'
   const groups = new Map<string, number>()
-  for (const a of Object.values(b.answers ?? {})) groups.set(bleskNorm(a.text), (groups.get(bleskNorm(a.text)) ?? 0) + 1)
+  for (const a of Object.values(b.answers ?? {})) { const key = bleskGroupKey(a.canonical ?? a.text); groups.set(key, (groups.get(key) ?? 0) + 1) }
   const sorted = Object.entries(b.answers ?? {}).sort((x, y) => Date.parse(x[1].at) - Date.parse(y[1].at))
-  const fastestId = sorted.find(([, a]) => groups.get(bleskNorm(a.text)) === 1)?.[0] ?? null
+  const fastestId = sorted.find(([, a]) => groups.get(bleskGroupKey(a.canonical ?? a.text)) === 1)?.[0] ?? null
   const uniqueEntries = Object.entries(b.uniqueCounts ?? {}).sort((x, y) => y[1] - x[1])
   return {
     phase: b.phase, round: b.round, totalRounds: b.totalRounds,
     category: b.category, letter: b.letter, endsAt: b.endsAt,
-    myAnswer: b.answers?.[me.id]?.text ?? null,
+    myAnswer: b.answers?.[me.id]?.canonical ?? b.answers?.[me.id]?.text ?? null,
+    myOriginal: b.answers?.[me.id]?.text ?? null,
+    myCorrected: !!b.answers?.[me.id]?.corrected,
     answeredCount: Object.keys(b.answers ?? {}).length,
     answeredNames: Object.keys(b.answers ?? {}).map(nameOf),
     results: revealed ? sorted.map(([id, a]) => ({
-      name: nameOf(id), text: a.text, points: b.lastPoints?.[id] ?? 0,
-      unique: groups.get(bleskNorm(a.text)) === 1, fastest: id === fastestId, mine: id === me.id,
+      name: nameOf(id), text: a.text, canonical: a.canonical ?? a.text, corrected: !!a.corrected,
+      points: b.lastPoints?.[id] ?? 0,
+      unique: groups.get(bleskGroupKey(a.canonical ?? a.text)) === 1, fastest: id === fastestId, mine: id === me.id,
     })) : [],
     winnerNames: (b.winnerIds ?? []).map(nameOf),
     mostUniqueName: uniqueEntries[0] ? nameOf(uniqueEntries[0][0]) : null,
@@ -7844,10 +7818,12 @@ export async function submitBleskWord(code: string, token: string, text: string)
   const { changed } = await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
     if (!s.blesk || s.blesk.phase !== 'writing' || s.blesk.answers[me.id]) return null
     if (s.blesk.endsAt && Date.now() > Date.parse(s.blesk.endsAt)) return null
-    if (bleskNorm(clean).charAt(0) !== bleskNorm(s.blesk.letter).charAt(0)) {
-      throw new Error(`Slovo musí začínať na písmeno ${s.blesk.letter}.`)
+    const validation = validateBleskWord(s.blesk.category, s.blesk.letter, clean)
+    if (!validation.ok) throw new Error(validation.message)
+    s.blesk.answers = {
+      ...s.blesk.answers,
+      [me.id]: { text: clean, canonical: validation.canonical, corrected: validation.corrected, at: new Date().toISOString() },
     }
-    s.blesk.answers = { ...s.blesk.answers, [me.id]: { text: clean, at: new Date().toISOString() } }
     if (players.every((pl) => s.blesk!.answers[pl.id])) points = revealBlesk(s.blesk)
     return s
   })

@@ -16,6 +16,7 @@ import {
   playObrazokWrong,
   playWinJingle,
 } from '../lib/sounds'
+import { shareGameResult } from '../lib/shareResult'
 import './symbol.css'
 
 export const SYMBOL_HEX = ['#ef4444', '#3b82f6', '#eab308', '#22c55e', '#ec4899', '#6b7280']
@@ -122,6 +123,7 @@ export function SymbolPanel({
 
   const lastSeqRef = useRef(0)
   const [flash, setFlash] = useState<string | null>(null)
+  const [shareNote, setShareNote] = useState<string | null>(null)
   useEffect(() => {
     const ev = view.lastEvent
     if (!ev || ev.seq === lastSeqRef.current) return
@@ -193,6 +195,25 @@ export function SymbolPanel({
             ))}
           </ul>
         )}
+        <button
+          type="button"
+          className="btn big"
+          onClick={() => {
+            const medals = ['🥇', '🥈', '🥉']
+            void shareGameResult({
+              title: '🔥 Horúci symbol',
+              subtitle: view.winnerNames.length ? `Vyhráva ${view.winnerNames.join(' a ')}!` : 'Koniec hry!',
+              lines: sorted.map((pl, i) => `${medals[i] ?? `${i + 1}.`} ${pl.name} — ${pl.score} b`),
+              bg: ['#0f766e', '#831843'],
+              fileName: 'horuci-symbol-vysledky.png',
+            }).then((r) =>
+              setShareNote(r === 'downloaded' ? 'Obrázok stiahnutý a text skopírovaný ✓' : r === 'copied' ? 'Text výsledku skopírovaný ✓' : null),
+            )
+          }}
+        >
+          📤 Zdieľať výsledok
+        </button>
+        {shareNote && <p className="muted small">{shareNote}</p>}
         {isHost ? (
           <button type="button" className="btn primary big" disabled={acting} onClick={() => { if (soundOn) playWinJingle(); onRematch() }}>
             🔄 Odveta — rovnaká partia

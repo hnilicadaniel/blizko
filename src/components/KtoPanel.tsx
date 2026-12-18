@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { shareGameResult } from '../lib/shareResult'
 import type { KtoView, PlayerView } from '../lib/game'
 import { playFinale, playKtoReveal, playKtoVote } from '../lib/sounds'
 
@@ -20,6 +21,18 @@ export function KtoPanel({ view, players, acting, isHost, onVote, onNext, onRema
     }
   }, [view.phase])
   const sorted = [...players].sort((a, b) => b.score - a.score)
+  const [shareNote, setShareNote] = useState<string | null>(null)
+  const shareResult = async () => {
+    const medals = ['🥇', '🥈', '🥉']
+    const r = await shareGameResult({
+      title: '👉 Kto z nás?',
+      subtitle: view.winnerNames.length ? `Vyhráva ${view.winnerNames.join(' a ')}!` : 'Koniec hry!',
+      lines: sorted.map((pl, i) => `${medals[i] ?? `${i + 1}.`} ${pl.name} — ${pl.score} b`),
+      bg: ['#92400e', '#1c0a00'],
+      fileName: 'kto-z-nas-vysledky.png',
+    })
+    setShareNote(r === 'downloaded' ? 'Obrázok stiahnutý a text skopírovaný ✓' : r === 'copied' ? 'Text výsledku skopírovaný ✓' : null)
+  }
   return (
     <section className="card kto-panel">
       <p className="muted">👉 Kto z nás? · kolo {view.round}/{view.totalRounds}</p>
@@ -77,6 +90,10 @@ export function KtoPanel({ view, players, acting, isHost, onVote, onNext, onRema
               <li key={p.id}><span>{i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}.`} {p.name}</span><strong>{p.score} b.</strong></li>
             ))}
           </ul>
+          <button type="button" className="btn big" onClick={() => void shareResult()}>
+            📤 Zdieľať výsledok
+          </button>
+          {shareNote && <p className="muted small">{shareNote}</p>}
           {isHost && <button type="button" className="btn primary big" disabled={acting} onClick={onRematch}>🔁 Ešte raz</button>}
         </>
       )}

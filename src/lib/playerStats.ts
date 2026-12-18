@@ -230,3 +230,69 @@ export function applyBlurLevel(level: BlurLevel): void {
     /* ignore */
   }
 }
+
+// ---------------------------------------------------------------------------
+// Odznaky v profile (dávka 3, 18. 12. 2026) — odvodzujú sa zo štatistík
+// uložených na zariadení, nič navyše sa neukladá ani neposiela na server.
+// ---------------------------------------------------------------------------
+
+export interface PlayerBadge {
+  id: string
+  icon: string
+  label: string
+  /** Čo treba na získanie, napr. „Odohraj 10 hier“. */
+  hint: string
+  earned: boolean
+  /** Postup k odznaku (aktuálne / cieľ), orezaný na cieľ. */
+  progress: number
+  target: number
+}
+
+export interface BadgeExtras {
+  schodyCompleted: number
+  subojEvenings: number
+  subojWins: number
+}
+
+export function computeBadges(stats: PlayerStats, extras: BadgeExtras): PlayerBadge[] {
+  const modesPlayed = Object.values(stats.modes).filter((m) => m.games > 0).length
+  const defs: {
+    id: string
+    icon: string
+    label: string
+    hint: string
+    value: number
+    target: number
+  }[] = [
+    { id: 'prva-hra', icon: '🎲', label: 'Prvá hra', hint: 'Odohraj prvú hru', value: stats.totalGames, target: 1 },
+    { id: 'hry-10', icon: '🎯', label: 'Rozbehnutý', hint: 'Odohraj 10 hier', value: stats.totalGames, target: 10 },
+    { id: 'hry-25', icon: '🃏', label: 'Stálica stola', hint: 'Odohraj 25 hier', value: stats.totalGames, target: 25 },
+    { id: 'hry-50', icon: '👑', label: 'Legenda partie', hint: 'Odohraj 50 hier', value: stats.totalGames, target: 50 },
+    { id: 'hry-100', icon: '💎', label: 'Stovka', hint: 'Odohraj 100 hier', value: stats.totalGames, target: 100 },
+    { id: 'prva-vyhra', icon: '🏆', label: 'Prvá výhra', hint: 'Vyhraj prvú hru', value: stats.totalWins, target: 1 },
+    { id: 'vyhry-5', icon: '🥇', label: 'Víťazný typ', hint: 'Vyhraj 5 hier', value: stats.totalWins, target: 5 },
+    { id: 'vyhry-10', icon: '🌟', label: 'Šampión', hint: 'Vyhraj 10 hier', value: stats.totalWins, target: 10 },
+    { id: 'vyhry-25', icon: '🚀', label: 'Nezastaviteľný', hint: 'Vyhraj 25 hier', value: stats.totalWins, target: 25 },
+    { id: 'seria-3', icon: '🔥', label: 'Na vlne', hint: 'Vyhraj 3 hry za sebou', value: stats.bestStreak, target: 3 },
+    { id: 'seria-5', icon: '🌋', label: 'Ohnivá séria', hint: 'Vyhraj 5 hier za sebou', value: stats.bestStreak, target: 5 },
+    { id: 'body-50', icon: '⭐', label: 'Zberač bodov', hint: 'Nazbieraj 50 bodov', value: stats.totalPoints, target: 50 },
+    { id: 'body-200', icon: '💰', label: 'Bodový magnát', hint: 'Nazbieraj 200 bodov', value: stats.totalPoints, target: 200 },
+    { id: 'body-500', icon: '🏦', label: 'Bodová banka', hint: 'Nazbieraj 500 bodov', value: stats.totalPoints, target: 500 },
+    { id: 'lovec-10', icon: '🕵️', label: 'Lovec', hint: 'Nachytaj 10 hráčov v ?BLIZKO!', value: stats.totalCatches, target: 10 },
+    { id: 'lovec-30', icon: '🦊', label: 'Majster lovu', hint: 'Nachytaj 30 hráčov v ?BLIZKO!', value: stats.totalCatches, target: 30 },
+    { id: 'vsestranny-3', icon: '🌈', label: 'Všestranný', hint: 'Odohraj 3 rôzne hry', value: modesPlayed, target: 3 },
+    { id: 'vsestranny-6', icon: '🎪', label: 'Cirkusant', hint: 'Odohraj 6 rôznych hier', value: modesPlayed, target: 6 },
+    { id: 'schody-10', icon: '🪜', label: 'Schody hore', hint: 'Dokonči 10 Slovných schodov', value: extras.schodyCompleted, target: 10 },
+    { id: 'suboj-1', icon: '🧠', label: 'Mozog v akcii', hint: 'Odohraj večer Súboja mozgov', value: extras.subojEvenings, target: 1 },
+    { id: 'suboj-vyhra', icon: '🎓', label: 'Víťaz súboja', hint: 'Vyhraj večer Súboja mozgov', value: extras.subojWins, target: 1 },
+  ]
+  return defs.map((d) => ({
+    id: d.id,
+    icon: d.icon,
+    label: d.label,
+    hint: d.hint,
+    earned: d.value >= d.target,
+    progress: Math.min(d.value, d.target),
+    target: d.target,
+  }))
+}

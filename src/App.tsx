@@ -36,6 +36,7 @@ import {
 } from './lib/push'
 import {
   applyBlurLevel,
+  computeBadges,
   emptyStats,
   readBlurLevel,
   readSchodyCounts,
@@ -47,6 +48,14 @@ import {
   type BlurLevel,
   type PlayerStats,
 } from './lib/playerStats'
+import {
+  applySeasonChoice,
+  readSeasonChoice,
+  resolveSeason,
+  SEASON_LABELS,
+  SEASON_OPTIONS,
+  type SeasonChoice,
+} from './lib/seasonTheme'
 import {
   playBuzzer,
   playChameleonChime,
@@ -1622,6 +1631,64 @@ function ProfileStats({ stats }: { stats: PlayerStats }) {
         </p>
       )}
     </>
+  )
+}
+
+/** Odznaky hráča v profile (dávka 3) — zo štatistík na zariadení. */
+function ProfileBadges({ stats }: { stats: PlayerStats }) {
+  const schody = readSchodyCounts()
+  const suboj = readSubojStats()
+  const badges = computeBadges(stats, {
+    schodyCompleted: schody.completed,
+    subojEvenings: suboj?.evenings ?? 0,
+    subojWins: suboj?.wins ?? 0,
+  })
+  const earned = badges.filter((b) => b.earned).length
+  return (
+    <>
+      <p className="label">🏅 Odznaky ({earned}/{badges.length})</p>
+      <div className="profile-badges">
+        {badges.map((b) => (
+          <div key={b.id} className={b.earned ? 'profile-badge earned' : 'profile-badge locked'}>
+            <span className="badge-icon" aria-hidden="true">{b.earned ? b.icon : '🔒'}</span>
+            <strong>{b.label}</strong>
+            <small>{b.earned ? 'Získaný ✓' : `${b.hint} (${b.progress}/${b.target})`}</small>
+          </div>
+        ))}
+      </div>
+      <p className="muted small">Odznaky sa počítajú z hier na tomto zariadení.</p>
+    </>
+  )
+}
+
+/** Prepínač rodinného režimu v lobby (dávka 3): bez alkoholu a nevhodných úloh/otázok. */
+function FamilyModeToggle({
+  on,
+  disabled,
+  onToggle,
+  note,
+}: {
+  on: boolean
+  disabled: boolean
+  onToggle: (next: boolean) => void
+  note: string
+}) {
+  return (
+    <div className="family-mode-row">
+      <p className="label">Rodinný režim</p>
+      <div className="pills">
+        <button
+          type="button"
+          className={`pill ${on ? 'active' : ''}`}
+          aria-pressed={on}
+          disabled={disabled}
+          onClick={() => onToggle(!on)}
+        >
+          {on ? '✅' : '⬜'} 👨‍👩‍👧 Rodinný režim
+        </button>
+      </div>
+      <p className="muted small">{note}</p>
+    </div>
   )
 }
 
@@ -5023,11 +5090,14 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null)
   const [soundOn, setSoundOn] = useState(soundEnabled())
   // Len svetlý dizajn C (Daniel 12. 12. 2026: tmavý režim odstránený).
+  // Sezónna téma (dávka 3): automaticky podľa obdobia, vianočná sa dá
+  // vypnúť vo Viac → Profil → Sezónna téma.
+  const [seasonChoice, setSeasonChoice] = useState<SeasonChoice>(() => readSeasonChoice())
   useEffect(() => {
     document.documentElement.dataset.theme = 'light'
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#07351f')
+    applySeasonChoice(seasonChoice)
     try { localStorage.removeItem('blizko-theme') } catch { /* ignore */ }
-  }, [])
+  }, [seasonChoice])
   // Domovská obrazovka (meno sa predvyplní z poslednej hry)
   const [name, setName] = useState(() => readLastName())
   const [joinCode, setJoinCode] = useState('')
@@ -6459,24 +6529,38 @@ export default function App() {
     window.setTimeout(() => setCopied(false), 2500)
   }
 
+  // Pozvánka odkazom (dávka 3): odkaz otvorí hru s predvyplneným kódom,
+  // stačí zadať meno. Zdieľať vie každý hráč v lobby, nielen hostiteľ.
+  const inviteUrl = state ? `https://blizko.win/?code=${state.code}` : 'https://blizko.win/'
+  const [inviteCopied, setInviteCopied] = useState(false)
+  const copyInviteLink = async () => {
+    if (!state) return
+    try {
+      await navigator.clipboard.writeText(inviteUrl)
+    } catch {
+      const ta = document.createElement('textarea')
+      ta.value = inviteUrl
+      document.body.appendChild(ta)
+      ta.select()
+      document.execCommand('copy')
+      document.body.removeChild(ta)
+    }
+    setInviteCopied(true)
+    window.setTimeout(() => setInviteCopied(false), 2500)
+  }
   const shareGame = async () => {
     if (!state) return
-    const text = `Pridaj sa k mojej hre ?BLIZKO! Otvor https://blizko.win/?code=${state.code} a zadaj svoje meno — kód ${state.code} sa predvyplní sám. Alebo na https://blizko.win/ ťukni na „Pripojiť sa kódom“ a zadaj kód ${state.code}.`
-    if (navigator.share) {
+    const text = `Pridaj sa k mojej hre ?BLIZKO! Otvor odkaz a zadaj svoje meno — kód ${state.code} sa predvyplní sám.`
+    if (typeof navigator.share === 'function') {
       try {
-        await navigator.share({ text })
-      } catch {
-        /* zrušené zdieľanie */
-      }
-    } else {
-      try {
-        await navigator.clipboard.writeText(text)
-        setCopied(true)
-        window.setTimeout(() => setCopied(false), 2500)
-      } catch {
-        await copyCode()
+        await navigator.share({ title: '?BLIZKO! — pozvánka do hry', text, url: inviteUrl })
+        return
+      } catch (e) {
+        if (e instanceof DOMException && e.name === 'AbortError') return
+        /* iné zlyhanie zdieľania → skopíruj odkaz */
       }
     }
+    await copyInviteLink()
   }
 
   const shareGuessImage = async () => {
@@ -6724,6 +6808,7 @@ export default function App() {
     chameleonCount?: number
     clueSeconds?: number
     voteSeconds?: number
+    familyMode?: boolean
   }) => {
     if (!session) return
     void runAction(async () => {
@@ -6782,6 +6867,7 @@ export default function App() {
     difficulty?: ChameleonDifficulty
     hintLevel?: game.KresliHintLevel
     teamsEnabled?: boolean
+    familyMode?: boolean
   }) => {
     if (!session) return
     void runAction(async () => {
@@ -6863,9 +6949,9 @@ export default function App() {
     if (!session) return
     void runAction(async () => { await game.nextKtoRound(session.code, session.token) })
   }
-  const updateKtoSettings = (totalRounds: number) => {
+  const updateKtoSettings = (opts: { totalRounds?: number; familyMode?: boolean }) => {
     if (!session) return
-    void runAction(async () => { await game.updateKtoSettings(session.code, session.token, { totalRounds }) })
+    void runAction(async () => { await game.updateKtoSettings(session.code, session.token, opts) })
   }
   const neprezradCardResult = (result: 'guessed' | 'forbidden' | 'skipped') => {
     if (!session) return
@@ -8514,6 +8600,7 @@ export default function App() {
 
                         <p className="label">📊 Tvoje štatistiky</p>
                         <ProfileStats stats={playerStats} />
+                        <ProfileBadges stats={playerStats} />
                         {(() => {
                           const ss = readSubojStats()
                           return ss && ss.evenings > 0 ? (
@@ -8641,6 +8728,28 @@ export default function App() {
                               tvoj displej.
                             </p>
                           )}
+                        </div>
+                        <div className="profile-setting profile-setting-col">
+                          <span className="more-text">
+                            <strong>Sezónna téma</strong>
+                            <span>
+                              Vzhľad podľa obdobia — teraz {SEASON_LABELS[resolveSeason(seasonChoice)]}.
+                              Vianočná téma je dočasná a dá sa vypnúť.
+                            </span>
+                          </span>
+                          <div className="pills" role="group" aria-label="Sezónna téma">
+                            {SEASON_OPTIONS.map((opt) => (
+                              <button
+                                key={opt.v}
+                                type="button"
+                                className={`pill ${seasonChoice === opt.v ? 'active' : ''}`}
+                                aria-pressed={seasonChoice === opt.v}
+                                onClick={() => setSeasonChoice(opt.v)}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
                         </div>
                       </div>
                     </section>
@@ -9212,15 +9321,19 @@ export default function App() {
                 Naskenuj QR fotoaparátom — hra sa otvorí s predvyplneným kódom.
               </p>
               <div className="row center-row">
-                <button type="button" className="btn" onClick={() => void copyCode()}>
+                <button type="button" className="btn" onClick={() => void shareGame()}>
+                  📩 Pozvať odkazom
+                </button>
+                <button type="button" className="btn ghost" onClick={() => void copyInviteLink()}>
+                  {inviteCopied ? 'Odkaz skopírovaný ✓' : '🔗 Kopírovať odkaz'}
+                </button>
+                <button type="button" className="btn ghost" onClick={() => void copyCode()}>
                   {copied ? 'Skopírované ✓' : 'Kopírovať kód'}
                 </button>
-                {typeof navigator.share === 'function' && (
-                  <button type="button" className="btn ghost" onClick={() => void shareGame()}>
-                    Zdieľať
-                  </button>
-                )}
               </div>
+              <p className="muted small">
+                Pošli partii odkaz — po otvorení stačí zadať meno, kód sa predvyplní sám.
+              </p>
               {state.mode !== 'chameleon' && state.mode !== 'kresli' && state.mode !== 'hadajkto' && state.mode !== 'asociacie' && state.mode !== 'neprezrad' && state.mode !== 'kviz' && state.mode !== 'pesnicka' && state.mode !== 'obrazok' && (
                 <p className="muted">⏱️ {durationLabel(state.durationSeconds)}</p>
               )}
@@ -9364,6 +9477,18 @@ export default function App() {
                       🚫🍺 Bez alkoholu
                     </button>
                   </div>
+                  <FamilyModeToggle
+                    on={state.classic.category === 'rodinne' && state.classic.noAlcohol}
+                    disabled={!state.me.isHost || acting}
+                    note="Rodinné úlohy bez alkoholu a nevhodných úloh — vhodné aj s deťmi. Vypnutím sa vrátia krčmové úlohy."
+                    onToggle={(next) => {
+                      if (session) void runAction(async () => {
+                        await game.updateClassicSettings(session.code, session.token, next
+                          ? { category: 'rodinne', noAlcohol: true }
+                          : { category: 'krcmove', noAlcohol: false })
+                      })
+                    }}
+                  />
                   {state.targetScore != null && <p className="muted small">Cieľ večera: {state.targetScore} bodov. Ťažká misia = 2 body, špeciálne kolo každých 30 minút.</p>}
                 </div>
               )}
@@ -9413,6 +9538,12 @@ export default function App() {
                       <button key={label} type="button" className={`pill ${state.guessSettings!.questionLimit === v ? 'active' : ''}`} disabled={!state.me.isHost || acting} onClick={() => updateGuessSettings({ questionLimit: v })}>{label}</button>
                     ))}
                   </div>
+                  <FamilyModeToggle
+                    on={!!state.guessSettings.familyMode}
+                    disabled={!state.me.isHost || acting}
+                    note="Bez slov o alkohole a nevhodných slov — vhodné aj s deťmi."
+                    onToggle={(next) => updateGuessSettings({ familyMode: next })}
+                  />
                   {!state.me.isHost && <p className="muted small">Nastavenia mení hostiteľ.</p>}
                 </div>
               )}
@@ -9497,6 +9628,12 @@ export default function App() {
                           <button key={label} type="button" className={`pill ${state.chameleon?.voteSeconds === v ? 'active' : ''}`} disabled={!state.me.isHost || acting} onClick={() => updateChameleonSettings({ voteSeconds: v })}>{label}</button>
                         ))}
                       </div>
+                      <FamilyModeToggle
+                        on={!!state.chameleon?.familyMode}
+                        disabled={!state.me.isHost || acting}
+                        note="Bez slov o alkohole a nevhodných slov — vhodné aj s deťmi."
+                        onToggle={(next) => updateChameleonSettings({ familyMode: next })}
+                      />
                       {!state.me.isHost && (
                         <p className="muted small">Nastavenia mení hostiteľ.</p>
                       )}
@@ -9621,6 +9758,12 @@ export default function App() {
                         ? ' Zatiaľ vás je málo — hra pôjde bez tímov, kým vás nebude aspoň 6.'
                         : ''}
                     </p>
+                    <FamilyModeToggle
+                      on={!!state.kresli?.familyMode}
+                      disabled={!state.me.isHost || acting}
+                      note="Bez slov o alkohole a nevhodných slov — vhodné aj s deťmi. Vlastné slová partie sa v rodinnom režime nepoužijú."
+                      onToggle={(next) => updateKresliSettings({ familyMode: next })}
+                    />
                     {!state.me.isHost && (
                       <p className="muted small">Nastavenia mení hostiteľ.</p>
                     )}
@@ -9708,9 +9851,15 @@ export default function App() {
                     {[5, 10, 15].map((v) => (
                       <button key={v} type="button" className={`pill ${state.asociacie?.kto?.totalRounds === v ? 'active' : ''}`}
                         aria-pressed={state.asociacie?.kto?.totalRounds === v} disabled={!state.me.isHost || acting}
-                        onClick={() => updateKtoSettings(v)}>{v} kôl</button>
+                        onClick={() => updateKtoSettings({ totalRounds: v })}>{v} kôl</button>
                     ))}
                   </div>
+                  <FamilyModeToggle
+                    on={!!state.asociacie?.kto?.familyMode}
+                    disabled={!state.me.isHost || acting}
+                    note="Len slušné otázky bez alkoholu — vhodné aj s deťmi."
+                    onToggle={(next) => updateKtoSettings({ familyMode: next })}
+                  />
                   {!state.me.isHost && <p className="muted small">Nastavenia mení hostiteľ.</p>}
                 </div>
               </section>
@@ -9929,6 +10078,12 @@ export default function App() {
                         </button>
                       ))}
                     </div>
+                    <FamilyModeToggle
+                      on={!!state.neprezrad?.familyMode}
+                      disabled={!state.me.isHost || acting}
+                      note="Karty bez alkoholu a nevhodných slov — vhodné aj s deťmi."
+                      onToggle={(next) => updateNeprezradSettings({ familyMode: next })}
+                    />
                     {!state.me.isHost && <p className="muted small">Nastavenia mení hostiteľ.</p>}
                   </div>
                 ) : (
@@ -10069,6 +10224,12 @@ export default function App() {
                         </button>
                       ))}
                     </div>
+                    <FamilyModeToggle
+                      on={!!state.kviz?.familyMode}
+                      disabled={!state.me.isHost || acting}
+                      note="Otázky bez alkoholu a nevhodných tém — vhodné aj s deťmi. Denná výzva ostáva rovnaká pre všetkých."
+                      onToggle={(next) => updateKvizSettings({ familyMode: next })}
+                    />
                     {!state.me.isHost && <p className="muted small">Nastavenia mení hostiteľ.</p>}
                   </div>
                 ) : (

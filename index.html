@@ -4,6 +4,25 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#07351f" />
+    <script>
+      // Sezónna téma ešte pred vykreslením (dávka 3): voľba z localStorage,
+      // inak podľa dátumu — vianočná 1. 12. – 6. 1. Logika: src/lib/seasonTheme.ts.
+      try {
+        var c = localStorage.getItem('blizko-season-theme')
+        var ok = ['xmas', 'winter', 'spring', 'summer', 'autumn', 'none']
+        var season
+        if (ok.indexOf(c) >= 0) season = c
+        else {
+          var now = new Date(), m = now.getMonth() + 1, d = now.getDate()
+          season = m === 12 || (m === 1 && d <= 6) ? 'xmas'
+            : m <= 2 ? 'winter' : m <= 5 ? 'spring' : m <= 8 ? 'summer' : 'autumn'
+        }
+        document.documentElement.dataset.season = season
+        var colors = { xmas: '#07351f', winter: '#164e63', spring: '#14532d', summer: '#9a3412', autumn: '#7c2d12', none: '#4c1d95' }
+        var meta = document.querySelector('meta[name="theme-color"]')
+        if (meta) meta.setAttribute('content', colors[season])
+      } catch (e) { /* téma je doplnok */ }
+    </script>
     <meta
       name="description"
       content="?BLIZKO! — tajná párty hra pre partiu pri stole v krčme. 10 hier v mobile: tajné úlohy, Hádaj slovo, Chameleón, Čmáranica, Krčmový kvíz, Hádaj pesničku a ďalšie. Zadarmo, bez inštalácie."

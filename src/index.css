@@ -5820,10 +5820,11 @@ body:has(.app.mode-kviz) .copyright-footer { color: rgba(69, 26, 3, 0.78); }
    DOČASNÝ VIANOČNÝ DIZAJN (13. 12. 2026, schválená maketa)
    Celá appka: tmavozelená, padajúci sneh, svetielka hore, santovská
    čiapka na logu, červená + zlatá, dlaždice so snehom a čečinou.
-   Avatari/maskoti sa nemenia. Po Vianociach stačí zmazať tento blok
-   (a vrátiť theme-color v index.html / App.tsx / manifeste).
+   Avatari/maskoti sa nemenia. Od dávky 3 (18. 12. 2026) platí len
+   pri html[data-season='xmas'] — automaticky 1. 12. – 6. 1., hráč
+   si ju vie vypnúť vo Viac → Profil → Sezónna téma.
    ===================================================================== */
-:root, :root[data-theme='light'] {
+:root[data-season='xmas'], :root[data-season='xmas'][data-theme='light'] {
   --bg: #07351f; --bg2: #0a4a2a; --bg3: #052e1b;
   --surface: #fffaf0; --surface-soft: #fdf0d5;
   --ink: #2b1a08; --ink-soft: rgba(43,26,8,.74); --muted: rgba(43,26,8,.58);
@@ -5832,9 +5833,9 @@ body:has(.app.mode-kviz) .copyright-footer { color: rgba(69, 26, 3, 0.78); }
   --join: #b91c1c; --join-t: #ffffff;
   --shadow-c: 0 12px 26px rgba(0,0,0,.38);
 }
-html { background: #07351f; }
-body { background: #07351f; color: var(--ink); }
-.app[class] {
+html[data-season='xmas'] { background: #07351f; }
+html[data-season='xmas'] body { background: #07351f; color: var(--ink); }
+html[data-season='xmas'] .app[class] {
   background:
     radial-gradient(circle at 12% 18%, rgba(251,191,36,.28) 0 34px, transparent 72px),
     radial-gradient(circle at 88% 12%, rgba(220,38,38,.24) 0 28px, transparent 64px),
@@ -5844,9 +5845,9 @@ body { background: #07351f; color: var(--ink); }
   color: var(--ink);
 }
 /* Staré doodles/pivo nahrádza sneh. */
-.doodles, .neon-doodles, .beer-bg { display: none !important; }
+html[data-season='xmas'] .doodles, html[data-season='xmas'] .neon-doodles, html[data-season='xmas'] .beer-bg { display: none !important; }
 /* Padajúci sneh cez celú appku (neblokuje ťuknutia, intrá sú nad ním). */
-.app::before {
+html[data-season='xmas'] .app::before {
   content: "";
   position: fixed;
   inset: -160px 0;
@@ -5865,7 +5866,7 @@ body { background: #07351f; color: var(--ink); }
   to { transform: translate3d(-36px,120px,0); }
 }
 /* Girlanda so svetielkami hore. */
-.app::after {
+html[data-season='xmas'] .app::after {
   content: "";
   position: fixed;
   top: 0; left: 0; right: 0;
@@ -5882,25 +5883,25 @@ body { background: #07351f; color: var(--ink); }
   filter: drop-shadow(0 3px 5px rgba(0,0,0,.35));
 }
 @media (prefers-reduced-motion: reduce) {
-  .app::before { animation: none !important; }
+  html[data-season='xmas'] .app::before { animation: none !important; }
 }
 /* Logo: zlaté písmo, červený tieň, santovská čiapka. */
-.home-hero { padding-top: 62px; }
-.home-hero h1 {
+html[data-season='xmas'] .home-hero { padding-top: 62px; }
+html[data-season='xmas'] .home-hero h1 {
   position: relative;
   display: inline-block;
   color: #ffcf4d !important;
   text-shadow: 0 3px 0 #991b1b, 0 7px 0 rgba(69,10,10,.55), 0 14px 30px rgba(0,0,0,.5) !important;
 }
-.home-hero h1 span { color: inherit; }
-.home-hero h1 .q-mark { color: #fde047; }
-.home-hero h1 .q-excl { color: #ef4444; }
-.app .home-hero h1:not([class]) {
+html[data-season='xmas'] .home-hero h1 span { color: inherit; }
+html[data-season='xmas'] .home-hero h1 .q-mark { color: #fde047; }
+html[data-season='xmas'] .home-hero h1 .q-excl { color: #ef4444; }
+html[data-season='xmas'] .app .home-hero h1:not([class]) {
   background: transparent;
   box-shadow: none;
   padding: 8px 10px 12px;
 }
-.home-hero h1::before {
+html[data-season='xmas'] .home-hero h1::before {
   content: "";
   position: absolute;
   z-index: 2;
@@ -5911,84 +5912,78 @@ body { background: #07351f; color: var(--ink); }
   filter: drop-shadow(0 5px 7px rgba(0,0,0,.4));
   pointer-events: none;
 }
-.home-hero h1::after { content: none; }
-html[data-theme] .app .tagline,
-html[data-theme] .app .mode-note,
-html[data-theme] .app .carousel-hint,
-html[data-theme] .app .mode-players,
-html[data-theme] .app .hero .muted,
-.app .more-screen h2, .app .copyright-footer {
+html[data-season='xmas'] .home-hero h1::after { content: none; }
+html[data-season='xmas'][data-theme] .app .tagline, html[data-season='xmas'][data-theme] .app .mode-note, html[data-season='xmas'][data-theme] .app .carousel-hint, html[data-season='xmas'][data-theme] .app .mode-players, html[data-season='xmas'][data-theme] .app .hero .muted, html[data-season='xmas'] .app .more-screen h2, html[data-season='xmas'] .app .copyright-footer {
   color: #fde68a !important;
   text-shadow: 0 2px 8px rgba(0,0,0,.55);
 }
-.app .carousel-dot { border-color: rgba(253,230,138,.75); background: rgba(255,255,255,.28); }
-.app .carousel-dot.active { background: #fbbf24; }
+html[data-season='xmas'] .app .carousel-dot { border-color: rgba(253,230,138,.75); background: rgba(255,255,255,.28); }
+html[data-season='xmas'] .app .carousel-dot.active { background: #fbbf24; }
 /* Karty: teplý krém, zlatý rám, sneh na vrchu. */
-.app .card, .app .panel, .app .form-card, .app .more-row,
-.app .players li, .app .scoreboard li, .app .rebricek-row {
+html[data-season='xmas'] .app .card, html[data-season='xmas'] .app .panel, html[data-season='xmas'] .app .form-card, html[data-season='xmas'] .app .more-row, html[data-season='xmas'] .app .players li, html[data-season='xmas'] .app .scoreboard li, html[data-season='xmas'] .app .rebricek-row {
   background: linear-gradient(180deg, #fffdf6 0%, #fff7e6 100%);
   color: var(--ink);
   border: 2px solid rgba(217,164,65,.75);
   box-shadow: 0 14px 30px rgba(0,0,0,.38);
 }
-.app .panel-header { background: linear-gradient(140deg,#166534,#14532d); color: #fff7ed; }
-.app input, .app textarea, .app select {
+html[data-season='xmas'] .app .panel-header { background: linear-gradient(140deg,#166534,#14532d); color: #fff7ed; }
+html[data-season='xmas'] .app input, html[data-season='xmas'] .app textarea, html[data-season='xmas'] .app select {
   background: #fffdf6; color: var(--ink); border-color: rgba(180,120,30,.45);
 }
-.app input:focus, .app textarea:focus { border-color: #dc2626; }
+html[data-season='xmas'] .app input:focus, html[data-season='xmas'] .app textarea:focus { border-color: #dc2626; }
 /* Tlačidlá: červená primárna so snehom, zelené aktívne pilulky. */
-.app .btn.primary, .app .home-cta.primary, .app .btn.danger {
+html[data-season='xmas'] .app .btn.primary, html[data-season='xmas'] .app .home-cta.primary, html[data-season='xmas'] .app .btn.danger {
   background: linear-gradient(160deg,#ef4444 0%,#dc2626 55%,#991b1b 100%) !important;
   color: #fff !important;
   border: 2px solid #d9a441 !important;
   box-shadow: 0 12px 26px rgba(0,0,0,.42) !important;
 }
-.app .btn.ghost, .app .icon-btn {
+html[data-season='xmas'] .app .btn.ghost, html[data-season='xmas'] .app .icon-btn {
   background: #fffaf0; color: #14532d; border: 2px solid rgba(217,164,65,.8);
 }
-.app .pill { background: #fdf0d5; color: var(--ink); border-color: rgba(180,120,30,.4); }
-.app .pill.active, .app .profile-choice.active, .app .rules-pill.active {
+html[data-season='xmas'] .app .pill { background: #fdf0d5; color: var(--ink); border-color: rgba(180,120,30,.4); }
+html[data-season='xmas'] .app .pill.active, html[data-season='xmas'] .app .profile-choice.active, html[data-season='xmas'] .app .rules-pill.active {
   background: linear-gradient(140deg,#16a34a,#14532d) !important;
   border-color: #d9a441 !important; color: #fff !important;
 }
-.app .game-code { background: linear-gradient(140deg,#dc2626,#991b1b); color: #fff; border: 1.5px solid #d9a441; }
-.app .badge.you { background: #dc2626; color: #fff; }
-.app .sb-points { color: #b91c1c; }
-.app .scoreboard li.me { border-color: #dc2626; }
-.app .rule-num { background: linear-gradient(140deg,#dc2626,#991b1b); color: #fff; }
-.app .more-icon { background: linear-gradient(140deg,#166534,#dc2626); }
-.app .profile-switch.on { background: #16a34a; border-color: #d9a441; }
-.app .toast { background: #14532d; color: #fef3c7; border: 1.5px solid #d9a441; }
+html[data-season='xmas'] .app .game-code { background: linear-gradient(140deg,#dc2626,#991b1b); color: #fff; border: 1.5px solid #d9a441; }
+html[data-season='xmas'] .app .badge.you { background: #dc2626; color: #fff; }
+html[data-season='xmas'] .app .sb-points { color: #b91c1c; }
+html[data-season='xmas'] .app .scoreboard li.me { border-color: #dc2626; }
+html[data-season='xmas'] .app .rule-num { background: linear-gradient(140deg,#dc2626,#991b1b); color: #fff; }
+html[data-season='xmas'] .app .more-icon { background: linear-gradient(140deg,#166534,#dc2626); }
+html[data-season='xmas'] .app .profile-switch.on { background: #16a34a; border-color: #d9a441; }
+html[data-season='xmas'] .app .toast { background: #14532d; color: #fef3c7; border: 1.5px solid #d9a441; }
 /* Dlaždice hier: farby hier ostávajú, pribudne zlatý rám, sneh a čečina. */
-.app .game-tile {
+html[data-season='xmas'] .app .game-tile {
   overflow: hidden;
   border: 2px solid #d9a441;
   box-shadow: 0 14px 28px rgba(0,0,0,.45);
 }
-.app .game-tile::before { content: none; }
-.app .game-tile::after { content: none; }
-.app .rules-banner {
+html[data-season='xmas'] .app .game-tile::before { content: none; }
+html[data-season='xmas'] .app .game-tile::after { content: none; }
+html[data-season='xmas'] .app .rules-banner {
   border: 2px solid #d9a441;
   box-shadow: 0 14px 30px rgba(0,0,0,.4);
 }
 /* Spodná navigácia: tmavozelená so zlatou. */
-.app .bottom-nav {
+html[data-season='xmas'] .app .bottom-nav {
   background: linear-gradient(180deg,#0d5a33,#07351f);
   border-top: 2px solid #d9a441;
   box-shadow: 0 -12px 30px rgba(0,0,0,.45);
 }
-.app .bottom-nav button { color: #fde68a; }
-.app .bottom-nav button.active {
+html[data-season='xmas'] .app .bottom-nav button { color: #fde68a; }
+html[data-season='xmas'] .app .bottom-nav button.active {
   color: #ffffff;
   background: linear-gradient(160deg,#dc2626,#991b1b);
 }
-.app .more-screen, .app .rules-screen { margin-top: 16px; }
+html[data-season='xmas'] .app .more-screen, html[data-season='xmas'] .app .rules-screen { margin-top: 16px; }
 
 /* Pätička vo vianočnom dizajne: pozadie dole pokračuje tmavozelenou
    koncovou farbou gradientu, žiadny svetlý pás. Zmazať spolu
    s vianočným blokom vyššie. */
-html, body { background: #042416 !important; }
-.copyright-footer { color: rgba(255, 255, 255, 0.85) !important; }
+html[data-season='xmas'], html[data-season='xmas'] body { background: #042416 !important; }
+html[data-season='xmas'] .copyright-footer { color: rgba(255, 255, 255, 0.85) !important; }
 
 /* Logo Krčmový kvíz č. 3 (drevené s tabuľou) na stránke hry. */
 .kviz-logo-wrap { margin: 0; line-height: 0; }
@@ -6255,3 +6250,124 @@ body{touch-action:manipulation}
   .game-tile-suboj-mascot img,.game-tile-suboj-mascot svg{width:84px;height:84px}
   .game-tile-suboj-sub{font-size:15px}
 }
+
+/* =====================================================================
+   SEZÓNNE TÉMY (dávka 3, 18. 12. 2026) — zimná / jarná / letná / jesenná.
+   Vianočná téma je v bloku vyššie (data-season='xmas'). Tieto témy sú
+   len jemná vrstva nad farebným dizajnom hier: padajúce lupene/listy/
+   sneh, girlanda hore a farebný rám dlaždíc. Voľba: Viac → Profil.
+   ===================================================================== */
+html[data-season='winter'] .app::before,
+html[data-season='spring'] .app::before,
+html[data-season='summer'] .app::before,
+html[data-season='autumn'] .app::before {
+  content: "";
+  position: fixed;
+  inset: -160px 0;
+  z-index: 2;
+  pointer-events: none;
+  animation: xmas-snow 18s linear infinite;
+}
+html[data-season='winter'] .app::before {
+  background-image:
+    radial-gradient(circle, rgba(255,255,255,.9) 0 2.4px, transparent 3.1px),
+    radial-gradient(circle, rgba(186,230,253,.8) 0 2px, transparent 2.7px),
+    radial-gradient(circle, rgba(255,255,255,.55) 0 3.6px, transparent 4.5px);
+  background-size: 130px 130px, 200px 200px, 280px 280px;
+  background-position: 0 0, 70px 40px, 130px 90px;
+}
+html[data-season='spring'] .app::before {
+  background-image:
+    radial-gradient(ellipse 7px 4px, rgba(249,168,212,.95) 0 60%, transparent 70%),
+    radial-gradient(ellipse 6px 3.5px, rgba(255,255,255,.9) 0 60%, transparent 70%),
+    radial-gradient(ellipse 8px 4.5px, rgba(134,239,172,.85) 0 60%, transparent 70%);
+  background-size: 150px 150px, 220px 220px, 300px 300px;
+  background-position: 0 0, 80px 50px, 140px 100px;
+}
+html[data-season='summer'] .app::before {
+  background-image:
+    radial-gradient(circle, rgba(253,224,71,.85) 0 2.6px, transparent 3.6px),
+    radial-gradient(circle, rgba(255,255,255,.75) 0 2px, transparent 2.8px),
+    radial-gradient(circle at 92% 4%, rgba(251,191,36,.55) 0 60px, rgba(251,191,36,.18) 130px, transparent 220px);
+  background-size: 170px 170px, 240px 240px, 100% 100%;
+  background-position: 0 0, 90px 60px, 0 0;
+  animation-duration: 26s;
+}
+html[data-season='autumn'] .app::before {
+  background-image:
+    radial-gradient(ellipse 8px 5px, rgba(249,115,22,.95) 0 60%, transparent 70%),
+    radial-gradient(ellipse 7px 4px, rgba(220,38,38,.85) 0 60%, transparent 70%),
+    radial-gradient(ellipse 9px 5px, rgba(234,179,8,.9) 0 60%, transparent 70%);
+  background-size: 160px 160px, 230px 230px, 310px 310px;
+  background-position: 0 0, 80px 50px, 150px 110px;
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-season='winter'] .app::before,
+  html[data-season='spring'] .app::before,
+  html[data-season='summer'] .app::before,
+  html[data-season='autumn'] .app::before { animation: none !important; }
+}
+/* Girlanda hore vo farbách obdobia. */
+html[data-season='winter'] .app::after,
+html[data-season='spring'] .app::after,
+html[data-season='summer'] .app::after,
+html[data-season='autumn'] .app::after {
+  content: "";
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: 34px;
+  z-index: 4;
+  pointer-events: none;
+  background-repeat: repeat-x;
+  background-size: 72px 34px;
+}
+html[data-season='winter'] .app::after {
+  background-image:
+    radial-gradient(circle at 12px 20px, #e0f2fe 0 3px, rgba(56,189,248,.85) 4px, transparent 9px),
+    radial-gradient(circle at 36px 14px, #ffffff 0 3px, rgba(186,230,253,.9) 4px, transparent 9px),
+    radial-gradient(circle at 60px 21px, #bae6fd 0 3px, rgba(14,165,233,.85) 4px, transparent 9px);
+}
+html[data-season='spring'] .app::after {
+  background-image:
+    radial-gradient(circle at 12px 20px, #fbcfe8 0 4px, rgba(236,72,153,.8) 5px, transparent 10px),
+    radial-gradient(circle at 36px 14px, #bbf7d0 0 4px, rgba(34,197,94,.8) 5px, transparent 10px),
+    radial-gradient(circle at 60px 21px, #fef9c3 0 4px, rgba(234,179,8,.8) 5px, transparent 10px);
+}
+html[data-season='summer'] .app::after {
+  background-image:
+    radial-gradient(circle at 12px 20px, #fde68a 0 4px, rgba(245,158,11,.85) 5px, transparent 10px),
+    radial-gradient(circle at 36px 14px, #fecaca 0 4px, rgba(239,68,68,.8) 5px, transparent 10px),
+    radial-gradient(circle at 60px 21px, #a5f3fc 0 4px, rgba(6,182,212,.8) 5px, transparent 10px);
+}
+html[data-season='autumn'] .app::after {
+  background-image:
+    radial-gradient(ellipse 7px 4px at 12px 20px, rgba(249,115,22,.95) 0 60%, transparent 72%),
+    radial-gradient(ellipse 6px 4px at 36px 14px, rgba(220,38,38,.9) 0 60%, transparent 72%),
+    radial-gradient(ellipse 7px 4px at 60px 21px, rgba(234,179,8,.95) 0 60%, transparent 72%);
+}
+/* Farebný rám dlaždíc a spodnej navigácie podľa obdobia. */
+html[data-season='winter'] .app .game-tile { border: 2px solid rgba(125,211,252,.9); }
+html[data-season='spring'] .app .game-tile { border: 2px solid rgba(134,239,172,.95); }
+html[data-season='summer'] .app .game-tile { border: 2px solid rgba(251,191,36,.95); }
+html[data-season='autumn'] .app .game-tile { border: 2px solid rgba(249,115,22,.95); }
+html[data-season='winter'] .app .bottom-nav { border-top: 2px solid rgba(125,211,252,.9); }
+html[data-season='spring'] .app .bottom-nav { border-top: 2px solid rgba(134,239,172,.95); }
+html[data-season='summer'] .app .bottom-nav { border-top: 2px solid rgba(251,191,36,.95); }
+html[data-season='autumn'] .app .bottom-nav { border-top: 2px solid rgba(249,115,22,.95); }
+
+/* Odznaky v profile (dávka 3). */
+.profile-badges { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 4px; }
+.profile-badge {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  text-align: center; padding: 10px 4px 8px; border-radius: 14px;
+  background: var(--surface-soft); border: 2px solid var(--border);
+}
+.profile-badge .badge-icon { font-size: 26px; line-height: 1.15; }
+.profile-badge strong { font-size: 12.5px; line-height: 1.2; }
+.profile-badge small { font-size: 11px; color: var(--muted); line-height: 1.25; }
+.profile-badge.locked { opacity: .55; filter: grayscale(.85); }
+.profile-badge.earned { border-color: #f59e0b; background: linear-gradient(180deg, #fffbeb, var(--surface-soft)); }
+@media (min-width: 560px) { .profile-badges { grid-template-columns: repeat(4, 1fr); } }
+
+/* Rodinný režim v lobby (dávka 3). */
+.family-mode-row { margin-top: 10px; }

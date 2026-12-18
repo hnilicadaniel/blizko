@@ -77,7 +77,7 @@ async function shareResultImage(opts: {
   const file = new File([blob], opts.fileName, { type: 'image/png' })
   if (typeof navigator.share === 'function') {
     try {
-      await navigator.share({ files: [file], title: opts.title })
+      await navigator.share({ files: [file], title: opts.title, text: [opts.title, opts.subtitle, ...opts.lines, 'Hrajte aj vy: https://blizko.win/'].join('\n') })
       return
     } catch {
       /* zrušené zdieľanie → stiahnutie */

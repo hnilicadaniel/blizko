@@ -252,6 +252,8 @@ export interface GuessSettings {
   categories: string[]
   questionSeconds: number | null
   questionLimit: number | null
+  /** Rodinný režim (dávka 3): bez alkoholu a nevhodného obsahu. */
+  familyMode?: boolean
 }
 
 export interface GameState {
@@ -355,6 +357,8 @@ export interface ChameleonState {
   chameleonWon: boolean | null
   /** Body udelené na konci posledného kola: playerId -> body. */
   lastPoints: Record<string, number>
+  /** Rodinný režim (dávka 3): bez alkoholu a nevhodného obsahu. */
+  familyMode?: boolean
 }
 
 /** Klientsky pohľad na Chameleóna — slovo vidia len ne-chameleóni
@@ -395,6 +399,8 @@ export interface ChameleonView {
   detectiveCount: number
   clueSeconds: number
   voteSeconds: number
+  /** Rodinný režim (dávka 3): bez alkoholu a nevhodného obsahu. */
+  familyMode?: boolean
 }
 
 
@@ -479,6 +485,8 @@ export interface KresliState {
   /** Štatistiky finále (F6). */
   fastest: { playerId: string; seconds: number; word: string } | null
   drawerWins: Record<string, number>
+  /** Rodinný režim (dávka 3): bez alkoholu a nevhodného obsahu. */
+  familyMode?: boolean
 }
 
 export interface KresliGalleryView {
@@ -539,6 +547,8 @@ export interface KresliView {
   strokesMissing: boolean
   fastest: { name: string; seconds: number; word: string } | null
   bestDrawer: { name: string; count: number } | null
+  /** Rodinný režim (dávka 3): bez alkoholu a nevhodného obsahu. */
+  familyMode?: boolean
 }
 
 /** Fázy duelu Hádaj kto. */
@@ -720,6 +730,8 @@ export interface KtoState {
   topIds: string[]
   winnerIds: string[]
   titles: Record<string, number>
+  /** Rodinný režim (dávka 3): bez alkoholu a nevhodného obsahu. */
+  familyMode?: boolean
 }
 export interface KtoView {
   phase: KtoState['phase']
@@ -735,6 +747,8 @@ export interface KtoView {
   winnerNames: string[]
   mostTitlesName: string | null
   mostTitlesCount: number
+  /** Rodinný režim (dávka 3): bez alkoholu a nevhodného obsahu. */
+  familyMode?: boolean
 }
 
 export type NeprezradPhase = 'lobby' | 'turn' | 'turnEnd' | 'finished'
@@ -779,6 +793,8 @@ export interface NeprezradState {
   annulled: boolean
   /** Zmrazený časovač ťahu pri pozastavení pod minimom tímu. */
   pausedRemainingMs?: number | null
+  /** Rodinný režim (dávka 3): bez alkoholu a nevhodného obsahu. */
+  familyMode?: boolean
 }
 
 export interface NeprezradView {
@@ -812,6 +828,8 @@ export interface NeprezradView {
   winnerTeam: number | null
   tieWinners: boolean
   annulled: boolean
+  /** Rodinný režim (dávka 3): bez alkoholu a nevhodného obsahu. */
+  familyMode?: boolean
 }
 
 export type KvizPhase = 'lobby' | 'question' | 'reveal' | 'finished'
@@ -853,6 +871,8 @@ export interface KvizState {
   /** Súčet časov odpovedí hráča (ms) — rozhoduje pri rovnosti bodov
    *  v rebríčku dennej výzvy. */
   answerMs?: Record<string, number>
+  /** Rodinný režim (dávka 3): bez alkoholu a nevhodného obsahu. */
+  familyMode?: boolean
 }
 
 export interface KvizView {
@@ -893,6 +913,8 @@ export interface KvizView {
   daily: boolean
   dailyActive: boolean
   dailyDay: string | null
+  /** Rodinný režim (dávka 3): bez alkoholu a nevhodného obsahu. */
+  familyMode?: boolean
 }
 
 export type PesnickaPhase = 'lobby' | 'round' | 'reveal' | 'finished'
@@ -1547,6 +1569,39 @@ export async function updateClassicSettings(
 
 const ALCOHOL_WORDS = ['pohár', 'pripi', 'prípit', 'napil', 'pivo', 'víno', 'alkohol', 'krígeľ', 'panák', 'ochutnať a povedať „mňam']
 const ALCOHOL_TRAP_WORDS = new Set(['pivo', 'víno', 'krígeľ', 'panák', 'šampanské', 'vodka', 'rum', 'whisky', 'gin', 'tequila', 'likér', 'sekt', 'prosecco'])
+// Rodinný režim (dávka 3, 18. 12. 2026): obsah bez alkoholu, fajčenia,
+// hazardu a nevhodných slov — pre hry s deťmi. Porovnáva sa bez diakritiky,
+// kmene slov (piv- chytí pivo aj pivný), krátke slová presne (gin, rum),
+// aby nevypadli nevinné slová ako pizza alebo vina.
+const FAMILY_BLOCK_STEMS = [
+  'alkohol', 'piv', 'krcm', 'panak', 'krigel', 'vodk', 'sampansk', 'prosecco',
+  'sekt', 'liker', 'tequil', 'whisky', 'borovick', 'slivovic', 'hruskovic',
+  'palen', 'destil', 'opit', 'opil', 'pripit', 'napit', 'barman', 'vinar',
+  'vinic', 'vinohrad', 'cigaret', 'cigar', 'fajc', 'tabak', 'nikotin',
+  'drog', 'marihuan', 'hasis', 'kokain', 'heroin', 'hazard', 'kasin',
+  'rulet', 'poker', 'stavk', 'loteri', 'erotik', 'porn', 'nahot',
+  'podprsenk', 'hovn', 'srack', 'curak', 'kokot',
+]
+const FAMILY_BLOCK_WORDS = new Set([
+  'gin', 'rum', 'bar', 'sex', 'pica', 'nahy', 'naha', 'nahe',
+  'vino', 'vina', 'vinu', 'vine', 'vinom', 'vinny', 'vinna', 'vinne',
+])
+const FAMILY_BLOCK_PHRASES = [
+  'dalsie kolo', 'este jedno', 'bola moja posledna', 'tancovat na stole',
+  'o tretej rano',
+]
+function normalizeFamilyText(text: string): string {
+  return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+}
+export function isFamilySafeText(text: string): boolean {
+  const norm = normalizeFamilyText(text)
+  if (FAMILY_BLOCK_PHRASES.some((ph) => norm.includes(ph))) return false
+  const tokens = norm.split(/[^a-z]+/).filter(Boolean)
+  return !tokens.some(
+    (t) => FAMILY_BLOCK_WORDS.has(t) || FAMILY_BLOCK_STEMS.some((stem) => t.startsWith(stem)),
+  )
+}
+
 const BOLD_WORDS = ['grimas', 'vyplaziť', 'taneč', 'zatancovať', 'vlny', 'vzdušný bozk', 'palec dole', 'servítku na hlave', 'zloduch', 'tučniaka', 'citrón', 'robot']
 const GENTLE_EXCLUDE = [...BOLD_WORDS, 'zakrič', 'zapískať', 'zaspievať', 'dupnúť', 'zatlieskať']
 
@@ -3290,6 +3345,7 @@ export async function startGame(code: string, token: string): Promise<void> {
     await startChameleonRound(game.id, players, {
       difficulty: prev?.difficulty ?? 'mix',
       chameleonCount: players.length >= 8 ? (prev?.chameleonCount ?? 1) : 1,
+      familyMode: prev?.familyMode ?? false,
     })
   } else if (game.mode === 'kresli') {
     const prev = parseKresli(game.kresli_state)
@@ -3384,6 +3440,7 @@ export async function rematch(code: string, token: string): Promise<void> {
     await startChameleonRound(game.id, players, {
       difficulty: prev?.difficulty ?? 'mix',
       chameleonCount: players.length >= 8 ? (prev?.chameleonCount ?? 1) : 1,
+      familyMode: prev?.familyMode ?? false,
     })
   } else if (game.mode === 'kresli') {
     // Odveta (F7): body aj galéria na nulu, nastavenia z lobby ostávajú,
@@ -3401,6 +3458,7 @@ export async function rematch(code: string, token: string): Promise<void> {
     fresh.difficulty = prev.difficulty
     fresh.hintLevel = prev.hintLevel
     fresh.teamsEnabled = prev.teamsEnabled
+    fresh.familyMode = prev.familyMode
     fresh.version = prev.version
     // roundSeq musí rásť monotónne aj cez odvetu: telefóny si podľa neho
     // ukladajú lokálnu kópiu ťahov (blizko-kresli-strokes-<hra>-<roundSeq>).
@@ -3486,7 +3544,7 @@ export async function rematch(code: string, token: string): Promise<void> {
       const fresh = emptyAsociacieState()
       fresh.version = prev.version
       if (prev.kto) {
-        fresh.kto = { ...emptyKtoState(), totalRounds: prev.kto.totalRounds }
+        fresh.kto = { ...emptyKtoState(), totalRounds: prev.kto.totalRounds, familyMode: !!prev.kto.familyMode }
         await startKtoGame(game, players, fresh)
       } else {
         // Odveta: rovnaká partia a nastavenia, odpočet 5 s pred cvičením.
@@ -3510,6 +3568,7 @@ export async function rematch(code: string, token: string): Promise<void> {
       fresh.targetScore = prev.targetScore
       fresh.turnSeconds = prev.turnSeconds
       fresh.difficulty = prev.difficulty
+      fresh.familyMode = prev.familyMode
       fresh.version = prev.version
       await startNeprezradGame(game, players, fresh, introDelayMs)
     } else {
@@ -3523,6 +3582,7 @@ export async function rematch(code: string, token: string): Promise<void> {
       fresh.difficulty = prev.difficulty
       fresh.seenIds = [...(prev.seenIds ?? []), ...(prev.questionIds ?? [])].slice(-300)
       fresh.daily = prev.daily
+      fresh.familyMode = prev.familyMode
       fresh.version = prev.version
       await startKvizGame(game, players, fresh, introDelayMs)
     }
@@ -3578,7 +3638,7 @@ const GUESS_PARENT_LABELS: Record<string, string> = {
   zviera: '🐾 Zviera', vec: '🧰 Vec', jedlo: '🍽️ Jedlo', miesto: '📍 Miesto', osoba: '🧑 Osoba',
 }
 export function defaultGuessSettings(): GuessSettings {
-  return { difficulty: 'mix', categories: [...GUESS_PARENT_CATEGORIES], questionSeconds: null, questionLimit: null }
+  return { difficulty: 'mix', categories: [...GUESS_PARENT_CATEGORIES], questionSeconds: null, questionLimit: null, familyMode: false }
 }
 interface GuessMeta {
   settings: GuessSettings
@@ -3601,6 +3661,7 @@ function guessMeta(state: GuessState | null): GuessMeta {
   if (!settings.categories.length) settings.categories = [...GUESS_PARENT_CATEGORIES]
   settings.questionSeconds = settings.questionSeconds === 30 ? 30 : null
   settings.questionLimit = [10,20,30].includes(settings.questionLimit) ? settings.questionLimit : null
+  settings.familyMode = settings.familyMode === true
   return {
     settings,
     attempts: raw.attempts ?? {},
@@ -3633,13 +3694,14 @@ async function fetchGuessState(gameId: string): Promise<GuessState | null> {
 async function pickGuessWord(gameId: string, settings: GuessSettings = defaultGuessSettings()): Promise<string> {
   const dealt = await fetchDealtSet(gameId)
   const pool = WORD_TRAPS.filter((w) => {
+    if (settings.familyMode && !isFamilySafeText(w)) return false
     const cat = CHAMELEON_WORD_MAP[w.toLowerCase()]
     if (!cat) return settings.categories.length >= 5
     if (!settings.categories.includes(chameleonCategoryParent(cat) ?? '')) return false
     const d = difficultyForWord(w)
     return settings.difficulty === 'mix' || (settings.difficulty === 'lahke' ? d === 'lahka' : d === 'tazka')
   })
-  const usable = pool.length ? pool : WORD_TRAPS
+  const usable = pool.length ? pool : settings.familyMode ? WORD_TRAPS.filter((w) => isFamilySafeText(w)) : WORD_TRAPS
   const unused = usable.filter((w) => !dealt.has(`g:${w.toLowerCase()}`))
   let word: string
   if (unused.length === 0) {
@@ -4025,6 +4087,7 @@ export async function updateGuessSettings(code: string, token: string, opts: Par
   if (opts.categories !== undefined && (!Array.isArray(opts.categories) || !opts.categories.length || opts.categories.some((c) => !GUESS_PARENT_CATEGORIES.includes(c)))) throw new Error('Vyber aspoň jednu kategóriu.')
   if (opts.questionSeconds !== undefined && !(opts.questionSeconds === null || opts.questionSeconds === 30)) throw new Error('Čas na otázku je bez limitu alebo 30 sekúnd.')
   if (opts.questionLimit !== undefined && !(opts.questionLimit === null || [10,20,30].includes(opts.questionLimit))) throw new Error('Limit otázok je bez limitu, 10, 20 alebo 30.')
+  if (opts.familyMode !== undefined && typeof opts.familyMode !== 'boolean') throw new Error('Rodinný režim je zapnutý alebo vypnutý.')
   const state = await fetchGuessState(game.id)
   const meta = guessMeta(state)
   meta.settings = { ...meta.settings, ...opts }
@@ -4185,6 +4248,7 @@ function emptyChameleonState(): ChameleonState {
     survivedRounds: {},
     difficulty: 'mix',
     chameleonCount: 1,
+    familyMode: false,
     caughtIds: [],
     accusedId: null,
     guessResult: null,
@@ -4249,6 +4313,7 @@ function chameleonView(
     detectiveCount: detective ? detective[1] : 0,
     clueSeconds: state.clueSeconds ?? 0,
     voteSeconds: state.voteSeconds ?? 0,
+    familyMode: !!state.familyMode,
   }
 }
 
@@ -4287,6 +4352,7 @@ function pickChameleons(
 async function pickChameleonWord(
   gameId: string,
   difficulty: ChameleonDifficulty,
+  familyMode = false,
 ): Promise<{ word: string; category: ChameleonCategory; authorId: string | null }> {
   const dealt = await fetchDealtSet(gameId)
   let customs: { word: string; category: ChameleonCategory; authorId: string | null }[] = []
@@ -4303,7 +4369,8 @@ async function pickChameleonWord(
           r.category &&
           !dealt.has(`c:${r.word.toLowerCase()}`) &&
           // „chameleón" (aj bez diakritiky) nesmie byť tajným slovom (Daniel 11. 12. 2026).
-          normalizeChameleonWord(r.word) !== 'chameleon',
+          normalizeChameleonWord(r.word) !== 'chameleon' &&
+          (!familyMode || isFamilySafeText(r.word)),
       )
       .map((r) => ({
         word: r.word.toLowerCase(),
@@ -4316,6 +4383,7 @@ async function pickChameleonWord(
   const byDiff = (w: { word: string }): boolean => {
     // Poistka: „chameleón" nikdy nie je tajné slovo, ani keby sa vrátil do dát.
     if (normalizeChameleonWord(w.word) === 'chameleon') return false
+    if (familyMode && !isFamilySafeText(w.word)) return false
     if (difficulty === 'mix') return true
     const d = difficultyForWord(w.word)
     return difficulty === 'lahke' ? d === 'lahka' : d === 'tazka'
@@ -4344,7 +4412,7 @@ async function pickChameleonWord(
 async function startChameleonRound(
   gameId: string,
   players: Player[],
-  opts: { difficulty: ChameleonDifficulty; chameleonCount: number },
+  opts: { difficulty: ChameleonDifficulty; chameleonCount: number; familyMode?: boolean },
   prev: ChameleonState | null = null,
   sameRound = false,
 ): Promise<ChameleonState> {
@@ -4357,7 +4425,8 @@ async function startChameleonRound(
       counts[id] = Math.max(0, (counts[id] ?? 0) - 1)
     }
   }
-  const picked = await pickChameleonWord(gameId, opts.difficulty)
+  const familyMode = opts.familyMode ?? prev?.familyMode ?? false
+  const picked = await pickChameleonWord(gameId, opts.difficulty, familyMode)
   // B3: autor vlastného slova nesmie byť chameleónom pre svoje slovo
   // (slovo pozná). Pri aspoň 3 hráčoch a najviac 2 chameleónoch
   // vždy zostane dosť kandidátov.
@@ -4390,6 +4459,7 @@ async function startChameleonRound(
     voteSeconds: prev?.voteSeconds ?? 0,
     difficulty: opts.difficulty,
     chameleonCount: opts.chameleonCount,
+    familyMode,
     caughtIds: [],
     accusedId: null,
     guessResult: null,
@@ -4516,6 +4586,7 @@ export async function updateChameleonSettings(
     chameleonCount?: number
     clueSeconds?: number
     voteSeconds?: number
+    familyMode?: boolean
   },
 ): Promise<void> {
   const { game, me } = await loadGame(code, token)
@@ -4543,12 +4614,13 @@ export async function updateChameleonSettings(
       .eq('id', game.id)
     if (error) throw new Error('Nastavenia sa nepodarilo uložiť.')
   }
-  if (opts.difficulty !== undefined || opts.chameleonCount !== undefined || opts.clueSeconds !== undefined || opts.voteSeconds !== undefined) {
+  if (opts.difficulty !== undefined || opts.chameleonCount !== undefined || opts.clueSeconds !== undefined || opts.voteSeconds !== undefined || opts.familyMode !== undefined) {
     const next = parseChameleon(game.chameleon_state) ?? emptyChameleonState()
     if (opts.difficulty !== undefined) next.difficulty = opts.difficulty
     if (opts.chameleonCount !== undefined) next.chameleonCount = opts.chameleonCount
     if (opts.clueSeconds !== undefined) next.clueSeconds = opts.clueSeconds
     if (opts.voteSeconds !== undefined) next.voteSeconds = opts.voteSeconds
+    if (opts.familyMode !== undefined) next.familyMode = opts.familyMode === true
     const { error } = await supabase
       .from('games')
       .update({ chameleon_state: next })
@@ -5161,6 +5233,7 @@ function emptyKresliState(): KresliState {
     difficulty: 'mix',
     hintLevel: 'category',
     teamsEnabled: false,
+    familyMode: false,
     teamOf: {},
     teamScores: [0, 0],
     lastDrawerTeam: null,
@@ -5237,6 +5310,7 @@ function kresliView(
     difficulty: state.difficulty,
     hintLevel: state.hintLevel,
     teamsEnabled: state.teamsEnabled,
+    familyMode: !!state.familyMode,
     myTeam: state.teamOf[me.id] ?? null,
     drawerTeam: state.drawerId ? (state.teamOf[state.drawerId] ?? null) : null,
     teamScores: state.teamScores,
@@ -5318,6 +5392,7 @@ async function generateKresliChoices(
   gameId: string,
   drawerId: string,
   difficulty: ChameleonDifficulty,
+  familyMode = false,
 ): Promise<KresliChoice[]> {
   const dealt = await fetchDealtSet(gameId)
   const shift = difficulty === 'lahke' ? -1 : difficulty === 'tazke' ? 1 : 0
@@ -5326,7 +5401,9 @@ async function generateKresliChoices(
 
   // Vlastné slová partie (max. jedno v ponuke, na pozícii podľa náročnosti).
   let customChoice: KresliChoice | null = null
+  // Rodinný režim: vlastné slová partie sa nepoužijú (nevieme ich overiť).
   try {
+    if (familyMode) throw new Error('family')
     const { data } = await supabase
       .from('custom_words')
       .select('word, category, added_by')
@@ -5356,15 +5433,16 @@ async function generateKresliChoices(
       continue
     }
     const want = Math.min(3, Math.max(1, points + shift)) as 1 | 2 | 3
+    const familyOk = (w: { word: string }) => !familyMode || isFamilySafeText(w.word)
     let pool = KRESLI_WORDS.filter(
-      (w) => kresliWordDifficulty(w) === want && !dealt.has(`k:${w.word}`) && !used.has(w.word),
+      (w) => familyOk(w) && kresliWordDifficulty(w) === want && !dealt.has(`k:${w.word}`) && !used.has(w.word),
     )
     if (pool.length === 0) {
       pool = KRESLI_WORDS.filter(
-        (w) => kresliWordDifficulty(w) === want && !used.has(w.word),
+        (w) => familyOk(w) && kresliWordDifficulty(w) === want && !used.has(w.word),
       )
     }
-    if (pool.length === 0) pool = KRESLI_WORDS.filter((w) => !used.has(w.word))
+    if (pool.length === 0) pool = KRESLI_WORDS.filter((w) => familyOk(w) && !used.has(w.word))
     const picked = pickRandom(pool)
     used.add(picked.word)
     choices.push({ word: picked.word, category: picked.category, points })
@@ -5439,7 +5517,7 @@ async function startKresliRound(
   state.roundSeq = (state.roundSeq ?? 0) + 1
   state.round = opts.sameRound ? Math.max(1, state.round) : state.round + 1
   state.drawerId = drawer.id
-  state.choices = await generateKresliChoices(game.id, drawer.id, state.difficulty)
+  state.choices = await generateKresliChoices(game.id, drawer.id, state.difficulty, !!state.familyMode)
   state.word = null
   state.category = null
   state.points = 0
@@ -5476,6 +5554,7 @@ export async function updateKresliSettings(
     difficulty?: ChameleonDifficulty
     hintLevel?: KresliHintLevel
     teamsEnabled?: boolean
+    familyMode?: boolean
   },
 ): Promise<void> {
   const { game, me } = await loadGame(code, token)
@@ -5510,6 +5589,7 @@ export async function updateKresliSettings(
     next.hintLevel = opts.hintLevel
   }
   if (opts.teamsEnabled !== undefined) next.teamsEnabled = opts.teamsEnabled === true
+  if (opts.familyMode !== undefined) next.familyMode = opts.familyMode === true
   next.version = (parseKresli(game.kresli_state)?.version ?? 0) + 1
   const { error } = await supabase
     .from('games')
@@ -7097,11 +7177,12 @@ const KTO_QUESTIONS = [
   'Kto z nás by bol kráľom alebo kráľovnou večera?',
 ]
 function emptyKtoState(): KtoState {
-  return { phase: 'lobby', round: 0, totalRounds: 10, question: '', used: [], votes: {}, counts: {}, lastPoints: {}, topIds: [], winnerIds: [], titles: {} }
+  return { phase: 'lobby', round: 0, totalRounds: 10, question: '', used: [], votes: {}, counts: {}, lastPoints: {}, topIds: [], winnerIds: [], titles: {}, familyMode: false }
 }
 function setupKtoRound(k: KtoState): void {
-  const pool = KTO_QUESTIONS.filter((x) => !k.used.includes(x))
-  k.question = pickRandom(pool.length ? pool : KTO_QUESTIONS)
+  const bank = k.familyMode ? KTO_QUESTIONS.filter((x) => isFamilySafeText(x)) : KTO_QUESTIONS
+  const pool = bank.filter((x) => !k.used.includes(x))
+  k.question = pickRandom(pool.length ? pool : bank)
   k.used = [...k.used, k.question]
   k.votes = {}; k.counts = {}; k.lastPoints = {}; k.topIds = []
   k.phase = 'voting'
@@ -7142,12 +7223,13 @@ function ktoView(state: AsociacieState | null, me: Player, players: Player[]): K
     winnerNames: (k.winnerIds ?? []).map(nameOf),
     mostTitlesName: titleEntries[0] ? nameOf(titleEntries[0][0]) : null,
     mostTitlesCount: titleEntries[0]?.[1] ?? 0,
+    familyMode: !!k.familyMode,
   }
 }
 async function startKtoGame(game: Game, players: Player[], prev: AsociacieState): Promise<void> {
   const state = cloneModeState(prev)
   const total = prev.kto?.totalRounds ?? 10
-  state.kto = { ...emptyKtoState(), totalRounds: total, round: 1 }
+  state.kto = { ...emptyKtoState(), totalRounds: total, round: 1, familyMode: !!prev.kto?.familyMode }
   setupKtoRound(state.kto)
   state.phase = 'writing'; state.round = 1
   state.version = prev.version + 1
@@ -7161,7 +7243,7 @@ export async function initKto(code: string, token: string): Promise<void> {
   if (game.mode !== 'asociacie' || game.status !== 'lobby') throw new Error('Kto z nás? sa zakladá pred štartom.')
   await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => { s.kto = emptyKtoState(); return s })
 }
-export async function updateKtoSettings(code: string, token: string, opts: { totalRounds?: number }): Promise<void> {
+export async function updateKtoSettings(code: string, token: string, opts: { totalRounds?: number; familyMode?: boolean }): Promise<void> {
   const { game, me } = await loadGame(code, token)
   if (!me.is_host) throw new Error('Nastavenia mení len hostiteľ.')
   if (game.status !== 'lobby') throw new Error('Nastavenia sa dajú meniť len pred štartom.')
@@ -7171,6 +7253,7 @@ export async function updateKtoSettings(code: string, token: string, opts: { tot
       if (![5, 10, 15].includes(opts.totalRounds)) throw new Error('Počet kôl je 5, 10 alebo 15.')
       s.kto.totalRounds = opts.totalRounds
     }
+    if (opts.familyMode !== undefined) s.kto.familyMode = opts.familyMode === true
     return s
   })
 }
@@ -7223,6 +7306,7 @@ function emptyNeprezradState(): NeprezradState {
     targetScore: 20,
     turnSeconds: 60,
     difficulty: 'mix',
+    familyMode: false,
     turnTeam: 0,
     describerId: null,
     guardId: null,
@@ -7251,17 +7335,20 @@ function emptyNeprezradState(): NeprezradState {
 
 function drawNeprezradCard(s: NeprezradState): void {
   const used = new Set(s.usedWords.map((w) => w.toLowerCase()))
-  let pool = NEPREZRAD_CARDS.filter((c) => !used.has(c.word.toLowerCase()))
+  const familyOk = (c: (typeof NEPREZRAD_CARDS)[number]) =>
+    !s.familyMode || (isFamilySafeText(c.word) && c.forbidden.every((f) => isFamilySafeText(f)))
+  let pool = NEPREZRAD_CARDS.filter((c) => familyOk(c) && !used.has(c.word.toLowerCase()))
   if (s.difficulty === 'lahke') pool = pool.filter((c) => c.difficulty === 'lahka')
   if (s.difficulty === 'tazke') pool = pool.filter((c) => c.difficulty === 'tazka')
   if (pool.length === 0) {
     s.usedWords = []
     pool = NEPREZRAD_CARDS.filter((c) =>
-      s.difficulty === 'lahke'
+      familyOk(c) &&
+      (s.difficulty === 'lahke'
         ? c.difficulty === 'lahka'
         : s.difficulty === 'tazke'
           ? c.difficulty === 'tazka'
-          : true,
+          : true),
     )
   }
   const card = pickRandom(pool)
@@ -7328,6 +7415,7 @@ function neprezradView(
     targetScore: state.targetScore,
     turnSeconds: state.turnSeconds,
     difficulty: state.difficulty,
+    familyMode: !!state.familyMode,
     turnTeam: state.turnTeam,
     describerName: nameOf(state.describerId),
     guardName: nameOf(state.guardId),
@@ -7413,6 +7501,7 @@ export async function updateNeprezradSettings(
     teamNames?: [string, string]
     assign?: { playerId: string; team: number }
     shuffleTeams?: boolean
+    familyMode?: boolean
   },
 ): Promise<void> {
   const { game, me } = await loadGame(code, token)
@@ -7449,6 +7538,7 @@ export async function updateNeprezradSettings(
     const players = shuffled(await fetchPlayers(game.id))
     next.teamOf = Object.fromEntries(players.map((p, i) => [p.id, i % 2]))
   }
+  if (opts.familyMode !== undefined) next.familyMode = opts.familyMode === true
   next.version = prev.version + 1
   await writeModeState(game.id, 'neprezrad_state', next)
 }
@@ -7647,6 +7737,7 @@ function emptyKvizState(): KvizState {
     dailyActive: false,
     dailyDay: null,
     answerMs: {},
+    familyMode: false,
   }
 }
 
@@ -7815,6 +7906,7 @@ function kvizView(
     daily: !!state.daily,
     dailyActive: !!state.dailyActive,
     dailyDay: state.dailyDay ?? null,
+    familyMode: !!state.familyMode,
   }
 }
 
@@ -7849,12 +7941,21 @@ async function startKvizGame(
     return
   }
   if (!state.difficulty) state.difficulty = 'stupajuca'
+  // Rodinný režim: otázka, možnosti aj zaujímavosť bez alkoholu a
+  // nevhodných tém (názov kategórie sa nefiltruje). Denná výzva vyššie
+  // ostáva rovnaká pre všetkých.
+  const familyOk = (q: (typeof KVIZ_QUESTIONS)[number]) =>
+    !state.familyMode ||
+    (isFamilySafeText(q.question) &&
+      q.options.every((o) => isFamilySafeText(o)) &&
+      (!q.fact || isFamilySafeText(q.fact)))
   let pool = KVIZ_QUESTIONS.filter((q) =>
-    state.difficulty === 'lahke'
+    familyOk(q) &&
+    (state.difficulty === 'lahke'
       ? q.difficulty === 1
       : state.difficulty === 'tazke'
         ? q.difficulty === 3
-        : true,
+        : true),
   )
   const seen = new Set(state.seenIds ?? [])
   const fresh = pool.filter((q) => !seen.has(q.id))
@@ -7909,6 +8010,7 @@ export async function updateKvizSettings(
     difficulty?: KvizDifficulty
     seenIds?: number[]
     daily?: boolean
+    familyMode?: boolean
   },
 ): Promise<void> {
   const { game, me } = await loadGame(code, token)
@@ -7940,6 +8042,7 @@ export async function updateKvizSettings(
     next.seenIds = [...new Set([...(next.seenIds ?? []), ...opts.seenIds])].slice(-300)
   }
   if (opts.daily !== undefined) next.daily = !!opts.daily
+  if (opts.familyMode !== undefined) next.familyMode = opts.familyMode === true
   next.version = prev.version + 1
   await writeModeState(game.id, 'kviz_state', next)
 }
@@ -8008,7 +8111,13 @@ export async function nextKvizQuestion(code: string, token: string): Promise<voi
       if (s.qIndex >= s.questionIds.length) {
         // Banka vyčerpaná — doplň náhodné otázky mimo doterajších.
         const used = new Set(s.questionIds)
-        const extra = shuffled(KVIZ_QUESTIONS.filter((q) => !used.has(q.id)))
+        const extra = shuffled(KVIZ_QUESTIONS.filter((q) =>
+          !used.has(q.id) &&
+          (!s.familyMode ||
+            (isFamilySafeText(q.question) &&
+              q.options.every((o) => isFamilySafeText(o)) &&
+              (!q.fact || isFamilySafeText(q.fact)))),
+        ))
           .slice(0, 20)
           .map((q) => q.id)
         s.questionIds = [...s.questionIds, ...extra]

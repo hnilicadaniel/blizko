@@ -295,6 +295,8 @@ export interface GuessSettings {
   categories: string[]
   questionSeconds: number | null
   questionLimit: number | null
+  /** Rodinný režim (dávka 3): bez alkoholu a nevhodného obsahu. */
+  familyMode?: boolean
 }
 
 export interface GameState {
@@ -393,6 +395,8 @@ export interface ChameleonState {
   chameleonWon: boolean | null
   /** Body udelené na konci posledného kola: playerId -> body. */
   lastPoints: Record<string, number>
+  /** Rodinný režim (dávka 3): bez alkoholu a nevhodného obsahu. */
+  familyMode?: boolean
 }
 
 /** Klientsky pohľad na Chameleóna — slovo vidia len ne-chameleóni
@@ -433,6 +437,8 @@ export interface ChameleonView {
   detectiveCount: number
   clueSeconds: number
   voteSeconds: number
+  /** Rodinný režim (dávka 3): bez alkoholu a nevhodného obsahu. */
+  familyMode?: boolean
 }
 
 
@@ -514,6 +520,8 @@ export interface KresliState {
   /** Štatistiky finále (F6). */
   fastest: { playerId: string; seconds: number; word: string } | null
   drawerWins: Record<string, number>
+  /** Rodinný režim (dávka 3): bez alkoholu a nevhodného obsahu. */
+  familyMode?: boolean
 }
 
 export interface KresliGalleryView {
@@ -574,6 +582,8 @@ export interface KresliView {
   strokesMissing: boolean
   fastest: { name: string; seconds: number; word: string } | null
   bestDrawer: { name: string; count: number } | null
+  /** Rodinný režim (dávka 3): bez alkoholu a nevhodného obsahu. */
+  familyMode?: boolean
 }
 
 /** Fázy duelu Hádaj kto. */
@@ -751,6 +761,8 @@ export interface KtoView {
   winnerNames: string[]
   mostTitlesName: string | null
   mostTitlesCount: number
+  /** Rodinný režim (dávka 3): bez alkoholu a nevhodného obsahu. */
+  familyMode?: boolean
 }
 
 export type NeprezradPhase = 'lobby' | 'turn' | 'turnEnd' | 'finished'
@@ -793,6 +805,8 @@ export interface NeprezradState {
   winnerTeam: number | null
   tieWinners: boolean
   annulled: boolean
+  /** Rodinný režim (dávka 3): bez alkoholu a nevhodného obsahu. */
+  familyMode?: boolean
 }
 
 export interface NeprezradView {
@@ -826,6 +840,8 @@ export interface NeprezradView {
   winnerTeam: number | null
   tieWinners: boolean
   annulled: boolean
+  /** Rodinný režim (dávka 3): bez alkoholu a nevhodného obsahu. */
+  familyMode?: boolean
 }
 
 export type KvizPhase = 'lobby' | 'question' | 'reveal' | 'finished'
@@ -855,6 +871,8 @@ export interface KvizState {
   winnerIds: string[]
   /** Id otázok, ktoré hostiteľ nedávno videl (KF6) — pri výbere sa vynechajú. */
   seenIds: number[]
+  /** Rodinný režim (dávka 3): bez alkoholu a nevhodného obsahu. */
+  familyMode?: boolean
 }
 
 export interface KvizView {
@@ -892,6 +910,8 @@ export interface KvizView {
   daily: boolean
   dailyActive: boolean
   dailyDay: string | null
+  /** Rodinný režim (dávka 3): bez alkoholu a nevhodného obsahu. */
+  familyMode?: boolean
 }
 
 // ---------------------------------------------------------------------------
@@ -1413,6 +1433,7 @@ export async function updateChameleonSettings(code: string,
     chameleonCount?: number
     clueSeconds?: number
     voteSeconds?: number
+    familyMode?: boolean
   },): Promise<void> {
   await callGameApi('updateChameleonSettings', [code, token, opts])
 }
@@ -1454,6 +1475,7 @@ export async function updateKresliSettings(code: string,
     difficulty?: ChameleonDifficulty
     hintLevel?: KresliHintLevel
     teamsEnabled?: boolean
+    familyMode?: boolean
   },): Promise<void> {
   await callGameApi('updateKresliSettings', [code, token, opts])
 }
@@ -1525,7 +1547,7 @@ export async function advanceSymbol(
 export async function initKto(code: string, token: string): Promise<void> {
   await callGameApi('initKto', [code, token])
 }
-export async function updateKtoSettings(code: string, token: string, opts: { totalRounds?: number }): Promise<void> {
+export async function updateKtoSettings(code: string, token: string, opts: { totalRounds?: number; familyMode?: boolean }): Promise<void> {
   await callGameApi('updateKtoSettings', [code, token, opts])
 }
 export async function voteKto(code: string, token: string, targetId: string): Promise<void> {
@@ -1543,6 +1565,7 @@ export async function updateNeprezradSettings(code: string,
     teamNames?: [string, string]
     assign?: { playerId: string; team: number }
     shuffleTeams?: boolean
+    familyMode?: boolean
   },): Promise<void> {
   await callGameApi('updateNeprezradSettings', [code, token, opts])
 }
@@ -1572,6 +1595,7 @@ export async function updateKvizSettings(code: string,
     difficulty?: ChameleonDifficulty | 'stupajuca'
     seenIds?: number[]
     daily?: boolean
+    familyMode?: boolean
   },): Promise<void> {
   await callGameApi('updateKvizSettings', [code, token, opts])
 }

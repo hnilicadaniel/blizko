@@ -486,6 +486,12 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
   // vypýtame aspoň každých 20 s (overenie tokenu + heartbeat tímu).
   const versionRef = useRef(0)
   const lastFullRef = useRef(0)
+  // Počas obrázkovej otázky si plný stav pýtame každé ~3 s: TV tak
+  // posiela heartbeat a tímy sa rýchlo dozvedia, keď TV vypadne a
+  // obrázok sa má ukázať na telefónoch (poistka, Daniel 18. 12. 2026).
+  const pictureQuestionRef = useRef(false)
+  pictureQuestionRef.current =
+    view?.question?.type === 'obrazkova' && !view.question.revealed
   const refresh = useCallback(async (forceFull = false) => {
     const s = sessionRef.current
     if (!s) return
@@ -503,8 +509,9 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
     refreshInFlight.current += 1
     const seq = ++refreshSeq.current
     try {
+      const fullEveryMs = pictureQuestionRef.current ? 3_000 : 20_000
       const known =
-        !forceFull && versionRef.current > 0 && Date.now() - lastFullRef.current < 20_000
+        !forceFull && versionRef.current > 0 && Date.now() - lastFullRef.current < fullEveryMs
           ? versionRef.current
           : undefined
       const v = await subojApi.getState(s.code, s.role, s.token, known)
@@ -599,6 +606,14 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
               myPoints: snap.question.revealed
                 ? (snap.question.points.find((x) => x.teamId === prev.myTeamId)?.points ?? null)
                 : null,
+              // Verejný ping obrázok pri bežiacej TV neobsahuje (patrí
+              // len TV/moderátorovi a bez TV telefónom) — TV a
+              // moderátor si ho nechajú z doterajšieho pohľadu.
+              ...(sessionRef.current?.role !== 'team' &&
+              sameQ &&
+              !snap.question.imageUrl
+                ? { imageUrl: prev.question!.imageUrl }
+                : {}),
               // Moderátor vidí správnu odpoveď aj živé odpovede —
               // verejný snapshot ich pred odhalením nemá, necháme jeho.
               ...(isHost && sameQ && !snap.question.revealed
@@ -1708,12 +1723,14 @@ function QuestionCard({
   const tileSeed = `${view.code}-${q.practice ? 'p' : 'q'}${q.index}-${q.imageUrl ?? ''}`
   // Obrázková otázka na TV (Daniel 18. 12. 2026): obrázok na celú
   // obrazovku bez možností A–D aj počas časomiery, odkrýva sa po
-  // dlaždiciach. Na telefóne tímu obrázok vôbec nie je (Daniel
-  // 18. 12. 2026 večer) — len otázka a možnosti A–D, obrázok
-  // sledujú na TV. Server tímu imageUrl ani neposiela.
+  // dlaždiciach. Na telefóne tímu obrázok nie je (Daniel 18. 12. 2026
+  // večer) — len otázka a možnosti A–D, obrázok sledujú na TV a
+  // server tímu imageUrl ani neposiela. Poistka: keď TV nie je
+  // pripojená alebo vypadne, server obrázok pošle aj na telefóny
+  // (imageOnPhones) a ukáže sa s dlaždicami aj možnosťami.
   const tvPicture = session.role === 'tv' && q.type === 'obrazkova' && !!q.imageUrl && !q.revealed
   const isTeam = session.role === 'team'
-  const teamPictureHidden = isTeam && q.type === 'obrazkova'
+  const teamPictureHidden = isTeam && q.type === 'obrazkova' && !q.imageOnPhones
   const answered = q.myAnswer != null
   const canAnswer = isTeam && !!q.startedAt && !q.revealed && !answered && (remainMs == null || remainMs > 0)
 

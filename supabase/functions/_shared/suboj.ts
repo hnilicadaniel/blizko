@@ -1088,6 +1088,21 @@ function currentQuestion(state: SubojState): SubojQuestion | null {
   return hydrated
 }
 
+// Poistka obrázkových otázok (Daniel 18. 12. 2026): obrázok patrí na
+// TV, ale keď TV nie je pripojená alebo počas večera vypadne, tímy by
+// ho nevideli vôbec — vtedy ho server pošle aj na telefóny. TV počas
+// obrázkovej otázky posiela heartbeat každé ~3 s (klient si vtedy pýta
+// plný stav), takže 8 s ticha znamená výpadok, nie pomalú sieť.
+const TV_PICTURE_FALLBACK_MS = 8_000
+
+function tvSeenRecently(state: SubojState, withinMs: number): boolean {
+  return (
+    state.tvEnded !== true &&
+    !!state.tvLastSeenAt &&
+    Date.now() - Date.parse(state.tvLastSeenAt) < withinMs
+  )
+}
+
 function questionView(state: SubojState, role: SubojRole, myTeamId: string | null) {
   const cur = state.current
   const q = currentQuestion(state)
@@ -1102,6 +1117,8 @@ function questionView(state: SubojState, role: SubojRole, myTeamId: string | nul
   const correctDisplay =
     q.type === 'zoradovacka' ? null : cur.order.indexOf(q.correct)
   const myAnswer = myTeamId ? (cur.answers[myTeamId] ?? null) : null
+  const imageOnPhones =
+    q.type === 'obrazkova' && !tvSeenRecently(state, TV_PICTURE_FALLBACK_MS)
   return {
     index: cur.index,
     practice: cur.practice,
@@ -1116,11 +1133,15 @@ function questionView(state: SubojState, role: SubojRole, myTeamId: string | nul
     question: q.question,
     difficulty: q.difficulty,
     imageReveal: q.type === 'obrazkova' && !!q.imageReveal,
-    // Obrázok patrí len na TV a moderátorovi (Daniel 18. 12. 2026
-    // večer): tímu sa imageUrl vôbec neposiela, na telefóne má len
-    // otázku a možnosti A–D a obrázok sleduje na TV.
+    // Obrázok patrí na TV a moderátorovi (Daniel 18. 12. 2026 večer):
+    // keď TV beží, tímu sa imageUrl vôbec neposiela a na telefóne má
+    // len otázku a možnosti A–D. Bez TV (poistka) ho dostanú aj tímy
+    // a verejný ping — inak by obrázok nevideli vôbec.
+    imageOnPhones,
     imageUrl:
-      q.type === 'obrazkova' && q.imageId != null && role !== 'team'
+      q.type === 'obrazkova' &&
+      q.imageId != null &&
+      (role === 'host' || role === 'tv' || imageOnPhones)
         ? `${typeof Deno !== 'undefined' ? (Deno.env.get('SUPABASE_URL') ?? '') : ''}/functions/v1/game-api?img=${q.imageId}`
         : null,
     // Hudobná ukážka sa prehráva až po spustení časomiery (moderátor
@@ -1245,10 +1266,7 @@ export function subojView(code: string, state: SubojState, role: SubojRole, myTe
       state.introVideoEndsAt && Date.parse(state.introVideoEndsAt) > Date.now()
         ? state.introVideoEndsAt
         : null,
-    tvConnected:
-      state.tvEnded !== true &&
-      !!state.tvLastSeenAt &&
-      Date.now() - Date.parse(state.tvLastSeenAt) < 45_000,
+    tvConnected: tvSeenRecently(state, 45_000),
     countdownEndsAt: state.countdownEndsAt ?? null,
     tiebreak:
       state.phase === 'tiebreak' || (state.phase === 'finished' && state.tiebreakRan)
@@ -1806,9 +1824,11 @@ export async function subojGetState(
   if (r === 'host') await assertHost(state, token)
   else if (r === 'tv') {
     await assertTvOrHost(state, token)
-    // Heartbeat TV (plné čítanie je aspoň každých ~20 s): moderátor
-    // podľa neho vie, či je TV pripojená, skôr než pustí video.
-    if (!state.tvLastSeenAt || Date.now() - Date.parse(state.tvLastSeenAt) > 10_000) {
+    // Heartbeat TV (plné čítanie je aspoň každých ~20 s, počas
+    // obrázkovej otázky každé ~3 s): moderátor podľa neho vie, či je
+    // TV pripojená, a server podľa neho spúšťa poistku obrázka na
+    // telefóny, keď TV vypadne.
+    if (!state.tvLastSeenAt || Date.now() - Date.parse(state.tvLastSeenAt) > 2_000) {
       const heartbeat = updateSuboj(
         cleanCode,
         (s) => {

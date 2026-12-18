@@ -136,6 +136,8 @@ export interface SubojQuestionView {
   question: string
   difficulty: number
   imageUrl: string | null
+  /** Poistka: bez pripojenej TV server posiela obrázok aj na telefóny tímov. */
+  imageOnPhones?: boolean
   /** Obrázkové balíčky O01–O10: obrázok sa postupne odkrýva z rozmazania. */
   imageReveal?: boolean
   previewUrl: string | null
@@ -280,6 +282,7 @@ export function normalizeSubojView(v: SubojView): SubojView {
   }
   if (v.question) {
     const q = v.question
+    q.imageOnPhones = q.imageOnPhones === true
     q.options = arr<string>(q.options).map((o) => str(o))
     q.answers = arr(q.answers)
     q.points = arr(q.points).map((x:any)=>({...x, points: Math.round(num(x?.points))}))

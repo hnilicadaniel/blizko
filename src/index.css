@@ -6428,3 +6428,21 @@ html[data-season='autumn'] .app .bottom-nav { border-top: 2px solid rgba(249,115
 .blesk-reject{margin:0;padding:12px 14px;border:2px solid #dc2626;border-radius:14px;background:#fef2f2;color:#991b1b;font-weight:800;text-align:center;animation:kto-pop .35s ease both}
 .blesk-corrected{color:#9a3412;font-size:.88em;font-weight:700}
 @media (prefers-reduced-motion:reduce){.blesk-letter,.blesk-timer-low{animation:none}}
+
+/* Dlaždice domov 4×4 (Daniel 18. 12. 2026): 4 stĺpce na mobile aj
+   počítači, Súboj mozgov ostáva veľká dlaždica pod hrami. */
+.game-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:8px}
+@media (max-width:899px){
+  .game-tile{min-height:92px;padding:10px 2px 8px;border-radius:16px;gap:2px}
+  .game-tile-mascot{min-height:40px}
+  .game-tile-mascot img,.game-tile-mascot svg{width:40px;height:40px}
+  .game-tile-icon{font-size:24px}
+  .game-tile-name{font-size:11.5px;line-height:1.15}
+  .game-tile .mini-logo-sm{font-size:11.5px}
+  .game-tile-players{font-size:9.5px}
+  .game-tile-badge{font-size:8px;padding:1px 5px}
+  .game-tile-ktoznas .game-tile-badge,.game-tile-blesk .game-tile-badge{top:5px;right:5px}
+}
+@media (min-width:900px){
+  .game-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:18px}
+}

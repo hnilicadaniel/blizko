@@ -5781,7 +5781,7 @@ export default function App() {
   const [faqOpen, setFaqOpen] = useState<number | null>(null)
   const rulesOrder: HomeMode[] = RULES_ORDER
   const [homeMode, setHomeModeState] = useState<HomeMode>(readHomeMode)
-  // Odznak NAŽIVO na dlaždici Súboj mozgov (domovská obrazovka pod hrami).
+  // Odznak NAŽIVO na dlaždici Súboj mozgov (domovská obrazovka úplne hore).
   useEffect(() => {
     if (homeView !== 'grid') return
     let alive = true
@@ -8067,6 +8067,31 @@ export default function App() {
   ]
   const gameGrid = (
     <div className="game-grid" role="group" aria-label="Hry">
+      {/* Súboj mozgov — veľká dlaždica úplne hore nad všetkými hrami (Daniel 18. 12. 2026). */}
+      <button
+        type="button"
+        className="game-tile game-tile-suboj"
+        aria-label="Súboj mozgov — kvízový večer v krčme"
+        onClick={() => setSubojOpen(true)}
+      >
+        <span className="game-tile-suboj-mascot" aria-hidden="true">
+          {/* Mozog patrí Súboju mozgov; chobotnica len Horúcemu symbolu (Daniel 18. 12. 2026). */}
+          <MascotImg mode="asociacie" file="mozog" size={72} />
+        </span>
+        <span className="game-tile-suboj-text">
+          <span className="game-tile-suboj-name">🧠 Súboj mozgov</span>
+          <span className="game-tile-suboj-sub">
+            Kvízový večer v krčme · tímy pri stoloch · moderátor a TV
+          </span>
+        </span>
+        {subojLive?.live ? (
+          <span className="game-tile-suboj-live">
+            ● NAŽIVO{subojLive.teams > 0 ? ` · ${subojLive.teams} tímov` : ''}
+          </span>
+        ) : (
+          <span className="game-tile-suboj-arrow" aria-hidden="true">›</span>
+        )}
+      </button>
       {gameTiles.map((t) => (
         <button
           key={t.key}
@@ -8093,31 +8118,6 @@ export default function App() {
           {t.badge && <span className="game-tile-badge">{t.badge}</span>}
         </button>
       ))}
-      {/* Súboj mozgov — veľká dlaždica 1×3 pod všetkými hrami (Daniel 16. 12. 2026). */}
-      <button
-        type="button"
-        className="game-tile game-tile-suboj"
-        aria-label="Súboj mozgov — kvízový večer v krčme"
-        onClick={() => setSubojOpen(true)}
-      >
-        <span className="game-tile-suboj-mascot" aria-hidden="true">
-          {/* Mozog patrí Súboju mozgov; chobotnica len Horúcemu symbolu (Daniel 18. 12. 2026). */}
-          <MascotImg mode="asociacie" file="mozog" size={72} />
-        </span>
-        <span className="game-tile-suboj-text">
-          <span className="game-tile-suboj-name">🧠 Súboj mozgov</span>
-          <span className="game-tile-suboj-sub">
-            Kvízový večer v krčme · tímy pri stoloch · moderátor a TV
-          </span>
-        </span>
-        {subojLive?.live ? (
-          <span className="game-tile-suboj-live">
-            ● NAŽIVO{subojLive.teams > 0 ? ` · ${subojLive.teams} tímov` : ''}
-          </span>
-        ) : (
-          <span className="game-tile-suboj-arrow" aria-hidden="true">›</span>
-        )}
-      </button>
     </div>
   )
 

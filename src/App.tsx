@@ -626,8 +626,8 @@ function loadMascotUrl(name: string): Promise<string> {
   }
   return pr
 }
-function MascotImg({ mode, size = 92 }: { mode: HomeMode; size?: number }) {
-  const name = MASCOT_FILES[mode]
+function MascotImg({ mode, size = 92, file }: { mode: HomeMode; size?: number; file?: string }) {
+  const name = file ?? MASCOT_FILES[mode]
   const [url, setUrl] = useState<string | null>(null)
   useEffect(() => {
     if (!name) return
@@ -7418,7 +7418,8 @@ export default function App() {
         onClick={() => setSubojOpen(true)}
       >
         <span className="game-tile-suboj-mascot" aria-hidden="true">
-          <MascotImg mode="asociacie" size={72} />
+          {/* Mozog patrí Súboju mozgov; chobotnica len Horúcemu symbolu (Daniel 18. 12. 2026). */}
+          <MascotImg mode="asociacie" file="mozog" size={72} />
         </span>
         <span className="game-tile-suboj-text">
           <span className="game-tile-suboj-name">🧠 Súboj mozgov</span>

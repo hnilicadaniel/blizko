@@ -402,6 +402,10 @@ export const subojApi = {
     call<{ tvConnected: boolean }>('subojStartIntroVideo', [code, token]),
   stopIntroVideo: (code: string, token: string) => call<void>('subojStopIntroVideo', [code, token]),
   deleteEvening: (code: string, token: string) => call<void>('subojDeleteEvening', [code, token]),
+  // Nová hra v tom istom večeri: nový balíček/téma, body od nuly,
+  // tímy a TV ostávajú pripojené (Daniel 18. 12. 2026).
+  newGame: (code: string, token: string, theme: string) =>
+    call<void>('subojNewGame', [code, token, theme]),
   liveStatus: () => call<{ live: boolean; teams: number }>('subojLiveStatus', []),
   highScores: () =>
     call<{ code: string; venue: string; at: string; winners: { name: string; score: number }[] }[]>(

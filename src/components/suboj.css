@@ -521,6 +521,12 @@
   text-shadow: 2px 2px 0 rgba(0,0,0,.8);
 }
 .suboj-qimg.shrunk { animation: subojQimgShrink .6s ease both; }
+/* Odkrývanie obrázka po dlaždiciach ako v Čo je to? (Daniel 18. 12. 2026):
+   dlaždice .obrazok-tiles/.obrazok-tile sú zdieľané z index.css. */
+.suboj-qimg-wrap { position: relative; display: block; width: fit-content; max-width: 100%; margin: 0 auto 14px; }
+.suboj-qimg-wrap .suboj-qimg { margin-bottom: 0; }
+.suboj-qimg-wrap.full { width: 100vw; height: 100dvh; margin: 0; }
+.suboj-qimg-wrap.full img { width: 100%; height: 100%; object-fit: contain; display: block; }
 @keyframes subojQimgShrink { from { transform: scale(1.6); opacity: .4; } to { transform: scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .suboj-qimg-full, .suboj-qimg.shrunk { animation: none; } }
 

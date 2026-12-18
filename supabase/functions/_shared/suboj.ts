@@ -2723,6 +2723,58 @@ export async function subojEndEvening(code: string, hostToken: string): Promise<
   }, { initial })
 }
 
+/**
+ * Nová hra v tom istom večeri (Daniel 18. 12. 2026): moderátor vyberie
+ * nový balíček/tému a pokračuje sa s tými istými tímami a TV —
+ * nikto sa neodpája a kód večera sa nemení. Body sa vynulujú a večer
+ * sa vráti do lobby s novým setom otázok. Dostupné počas večera aj
+ * po finále; potvrdenie proti omylu rieši klient.
+ */
+export async function subojNewGame(code: string, hostToken: string, theme: string): Promise<void> {
+  const initial = await fetchSubojGame(code)
+  const { state } = initial
+  await assertHost(state, hostToken)
+  const cleanTheme = THEMES[theme] !== undefined ? theme : 'mix'
+  // Pevné balíky sú set 5 × 10; pri témach ostáva nastavenie večera.
+  const rounds = FIXED_PACKS[cleanTheme] ? 5 : state.settings.rounds
+  const perRound = FIXED_PACKS[cleanTheme] ? 10 : state.settings.perRound
+  const generated = await generateSet(rounds, perRound, cleanTheme)
+  await updateSuboj(code, (s) => {
+    s.theme = cleanTheme
+    s.settings = { ...s.settings, rounds, perRound }
+    s.questions = generated.questions
+    s.practice = generated.practice
+    s.phase = 'lobby'
+    s.nextIndex = 0
+    s.current = null
+    s.breakEndsAt = null
+    s.breakAfterRound = null
+    s.cmaranica = null
+    s.countdownEndsAt = null
+    s.introVideoEndsAt = null
+    s.tvDisplay = 'auto'
+    s.tvEnded = false
+    s.breakVote = { open: false, votes: {}, result: s.breakVote?.result ?? null }
+    s.tieGuesses = {}
+    s.tiebreakRan = false
+    s.winnerIds = []
+    s.teamQuestions = []
+    s.hostAlerts = []
+    s.lastAudit = null
+    for (const t of s.teams) {
+      t.score = 0
+      t.roundScores = []
+      t.correct = 0
+      t.fastestMs = null
+    }
+    s.log.push(
+      `Nová hra: moderátor vybral ${fixedPackLabel(cleanTheme) ?? `tému ${cleanTheme}`}, ` +
+        'body vynulované, tímy a TV ostávajú pripojené.',
+    )
+    return s
+  }, { initial })
+}
+
 export async function subojDeleteEvening(code: string, hostToken: string): Promise<void> {
   const { game, state } = await fetchSubojGame(code)
   await assertHost(state, hostToken)

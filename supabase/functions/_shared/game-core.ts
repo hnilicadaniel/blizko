@@ -97,7 +97,7 @@ export {
   subojEndEvening,
   subojEndTv, subojSetTvDisplay, subojCancelFromTv, subojStartCountdown, subojStopCountdown,
   subojStartIntroVideo, subojStopIntroVideo,
-  subojDeleteEvening,
+  subojDeleteEvening, subojNewGame,
   subojLiveStatus,
   subojHighScores,
 } from './suboj.ts'

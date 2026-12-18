@@ -1044,6 +1044,52 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
   )
 }
 
+/** Výber témy/balíka — rovnaký pri vytváraní večera aj pri novej hre. */
+function ThemePicker({ theme, setTheme }: { theme: string; setTheme: (t: string) => void }) {
+  return (
+    <>
+      <label>Téma večera</label>
+      <div className="suboj-pills">
+        {SUBOJ_THEMES.filter((t) => !t.id.startsWith('balik')).map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            className={`suboj-pill ${theme === t.id ? 'active' : ''}`}
+            onClick={() => setTheme(t.id)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <details className="suboj-prepared-packs">
+        <summary>
+          📦 Pripravené balíčky
+          {theme.startsWith('balik') && (
+            <span> · vybrané: {SUBOJ_THEMES.find((t) => t.id === theme)?.label.replace('📦 ', '')}</span>
+          )}
+        </summary>
+        {PACK_GROUPS.map((g) => (
+          <div key={g.label} className="suboj-pack-group">
+            <h4>{g.label}</h4>
+            <div className="suboj-pills">
+              {SUBOJ_THEMES.filter((t) => g.test(t.id)).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={`suboj-pill ${theme === t.id ? 'active' : ''}`}
+                  onClick={() => setTheme(t.id)}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </details>
+    </>
+  )
+}
+
 // ---------------------------------------------------------------------------
 // Vstup: tím / moderátor / TV. Hráči moderátora ani TV bez PIN-u nevidia.
 // ---------------------------------------------------------------------------
@@ -1355,44 +1401,7 @@ function EntryScreen({
               onChange={(e) => setVenue(e.target.value.slice(0, 60))}
               placeholder="Napr. Krčma pod hrádzou"
             />
-            <label>Téma večera</label>
-            <div className="suboj-pills">
-              {SUBOJ_THEMES.filter((t) => !t.id.startsWith('balik')).map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  className={`suboj-pill ${theme === t.id ? 'active' : ''}`}
-                  onClick={() => setTheme(t.id)}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
-            <details className="suboj-prepared-packs">
-              <summary>
-                📦 Pripravené balíčky
-                {theme.startsWith('balik') && (
-                  <span> · vybrané: {SUBOJ_THEMES.find((t) => t.id === theme)?.label.replace('📦 ', '')}</span>
-                )}
-              </summary>
-              {PACK_GROUPS.map((g) => (
-                <div key={g.label} className="suboj-pack-group">
-                  <h4>{g.label}</h4>
-                  <div className="suboj-pills">
-                    {SUBOJ_THEMES.filter((t) => g.test(t.id)).map((t) => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        className={`suboj-pill ${theme === t.id ? 'active' : ''}`}
-                        onClick={() => setTheme(t.id)}
-                      >
-                        {t.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </details>
+            <ThemePicker theme={theme} setTheme={setTheme} />
             <button
               type="button"
               className="suboj-btn big"
@@ -1552,6 +1561,76 @@ function Standings({ view, title }: { view: SubojView; title?: string }) {
   )
 }
 
+/**
+ * Odkrývanie obrázka po častiach ako v hre Čo je to? (Daniel
+ * 18. 12. 2026): mriežka 6 × 5 dlaždíc s otáznikmi sa počas časomiery
+ * postupne odkrýva v náhodnom poradí, rovnakom na TV aj telefónoch
+ * (poradie je deterministické zo seedu otázky). Úplne odkryté je
+ * v poslednej pätine času. Moderátor a odhalenie vidia ostrý obrázok.
+ */
+const REVEAL_COLS = 6
+const REVEAL_ROWS = 5
+function tileOrder(seed: string): number[] {
+  let h = 2166136261
+  for (let i = 0; i < seed.length; i++) {
+    h ^= seed.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  const rand = () => {
+    h = Math.imul(h ^ (h >>> 15), 2246822507)
+    h = Math.imul(h ^ (h >>> 13), 3266489909)
+    return ((h ^= h >>> 16) >>> 0) / 4294967296
+  }
+  const tiles = Array.from({ length: REVEAL_COLS * REVEAL_ROWS }, (_, i) => i)
+  for (let i = tiles.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1))
+    ;[tiles[i], tiles[j]] = [tiles[j], tiles[i]]
+  }
+  return tiles
+}
+
+function TileRevealImage({
+  src,
+  seed,
+  revealedCount,
+  full,
+}: {
+  src: string
+  seed: string
+  revealedCount: number
+  full?: boolean
+}) {
+  const order = tileOrder(seed)
+  const revealed = new Set(order.slice(0, revealedCount))
+  const total = REVEAL_COLS * REVEAL_ROWS
+  return (
+    <span className={`suboj-qimg-wrap${full ? ' full' : ''}`}>
+      <img
+        className={full ? undefined : 'suboj-qimg shrunk'}
+        src={src}
+        alt="Obrázková úloha"
+        draggable={false}
+      />
+      {revealedCount < total && (
+        <span
+          className="obrazok-tiles"
+          style={{
+            gridTemplateColumns: `repeat(${REVEAL_COLS}, 1fr)`,
+            gridTemplateRows: `repeat(${REVEAL_ROWS}, 1fr)`,
+          }}
+          aria-hidden="true"
+        >
+          {Array.from({ length: total }, (_, i) => (
+            <span key={i} className={`obrazok-tile${revealed.has(i) ? ' revealed' : ''}`}>
+              {!revealed.has(i) && <span className="obrazok-tile-q">?</span>}
+            </span>
+          ))}
+        </span>
+      )}
+    </span>
+  )
+}
+
 function QuestionCard({
   view,
   session,
@@ -1590,19 +1669,24 @@ function QuestionCard({
   const remainMs = endsMs != null ? Math.max(0, endsMs - now) : null
   const remainSec = remainMs != null ? Math.ceil(remainMs / 1000) : null
   const pct = remainMs != null ? Math.min(100, (remainMs / (q.seconds * 1000)) * 100) : 100
-  // Obrázkové balíčky O01–O10 (Daniel 17. 12. 2026): obrázok je najprv
-  // rozmazaný a počas časomiery sa postupne odkrýva (úplne ostrý je
-  // v poslednej pätine času). Moderátor a odhalenie vidia ostrý obrázok.
-  const revealBlur =
-    q.imageReveal && !q.revealed && session.role !== 'host'
-      ? q.startedAt && remainMs != null
-        ? Math.max(0, Math.min(1, (remainMs / (q.seconds * 1000) - 0.2) / 0.8)) * 36
-        : 36
+  // Obrázkové otázky vrátane O balíkov (Daniel 18. 12. 2026): obrázok
+  // sa počas časomiery odkrýva po častiach ako v Čo je to? — dlaždice
+  // miznú postupne, úplne odkryté je v poslednej pätine času. Pred
+  // časomierou je zakrytý celý. Moderátor a odhalenie vidia ostrý.
+  const tileReveal = q.type === 'obrazkova' && !!q.imageUrl && !q.revealed && session.role !== 'host'
+  const revealedTiles = !tileReveal
+    ? REVEAL_COLS * REVEAL_ROWS
+    : q.startedAt && remainMs != null
+      ? Math.min(
+          REVEAL_COLS * REVEAL_ROWS,
+          Math.floor(
+            Math.max(0, Math.min(1, (q.seconds * 1000 - remainMs) / (q.seconds * 1000 * 0.8))) *
+              REVEAL_COLS *
+              REVEAL_ROWS,
+          ),
+        )
       : 0
-  const revealStyle =
-    revealBlur > 0
-      ? { filter: `blur(${revealBlur.toFixed(1)}px)`, transform: 'scale(1.08)', transition: 'filter .3s linear' }
-      : undefined
+  const tileSeed = `${view.code}-${q.practice ? 'p' : 'q'}${q.index}-${q.imageUrl ?? ''}`
   const isTeam = session.role === 'team'
   const answered = q.myAnswer != null
   const canAnswer = isTeam && !!q.startedAt && !q.revealed && !answered && (remainMs == null || remainMs > 0)
@@ -1644,12 +1728,21 @@ function QuestionCard({
            blokovala ovládanie (hotdog, 16. 12. večer) — jemu sa obrázok
            ukazuje zmenšený v karte a tlačidlá ostávajú viditeľné. */
         <div className="suboj-qimg-full">
-          <img src={q.imageUrl} alt="Obrázková úloha" draggable={false} style={revealStyle} />
+          {tileReveal ? (
+            <TileRevealImage src={q.imageUrl} seed={tileSeed} revealedCount={revealedTiles} full />
+          ) : (
+            <img src={q.imageUrl} alt="Obrázková úloha" draggable={false} />
+          )}
           <div className="suboj-qimg-caption">{q.question}</div>
         </div>
       ) : (
         <>
-          {q.imageUrl && <img className="suboj-qimg shrunk" src={q.imageUrl} alt="Obrázková úloha" draggable={false} style={revealStyle} />}
+          {q.imageUrl &&
+            (tileReveal ? (
+              <TileRevealImage src={q.imageUrl} seed={tileSeed} revealedCount={revealedTiles} />
+            ) : (
+              <img className="suboj-qimg shrunk" src={q.imageUrl} alt="Obrázková úloha" draggable={false} />
+            ))}
           <p className="suboj-question">{q.question}</p>
         </>
       )}
@@ -2534,6 +2627,17 @@ function HostPanel({
   const [poster, setPoster] = useState({ date: '', time: '19:00', place: view.venue })
   const [checklist, setChecklist] = useState<Record<string, boolean>>({})
   const [introPoster, setIntroPoster] = useState<string | null>(null)
+  // Nová hra v tom istom večeri (Daniel 18. 12. 2026): výber balíka/témy
+  // bez odpájania tímov a TV. Predvolene ďalší balíček po aktuálnom.
+  const [newGameOpen, setNewGameOpen] = useState(false)
+  const [newTheme, setNewTheme] = useState(() => {
+    const m = view.theme.match(/^(balik(?:SK|V|O|M|F)?)(\d+)$/)
+    if (m) {
+      const next = `${m[1]}${Number(m[2]) + 1}`
+      if (SUBOJ_THEMES.some((t) => t.id === next)) return next
+    }
+    return 'mix'
+  })
   useEffect(() => {
     if (view.phase !== 'lobby') return
     let alive = true
@@ -2740,6 +2844,75 @@ Pripojte sa na blizko.win → dlaždica Súboj mozgov na domovskej obrazovke.`
           </p>
         </div>
       )}
+
+      {/* Nová hra bez odpájania večera (Daniel 18. 12. 2026) */}
+      <div style={{ marginTop: 14 }}>
+        {!newGameOpen ? (
+          <button
+            type="button"
+            className="suboj-btn green"
+            disabled={acting}
+            onClick={() => setNewGameOpen(true)}
+          >
+            🆕 Nová hra (nový balíček / téma)
+          </button>
+        ) : (
+          <div className="suboj-card" style={{ margin: 0 }}>
+            <h3 style={{ marginTop: 0 }}>🆕 Nová hra</h3>
+            <p className="muted small">
+              Vyber nový balíček alebo tému. Tímy aj TV ostanú pripojené, kód večera sa
+              nemení, body sa vynulujú a začne sa znova z lobby.
+              {view.phase !== 'lobby' && view.phase !== 'finished'
+                ? ' Pozor: bežiaca hra sa tým ukončí.'
+                : ''}
+            </p>
+            <ThemePicker theme={newTheme} setTheme={setNewTheme} />
+            <div className="suboj-row" style={{ marginTop: 10 }}>
+              <button
+                type="button"
+                className="suboj-btn green"
+                disabled={acting}
+                onClick={() => {
+                  const label =
+                    SUBOJ_THEMES.find((t) => t.id === newTheme)?.label.replace('📦 ', '') ?? newTheme
+                  const warn =
+                    view.phase === 'question' || view.phase === 'practice' || view.phase === 'reveal'
+                      ? 'Práve beží otázka — nová hra ju ukončí. '
+                      : view.phase !== 'lobby' && view.phase !== 'finished'
+                        ? 'Bežiaca hra sa ukončí. '
+                        : ''
+                  if (
+                    window.confirm(
+                      `${warn}Spustiť novú hru (${label})? Body všetkých tímov sa vynulujú, tímy aj TV ostanú pripojené a pokračuje sa z lobby.`,
+                    )
+                  ) {
+                    void (async () => {
+                      try {
+                        await subojApi.newGame(code, token, newTheme)
+                        setNewGameOpen(false)
+                        showToast('Nová hra pripravená v lobby — tímy aj TV ostali pripojené.')
+                        await refresh()
+                      } catch (e) {
+                        showToast(errMsg(e))
+                      }
+                    })()
+                  }
+                }}
+              >
+                ▶️ Spustiť novú hru
+              </button>
+              <button
+                type="button"
+                className="suboj-btn ghost"
+                disabled={acting}
+                onClick={() => setNewGameOpen(false)}
+              >
+                Zrušiť
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
 
       {(view.phase === 'break' || view.phase === 'lobby' || view.phase === 'standings') && (
         <CmaranicaPanel view={view} session={session} act={act} acting={acting} />

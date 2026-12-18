@@ -6405,3 +6405,24 @@ html[data-season='autumn'] .app .bottom-nav { border-top: 2px solid rgba(249,115
 .backup-row .backup-when { flex: 1 1 130px; }
 .pin-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
 .pin-row input { flex: 1 1 130px; min-height: 44px; }
+
+/* ⚡ Bleskové slová (13. hra, dávka 5) — oranžová líška so žltým bleskom */
+.app.theme-blesk,.app.mode-blesk{background:radial-gradient(circle at 50% -10%,rgba(251,146,60,.55),transparent 55%),linear-gradient(165deg,#431407 0%,#7c2d12 45%,#1c0a00 100%);--m-accent:#fb923c}
+.theme-blesk .tagline,.theme-blesk .mode-note,.theme-blesk .mode-players,.theme-blesk .more-screen h2,.theme-blesk .carousel-hint{color:#fff7ed}
+.theme-blesk .home-cta.primary,.mode-blesk .btn.primary{background:#ea580c;border-color:#9a3412;color:#fff}
+.theme-blesk .pill.active,.mode-blesk .pill.active{background:#ea580c;border-color:#9a3412;color:#fff}
+.theme-blesk .rule-top{background:#fff7ed;border-color:#ea580c}
+.theme-blesk .rule-num{background:#ea580c;border-color:#9a3412;color:#fff}
+.game-tile-blesk{background:linear-gradient(160deg,#fb923c 0%,#ea580c 55%,#431407 100%);border-color:rgba(251,191,36,.9);box-shadow:0 8px 22px rgba(124,45,18,.55),0 0 18px rgba(251,146,60,.5);color:#fff}
+.game-tile-blesk .game-tile-badge{position:absolute;top:8px;right:8px;margin-top:0;background:rgba(67,20,7,.85)}
+.blesk-logo{color:#fff7ed;text-shadow:0 3px 0 #9a3412,0 0 30px rgba(251,191,36,.8)}
+.blesk-category{font-size:1.7rem;text-align:center;margin:6px 0}
+.blesk-letter{font-size:4.2rem;font-weight:900;text-align:center;line-height:1;margin:8px 0;color:#facc15;text-shadow:0 4px 0 #9a3412,0 0 34px rgba(250,204,21,.75);animation:kto-pop .45s ease both}
+.blesk-timer{text-align:center;font-size:1.3rem;font-weight:800}
+.blesk-timer-low{color:#dc2626;animation:kto-pop .5s ease infinite alternate}
+.blesk-form{display:flex;flex-direction:column;gap:10px;margin:12px 0}
+.blesk-form input{font-size:1.2rem;padding:14px;border-radius:14px;border:2px solid #fb923c;text-align:center}
+.blesk-my{text-align:center;font-size:1.15rem}
+.blesk-results li{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.blesk-result-unique{background:#ffedd5;border-radius:12px}
+@media (prefers-reduced-motion:reduce){.blesk-letter,.blesk-timer-low{animation:none}}

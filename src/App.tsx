@@ -122,6 +122,9 @@ const KtoPanel = lazy(() =>
 const SymbolPanel = lazy(() =>
   import('./components/SymbolPanel').then((m) => ({ default: m.SymbolPanel })),
 )
+const BleskPanel = lazy(() =>
+  import('./components/BleskPanel').then((m) => ({ default: m.BleskPanel })),
+)
 const Rebricek = lazy(() =>
   import('./components/Rebricek').then((m) => ({ default: m.Rebricek })),
 )
@@ -177,6 +180,7 @@ function prefetchGameChunks(): void {
     void import('./components/ObrazokPanel').catch(() => undefined)
     void import('./components/KtoPanel').catch(() => undefined)
     void import('./components/SymbolPanel').catch(() => undefined)
+    void import('./components/BleskPanel').catch(() => undefined)
     void import('qrcode.react').catch(() => undefined)
   }
   const ric = (window as unknown as {
@@ -259,6 +263,7 @@ const OBRAZOK_DOODLE_CHARS = [
   '📸', '🤖', '❓', '🖼️', '🔍', '⭐', '✨', '👀', '🎯', '💡', '🧩', '❔',
 ]
 const KTO_DOODLE_CHARS = ['👉', '🔦', '⭐', '✨', '👀', '❓', '🎭', '👑', '💡', '🎯', '😂', '🍺']
+const BLESK_DOODLE_CHARS = ['⚡', '🦊', '✨', '🔤', '💡', '⭐', '🍺', '🎯', '💬', '🏆']
 
 // Krčmový kvíz (KD2 + poznámky Daniela 11. 12. 2026): pozadie ako pivo
 // v pohári — hrubá pena hore, husté stúpajúce bublinky, žiadne doodles.
@@ -354,11 +359,17 @@ export type HomeMode =
   | 'pesnicka'
   | 'obrazok'
   | 'ktoznas'
+  | 'blesk'
 
 const HOME_MODE_KEY = 'blizko-home-mode'
 
 /** 12. hra Kto z nás? — Daniel ju odblokoval 18. 12. 2026. */
 const KTOZNAS_BLOCKED = false
+
+/** 13. hra Bleskové slová (dávka 5, 18. 12. 2026) — postavená, ale
+ *  zablokovaná ako Už čoskoro, kým ju Daniel neschváli. V test režime
+ *  (?test=1) sa dá otestovať, štatistiky sa vtedy nehýbu. */
+const BLESK_BLOCKED = true
 
 function readHomeMode(): HomeMode {
   try {
@@ -374,7 +385,8 @@ function readHomeMode(): HomeMode {
       v === 'kviz' ||
       v === 'pesnicka' ||
       v === 'obrazok' ||
-      (v === 'ktoznas' && !KTOZNAS_BLOCKED)
+      (v === 'ktoznas' && !KTOZNAS_BLOCKED) ||
+      (v === 'blesk' && (!BLESK_BLOCKED || game.isTestMode()))
     )
       return v
   } catch {
@@ -643,6 +655,8 @@ function Doodles({ variant = 'blizko' }: { variant?: HomeMode }) {
                       ? OBRAZOK_DOODLE_CHARS
                       : variant === 'ktoznas'
                         ? KTO_DOODLE_CHARS
+                        : variant === 'blesk'
+                          ? BLESK_DOODLE_CHARS
                       : DOODLE_CHARS
   const items = useMemo(
     () =>
@@ -713,6 +727,7 @@ const MASCOT_FILES: Partial<Record<HomeMode, string>> = {
   pesnicka: 'vinyl',
   obrazok: 'robot-objektiv',
   ktoznas: 'reflektor',
+  blesk: 'liska',
 }
 const mascotUrlCache = new Map<string, Promise<string>>()
 function loadMascotUrl(name: string): Promise<string> {
@@ -1451,6 +1466,13 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
     { title: '5, 10 alebo 15 kôl', text: 'Hostiteľ v lobby zvolí počet kôl. Otázky sa neopakujú.' },
     { title: 'Víťaz večera', text: 'Po poslednom kole vyhráva hráč s najviac bodmi. Appka ukáže aj to, kto bol najčastejšie v reflektore.' },
   ],
+  blesk: [
+    { title: 'Kategória a písmeno', text: 'Appka ukáže kategóriu (napr. Zviera) a písmeno (napr. P).' },
+    { title: '30 sekúnd na jedno slovo', text: 'Každý tajne napíše jedno slovo z kategórie na dané písmeno. Odpoveď sa nedá zmeniť.' },
+    { title: 'Jedinečné slovo vyhráva', text: 'Jedinečné slovo +3 body, rovnaké ako iný hráč +1, najrýchlejšie jedinečné ešte +1 bleskový bonus.' },
+    { title: '5, 8 alebo 12 kôl', text: 'Hostiteľ v lobby zvolí počet kôl. Kategórie sa neopakujú.' },
+    { title: 'Partia je rozhodca', text: 'Či slovo do kategórie naozaj patrí, posúdi partia pri stole — appka kontroluje len prvé písmeno.' },
+  ],
   kviz: [
     {
       title: 'Každý odpovedá sám za seba',
@@ -1505,6 +1527,7 @@ const RULES_META: Record<HomeMode, { title: string; players: string; icon: strin
   pesnicka: { title: 'Hádaj pesničku', players: '1–10 hráčov', icon: '🎵' },
   obrazok: { title: 'Čo je to?', players: '1–10 hráčov', icon: '🤖📸' },
   ktoznas: { title: 'Kto z nás?', players: '2–10 hráčov', icon: '👉' },
+  blesk: { title: 'Bleskové slová', players: '2–10 hráčov', icon: '⚡' },
 }
 
 /** Pravidlá jednej hry — 5 pravidiel, prvé 3 zakrúžkované navrchu;
@@ -5184,7 +5207,7 @@ const MODE_LABELS: Record<string, string> = {
   chameleon: '🦎 Chameleón',
   kresli: '🎨 Čmáranica',
   hadajkto: '🕵️ Hádaj kto',
-  asociacie: '🔥 Horúci symbol / Kto z nás?',
+  asociacie: '🔥 Horúci symbol / Kto z nás? / Bleskové slová',
   neprezrad: '🤐 Neprezraď!',
   kviz: '🧠 Krčmový kvíz',
   pesnicka: '🎵 Hádaj pesničku',
@@ -6848,7 +6871,7 @@ export default function App() {
       homeMode === 'neprezrad' ||
       homeMode === 'kviz' ||
       homeMode === 'pesnicka' ||
-      homeMode === 'obrazok' || homeMode === 'ktoznas'
+      homeMode === 'obrazok' || homeMode === 'ktoznas' || homeMode === 'blesk'
         ? null
         : duration === 'none'
           ? null
@@ -6870,8 +6893,8 @@ export default function App() {
                     ? 'kviz'
                     : homeMode === 'pesnicka'
                       ? 'pesnicka'
-                      : homeMode === 'obrazok' || homeMode === 'ktoznas'
-                        ? homeMode === 'ktoznas' ? 'asociacie' : 'obrazok'
+                      : homeMode === 'obrazok' || homeMode === 'ktoznas' || homeMode === 'blesk'
+                        ? homeMode === 'obrazok' ? 'obrazok' : 'asociacie'
                         : 'classic'
     void runAction(async () => {
       const res = await game.createGame(
@@ -6903,6 +6926,9 @@ export default function App() {
       }
       if (homeMode === 'ktoznas') {
         await game.initKto(res.code, res.token)
+      }
+      if (homeMode === 'blesk') {
+        await game.initBlesk(res.code, res.token)
       }
       if (mode === 'obrazok' && obrazokDailyCreate) {
         await game
@@ -7488,6 +7514,22 @@ export default function App() {
     if (!session) return
     void runAction(async () => { await game.updateKtoSettings(session.code, session.token, opts) })
   }
+  const submitBleskWord = (text: string) => {
+    if (!session) return
+    void runAction(async () => { await game.submitBleskWord(session.code, session.token, text) })
+  }
+  const revealBleskRound = () => {
+    if (!session) return
+    void runAction(async () => { await game.revealBleskRound(session.code, session.token) })
+  }
+  const nextBleskRound = () => {
+    if (!session) return
+    void runAction(async () => { await game.nextBleskRound(session.code, session.token) })
+  }
+  const updateBleskSettings = (opts: { totalRounds?: number }) => {
+    if (!session) return
+    void runAction(async () => { await game.updateBleskSettings(session.code, session.token, opts) })
+  }
   const neprezradCardResult = (result: 'guessed' | 'forbidden' | 'skipped') => {
     if (!session) return
     void runAction(async () => {
@@ -8002,6 +8044,20 @@ export default function App() {
       badge: KTOZNAS_BLOCKED ? 'Už čoskoro' : 'Nová hra',
       blocked: KTOZNAS_BLOCKED,
     },
+    {
+      key: 'blesk',
+      icon: (
+        <span className="game-tile-mascot">
+          <MascotImg mode="blesk" size={56} />
+        </span>
+      ),
+      name: 'Bleskové slová',
+      players: '2–10 hráčov',
+      cls: 'game-tile-blesk',
+      mode: 'blesk',
+      badge: BLESK_BLOCKED ? 'Už čoskoro' : 'Nová hra',
+      blocked: BLESK_BLOCKED && !game.isTestMode(),
+    },
   ]
   const gameGrid = (
     <div className="game-grid" role="group" aria-label="Hry">
@@ -8012,7 +8068,7 @@ export default function App() {
           className={`game-tile ${t.cls}`}
           onClick={() => {
             if (t.blocked) {
-              showToast('👉 Kto z nás? — už čoskoro!')
+              showToast(t.key === 'blesk' ? '⚡ Bleskové slová — už čoskoro!' : '👉 Kto z nás? — už čoskoro!')
               return
             }
             if (t.mode) {
@@ -8083,6 +8139,8 @@ export default function App() {
                         ? 'Obrázok sa odkrýva po dlaždiciach — kto prvý spozná, čo je to, boduje.'
                         : homeMode === 'ktoznas'
                           ? 'Na koho z partie to najviac sedí? Tajne hlasujte!'
+                          : homeMode === 'blesk'
+                            ? 'Kategória a písmeno — kto napíše jedinečné slovo najrýchlejšie?'
                         : 'Jeden z vás je chameleón — nájdite ho skôr, ako uhádne slovo.'
 
   const rulesTitle = RULES_META[rulesMode].title
@@ -8240,6 +8298,8 @@ export default function App() {
                         ? 'app theme-obrazok'
                         : effMode === 'ktoznas'
                           ? 'app theme-ktoznas'
+                          : effMode === 'blesk'
+                            ? 'app theme-blesk'
                           : 'app'
     // D2: pripojenie kódom priamo na stránke režimu aj na domove.
     const joinForm = (
@@ -8393,6 +8453,8 @@ export default function App() {
                   <h1 className="obrazok-logo">🤖📸 Čo je to?</h1>
                 ) : effMode === 'ktoznas' ? (
                   <h1 className="ktoznas-logo">👉 Kto z nás?</h1>
+                ) : effMode === 'blesk' ? (
+                  <h1 className="blesk-logo">⚡ Bleskové slová</h1>
                 ) : (
                   <h1>
                     <span className="q-mark">?</span>BLIZKO<span className="q-excl">!</span>
@@ -8421,6 +8483,8 @@ export default function App() {
                                       ? 'Obrázková hádanka pre partiu pri stole.'
                                       : effMode === 'ktoznas'
                                         ? 'Hlasovacia párty hra o vašej partii.'
+                                        : effMode === 'blesk'
+                                          ? 'Rýchla slovná hra pre partiu pri stole.'
                                       : 'Tajná párty hra pre partiu pri stole v krčme.'}
                 </p>
               </header>
@@ -8538,6 +8602,11 @@ export default function App() {
               {homeView === 'game' && homeMode === 'ktoznas' && (
                 <div className="newgame-mascot mascot-bounce" aria-hidden="true">
                   <MascotImg mode="ktoznas" size={110} />
+                </div>
+              )}
+              {homeView === 'game' && homeMode === 'blesk' && (
+                <div className="newgame-mascot mascot-bounce" aria-hidden="true">
+                  <MascotImg mode="blesk" size={110} />
                 </div>
               )}
               {homeView === 'game' && homeMode === 'blizko' && (
@@ -9683,7 +9752,9 @@ export default function App() {
       state.tiebreak.phase === 'quiz')
   // Režim hry ako HomeMode (pre pravidlá v lobby).
   const lobbyHomeMode: HomeMode =
-    state?.asociacie?.kto
+    state?.asociacie?.blesk
+      ? 'blesk'
+      : state?.asociacie?.kto
       ? 'ktoznas'
       : state?.mode === 'guess'
       ? 'hadaj'
@@ -9723,6 +9794,8 @@ export default function App() {
               ? 'app mode-cmaranica'
               : state?.mode === 'hadajkto'
             ? 'app mode-hadajkto'
+            : state?.asociacie?.blesk
+              ? 'app mode-blesk'
             : state?.asociacie?.kto
               ? 'app mode-ktoznas'
               : state?.mode === 'asociacie'
@@ -9751,6 +9824,8 @@ export default function App() {
                 ? 'cmaranica'
                 : state?.mode === 'hadajkto'
                   ? 'hadajkto'
+                  : state?.asociacie?.blesk
+                    ? 'blesk'
                   : state?.asociacie?.kto
                     ? 'ktoznas'
                     : state?.mode === 'asociacie'
@@ -10413,7 +10488,23 @@ export default function App() {
                 </div>
               </section>
             )}
-            {state.mode === 'asociacie' && !state.asociacie?.kto && (
+            {state.mode === 'asociacie' && state.asociacie?.blesk && (
+              <section className="card">
+                <p className="muted">⚡ Kategória a písmeno, 30 sekúnd na jedno slovo. Jedinečné slovo +3, rovnaké +1, najrýchlejšie jedinečné ešte +1.</p>
+                <div className="chameleon-settings">
+                  <p className="label">Počet kôl</p>
+                  <div className="pills">
+                    {[5, 8, 12].map((v) => (
+                      <button key={v} type="button" className={`pill ${state.asociacie?.blesk?.totalRounds === v ? 'active' : ''}`}
+                        aria-pressed={state.asociacie?.blesk?.totalRounds === v} disabled={!state.me.isHost || acting}
+                        onClick={() => updateBleskSettings({ totalRounds: v })}>{v} kôl</button>
+                    ))}
+                  </div>
+                  {!state.me.isHost && <p className="muted small">Nastavenia mení hostiteľ.</p>}
+                </div>
+              </section>
+            )}
+            {state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && (
               <section className="card">
                 <p className="muted">
                   📱 Položte telefóny na stôl obrazovkou hore. Symboly budú blikať
@@ -11159,7 +11250,7 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
               <button
                 type="button"
                 className="btn primary big"
-                disabled={(state.mode === 'kviz' || state.mode === 'pesnicka' || state.mode === 'obrazok' ? false : state.mode === 'chameleon' || (state.mode === 'asociacie' && !state.asociacie?.kto) ? state.players.length < 3 : state.mode === 'neprezrad' ? state.players.length < 4 : state.mode === 'hadajkto' ? state.players.length !== 2 : state.players.length < 2) || acting}
+                disabled={(state.mode === 'kviz' || state.mode === 'pesnicka' || state.mode === 'obrazok' ? false : state.mode === 'chameleon' || (state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk) ? state.players.length < 3 : state.mode === 'neprezrad' ? state.players.length < 4 : state.mode === 'hadajkto' ? state.players.length !== 2 : state.players.length < 2) || acting}
                 onClick={() => {
                   if (!session) return
                   const s = session
@@ -11181,13 +11272,13 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
                 Hádaj kto hrajú presne dvaja — počkaj na súpera s kódom hry.
               </p>
             )}
-            {state.me.isHost && state.mode === 'asociacie' && !state.asociacie?.kto && state.players.length < 3 && (
+            {state.me.isHost && state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && state.players.length < 3 && (
               <p className="center muted small">Na Horúci symbol treba aspoň 3 hráčov.</p>
             )}
             {state.me.isHost && state.mode === 'neprezrad' && state.players.length < 4 && (
               <p className="center muted small">Na Neprezraď! treba aspoň 4 hráčov (dva tímy).</p>
             )}
-            {state.me.isHost && state.mode !== 'chameleon' && state.mode !== 'hadajkto' && !(state.mode === 'asociacie' && !state.asociacie?.kto) && state.mode !== 'neprezrad' && state.mode !== 'kviz' && state.mode !== 'pesnicka' && state.mode !== 'obrazok' && state.players.length < 2 && (
+            {state.me.isHost && state.mode !== 'chameleon' && state.mode !== 'hadajkto' && !(state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk) && state.mode !== 'neprezrad' && state.mode !== 'kviz' && state.mode !== 'pesnicka' && state.mode !== 'obrazok' && state.players.length < 2 && (
               <p className="center muted small">Na hru treba aspoň 2 hráčov.</p>
             )}
             </div>
@@ -11346,7 +11437,11 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
               <Suspense fallback={panelFallback}><KtoPanel view={state.asociacie.kto} players={state.players} acting={acting}
                 isHost={state.me.isHost} onVote={voteKto} onNext={nextKtoRound} onRematch={rematchGame} /></Suspense>
             )}
-            {state.mode === 'asociacie' && !state.asociacie?.kto &&
+            {state.mode === 'asociacie' && state.asociacie?.blesk && (
+              <Suspense fallback={panelFallback}><BleskPanel view={state.asociacie.blesk} players={state.players} acting={acting}
+                isHost={state.me.isHost} onSubmit={submitBleskWord} onReveal={revealBleskRound} onNext={nextBleskRound} onRematch={rematchGame} /></Suspense>
+            )}
+            {state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk &&
               (state.asociacie?.symbol ? (
                 <Suspense fallback={panelFallback}><SymbolPanel
                   view={state.asociacie.symbol}
@@ -11845,7 +11940,11 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
               <Suspense fallback={panelFallback}><KtoPanel view={state.asociacie.kto} players={state.players} acting={acting}
                 isHost={state.me.isHost} onVote={voteKto} onNext={nextKtoRound} onRematch={rematchGame} /></Suspense>
             )}
-            {state.mode === 'asociacie' && !state.asociacie?.kto && state.asociacie?.symbol?.phase === 'finished' && (
+            {state.mode === 'asociacie' && state.asociacie?.blesk?.phase === 'finished' && (
+              <Suspense fallback={panelFallback}><BleskPanel view={state.asociacie.blesk} players={state.players} acting={acting}
+                isHost={state.me.isHost} onSubmit={submitBleskWord} onReveal={revealBleskRound} onNext={nextBleskRound} onRematch={rematchGame} /></Suspense>
+            )}
+            {state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && state.asociacie?.symbol?.phase === 'finished' && (
               <Suspense fallback={panelFallback}><SymbolPanel
                 view={state.asociacie.symbol}
                 players={state.players}

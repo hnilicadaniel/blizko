@@ -746,6 +746,22 @@ export interface AsociacieView {
   winnerNames: string[]
   kto: KtoView | null
   symbol: SymbolView | null
+  blesk: BleskView | null
+}
+export interface BleskView {
+  phase: 'lobby' | 'writing' | 'reveal' | 'finished'
+  round: number
+  totalRounds: number
+  category: string
+  letter: string
+  endsAt: string | null
+  myAnswer: string | null
+  answeredCount: number
+  answeredNames: string[]
+  results: { name: string; text: string; points: number; unique: boolean; fastest: boolean; mine: boolean }[]
+  winnerNames: string[]
+  mostUniqueName: string | null
+  mostUniqueCount: number
 }
 export interface KtoView {
   phase: 'lobby' | 'voting' | 'reveal' | 'finished'
@@ -1742,6 +1758,21 @@ export async function voteKto(code: string, token: string, targetId: string): Pr
 }
 export async function nextKtoRound(code: string, token: string): Promise<void> {
   await callGameApi('nextKtoRound', [code, token])
+}
+export async function initBlesk(code: string, token: string): Promise<void> {
+  await callGameApi('initBlesk', [code, token])
+}
+export async function updateBleskSettings(code: string, token: string, opts: { totalRounds?: number }): Promise<void> {
+  await callGameApi('updateBleskSettings', [code, token, opts])
+}
+export async function submitBleskWord(code: string, token: string, text: string): Promise<void> {
+  await callGameApi('submitBleskWord', [code, token, text])
+}
+export async function revealBleskRound(code: string, token: string): Promise<void> {
+  await callGameApi('revealBleskRound', [code, token])
+}
+export async function nextBleskRound(code: string, token: string): Promise<void> {
+  await callGameApi('nextBleskRound', [code, token])
 }
 export async function updateNeprezradSettings(code: string,
   token: string,

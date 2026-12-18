@@ -689,6 +689,9 @@ export interface AsociacieState {
   kto?: KtoState | null
   /** Horúci symbol (18. 12. 2026) — nahradil Na jednej vlne. */
   symbol?: SymbolState | null
+  /** 13. hra Bleskové slová (18. 12. 2026, dávka 5) — beží v asociacie_state,
+   *  dlaždica zablokovaná ako Už čoskoro, kým Daniel neschváli. */
+  blesk?: BleskState | null
   /** Zmrazený časovač písania pri pozastavení pod minimom. */
   pausedRemainingMs?: number | null
 }
@@ -717,6 +720,35 @@ export interface AsociacieView {
   winnerNames: string[]
   kto: KtoView | null
   symbol: SymbolView | null
+  blesk: BleskView | null
+}
+export interface BleskState {
+  phase: 'lobby' | 'writing' | 'reveal' | 'finished'
+  round: number
+  totalRounds: number
+  category: string
+  letter: string
+  used: string[]
+  answers: Record<string, { text: string; at: string }>
+  endsAt: string | null
+  lastPoints: Record<string, number>
+  uniqueCounts: Record<string, number>
+  winnerIds: string[]
+}
+export interface BleskView {
+  phase: BleskState['phase']
+  round: number
+  totalRounds: number
+  category: string
+  letter: string
+  endsAt: string | null
+  myAnswer: string | null
+  answeredCount: number
+  answeredNames: string[]
+  results: { name: string; text: string; points: number; unique: boolean; fastest: boolean; mine: boolean }[]
+  winnerNames: string[]
+  mostUniqueName: string | null
+  mostUniqueCount: number
 }
 export interface KtoState {
   phase: 'lobby' | 'voting' | 'reveal' | 'finished'
@@ -1318,7 +1350,8 @@ function belowMinimum(
 }
 
 function isKtoGame(game: Game): boolean {
-  return game.mode === 'asociacie' && !!parseModeState<AsociacieState>(game.asociacie_state)?.kto
+  const st = parseModeState<AsociacieState>(game.asociacie_state)
+  return game.mode === 'asociacie' && !!(st?.kto || st?.blesk)
 }
 
 const WAITING_MSG =
@@ -3731,8 +3764,9 @@ export async function startGame(code: string, token: string): Promise<void> {
   } else if (game.mode === 'asociacie') {
     const prev = parseModeState<AsociacieState>(game.asociacie_state)
     if (!prev) throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
-    if (!prev.kto && players.length < 3) throw new Error('Na Horúci symbol treba aspoň 3 hráčov.')
-    if (prev.kto) await startKtoGame(game, players, prev)
+    if (!prev.kto && !prev.blesk && players.length < 3) throw new Error('Na Horúci symbol treba aspoň 3 hráčov.')
+    if (prev.blesk) await startBleskGame(game, players, prev)
+    else if (prev.kto) await startKtoGame(game, players, prev)
     else await startSymbolGame(game, players, prev, introDelayMs)
   } else if (game.mode === 'neprezrad') {
     if (players.length < 4) throw new Error('Na Neprezraď! treba aspoň 4 hráčov (dva tímy).')
@@ -3906,11 +3940,14 @@ export async function rematch(code: string, token: string): Promise<void> {
     }
     if (game.mode === 'asociacie') {
       const prev = parseModeState<AsociacieState>(game.asociacie_state)
-      if (!prev?.kto && players.length < 3) throw new Error('Na Horúci symbol treba aspoň 3 hráčov.')
+      if (!prev?.kto && !prev?.blesk && players.length < 3) throw new Error('Na Horúci symbol treba aspoň 3 hráčov.')
       if (!prev) throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
       const fresh = emptyAsociacieState()
       fresh.version = prev.version
-      if (prev.kto) {
+      if (prev.blesk) {
+        fresh.blesk = { ...emptyBleskState(), totalRounds: prev.blesk.totalRounds }
+        await startBleskGame(game, players, fresh)
+      } else if (prev.kto) {
         fresh.kto = { ...emptyKtoState(), totalRounds: prev.kto.totalRounds, familyMode: !!prev.kto.familyMode }
         await startKtoGame(game, players, fresh)
       } else {
@@ -7190,6 +7227,7 @@ function asociacieView(
     winnerNames: (state.symbol?.winnerIds ?? state.winnerIds ?? []).map(nameOf),
     kto: ktoView(state, me, players),
     symbol: symbolView(state, players),
+    blesk: bleskView(state, me, players),
   }
 }
 
@@ -7226,7 +7264,7 @@ export async function updateSymbolSettings(
   if (game.mode !== 'asociacie') throw new Error('Toto nie je režim Horúci symbol.')
   const prev = parseModeState<AsociacieState>(game.asociacie_state)
   if (!prev) throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
-  if (prev.kto) throw new Error('Toto nie je režim Horúci symbol.')
+  if (prev.kto || prev.blesk) throw new Error('Toto nie je režim Horúci symbol.')
   const next = cloneModeState(prev)
   const sym = symbolOf(next)
   if (opts.preset) {
@@ -7654,6 +7692,195 @@ export async function nextKtoRound(code: string, token: string): Promise<void> {
     } else {
       s.kto.round += 1; s.round = s.kto.round
       setupKtoRound(s.kto)
+    }
+    return s
+  })
+  if (!changed) throw new Error('Kolo ešte neskončilo.')
+  if (finished) await supabase.from('games').update({ status: 'finished' }).eq('id', game.id)
+}
+
+// --- ⚡ Bleskové slová (13. hra, dávka 5, 18. 12. 2026) ----------------------
+// Kategória + písmeno, 30 sekúnd na jedno slovo. Jedinečné slovo +3,
+// rovnaké ako niekto iný +1, najrýchlejšie jedinečné ešte +1 bleskový
+// bonus. Či slovo do kategórie naozaj patrí, posúdi partia pri stole —
+// appka kontroluje len prvé písmeno (bez diakritiky). Dlaždica je
+// zablokovaná ako Už čoskoro, kým Daniel hru neschváli; v test režime
+// (?test=1) sa dá otestovať.
+const BLESK_CATEGORIES: [string, string][] = [
+  ['Zviera', 'ABČDEFGHJKLMNPRSVZŽ'],
+  ['Jedlo', 'BČDEFGHJKLMNPRSTVZ'],
+  ['Nápoj', 'BCČKLMPRSTVZ'],
+  ['Povolanie', 'BCČDEFGHJKLMNPRSTVZ'],
+  ['Mesto alebo obec', 'ABČDEFGHJKLMNPRSTVZŽ'],
+  ['Vec v krčme', 'BCČDEFGHJKLMNPRSTVZ'],
+  ['Vec v kuchyni', 'BCČDEFGHJKLMNPRSTVZŽ'],
+  ['Šport', 'BCČDEFGHJKLMNPRSTVZ'],
+  ['Hudobný nástroj', 'BCČFGHJKLMNPRSTVZ'],
+  ['Film alebo seriál', 'ABČDEFGHJKLMNPRSTVZ'],
+  ['Ovocie alebo zelenina', 'ABČDEFGHJKLMNPRSTVZŽ'],
+  ['Dopravný prostriedok', 'ABČDEFGHJKLMNPRSTVZ'],
+  ['Oblečenie', 'BCČDEFGHJKLMNPRSTVZŽ'],
+  ['Časť tela', 'BCČDEFGHJKLMNPRSTVZŽ'],
+  ['Vec v škole', 'BCČDEFGHJKLMNPRSTVZŽ'],
+  ['Krajina', 'ABČDEFGHIJKLMNPRSTVZ'],
+  ['Krstné meno', 'ABČDEFGHIJKLMNPRSTVZŽ'],
+  ['Činnosť (sloveso)', 'BCČDEFGHJKLMNPRSTVZŽ'],
+  ['Vec na dovolenke', 'BCČDEFGHJKLMNPRSTVZŽ'],
+  ['Hračka', 'ABČDEFGHJKLMNPRSTVZ'],
+  ['Strom alebo kvetina', 'ABČDEFGHJKLMNPRSTVZŽ'],
+  ['Vec v kúpeľni', 'BCČDEFGHJKLMNPRSTVZŽ'],
+  ['Značka auta', 'ABČDEFGHIJKLMNPRSTVZ'],
+  ['Rozprávková postava', 'ABČDEFGHJKLMNPRSTVZŽ'],
+  ['Vec z prírody', 'BCČDEFGHJKLMNPRSTVZŽ'],
+  ['Sladkosť', 'BCČDEFGHJKLMNPRSTVZŽ'],
+  ['Vec v obývačke', 'BCČDEFGHJKLMNPRSTVZŽ'],
+  ['Prídavné meno', 'BCČDEFGHJKLMNPRSTVZŽ'],
+  ['Vec, ktorá je okrúhla', 'BCČDEFGHJKLMNPRSTVZ'],
+  ['Vec, ktorá robí hluk', 'BCČDEFGHJKLMNPRSTVZŽ'],
+]
+function emptyBleskState(): BleskState {
+  return { phase: 'lobby', round: 0, totalRounds: 8, category: '', letter: '', used: [], answers: {}, endsAt: null, lastPoints: {}, uniqueCounts: {}, winnerIds: [] }
+}
+function bleskNorm(text: string): string {
+  return text.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ')
+}
+function setupBleskRound(b: BleskState): void {
+  const pool = BLESK_CATEGORIES.filter(([c]) => !b.used.includes(c))
+  const [category, letters] = pickRandom(pool.length ? pool : BLESK_CATEGORIES)
+  b.category = category
+  b.letter = letters[Math.floor(Math.random() * letters.length)]
+  b.used = [...b.used, category]
+  b.answers = {}; b.lastPoints = {}
+  b.endsAt = new Date(Date.now() + 30000).toISOString()
+  b.phase = 'writing'
+}
+function revealBlesk(b: BleskState): Record<string, number> {
+  const groups = new Map<string, string[]>()
+  for (const [id, a] of Object.entries(b.answers)) {
+    const key = bleskNorm(a.text)
+    groups.set(key, [...(groups.get(key) ?? []), id])
+  }
+  const points: Record<string, number> = {}
+  let fastestUnique: string | null = null
+  let fastestAt = Infinity
+  for (const [id, a] of Object.entries(b.answers)) {
+    const unique = (groups.get(bleskNorm(a.text)) ?? []).length === 1
+    points[id] = unique ? 3 : 1
+    if (unique) {
+      b.uniqueCounts = { ...b.uniqueCounts, [id]: (b.uniqueCounts[id] ?? 0) + 1 }
+      const at = Date.parse(a.at)
+      if (at < fastestAt) { fastestAt = at; fastestUnique = id }
+    }
+  }
+  if (fastestUnique) points[fastestUnique] += 1
+  b.lastPoints = points
+  b.endsAt = null
+  b.phase = 'reveal'
+  return points
+}
+function bleskView(state: AsociacieState | null, me: Player, players: Player[]): BleskView | null {
+  const b = state?.blesk
+  if (!b) return null
+  const names = nameMap(players)
+  const nameOf = (id: string) => names.get(id) ?? '???'
+  const revealed = b.phase === 'reveal' || b.phase === 'finished'
+  const groups = new Map<string, number>()
+  for (const a of Object.values(b.answers ?? {})) groups.set(bleskNorm(a.text), (groups.get(bleskNorm(a.text)) ?? 0) + 1)
+  const sorted = Object.entries(b.answers ?? {}).sort((x, y) => Date.parse(x[1].at) - Date.parse(y[1].at))
+  const fastestId = sorted.find(([, a]) => groups.get(bleskNorm(a.text)) === 1)?.[0] ?? null
+  const uniqueEntries = Object.entries(b.uniqueCounts ?? {}).sort((x, y) => y[1] - x[1])
+  return {
+    phase: b.phase, round: b.round, totalRounds: b.totalRounds,
+    category: b.category, letter: b.letter, endsAt: b.endsAt,
+    myAnswer: b.answers?.[me.id]?.text ?? null,
+    answeredCount: Object.keys(b.answers ?? {}).length,
+    answeredNames: Object.keys(b.answers ?? {}).map(nameOf),
+    results: revealed ? sorted.map(([id, a]) => ({
+      name: nameOf(id), text: a.text, points: b.lastPoints?.[id] ?? 0,
+      unique: groups.get(bleskNorm(a.text)) === 1, fastest: id === fastestId, mine: id === me.id,
+    })) : [],
+    winnerNames: (b.winnerIds ?? []).map(nameOf),
+    mostUniqueName: uniqueEntries[0] ? nameOf(uniqueEntries[0][0]) : null,
+    mostUniqueCount: uniqueEntries[0]?.[1] ?? 0,
+  }
+}
+async function startBleskGame(game: Game, players: Player[], prev: AsociacieState): Promise<void> {
+  const state = cloneModeState(prev)
+  const total = prev.blesk?.totalRounds ?? 8
+  state.blesk = { ...emptyBleskState(), totalRounds: total, round: 1 }
+  setupBleskRound(state.blesk)
+  state.phase = 'writing'; state.round = 1
+  state.version = prev.version + 1
+  await writeModeState(game.id, 'asociacie_state', state)
+  void players
+}
+export async function initBlesk(code: string, token: string): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (!me.is_host) throw new Error('Hru zakladá hostiteľ.')
+  if (game.mode !== 'asociacie' || game.status !== 'lobby') throw new Error('Bleskové slová sa zakladajú pred štartom.')
+  await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => { s.blesk = emptyBleskState(); return s })
+}
+export async function updateBleskSettings(code: string, token: string, opts: { totalRounds?: number }): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (!me.is_host) throw new Error('Nastavenia mení len hostiteľ.')
+  if (game.status !== 'lobby') throw new Error('Nastavenia sa dajú meniť len pred štartom.')
+  await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
+    if (!s.blesk) return null
+    if (opts.totalRounds !== undefined) {
+      if (![5, 8, 12].includes(opts.totalRounds)) throw new Error('Počet kôl je 5, 8 alebo 12.')
+      s.blesk.totalRounds = opts.totalRounds
+    }
+    return s
+  })
+}
+export async function submitBleskWord(code: string, token: string, text: string): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (game.status !== 'playing' || game.mode !== 'asociacie') throw new Error('Hra práve nebeží.')
+  const players = await fetchPlayers(game.id)
+  if (players.length < 2) throw new Error(WAITING_MSG)
+  const clean = String(text ?? '').trim().replace(/\s+/g, ' ')
+  if (clean.length < 2 || clean.length > 30) throw new Error('Slovo musí mať 2–30 znakov.')
+  let points: Record<string, number> = {}
+  const { changed } = await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
+    if (!s.blesk || s.blesk.phase !== 'writing' || s.blesk.answers[me.id]) return null
+    if (s.blesk.endsAt && Date.now() > Date.parse(s.blesk.endsAt)) return null
+    if (bleskNorm(clean).charAt(0) !== bleskNorm(s.blesk.letter).charAt(0)) {
+      throw new Error(`Slovo musí začínať na písmeno ${s.blesk.letter}.`)
+    }
+    s.blesk.answers = { ...s.blesk.answers, [me.id]: { text: clean, at: new Date().toISOString() } }
+    if (players.every((pl) => s.blesk!.answers[pl.id])) points = revealBlesk(s.blesk)
+    return s
+  })
+  if (!changed) throw new Error('Už si odpovedal, alebo kolo práve nebeží.')
+  await applyPoints(points)
+}
+export async function revealBleskRound(code: string, token: string): Promise<void> {
+  const { game } = await loadGame(code, token)
+  if (game.status !== 'playing' || game.mode !== 'asociacie') throw new Error('Hra práve nebeží.')
+  let points: Record<string, number> = {}
+  const { changed } = await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
+    if (!s.blesk || s.blesk.phase !== 'writing') return null
+    if (s.blesk.endsAt && Date.now() < Date.parse(s.blesk.endsAt)) return null
+    points = revealBlesk(s.blesk)
+    return s
+  })
+  if (!changed) throw new Error('Kolo ešte beží.')
+  await applyPoints(points)
+}
+export async function nextBleskRound(code: string, token: string): Promise<void> {
+  const { game } = await loadGame(code, token)
+  if (game.status !== 'playing' || game.mode !== 'asociacie') throw new Error('Hra práve nebeží.')
+  const players = await fetchPlayers(game.id)
+  let finished = false
+  const { changed } = await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
+    if (!s.blesk || s.blesk.phase !== 'reveal') return null
+    if (s.blesk.round >= s.blesk.totalRounds) {
+      s.blesk.phase = 'finished'; s.phase = 'finished'
+      s.blesk.winnerIds = leadersOf(players); s.winnerIds = s.blesk.winnerIds
+      finished = true
+    } else {
+      s.blesk.round += 1; s.round = s.blesk.round
+      setupBleskRound(s.blesk)
     }
     return s
   })

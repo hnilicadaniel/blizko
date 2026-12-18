@@ -767,3 +767,6 @@ button.suboj-order-pick:disabled { cursor: default; opacity: .75; }
   position: absolute; left: 0; right: 0; bottom: 0; height: 8px; background: rgba(255,255,255,.18);
 }
 .suboj-qimg-progress > div { height: 100%; background: #19d3da; transition: width .25s linear; }
+.suboj.tv-playing .suboj-qimg-wrap.full, .suboj.tv .suboj-qimg-wrap.full {
+  width: 100vw; height: 100dvh; max-height: none; max-width: none;
+}

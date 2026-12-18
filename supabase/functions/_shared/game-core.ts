@@ -1849,13 +1849,21 @@ export async function getTodayStats(): Promise<TodayStats | null> {
       .maybeSingle()
     if (!error && data) return { games: data.games, players: data.players }
     const since = bratislavaDayStartISO()
+    // Záložné počítanie (kým dnešný riadok daily_stats neexistuje) nesmie
+    // rátať testovacie hry ani hráčov „Zz…" — inak test pohne štatistikami
+    // (18. 12. 2026: test Horúceho symbolu ukázal 1 hru a 3 hráčov).
     const [g, p] = await Promise.all([
-      supabase.from('games').select('id', { count: 'exact', head: true }).gte('created_at', since),
+      supabase
+        .from('games')
+        .select('id', { count: 'exact', head: true })
+        .gte('created_at', since)
+        .or('is_test.is.null,is_test.eq.false'),
       supabase
         .from('players')
         .select('id', { count: 'exact', head: true })
         .gte('created_at', since)
-        .eq('is_bot', false),
+        .eq('is_bot', false)
+        .not('name', 'ilike', 'zz%'),
     ])
     if (g.error || p.error) return null
     return { games: g.count ?? 0, players: p.count ?? 0 }

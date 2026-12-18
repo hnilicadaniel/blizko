@@ -716,3 +716,16 @@ button.suboj-order-pick:disabled { cursor: default; opacity: .75; }
   flex-direction: column;
   margin: 0;
 }
+/* Nízke okno (MacBook bez celej obrazovky): ešte úspornejšie, aby riadky
+   tímov v lobby neboli orezané. */
+@media (max-height: 650px) {
+  .suboj.tv .suboj-inner { padding: 6px 18px 8px; }
+  .suboj.tv .suboj-title { font-size: clamp(28px, 4.8vh, 40px); }
+  .suboj.tv .suboj-sub { display: none; }
+  .suboj.tv .suboj-card { padding: 8px 16px; margin: 4px 0; }
+  .suboj.tv .suboj-code { font-size: clamp(30px, 5.6vh, 44px); }
+  .suboj.tv .suboj-qr { padding: 7px; margin: 4px auto; }
+  .suboj.tv .suboj-qr svg { width: min(180px, 18vh); }
+  .suboj.tv .suboj-code-card p { display: none; }
+  .suboj.tv .suboj-inner > p { font-size: clamp(15px, 2.6vh, 20px) !important; margin: 4px 0; }
+}

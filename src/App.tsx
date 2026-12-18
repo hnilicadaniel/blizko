@@ -9971,7 +9971,11 @@ export default function App() {
                       : state.mode === 'hadajkto'
                         ? '🕵️ Režim: Hádaj kto'
                         : state.mode === 'asociacie'
-                          ? '🔥 Režim: Horúci symbol'
+                          ? state.asociacie?.blesk
+                            ? '⚡ Režim: Bleskové slová'
+                            : state.asociacie?.kto
+                              ? '👉 Režim: Kto z nás?'
+                              : '🔥 Režim: Horúci symbol'
                           : state.mode === 'neprezrad'
                             ? '🤐 Režim: Neprezraď!'
                             : state.mode === 'kviz'

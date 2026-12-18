@@ -114,6 +114,9 @@ import { SUBOJ_BALIK_O10_PRACTICE, SUBOJ_BALIK_O10_QUESTIONS } from './data/subo
 export const SUBOJ_MAX_TEAMS = 15
 export const SUBOJ_QUESTION_SECONDS = 20
 export const SUBOJ_ORDER_SECONDS = 45
+// Hudobná otázka (Daniel 18. 12. 2026): ukážka hrá automaticky od
+// spustenia časomiery na TV a moderátorovi, časomiera je 30 s.
+export const SUBOJ_MUSIC_SECONDS = 30
 // Poistka pre odpovede na ceste: tím ťukne v čase, ale pomalá sieť alebo
 // vyťažený server pri 15 tímoch doručí odpoveď až po konci časomiery.
 // Odhalenie preto čaká ešte túto dobu a odpoveď doručená v nej sa zapíše
@@ -1522,7 +1525,7 @@ function openQuestion(state: SubojState, index: number, practice: boolean): void
     order: shuffle(Array.from({ length: count }, (_, i) => i)),
     startedAt: null,
     endsAt: null,
-    seconds: q.type === 'zoradovacka' ? SUBOJ_ORDER_SECONDS : SUBOJ_QUESTION_SECONDS,
+    seconds: q.type === 'zoradovacka' ? SUBOJ_ORDER_SECONDS : q.type === 'hudobna' ? SUBOJ_MUSIC_SECONDS : SUBOJ_QUESTION_SECONDS,
     answers: {},
     revealed: false,
     points: {},

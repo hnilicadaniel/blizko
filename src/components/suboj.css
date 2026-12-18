@@ -743,3 +743,27 @@ button.suboj-order-pick:disabled { cursor: default; opacity: .75; }
   .suboj.tv .suboj-code-card p { display: none; }
   .suboj.tv .suboj-inner > p { font-size: clamp(15px, 2.6vh, 20px) !important; margin: 4px 0; }
 }
+
+/* Obrázková otázka na TV na celú obrazovku bez možností (Daniel
+   18. 12. 2026): otázka malá dole, časomiera malá v rohu, možnosti
+   A–D len na telefónoch tímov. */
+.suboj-qimg-full.tv-picture .suboj-qimg-caption {
+  font-size: clamp(18px, 3vh, 30px); padding: 7px 18px; bottom: calc(14px + env(safe-area-inset-bottom));
+}
+.suboj-qimg-timer {
+  position: absolute; top: calc(14px + env(safe-area-inset-top)); right: 18px;
+  min-width: 64px; text-align: center; font-weight: 900; color: #fff;
+  font-size: clamp(30px, 5.5vh, 52px); line-height: 1.1;
+  background: rgba(5,5,26,.78); border: 3px solid #19d3da; border-radius: 16px; padding: 4px 14px;
+  text-shadow: 2px 2px 0 rgba(0,0,0,.8);
+}
+.suboj-qimg-timer.low { border-color: #ff3b57; color: #ffb3c0; }
+.suboj-qimg-answered {
+  position: absolute; top: calc(14px + env(safe-area-inset-top)); left: 18px;
+  font-weight: 900; color: #fff; font-size: clamp(15px, 2.4vh, 22px);
+  background: rgba(5,5,26,.78); border: 3px solid rgba(25,211,218,.7); border-radius: 999px; padding: 6px 16px;
+}
+.suboj-qimg-progress {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 8px; background: rgba(255,255,255,.18);
+}
+.suboj-qimg-progress > div { height: 100%; background: #19d3da; transition: width .25s linear; }

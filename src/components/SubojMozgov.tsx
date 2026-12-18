@@ -1219,7 +1219,7 @@ function EntryScreen({
       <div className="suboj-card">
         <p style={{ marginTop: 0 }}>
           Kvízový večer v krčme: tímy 2–6 ľudí, jeden telefón na tím, moderátor číta otázky
-          a spúšťa 20-sekundovú časomieru. Počas čakania a prestávok hráte hry z ?BLIZKO!.
+          a spúšťa časomieru (20 s, hudobná otázka 30 s a ukážka hrá sama). Počas čakania a prestávok hráte hry z ?BLIZKO!.
           <strong> Štartovné je zatiaľ zadarmo.</strong>
         </p>
         {stats && stats.evenings > 0 && (
@@ -1495,7 +1495,7 @@ function EntryScreen({
         <h3>📖 Ako sa hrá</h3>
         <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.55 }}>
           <li>Predvolene 5 kôl × 10 otázok, kategórie nie sú pevné — klasické, obrázkové, hudobné aj zoraďovacie otázky sa miešajú kdekoľvek.</li>
-          <li>Moderátor prečíta otázku a spustí 20 s časomieru; až vtedy sa zobrazia možnosti A–D.</li>
+          <li>Moderátor prečíta otázku a spustí časomieru (20 s, hudobná otázka 30 s a ukážka hrá sama na TV); až vtedy sa zobrazia možnosti A–D.</li>
           <li>Správna odpoveď 10 b + bonus za rýchlosť podľa poradia správnych odpovedí: najrýchlejší +5, ďalší +4, +3, +2, +1. Finále (posledné kolo): základ 20 b + rovnaký bonus. Maximum 850 b.</li>
           <li>Prvá odpoveď je konečná. Bez žolíka. Remízu o víťaza rozhodne tipovačka.</li>
           <li>Počas čakania a prestávok hráte hry z ?BLIZKO!; prestávkové body sa do kvízu nerátajú.</li>
@@ -1706,6 +1706,10 @@ function QuestionCard({
         )
       : 0
   const tileSeed = `${view.code}-${q.practice ? 'p' : 'q'}${q.index}-${q.imageUrl ?? ''}`
+  // Obrázková otázka na TV (Daniel 18. 12. 2026): obrázok na celú
+  // obrazovku bez možností A–D aj počas časomiery, odkrýva sa po
+  // dlaždiciach; možnosti vidia tímy na telefónoch spolu s obrázkom.
+  const tvPicture = session.role === 'tv' && q.type === 'obrazkova' && !!q.imageUrl && !q.revealed
   const isTeam = session.role === 'team'
   const answered = q.myAnswer != null
   const canAnswer = isTeam && !!q.startedAt && !q.revealed && !answered && (remainMs == null || remainMs > 0)
@@ -1740,19 +1744,26 @@ function QuestionCard({
         <span className="suboj-chip">Odpovedalo {q.answeredCount}/{q.teamCount}</span>
       </div>
 
-      {q.imageUrl && !q.startedAt && !q.revealed && session.role !== 'host' ? (
+      {q.imageUrl && !q.revealed && session.role !== 'host' && (!q.startedAt || tvPicture) ? (
         /* Obrázková otázka pred časomierou (Daniel 16. 12. 2026): obrázok
            na celú obrazovku na TV aj mobile; po spustení časomiery sa
            zmenší a zobrazia sa odpovede A–D. Moderátorovi celá obrazovka
            blokovala ovládanie (hotdog, 16. 12. večer) — jemu sa obrázok
            ukazuje zmenšený v karte a tlačidlá ostávajú viditeľné. */
-        <div className="suboj-qimg-full">
+        <div className={`suboj-qimg-full${tvPicture ? ' tv-picture' : ''}`}>
           {tileReveal ? (
             <TileRevealImage src={q.imageUrl} seed={tileSeed} revealedCount={revealedTiles} full />
           ) : (
             <img src={q.imageUrl} alt="Obrázková úloha" draggable={false} />
           )}
           <div className="suboj-qimg-caption">{q.question}</div>
+          {tvPicture && q.startedAt && remainSec != null && (
+            <>
+              <div className={`suboj-qimg-timer${remainSec <= 5 ? ' low' : ''}`}>{remainSec}</div>
+              <div className="suboj-qimg-progress" aria-hidden="true"><div style={{ width: `${pct}%` }} /></div>
+              <div className="suboj-qimg-answered">Odpovedalo {q.answeredCount}/{q.teamCount}</div>
+            </>
+          )}
         </div>
       ) : (
         <>
@@ -1786,7 +1797,7 @@ function QuestionCard({
         </div>
       )}
 
-      {!q.startedAt && !q.revealed && (
+      {!tvPicture && !q.startedAt && !q.revealed && (
         <div className="suboj-hidden-options">
           🎤 Moderátor číta otázku…
           <br />
@@ -1794,7 +1805,7 @@ function QuestionCard({
         </div>
       )}
 
-      {q.startedAt && !q.revealed && remainSec != null && (
+      {!tvPicture && q.startedAt && !q.revealed && remainSec != null && (
         <>
           <div className="suboj-timer-num">{remainSec}</div>
           <div className={`suboj-timer ${remainSec <= 5 ? 'low' : ''}`} aria-hidden="true">
@@ -1803,7 +1814,7 @@ function QuestionCard({
         </>
       )}
 
-      {q.type !== 'zoradovacka' && q.options.length > 0 && (
+      {!tvPicture && q.type !== 'zoradovacka' && q.options.length > 0 && (
         <div className="suboj-answers">
           {q.options.map((opt, i) => {
             const mine = answered && q.myAnswer === i

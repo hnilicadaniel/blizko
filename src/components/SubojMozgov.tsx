@@ -1663,6 +1663,25 @@ function QuestionCard({
     setAck(null)
     setTappedLabel(null)
   }, [qKey])
+  // Hudobná ukážka hrá sama po spustení časomiery na TV a moderátorovi
+  // (Daniel 18. 12. 2026) — tímy hádajú, na ich telefónoch nehrá, aby
+  // sa zvuk nebil z viacerých zariadení. Tlačidlo ostáva ako záloha,
+  // keď prehliadač autoplay zablokuje. Pri odhalení ukážka stíchne.
+  const previewUrl = q?.previewUrl ?? null
+  const timerStartedAt = q?.startedAt ?? null
+  const qRevealed = q?.revealed ?? false
+  useEffect(() => {
+    const a = audioRef.current
+    if (!a) return
+    if (qRevealed) {
+      a.pause()
+      return
+    }
+    if (previewUrl && timerStartedAt && session.role !== 'team') {
+      a.currentTime = 0
+      void a.play().catch(() => {})
+    }
+  }, [previewUrl, timerStartedAt, qRevealed, session.role])
   if (!q) return null
 
   const endsMs = q.endsAt ? Date.parse(q.endsAt) : null

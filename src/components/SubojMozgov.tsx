@@ -1708,9 +1708,12 @@ function QuestionCard({
   const tileSeed = `${view.code}-${q.practice ? 'p' : 'q'}${q.index}-${q.imageUrl ?? ''}`
   // Obrázková otázka na TV (Daniel 18. 12. 2026): obrázok na celú
   // obrazovku bez možností A–D aj počas časomiery, odkrýva sa po
-  // dlaždiciach; možnosti vidia tímy na telefónoch spolu s obrázkom.
+  // dlaždiciach. Na telefóne tímu obrázok vôbec nie je (Daniel
+  // 18. 12. 2026 večer) — len otázka a možnosti A–D, obrázok
+  // sledujú na TV. Server tímu imageUrl ani neposiela.
   const tvPicture = session.role === 'tv' && q.type === 'obrazkova' && !!q.imageUrl && !q.revealed
   const isTeam = session.role === 'team'
+  const teamPictureHidden = isTeam && q.type === 'obrazkova'
   const answered = q.myAnswer != null
   const canAnswer = isTeam && !!q.startedAt && !q.revealed && !answered && (remainMs == null || remainMs > 0)
 
@@ -1744,7 +1747,7 @@ function QuestionCard({
         <span className="suboj-chip">Odpovedalo {q.answeredCount}/{q.teamCount}</span>
       </div>
 
-      {q.imageUrl && !q.revealed && session.role !== 'host' && (!q.startedAt || tvPicture) ? (
+      {q.imageUrl && !teamPictureHidden && !q.revealed && session.role !== 'host' && (!q.startedAt || tvPicture) ? (
         /* Obrázková otázka pred časomierou (Daniel 16. 12. 2026): obrázok
            na celú obrazovku na TV aj mobile; po spustení časomiery sa
            zmenší a zobrazia sa odpovede A–D. Moderátorovi celá obrazovka
@@ -1768,6 +1771,7 @@ function QuestionCard({
       ) : (
         <>
           {q.imageUrl &&
+            !teamPictureHidden &&
             (tileReveal ? (
               <TileRevealImage src={q.imageUrl} seed={tileSeed} revealedCount={revealedTiles} />
             ) : (

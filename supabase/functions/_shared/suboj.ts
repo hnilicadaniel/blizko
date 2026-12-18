@@ -1116,8 +1116,11 @@ function questionView(state: SubojState, role: SubojRole, myTeamId: string | nul
     question: q.question,
     difficulty: q.difficulty,
     imageReveal: q.type === 'obrazkova' && !!q.imageReveal,
+    // Obrázok patrí len na TV a moderátorovi (Daniel 18. 12. 2026
+    // večer): tímu sa imageUrl vôbec neposiela, na telefóne má len
+    // otázku a možnosti A–D a obrázok sleduje na TV.
     imageUrl:
-      q.type === 'obrazkova' && q.imageId != null
+      q.type === 'obrazkova' && q.imageId != null && role !== 'team'
         ? `${typeof Deno !== 'undefined' ? (Deno.env.get('SUPABASE_URL') ?? '') : ''}/functions/v1/game-api?img=${q.imageId}`
         : null,
     // Hudobná ukážka sa prehráva až po spustení časomiery (moderátor

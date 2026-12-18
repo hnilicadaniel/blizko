@@ -153,6 +153,13 @@ const ACTIONS: Record<string, (...args: any[]) => Promise<any>> = {
   subojNewGame: core.subojNewGame,
   subojLiveStatus: core.subojLiveStatus,
   subojHighScores: core.subojHighScores,
+  // Archív moderátora (dávka 2): história, vlastné otázky, liga/sezóna.
+  subojArchive: core.subojArchive,
+  subojLeague: core.subojLeague,
+  subojSaveCustomQuestion: core.subojSaveCustomQuestion,
+  subojDeleteCustomQuestion: core.subojDeleteCustomQuestion,
+  subojUseCustomQuestion: core.subojUseCustomQuestion,
+  subojNewSeason: core.subojNewSeason,
 }
 
 // Akcie, po ktorých netreba pingovať ostatné telefóny (čítanie / mimo hry).
@@ -171,6 +178,14 @@ const NO_PING = new Set([
   'subojGetState',
   'subojLiveStatus',
   'subojHighScores',
+  // Akcie s PIN-om ako prvým argumentom nesmú pingovať — kód pre ping
+  // sa berie z prvého argumentu a PIN by skončil v názve kanála.
+  'subojVerifyPin',
+  'subojArchive',
+  'subojLeague',
+  'subojSaveCustomQuestion',
+  'subojDeleteCustomQuestion',
+  'subojNewSeason',
 ])
 
 // Jednoduchý rate-limit v pamäti izolátu: enumerácia kódov hier a
@@ -282,6 +297,18 @@ Deno.serve(async (req: Request) => {
   if (
     action === 'submitSchodyDailyResult' &&
     rateLimited(`schody-daily:${ip}`, 20, 60_000)
+  ) {
+    return Response.json(
+      { error: 'Príliš veľa pokusov — počkaj chvíľu a skús znova.' },
+      { status: 429, headers: CORS },
+    )
+  }
+  if (
+    (action === 'subojVerifyPin' || action === 'subojCreateEvening' ||
+      action === 'subojUnlock' || action === 'subojArchive' ||
+      action === 'subojSaveCustomQuestion' || action === 'subojDeleteCustomQuestion' ||
+      action === 'subojNewSeason') &&
+    rateLimited(`suboj-pin:${ip}`, 30, 60_000)
   ) {
     return Response.json(
       { error: 'Príliš veľa pokusov — počkaj chvíľu a skús znova.' },

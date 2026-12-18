@@ -802,3 +802,16 @@ button.suboj-order-pick:disabled { cursor: default; opacity: .75; }
   font-weight: 900; font-size: 17px; letter-spacing: 3px; color: #141414;
 }
 .suboj-tv-header-qr.break-hidden { visibility: hidden; }
+
+/* Archív moderátora (dávka 2): história večerov */
+.suboj-history-entry {
+  border: 2px solid rgba(25, 211, 218, .45);
+  border-radius: 12px;
+  padding: 6px 12px;
+  margin: 8px 0;
+  background: rgba(5, 5, 26, .55);
+}
+.suboj-history-entry summary { line-height: 1.45; }
+.suboj-option-row { flex-wrap: nowrap; align-items: center; }
+.suboj-option-row .suboj-pill { flex: 0 0 68px; }
+.suboj-option-row input { flex: 1 1 auto; }

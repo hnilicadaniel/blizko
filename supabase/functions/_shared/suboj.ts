@@ -180,7 +180,7 @@ export interface SubojQuestion {
   previewUrl?: string | null
   artist?: string
   difficulty: 1 | 2 | 3
-  source: 'banka' | 'podnik' | 'tim'
+  source: 'banka' | 'podnik' | 'tim' | 'moderator'
 }
 
 export interface SubojTeam {
@@ -242,7 +242,12 @@ export interface SubojState {
   hostTokenHash: string
   tvTokenHashes: string[]
   tvEnded?: boolean
-  tvDisplay?: 'auto' | 'standings' | 'break'
+  tvDisplay?: 'auto' | 'standings' | 'break' | 'league'
+  /** Jedna hra v rámci večera (nová hra v tom istom večeri = nové id) —
+   *  kľúč záznamu v histórii/lige, aby sa večer nezapísal dvakrát. */
+  gameId?: string
+  /** Kedy hra skončila (finále/tipovačka/ukončenie moderátorom). */
+  finishedAt?: string | null
   /** Inštruktážne video na TV (Daniel 18. 12. 2026): koniec prehrávania.
    *  Moderátor ho spustí tlačidlom v lobby, vie ho zastaviť; po skončení
    *  sa TV sama vráti do lobby. */
@@ -1575,6 +1580,313 @@ function openQuestion(state: SubojState, index: number, practice: boolean): void
   if (!practice) state.nextIndex = index + 1
 }
 
+
+// ---------------------------------------------------------------------------
+// Archív moderátora (dávka 2, 18. 12. 2026): história večerov, vlastné
+// otázky moderátora a liga/sezóna tímov. Uložené v jednom skrytom riadku
+// tabuľky games (dlhý kód, is_test, status finished — do štatistík ani
+// medzi hry sa neráta, netreba migráciu). Vidí ho len moderátor s PIN-om
+// (resp. host tokenom bežiaceho večera); ligu navyše TV obrazovka.
+// Testovacie večery (?test=1) majú vlastný testovací archív, aby Zz tímy
+// nikdy nepošpinili skutočnú históriu ani ligu.
+// ---------------------------------------------------------------------------
+
+export interface SubojHistoryTeam {
+  name: string
+  avatar: string
+  color: string
+  members: number
+  score: number
+  correct: number
+  roundScores: number[]
+  place: number
+  winner: boolean
+}
+export interface SubojHistoryEntry {
+  id: string
+  code: string
+  /** Dátum večera = koniec hry (ISO). */
+  date: string
+  venue: string
+  theme: string
+  /** Balíček/téma tak, ako ho moderátor pozná (napr. „01 test“, „Mix“). */
+  pack: string
+  seasonId: string
+  teams: SubojHistoryTeam[]
+  winners: string[]
+}
+export interface SubojCustomQuestion {
+  id: string
+  question: string
+  options: string[]
+  correct: number
+  fact: string
+  category: string
+  createdAt: string
+  updatedAt: string
+  usedCount: number
+  lastUsedAt: string | null
+}
+interface SubojArchive {
+  subojArchive: true
+  version: number
+  season: { id: string; number: number; startedAt: string }
+  history: SubojHistoryEntry[]
+  customQuestions: SubojCustomQuestion[]
+}
+
+const ARCHIVE_CODE = 'SUBOJ-ARCHIV'
+const ARCHIVE_TEST_CODE = 'SUBOJ-ARCHIV-TEST'
+const ARCHIVE_MAX_HISTORY = 200
+const ARCHIVE_MAX_CUSTOM = 200
+
+function emptyArchive(): SubojArchive {
+  return {
+    subojArchive: true,
+    version: 1,
+    season: { id: uid(), number: 1, startedAt: new Date().toISOString() },
+    history: [],
+    customQuestions: [],
+  }
+}
+
+function normalizeArchive(raw: unknown): SubojArchive {
+  const a = (raw ?? {}) as Partial<SubojArchive>
+  const base = emptyArchive()
+  return {
+    subojArchive: true,
+    version: typeof a.version === 'number' ? a.version : 1,
+    season:
+      a.season && typeof a.season.id === 'string'
+        ? {
+            id: a.season.id,
+            number: Math.max(1, Math.round(Number(a.season.number) || 1)),
+            startedAt: typeof a.season.startedAt === 'string' ? a.season.startedAt : base.season.startedAt,
+          }
+        : base.season,
+    history: Array.isArray(a.history) ? (a.history as SubojHistoryEntry[]) : [],
+    customQuestions: Array.isArray(a.customQuestions)
+      ? (a.customQuestions as SubojCustomQuestion[])
+      : [],
+  }
+}
+
+async function fetchArchive(
+  test: boolean,
+): Promise<{ id: string; archive: SubojArchive }> {
+  const code = test ? ARCHIVE_TEST_CODE : ARCHIVE_CODE
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const { data, error } = await supabase
+      .from('games')
+      .select('id, code, kviz_state')
+      .eq('code', code)
+      .maybeSingle()
+    if (!error && data) {
+      return { id: data.id as string, archive: normalizeArchive(data.kviz_state) }
+    }
+    if (error && (error as { code?: string }).code !== 'PGRST116') {
+      throw new Error('Archív moderátora sa nepodarilo načítať.')
+    }
+    const archive = emptyArchive()
+    const { data: inserted, error: insertError } = await supabase
+      .from('games')
+      .insert({
+        code,
+        status: 'finished',
+        mode: 'kviz',
+        duration_seconds: null,
+        ends_at: null,
+        round: 1,
+        target_score: null,
+        kviz_state: archive,
+        is_test: true,
+      })
+      .select('id')
+      .maybeSingle()
+    if (!insertError && inserted) return { id: inserted.id as string, archive }
+    // Súbežné vytvorenie archívu — načítaj ten, čo vyhral.
+    if ((insertError as { code?: string } | null)?.code !== '23505') {
+      throw new Error('Archív moderátora sa nepodarilo vytvoriť.')
+    }
+  }
+  throw new Error('Archív moderátora sa nepodarilo načítať.')
+}
+
+/** Verziou strážený zápis archívu (rovnaký vzor ako updateSuboj). */
+async function updateArchive(
+  test: boolean,
+  mutate: (a: SubojArchive) => SubojArchive | null,
+): Promise<SubojArchive> {
+  for (let attempt = 0; attempt < 30; attempt++) {
+    const { id, archive } = await fetchArchive(test)
+    const expectedVersion = archive.version
+    const next = mutate(archive)
+    if (!next) return archive
+    next.version = expectedVersion + 1
+    next.history = next.history.slice(0, ARCHIVE_MAX_HISTORY)
+    next.customQuestions = next.customQuestions.slice(0, ARCHIVE_MAX_CUSTOM)
+    const { data: updated, error } = await supabase
+      .from('games')
+      .update({ kviz_state: next })
+      .eq('id', id)
+      .eq('kviz_state->>version', String(expectedVersion))
+      .select('id')
+      .maybeSingle()
+    if (error) throw new Error('Archív moderátora sa nepodarilo uložiť — skús to znova.')
+    if (updated) return next
+    if (attempt + 1 < 30) {
+      await new Promise((r) => setTimeout(r, Math.random() * Math.min(180, 12 * 2 ** attempt)))
+    }
+  }
+  throw new Error('Archív moderátora sa nepodarilo aktualizovať — skús to znova.')
+}
+
+/** Názov balíčka/témy do histórie. */
+function packLabel(theme: string): string {
+  const fixed = fixedPackLabel(theme)
+  if (fixed) return fixed
+  if (theme === 'mix') return 'Mix všetkého'
+  return THEMES[theme] ?? theme
+}
+
+/** Kľúč tímu v lige: názov bez ohľadu na veľkosť písmen a diakritiku. */
+function leagueTeamKey(name: string): string {
+  return name
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+}
+
+export interface SubojLeagueRow {
+  name: string
+  avatar: string
+  color: string
+  points: number
+  evenings: number
+  wins: number
+  best: number
+  lastDate: string
+}
+
+/** Liga aktuálnej sezóny: body tímov sčítané cez večery sezóny. */
+function leagueOf(archive: SubojArchive): {
+  season: { id: string; number: number; startedAt: string }
+  rows: SubojLeagueRow[]
+  evenings: number
+} {
+  const byKey = new Map<string, SubojLeagueRow>()
+  let evenings = 0
+  // Od najstaršieho, aby meno/avatar/farba boli z posledného večera.
+  const entries = archive.history
+    .filter((h) => h.seasonId === archive.season.id)
+    .slice()
+    .sort((a, b) => a.date.localeCompare(b.date))
+  for (const entry of entries) {
+    evenings++
+    for (const t of entry.teams) {
+      const key = leagueTeamKey(t.name)
+      if (!key) continue
+      const row = byKey.get(key) ?? {
+        name: t.name, avatar: t.avatar, color: t.color,
+        points: 0, evenings: 0, wins: 0, best: 0, lastDate: entry.date,
+      }
+      row.name = t.name
+      row.avatar = t.avatar
+      row.color = t.color
+      row.points += Math.round(t.score)
+      row.evenings += 1
+      if (t.winner) row.wins += 1
+      row.best = Math.max(row.best, Math.round(t.score))
+      row.lastDate = entry.date
+      byKey.set(key, row)
+    }
+  }
+  const rows = [...byKey.values()].sort(
+    (a, b) => b.points - a.points || b.wins - a.wins || a.evenings - b.evenings || a.name.localeCompare(b.name, 'sk'),
+  )
+  return { season: archive.season, rows, evenings }
+}
+
+function archiveView(archive: SubojArchive) {
+  return {
+    season: archive.season,
+    history: archive.history,
+    customQuestions: archive.customQuestions,
+    league: leagueOf(archive),
+  }
+}
+
+/**
+ * Zapíše skončenú hru do histórie (a tým aj do ligy). Idempotentné podľa
+ * code+gameId — opakované volanie (úprava bodov po finále, samooprava pri
+ * načítaní) záznam len prepíše, sezóna a dátum pôvodného zápisu ostávajú.
+ * Testovací večer ide do testovacieho archívu. Nikdy nevyhodí chybu:
+ * archív nesmie pokaziť finále večera.
+ */
+async function archiveFinishedEvening(code: string, state: SubojState): Promise<void> {
+  try {
+    if (state.phase !== 'finished' || !state.finishedAt) return
+    const teams = standings(state)
+    if (teams.length === 0) return
+    if (state.winnerIds.length === 0 && state.nextIndex === 0) return
+    const entryId = `${code.trim().toUpperCase()}:${state.gameId ?? state.createdAt}`
+    await updateArchive(state.test === true, (a) => {
+      const prev = a.history.find((h) => h.id === entryId)
+      const entry: SubojHistoryEntry = {
+        id: entryId,
+        code: code.trim().toUpperCase(),
+        date: prev?.date ?? state.finishedAt ?? new Date().toISOString(),
+        venue: state.venue,
+        theme: state.theme,
+        pack: packLabel(state.theme),
+        seasonId: prev?.seasonId ?? a.season.id,
+        teams: teams.map((t, i) => ({
+          name: t.name,
+          avatar: t.avatar,
+          color: t.color,
+          members: t.members,
+          score: Math.round(t.score),
+          correct: t.correct,
+          roundScores: t.roundScores.map((n) => Math.round(n)),
+          place: i + 1,
+          winner: state.winnerIds.includes(t.id),
+        })),
+        winners: teams.filter((t) => state.winnerIds.includes(t.id)).map((t) => t.name),
+      }
+      a.history = [entry, ...a.history.filter((h) => h.id !== entryId)].sort((x, y) =>
+        y.date.localeCompare(x.date),
+      )
+      return a
+    })
+  } catch (e) {
+    console.error('archiveFinishedEvening zlyhal:', e)
+  }
+}
+
+/**
+ * Overí moderátora pre archív: buď PIN (vstupná obrazovka pred večerom),
+ * alebo host token bežiaceho večera (panel moderátora). Vráti, či ide
+ * o testovací archív.
+ */
+async function assertArchiveHost(
+  pin: string,
+  code: string,
+  hostToken: string,
+  testMode?: boolean,
+): Promise<boolean> {
+  if (code && hostToken) {
+    const { state } = await fetchSubojGame(code)
+    await assertHost(state, hostToken)
+    return state.test === true
+  }
+  if (String(pin ?? '').trim() !== defaultSubojPin()) {
+    throw new Error('Nesprávny moderátorský PIN.')
+  }
+  return testMode === true
+}
+
 // ---------------------------------------------------------------------------
 // Akcie
 // ---------------------------------------------------------------------------
@@ -1609,6 +1921,8 @@ export async function subojCreateEvening(
     suboj: true,
     version: 1,
     phase: 'lobby',
+    gameId: uid(),
+    finishedAt: null,
     createdAt: new Date().toISOString(),
     test: testMode === true,
     pinHash: await hashToken(cleanPin),
@@ -1889,6 +2203,12 @@ export async function subojGetState(
       if (runtime?.waitUntil) runtime.waitUntil(heartbeat)
       else void heartbeat
     }
+  }
+  // Samooprava archívu: skončená hra, ktorej zápis do histórie/ligy
+  // zlyhal (alebo večer skončil pred nasadením dávky 2), sa zapíše pri
+  // prvom načítaní po finále. Idempotentné, chybu ticho prehltne.
+  if (state.phase === 'finished' && state.finishedAt) {
+    await archiveFinishedEvening(cleanCode, state)
   }
   return subojView(cleanCode, state, r, myTeamId)
 }
@@ -2342,6 +2662,7 @@ export async function subojNext(code: string, hostToken: string): Promise<unknow
     }
     return s
   }, { initial })
+  if (nextState.phase === 'finished') await archiveFinishedEvening(code, nextState)
   return subojPingResult(code, nextState)
 }
 
@@ -2456,6 +2777,7 @@ function finishEvening(s: SubojState): void {
     s.log.push('Remíza o víťaza — tipovačka: výška Kriváňa.')
   } else {
     s.phase = 'finished'
+    s.finishedAt = new Date().toISOString()
     s.winnerIds = leaders.map((t) => t.id)
     s.log.push(
       leaders.length === 1 ? `Víťaz večera: ${leaders[0].name} (${max} b).` : 'Večer skončil bez víťaza.',
@@ -2484,7 +2806,7 @@ export async function subojTieReveal(code: string, hostToken: string): Promise<v
   const initial = await fetchSubojGame(code)
   const { state } = initial
   await assertHost(state, hostToken)
-  await updateSuboj(code, (s) => {
+  const { state: nextState } = await updateSuboj(code, (s) => {
     assertNotPaused(s)
     if (s.phase !== 'tiebreak') return null
     const teams = activeTeams(s)
@@ -2505,9 +2827,11 @@ export async function subojTieReveal(code: string, hostToken: string): Promise<v
     }
     s.winnerIds = (best.length > 0 ? best : leaders).map((t) => t.id)
     s.phase = 'finished'
+    s.finishedAt = new Date().toISOString()
     s.log.push(`Tipovačka vyhodnotená (Kriváň ${TIEBREAK_ANSWER} m).`)
     return s
   }, { initial })
+  if (nextState.phase === 'finished') await archiveFinishedEvening(code, nextState)
 }
 
 export async function subojAdjustScore(
@@ -2521,7 +2845,7 @@ export async function subojAdjustScore(
   await assertHost(state, hostToken)
   const d = Math.max(-50, Math.min(50, Math.round(Number(delta) || 0)))
   if (d === 0) throw new Error('Úprava bodov nesmie byť 0.')
-  await updateSuboj(code, (s) => {
+  const { state: nextState } = await updateSuboj(code, (s) => {
     const team = s.teams.find((t) => t.id === teamId && !t.removed)
     if (!team) throw new Error('Tím neexistuje.')
     team.score = Math.round(team.score)
@@ -2537,13 +2861,15 @@ export async function subojAdjustScore(
     s.log.push(`Moderátor upravil body tímu „${team.name}" o ${d > 0 ? '+' : ''}${d}.`)
     return s
   }, { initial })
+  // Úprava po finále musí sedieť aj v histórii a lige.
+  if (nextState.phase === 'finished') await archiveFinishedEvening(code, nextState)
 }
 
 export async function subojRemoveTeam(code: string, hostToken: string, teamId: string): Promise<void> {
   const initial = await fetchSubojGame(code)
   const { state } = initial
   await assertHost(state, hostToken)
-  await updateSuboj(code, (s) => {
+  const { state: nextState } = await updateSuboj(code, (s) => {
     const team = s.teams.find((t) => t.id === teamId)
     if (!team) return null
     team.removed = true
@@ -2557,6 +2883,7 @@ export async function subojRemoveTeam(code: string, hostToken: string, teamId: s
     ) revealCurrent(s)
     return s
   }, { initial })
+  if (nextState.phase === 'finished') await archiveFinishedEvening(code, nextState)
 }
 
 export async function subojRateQuestion(code: string, teamToken: string, stars: number): Promise<void> {
@@ -2769,7 +3096,7 @@ export async function subojSetTvDisplay(code: string, hostToken: string, display
   const initial = await fetchSubojGame(code)
   const { state } = initial
   await assertHost(state, hostToken)
-  const d = display === 'standings' || display === 'break' ? display : 'auto'
+  const d = display === 'standings' || display === 'break' || display === 'league' ? display : 'auto'
   await updateSuboj(code, (s) => { s.tvDisplay = d; return s }, { initial })
 }
 
@@ -2856,7 +3183,7 @@ export async function subojEndEvening(code: string, hostToken: string): Promise<
   const initial = await fetchSubojGame(code)
   const { state } = initial
   await assertHost(state, hostToken)
-  await updateSuboj(code, (s) => {
+  const { state: nextState } = await updateSuboj(code, (s) => {
     s.pausedAt = null
     if (s.phase !== 'finished') finishEvening(s)
     if (s.phase === 'tiebreak') {
@@ -2864,10 +3191,12 @@ export async function subojEndEvening(code: string, hostToken: string): Promise<
       const max = Math.max(0, ...teams.map((t) => t.score))
       s.winnerIds = teams.filter((t) => t.score === max && max > 0).map((t) => t.id)
       s.phase = 'finished'
+      s.finishedAt = new Date().toISOString()
     }
     s.log.push('Večer ukončený moderátorom.')
     return s
   }, { initial })
+  if (nextState.phase === 'finished') await archiveFinishedEvening(code, nextState)
 }
 
 /**
@@ -2886,7 +3215,11 @@ export async function subojNewGame(code: string, hostToken: string, theme: strin
   const rounds = FIXED_PACKS[cleanTheme] ? 5 : state.settings.rounds
   const perRound = FIXED_PACKS[cleanTheme] ? 10 : state.settings.perRound
   const generated = await generateSet(rounds, perRound, cleanTheme)
+  // Skončená hra patrí do histórie/ligy skôr, než sa body vynulujú.
+  if (state.phase === 'finished') await archiveFinishedEvening(code, state)
   await updateSuboj(code, (s) => {
+    s.gameId = uid()
+    s.finishedAt = null
     s.theme = cleanTheme
     s.settings = { ...s.settings, rounds, perRound }
     s.questions = generated.questions
@@ -2928,6 +3261,198 @@ export async function subojDeleteEvening(code: string, hostToken: string): Promi
   const { game, state } = await fetchSubojGame(code)
   await assertHost(state, hostToken)
   await supabase.from('games').delete().eq('id', game.id)
+}
+
+
+// --- Archív moderátora: história, vlastné otázky, liga/sezóna (dávka 2) ---
+
+/** História večerov + vlastné otázky + liga — len moderátor s PIN-om
+ *  (pred večerom) alebo host tokenom (počas večera). Tímy ani TV
+ *  históriu a vlastné otázky nikdy nedostanú. */
+export async function subojArchive(
+  pin: string,
+  code: string,
+  hostToken: string,
+  testMode?: boolean,
+) {
+  const test = await assertArchiveHost(pin, code, hostToken, testMode)
+  const { archive } = await fetchArchive(test)
+  return archiveView(archive)
+}
+
+/** Liga aktuálnej sezóny pre moderátora a TV obrazovku (token večera). */
+export async function subojLeague(code: string, token: string) {
+  const { state } = await fetchSubojGame(code)
+  await assertTvOrHost(state, token)
+  const { archive } = await fetchArchive(state.test === true)
+  return leagueOf(archive)
+}
+
+function cleanCustomQuestion(q: {
+  id?: string
+  question: string
+  options: string[]
+  correct: number
+  fact?: string
+  category?: string
+}): Omit<SubojCustomQuestion, 'id' | 'createdAt' | 'updatedAt' | 'usedCount' | 'lastUsedAt'> {
+  const question = String(q?.question ?? '').trim().slice(0, 200)
+  const options = (Array.isArray(q?.options) ? q.options : []).map((o) =>
+    String(o).trim().slice(0, 80),
+  )
+  const correct = Math.round(Number(q?.correct))
+  if (question.length < 5) throw new Error('Vlastná otázka potrebuje text aspoň 5 znakov.')
+  if (options.length !== 4 || options.some((o) => !o)) {
+    throw new Error('Vlastná otázka potrebuje všetky 4 možnosti A–D.')
+  }
+  if (new Set(options.map((o) => o.toLowerCase())).size !== 4) {
+    throw new Error('Možnosti A–D musia byť navzájom rôzne.')
+  }
+  if (!(correct >= 0 && correct <= 3)) {
+    throw new Error('Označ správnu možnosť A–D.')
+  }
+  return {
+    question,
+    options,
+    correct,
+    fact: String(q?.fact ?? '').trim().slice(0, 300),
+    category: String(q?.category ?? '').trim().slice(0, 40) || 'Vlastná otázka',
+  }
+}
+
+/** Pridať alebo upraviť vlastnú otázku moderátora v knižnici. */
+export async function subojSaveCustomQuestion(
+  pin: string,
+  code: string,
+  hostToken: string,
+  q: { id?: string; question: string; options: string[]; correct: number; fact?: string; category?: string },
+  testMode?: boolean,
+) {
+  const test = await assertArchiveHost(pin, code, hostToken, testMode)
+  const clean = cleanCustomQuestion(q)
+  const now = new Date().toISOString()
+  const archive = await updateArchive(test, (a) => {
+    if (q?.id) {
+      const existing = a.customQuestions.find((x) => x.id === q.id)
+      if (!existing) throw new Error('Vlastná otázka už v knižnici nie je.')
+      Object.assign(existing, clean, { updatedAt: now })
+    } else {
+      if (a.customQuestions.length >= ARCHIVE_MAX_CUSTOM) {
+        throw new Error(`Knižnica vlastných otázok je plná (najviac ${ARCHIVE_MAX_CUSTOM}).`)
+      }
+      a.customQuestions.unshift({
+        id: uid(), ...clean, createdAt: now, updatedAt: now, usedCount: 0, lastUsedAt: null,
+      })
+    }
+    return a
+  })
+  return archiveView(archive)
+}
+
+/** Zmazať vlastnú otázku z knižnice (už zaradená kópia vo večeri ostáva). */
+export async function subojDeleteCustomQuestion(
+  pin: string,
+  code: string,
+  hostToken: string,
+  id: string,
+  testMode?: boolean,
+) {
+  const test = await assertArchiveHost(pin, code, hostToken, testMode)
+  const archive = await updateArchive(test, (a) => {
+    a.customQuestions = a.customQuestions.filter((x) => x.id !== id)
+    return a
+  })
+  return archiveView(archive)
+}
+
+/**
+ * Použiť vlastnú otázku v tomto večeri (len v lobby pred štartom):
+ * nahradí jednu otázku setu — prednostne klasickú z banky, inak hociktorú
+ * z banky (aj v pevnom balíčku, moderátor to robí vedome). Počet kôl
+ * a otázok sa nemení. Tá istá vlastná otázka sa do jedného večera
+ * nezaradí dvakrát.
+ */
+export async function subojUseCustomQuestion(
+  code: string,
+  hostToken: string,
+  customId: string,
+): Promise<{ index: number; round: number }> {
+  const initial = await fetchSubojGame(code)
+  const { state } = initial
+  await assertHost(state, hostToken)
+  if (state.phase !== 'lobby') {
+    throw new Error('Vlastná otázka sa do večera zaraďuje v lobby pred štartom.')
+  }
+  const { archive } = await fetchArchive(state.test === true)
+  const custom = archive.customQuestions.find((x) => x.id === customId)
+  if (!custom) throw new Error('Vlastná otázka už v knižnici nie je.')
+  const key = `moderator-${custom.id}`
+  if (state.questions.some((x) => x.key === key)) {
+    throw new Error('Táto vlastná otázka už v tomto večeri je.')
+  }
+  let placedIndex = -1
+  await updateSuboj(code, (s) => {
+    if (s.phase !== 'lobby') throw new Error('Vlastná otázka sa do večera zaraďuje v lobby pred štartom.')
+    if (s.questions.some((x) => x.key === key)) {
+      throw new Error('Táto vlastná otázka už v tomto večeri je.')
+    }
+    const indexed = s.questions.map((x, i) => ({ x, i }))
+    const classic = indexed.filter(({ x }) => x.type === 'klasicka' && x.source === 'banka')
+    const anyBank = indexed.filter(({ x }) => x.source === 'banka')
+    const pool = classic.length > 0 ? classic : anyBank
+    if (pool.length === 0) throw new Error('V sete už nie je otázka, ktorú by vlastná nahradila.')
+    const target = pick(pool)
+    placedIndex = target.i
+    s.questions[target.i] = {
+      key,
+      type: 'klasicka',
+      category: custom.category || 'Vlastná otázka',
+      question: custom.question,
+      options: [...custom.options],
+      correct: custom.correct,
+      fact: custom.fact || `Správna odpoveď: ${custom.options[custom.correct]}.`,
+      difficulty: 2,
+      source: 'moderator',
+    }
+    s.log.push(
+      `Vlastná otázka moderátora zaradená ako otázka ${target.i + 1}/${s.questions.length} ` +
+        `(${roundOf(s, target.i)}. kolo).`,
+    )
+    return s
+  }, { initial })
+  // Počítadlo použitia v knižnici (len informácia pre moderátora).
+  try {
+    await updateArchive(state.test === true, (a) => {
+      const item = a.customQuestions.find((x) => x.id === customId)
+      if (item) {
+        item.usedCount += 1
+        item.lastUsedAt = new Date().toISOString()
+      }
+      return a
+    })
+  } catch {
+    /* počítadlo nesmie pokaziť zaradenie otázky */
+  }
+  return { index: placedIndex, round: roundOf(state, placedIndex) }
+}
+
+/** Začať novú sezónu ligy: body sa počítajú od nuly, história ostáva. */
+export async function subojNewSeason(
+  pin: string,
+  code: string,
+  hostToken: string,
+  testMode?: boolean,
+) {
+  const test = await assertArchiveHost(pin, code, hostToken, testMode)
+  const archive = await updateArchive(test, (a) => {
+    a.season = {
+      id: uid(),
+      number: a.season.number + 1,
+      startedAt: new Date().toISOString(),
+    }
+    return a
+  })
+  return archiveView(archive)
 }
 
 /** Odznak NAŽIVO na tlačidle Súboj mozgov (bez prezradenia kódu). */

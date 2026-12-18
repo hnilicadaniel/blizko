@@ -21,6 +21,9 @@ import {
   type SubojSession,
   type SubojView,
   type SubojAnswerAck,
+  type SubojArchive,
+  type SubojLeague,
+  type SubojCustomQuestionInput,
 } from '../lib/suboj'
 import { isTestMode } from '../lib/game'
 import { soundEnabled } from '../lib/sounds'
@@ -461,6 +464,8 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
   // Inštruktážne video: lokálne prehrávanie u moderátora (keď TV nie je
   // pripojená) a skrytie na TV po skončení, kým server čas nevymaže.
   const [localIntroVideo, setLocalIntroVideo] = useState(false)
+  // Liga sezóny pre moderátora a TV (dávka 2) — tímy ju nedostanú.
+  const [league, setLeague] = useState<SubojLeague | null>(null)
   const [dismissedIntroEndsAt, setDismissedIntroEndsAt] = useState<string | null>(null)
   const celebratedRef = useRef<string>('')
   const celebrationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -847,6 +852,31 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
     void loadIntroPosterUrl().catch(() => {})
   }, [session?.role, view?.phase])
 
+  // Liga sa dotiahne pri vstupe moderátora/TV, pri zmene fázy (najmä
+  // finále, kde sa večer práve zapísal do ligy) a potom každých 30 s.
+  // Starší server bez dávky 2 ligu nepozná — vtedy sa jednoducho neukáže.
+  const leaguePhase = view?.phase ?? ''
+  useEffect(() => {
+    if (!session || (session.role !== 'host' && session.role !== 'tv')) {
+      setLeague(null)
+      return
+    }
+    let alive = true
+    const load = () => {
+      subojApi.league(session.code, session.token)
+        .then((l) => { if (alive) setLeague(l) })
+        .catch(() => { if (alive) setLeague(null) })
+    }
+    load()
+    const retry = leaguePhase === 'finished' ? setTimeout(load, 2500) : null
+    const id = setInterval(load, 30_000)
+    return () => {
+      alive = false
+      if (retry) clearTimeout(retry)
+      clearInterval(id)
+    }
+  }, [session, leaguePhase])
+
   // TV celá obrazovka: tlačidlo zmizne po zapnutí, Esc ju ukončí.
   useEffect(() => {
     const onFs = () => setIsFullscreen(!!document.fullscreenElement)
@@ -993,6 +1023,7 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
             onPlayGame={onPlayGame}
             showToast={showToast}
             onPlayLocalIntroVideo={() => setLocalIntroVideo(true)}
+            league={league}
           />
         )}
       </div>
@@ -1017,6 +1048,15 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
         <div className="suboj-tv-override">
           {view.tvDisplay === 'standings' ? (
             <Standings view={view} title="🏆 Poradie" />
+          ) : view.tvDisplay === 'league' ? (
+            league ? (
+              <LeagueTable league={league} />
+            ) : (
+              <div className="suboj-card" style={{ textAlign: 'center' }}>
+                <h2>🏆 Liga tímov</h2>
+                <p>Načítavam tabuľku ligy…</p>
+              </div>
+            )
           ) : (
             <div className="suboj-card" style={{ textAlign: 'center' }}>
               <h2>☕ Prestávka</h2>
@@ -1227,6 +1267,38 @@ function EntryScreen({
     setScanOpen(false)
   }, [])
   const [high, setHigh] = useState<{ venue: string; at: string; winners: { name: string; score: number }[] }[]>([])
+  // Archív moderátora po overení PIN-u (dávka 2): história, vlastné
+  // otázky a liga. Bez PIN-u sa nenačíta ani neukáže.
+  const [archive, setArchive] = useState<SubojArchive | null>(null)
+  const [archiveError, setArchiveError] = useState<string | null>(null)
+  const [archiveBusy, setArchiveBusy] = useState(false)
+  useEffect(() => {
+    if (tab !== 'moderator' || !verifiedPin) return
+    let alive = true
+    setArchiveError(null)
+    subojApi.archiveByPin(verifiedPin)
+      .then((a) => { if (alive) setArchive(a) })
+      .catch(() => {
+        if (alive) {
+          setArchive(null)
+          setArchiveError('Archív sa nepodarilo načítať — server ho možno ešte nemá nasadený. Večer vieš vytvoriť aj bez neho.')
+        }
+      })
+    return () => { alive = false }
+  }, [tab, verifiedPin])
+  const archiveAct = async (fn: () => Promise<SubojArchive>, okMsg: string): Promise<boolean> => {
+    setArchiveBusy(true)
+    try {
+      setArchive(await fn())
+      showToast(okMsg)
+      return true
+    } catch (e) {
+      showToast(errMsg(e))
+      return false
+    } finally {
+      setArchiveBusy(false)
+    }
+  }
   const stats = readSubojStats()
 
   useEffect(() => {
@@ -1541,6 +1613,23 @@ function EntryScreen({
             >
               Odomknúť moderátora PIN-om
             </button>
+            <ModeratorArchive
+              archive={archive}
+              archiveError={archiveError}
+              busy={archiveBusy || busy}
+              onSave={(q) =>
+                archiveAct(
+                  () => subojApi.saveCustomByPin(verifiedPin, q),
+                  q.id ? 'Vlastná otázka upravená.' : 'Vlastná otázka uložená do knižnice.',
+                )
+              }
+              onDelete={async (id) => {
+                await archiveAct(() => subojApi.deleteCustomByPin(verifiedPin, id), 'Vlastná otázka zmazaná.')
+              }}
+              onNewSeason={async () => {
+                await archiveAct(() => subojApi.newSeasonByPin(verifiedPin), 'Nová sezóna ligy začala — body od nuly.')
+              }}
+            />
           </>
         )}
 
@@ -1651,6 +1740,325 @@ function Standings({ view, title }: { view: SubojView; title?: string }) {
             .join(' · ')}
         </p>
       )}
+    </div>
+  )
+}
+
+
+// ---------------------------------------------------------------------------
+// Archív moderátora (dávka 2, 18. 12. 2026): história večerov, vlastné
+// otázky a liga/sezóna. Históriu a vlastné otázky vidí len moderátor
+// s PIN-om; tabuľku ligy aj TV obrazovka. Tímy z toho nevidia nič.
+// ---------------------------------------------------------------------------
+
+function fmtDateSk(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return iso
+  return d.toLocaleDateString('sk-SK', {
+    day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'Europe/Bratislava',
+  })
+}
+
+function LeagueTable({ league }: { league: SubojLeague }) {
+  const medals = ['🥇', '🥈', '🥉']
+  return (
+    <div className="suboj-card">
+      <h2>🏆 Liga tímov — sezóna č. {league.season.number}</h2>
+      <p className="muted small" style={{ marginTop: 0 }}>
+        Body tímov sčítané cez večery sezóny (od {fmtDateSk(league.season.startedAt)} ·{' '}
+        {league.evenings} {league.evenings === 1 ? 'večer' : league.evenings >= 2 && league.evenings <= 4 ? 'večery' : 'večerov'}).
+        Tím sa v lige pozná podľa názvu.
+      </p>
+      {league.rows.length === 0 ? (
+        <p className="muted">V tejto sezóne zatiaľ žiadny skončený večer — liga sa naplní po prvom finále.</p>
+      ) : (
+        <div className="suboj-teams">
+          {league.rows.map((r, i) => (
+            <div key={`${r.name}-${i}`} className="suboj-team">
+              <span className="suboj-medal">{medals[i] ?? `${i + 1}.`}</span>
+              <TeamAvatar avatar={r.avatar} size={44} />
+              <span className="suboj-dot" style={{ background: r.color }} />
+              <span>
+                <strong>{r.name}</strong>
+                <span className="muted small">
+                  {' '}· {r.evenings}× večer · {r.wins}× výhra · najlepšie {fmtPts(r.best)} b
+                </span>
+              </span>
+              <span className="score">{fmtPts(r.points)} b</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function HistoryList({ archive }: { archive: SubojArchive }) {
+  if (archive.history.length === 0) {
+    return <p className="muted">Zatiaľ žiadny skončený večer v histórii. Po finále sa sem večer zapíše sám.</p>
+  }
+  return (
+    <div>
+      {archive.history.map((h) => (
+        <details key={h.id} className="suboj-history-entry">
+          <summary>
+            📅 {fmtDateSk(h.date)} · {h.venue || 'bez podniku'} · 📦 {h.pack} ·{' '}
+            {h.teams.length} {h.teams.length === 1 ? 'tím' : h.teams.length >= 2 && h.teams.length <= 4 ? 'tímy' : 'tímov'}
+            {h.winners.length > 0 ? ` · 🏆 ${h.winners.join(' + ')}` : ''}
+          </summary>
+          <div className="suboj-teams" style={{ marginTop: 8 }}>
+            {h.teams.map((t) => (
+              <div key={`${h.id}-${t.place}-${t.name}`} className="suboj-team">
+                <span className="suboj-medal">{t.winner ? '🏆' : `${t.place}.`}</span>
+                <TeamAvatar avatar={t.avatar} size={40} />
+                <span className="suboj-dot" style={{ background: t.color }} />
+                <span>
+                  <strong>{t.name}</strong>
+                  <span className="muted small">
+                    {' '}· {t.members} ľudia · {t.correct} správnych
+                    {t.roundScores.length > 0 ? ` · kolá ${t.roundScores.map((n) => fmtPts(n)).join(' + ')}` : ''}
+                  </span>
+                </span>
+                <span className="score">{fmtPts(t.score)} b</span>
+              </div>
+            ))}
+          </div>
+          <p className="muted small">Kód večera {h.code}</p>
+        </details>
+      ))}
+    </div>
+  )
+}
+
+function CustomQuestionsManager({
+  archive,
+  busy,
+  onSave,
+  onDelete,
+  onUse,
+  canUse,
+}: {
+  archive: SubojArchive
+  busy: boolean
+  onSave: (q: SubojCustomQuestionInput) => Promise<boolean>
+  onDelete: (id: string) => Promise<void>
+  onUse?: (id: string) => Promise<void>
+  canUse?: boolean
+}) {
+  const [form, setForm] = useState<SubojCustomQuestionInput>({
+    question: '', options: ['', '', '', ''], correct: 0, fact: '', category: '',
+  })
+  const valid =
+    form.question.trim().length >= 5 &&
+    form.options.every((o) => o.trim().length > 0) &&
+    new Set(form.options.map((o) => o.trim().toLowerCase())).size === 4
+  const reset = () =>
+    setForm({ question: '', options: ['', '', '', ''], correct: 0, fact: '', category: '' })
+  return (
+    <div>
+      <p className="muted small">
+        Vlastné otázky moderátora sa ukladajú do knižnice a vieš ich použiť v ďalších večeroch.
+        {onUse
+          ? canUse
+            ? ' V tomto večeri sa zaradená otázka nahradí za jednu otázku setu (aj v pevnom balíčku).'
+            : ' Do bežiaceho večera sa už zaraďovať nedá — len v lobby pred štartom.'
+          : ' Po vytvorení večera ich v lobby zaradíš tlačidlom Použiť v tomto večeri.'}
+      </p>
+      <h4 style={{ margin: '10px 0 4px' }}>{form.id ? '✏️ Upraviť vlastnú otázku' : '➕ Nová vlastná otázka'}</h4>
+      <input
+        type="text"
+        value={form.question}
+        onChange={(e) => setForm({ ...form, question: e.target.value.slice(0, 200) })}
+        placeholder="Text otázky"
+        aria-label="Text vlastnej otázky"
+      />
+      {form.options.map((opt, i) => (
+        <div key={i} className="suboj-row suboj-option-row" style={{ alignItems: 'center' }}>
+          <button
+            type="button"
+            className={`suboj-pill ${form.correct === i ? 'active' : ''}`}
+            onClick={() => setForm({ ...form, correct: i })}
+            aria-label={`Možnosť ${LETTERS[i]} je správna`}
+          >
+            {LETTERS[i]}{form.correct === i ? ' ✓' : ''}
+          </button>
+          <input
+            type="text"
+            value={opt}
+            onChange={(e) => {
+              const options = [...form.options]
+              options[i] = e.target.value.slice(0, 80)
+              setForm({ ...form, options })
+            }}
+            placeholder={`Možnosť ${LETTERS[i]}`}
+            aria-label={`Možnosť ${LETTERS[i]}`}
+          />
+        </div>
+      ))}
+      <div className="suboj-row">
+        <input
+          type="text"
+          value={form.category ?? ''}
+          onChange={(e) => setForm({ ...form, category: e.target.value.slice(0, 40) })}
+          placeholder="Kategória (nepovinné)"
+          aria-label="Kategória vlastnej otázky"
+        />
+        <input
+          type="text"
+          value={form.fact ?? ''}
+          onChange={(e) => setForm({ ...form, fact: e.target.value.slice(0, 300) })}
+          placeholder="Zaujímavosť po odhalení (nepovinné)"
+          aria-label="Zaujímavosť vlastnej otázky"
+        />
+      </div>
+      <div className="suboj-row">
+        <button
+          type="button"
+          className="suboj-btn green"
+          disabled={busy || !valid}
+          onClick={() =>
+            void onSave(form).then((ok) => {
+              if (ok) reset()
+            })
+          }
+        >
+          {form.id ? '💾 Uložiť úpravu' : '💾 Uložiť vlastnú otázku'}
+        </button>
+        {form.id && (
+          <button type="button" className="suboj-btn ghost" disabled={busy} onClick={reset}>
+            Zrušiť úpravu
+          </button>
+        )}
+      </div>
+      <h4 style={{ margin: '16px 0 6px' }}>Knižnica vlastných otázok ({archive.customQuestions.length})</h4>
+      {archive.customQuestions.length === 0 && (
+        <p className="muted small">Zatiaľ žiadna vlastná otázka.</p>
+      )}
+      {archive.customQuestions.map((q) => (
+        <div key={q.id} className="suboj-setitem">
+          <strong>{q.question}</strong>
+          <div className="muted small">
+            {q.options.map((o, i) => `${LETTERS[i]} ${o}${i === q.correct ? ' ✓' : ''}`).join(' · ')}
+          </div>
+          <div className="muted small">
+            {q.category}
+            {q.fact ? ` · 💡 ${q.fact}` : ''}
+            {q.usedCount > 0
+              ? ` · použitá ${q.usedCount}×${q.lastUsedAt ? ` (naposledy ${fmtDateSk(q.lastUsedAt)})` : ''}`
+              : ' · zatiaľ nepoužitá'}
+          </div>
+          <div className="suboj-row" style={{ marginTop: 6 }}>
+            {onUse && (
+              <button
+                type="button"
+                className="suboj-btn green"
+                disabled={busy || !canUse}
+                onClick={() => void onUse(q.id)}
+              >
+                🎯 Použiť v tomto večeri
+              </button>
+            )}
+            <button
+              type="button"
+              className="suboj-pill"
+              disabled={busy}
+              onClick={() =>
+                setForm({
+                  id: q.id, question: q.question, options: [...q.options],
+                  correct: q.correct, fact: q.fact, category: q.category,
+                })
+              }
+            >
+              ✏️ Upraviť
+            </button>
+            <button
+              type="button"
+              className="suboj-pill"
+              disabled={busy}
+              onClick={() => {
+                if (window.confirm('Zmazať túto vlastnú otázku z knižnice?')) void onDelete(q.id)
+              }}
+            >
+              🗑️ Zmazať
+            </button>
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function ModeratorArchive({
+  archive,
+  archiveError,
+  busy,
+  onSave,
+  onDelete,
+  onUse,
+  canUse,
+  onNewSeason,
+}: {
+  archive: SubojArchive | null
+  archiveError: string | null
+  busy: boolean
+  onSave: (q: SubojCustomQuestionInput) => Promise<boolean>
+  onDelete: (id: string) => Promise<void>
+  onUse?: (id: string) => Promise<void>
+  canUse?: boolean
+  onNewSeason: () => Promise<void>
+}) {
+  if (!archive) {
+    return (
+      <div style={{ marginTop: 18 }}>
+        <h3>🗂️ Archív moderátora</h3>
+        <p className="muted small">
+          {archiveError ?? 'Načítavam históriu večerov, vlastné otázky a ligu…'}
+        </p>
+      </div>
+    )
+  }
+  return (
+    <div style={{ marginTop: 18 }}>
+      <h3>🗂️ Archív moderátora</h3>
+      <p className="muted small">
+        Vidí len moderátor s PIN-om. Tímy históriu ani vlastné otázky nevidia;
+        tabuľku ligy vieš ukázať aj na TV.
+      </p>
+      <details>
+        <summary>🏆 Liga a sezóna (sezóna č. {archive.season.number})</summary>
+        <LeagueTable league={archive.league} />
+        <button
+          type="button"
+          className="suboj-btn ghost"
+          disabled={busy}
+          onClick={() => {
+            if (
+              window.confirm(
+                'Začať novú sezónu ligy? Body tímov sa budú počítať od nuly, história večerov ostáva zachovaná.',
+              )
+            ) {
+              void onNewSeason()
+            }
+          }}
+        >
+          🆕 Začať novú sezónu
+        </button>
+      </details>
+      <details>
+        <summary>📜 História večerov ({archive.history.length})</summary>
+        <HistoryList archive={archive} />
+      </details>
+      <details>
+        <summary>✍️ Vlastné otázky ({archive.customQuestions.length})</summary>
+        <CustomQuestionsManager
+          archive={archive}
+          busy={busy}
+          onSave={onSave}
+          onDelete={onDelete}
+          onUse={onUse}
+          canUse={canUse}
+        />
+      </details>
     </div>
   )
 }
@@ -2350,6 +2758,7 @@ function EveningScreen({
   onPlayGame,
   showToast,
   onPlayLocalIntroVideo,
+  league,
 }: {
   session: SubojSession
   view: SubojView
@@ -2361,6 +2770,7 @@ function EveningScreen({
   onPlayGame: (mode: string) => void
   showToast: (m: string) => void
   onPlayLocalIntroVideo: () => void
+  league: SubojLeague | null
 }) {
   const isHost = session.role === 'host'
   const isTv = session.role === 'tv'
@@ -2441,6 +2851,7 @@ function EveningScreen({
               Pripojte svoje tímy kódom <strong>{view.code}</strong> — začíname čoskoro! 🍺
             </p>
           )}
+          {isTv && league && league.rows.length > 0 && <LeagueTable league={league} />}
         </>
       )}
 
@@ -2519,6 +2930,9 @@ function EveningScreen({
 
       {view.phase === 'finished' && (
         <Finale view={view} session={session} showToast={showToast} />
+      )}
+      {view.phase === 'finished' && (isTv || isHost) && league && league.rows.length > 0 && (
+        <LeagueTable league={league} />
       )}
 
       {isTeam && view.phase === 'finished' && (
@@ -2986,6 +3400,36 @@ function HostPanel({
   // Nová hra v tom istom večeri (Daniel 18. 12. 2026): výber balíka/témy
   // bez odpájania tímov a TV. Predvolene ďalší balíček po aktuálnom.
   const [newGameOpen, setNewGameOpen] = useState(false)
+  // Archív moderátora (dávka 2) cez host token — história, vlastné
+  // otázky (s použitím v tomto večeri) a liga/sezóna.
+  const [archive, setArchive] = useState<SubojArchive | null>(null)
+  const [archiveError, setArchiveError] = useState<string | null>(null)
+  const [archiveBusy, setArchiveBusy] = useState(false)
+  const loadArchive = useCallback(async () => {
+    try {
+      setArchive(await subojApi.archiveByHost(code, token))
+      setArchiveError(null)
+    } catch {
+      setArchive(null)
+      setArchiveError('Archív sa nepodarilo načítať — server ho možno ešte nemá nasadený.')
+    }
+  }, [code, token])
+  useEffect(() => {
+    void loadArchive()
+  }, [loadArchive, view.phase])
+  const archiveAct = async (fn: () => Promise<SubojArchive>, okMsg: string): Promise<boolean> => {
+    setArchiveBusy(true)
+    try {
+      setArchive(await fn())
+      showToast(okMsg)
+      return true
+    } catch (e) {
+      showToast(errMsg(e))
+      return false
+    } finally {
+      setArchiveBusy(false)
+    }
+  }
   const [newTheme, setNewTheme] = useState(() => {
     const m = view.theme.match(/^(balik(?:SK|V|O|M|F)?)(\d+)$/)
     if (m) {
@@ -3312,6 +3756,40 @@ Pripojte sa na blizko.win → dlaždica Súboj mozgov na domovskej obrazovke.`
           </div>
         )}
       </div>
+
+      <ModeratorArchive
+        archive={archive}
+        archiveError={archiveError}
+        busy={archiveBusy || acting}
+        canUse={view.phase === 'lobby'}
+        onSave={(q) =>
+          archiveAct(
+            () => subojApi.saveCustomByHost(code, token, q),
+            q.id ? 'Vlastná otázka upravená.' : 'Vlastná otázka uložená do knižnice.',
+          )
+        }
+        onDelete={async (id) => {
+          await archiveAct(() => subojApi.deleteCustomByHost(code, token, id), 'Vlastná otázka zmazaná.')
+        }}
+        onUse={async (id) => {
+          setArchiveBusy(true)
+          try {
+            const placed = await subojApi.useCustomQuestion(code, token, id)
+            showToast(
+              `Vlastná otázka zaradená ako otázka ${placed.index + 1} (${placed.round}. kolo).`,
+            )
+            await loadArchive()
+            await refresh()
+          } catch (e) {
+            showToast(errMsg(e))
+          } finally {
+            setArchiveBusy(false)
+          }
+        }}
+        onNewSeason={async () => {
+          await archiveAct(() => subojApi.newSeasonByHost(code, token), 'Nová sezóna ligy začala — body od nuly.')
+        }}
+      />
 
       {(view.phase === 'break' || view.phase === 'lobby' || view.phase === 'standings') && (
         <CmaranicaPanel view={view} session={session} act={act} acting={acting} />
@@ -3758,6 +4236,7 @@ Pripojte sa na blizko.win → dlaždica Súboj mozgov na domovskej obrazovke.`
             {([
               ['auto', '🧠 Kvíz'],
               ['standings', '🏆 Poradie'],
+              ['league', '🥇 Liga'],
               ['break', '☕ Prestávka'],
             ] as const).map(([d, label]) => (
               <button

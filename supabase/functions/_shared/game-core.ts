@@ -103,6 +103,8 @@ export {
   subojDeleteEvening, subojNewGame,
   subojLiveStatus,
   subojHighScores,
+  subojArchive, subojLeague, subojSaveCustomQuestion, subojDeleteCustomQuestion,
+  subojUseCustomQuestion, subojNewSeason,
 } from './suboj.ts'
 
 const SUBOJ_GUARD_MSG =

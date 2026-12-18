@@ -198,7 +198,7 @@ export interface SubojView {
   } | null
   winnerIds: string[]
   tvEnded: boolean
-  tvDisplay?: 'auto' | 'standings' | 'break'
+  tvDisplay?: 'auto' | 'standings' | 'break' | 'league'
   countdownEndsAt?: string | null
   /** Inštruktážne video beží na TV do tohto času (Daniel 18. 12. 2026). */
   introVideoEndsAt?: string | null
@@ -322,7 +322,7 @@ export function normalizeSubojView(v: SubojView): SubojView {
   v.paused = v.paused === true || !!v.pausedAt
   if (typeof v.lastSkippedAt !== 'string') v.lastSkippedAt = null
   v.tvConnected = v.tvConnected === true
-  if (v.tvDisplay !== 'standings' && v.tvDisplay !== 'break') v.tvDisplay = 'auto'
+  if (v.tvDisplay !== 'standings' && v.tvDisplay !== 'break' && v.tvDisplay !== 'league') v.tvDisplay = 'auto'
   if (typeof v.countdownEndsAt !== 'string') v.countdownEndsAt = null
   return v
 }
@@ -336,6 +336,71 @@ export interface SubojAnswerAck {
   ms: number
   at: string
   corrected: boolean
+}
+
+// --- Archív moderátora (dávka 2): história, vlastné otázky, liga ---
+export interface SubojHistoryTeam {
+  name: string
+  avatar: string
+  color: string
+  members: number
+  score: number
+  correct: number
+  roundScores: number[]
+  place: number
+  winner: boolean
+}
+export interface SubojHistoryEntry {
+  id: string
+  code: string
+  date: string
+  venue: string
+  theme: string
+  pack: string
+  seasonId: string
+  teams: SubojHistoryTeam[]
+  winners: string[]
+}
+export interface SubojCustomQuestion {
+  id: string
+  question: string
+  options: string[]
+  correct: number
+  fact: string
+  category: string
+  createdAt: string
+  updatedAt: string
+  usedCount: number
+  lastUsedAt: string | null
+}
+export interface SubojLeagueRow {
+  name: string
+  avatar: string
+  color: string
+  points: number
+  evenings: number
+  wins: number
+  best: number
+  lastDate: string
+}
+export interface SubojLeague {
+  season: { id: string; number: number; startedAt: string }
+  rows: SubojLeagueRow[]
+  evenings: number
+}
+export interface SubojArchive {
+  season: { id: string; number: number; startedAt: string }
+  history: SubojHistoryEntry[]
+  customQuestions: SubojCustomQuestion[]
+  league: SubojLeague
+}
+export interface SubojCustomQuestionInput {
+  id?: string
+  question: string
+  options: string[]
+  correct: number
+  fact?: string
+  category?: string
 }
 
 export const subojApi = {
@@ -426,6 +491,27 @@ export const subojApi = {
       'subojHighScores',
       [],
     ),
+  // Archív moderátora: pred večerom PIN-om, počas večera host tokenom.
+  // Testovací režim má vlastný archív — Zz tímy skutočnú históriu/ligu
+  // nikdy nepošpinia.
+  archiveByPin: (pin: string) => call<SubojArchive>('subojArchive', [pin, '', '', isTestMode()]),
+  archiveByHost: (code: string, token: string) =>
+    call<SubojArchive>('subojArchive', ['', code, token, isTestMode()]),
+  league: (code: string, token: string) => call<SubojLeague>('subojLeague', [code, token]),
+  saveCustomByPin: (pin: string, q: SubojCustomQuestionInput) =>
+    call<SubojArchive>('subojSaveCustomQuestion', [pin, '', '', q, isTestMode()]),
+  saveCustomByHost: (code: string, token: string, q: SubojCustomQuestionInput) =>
+    call<SubojArchive>('subojSaveCustomQuestion', ['', code, token, q, isTestMode()]),
+  deleteCustomByPin: (pin: string, id: string) =>
+    call<SubojArchive>('subojDeleteCustomQuestion', [pin, '', '', id, isTestMode()]),
+  deleteCustomByHost: (code: string, token: string, id: string) =>
+    call<SubojArchive>('subojDeleteCustomQuestion', ['', code, token, id, isTestMode()]),
+  useCustomQuestion: (code: string, token: string, id: string) =>
+    call<{ index: number; round: number }>('subojUseCustomQuestion', [code, token, id]),
+  newSeasonByPin: (pin: string) =>
+    call<SubojArchive>('subojNewSeason', [pin, '', '', isTestMode()]),
+  newSeasonByHost: (code: string, token: string) =>
+    call<SubojArchive>('subojNewSeason', ['', code, token, isTestMode()]),
 }
 
 export const SUBOJ_THEMES: { id: string; label: string }[] = [

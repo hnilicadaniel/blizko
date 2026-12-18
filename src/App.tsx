@@ -7310,7 +7310,11 @@ export default function App() {
     },
     {
       key: 'asociacie',
-      icon: <span className="symbol-tile-icon" aria-hidden="true">🔥⭐</span>,
+      icon: (
+        <span className="game-tile-mascot">
+          <MascotImg mode="asociacie" size={56} />
+        </span>
+      ),
       name: 'Horúci symbol',
       players: '3–10 hráčov',
       cls: 'game-tile-asociacie',

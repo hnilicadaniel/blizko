@@ -601,7 +601,7 @@ const MASCOT_FILES: Partial<Record<HomeMode, string>> = {
   cmaranica: 'ceruzka',
   hadajkto: 'detektiv',
   schody: 'vevericka',
-  asociacie: 'mozog',
+  asociacie: 'chobotnica',
   neprezrad: 'zamok',
   kviz: 'sova',
   pesnicka: 'vinyl',
@@ -7743,7 +7743,10 @@ export default function App() {
                 ) : effMode === 'schody' ? (
                   <h1 className="schody-logo">🪜 Slovné schody</h1>
                 ) : effMode === 'asociacie' ? (
-                  <h1 className="asociacie-logo">🔥 Horúci symbol</h1>
+                  <>
+                    <div className="symbol-mascot-head"><MascotImg mode="asociacie" size={120} /></div>
+                    <h1 className="asociacie-logo">🔥 Horúci symbol</h1>
+                  </>
                 ) : effMode === 'neprezrad' ? (
                   <h1 className="neprezrad-logo">🤐 Neprezraď!</h1>
                 ) : effMode === 'kviz' ? (

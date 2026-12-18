@@ -20,6 +20,25 @@ import './symbol.css'
 
 export const SYMBOL_HEX = ['#ef4444', '#3b82f6', '#eab308', '#22c55e', '#ec4899', '#6b7280']
 
+/** Maskot chobotnice (Daniel schválil 18. 12. 2026), čisto vystrihnutý. */
+let octopusPromise: Promise<string> | null = null
+export function OctopusMascot({ size = 110 }: { size?: number }) {
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    if (!octopusPromise) {
+      octopusPromise = fetch('/maskoti/chobotnica.b64.txt')
+        .then((r) => { if (!r.ok) throw new Error('chobotnica'); return r.text() })
+        .then((t) => `data:image/webp;base64,${t.replace(/\s/g, '')}`)
+      octopusPromise.catch(() => { octopusPromise = null })
+    }
+    let alive = true
+    octopusPromise.then((u) => { if (alive) setUrl(u) }).catch(() => {})
+    return () => { alive = false }
+  }, [])
+  if (!url) return null
+  return <img className="symbol-mascot" src={url} alt="" aria-hidden="true" draggable={false} style={{ height: size, width: 'auto' }} />
+}
+
 export function SymbolShape({
   shape,
   color,
@@ -154,6 +173,7 @@ export function SymbolPanel({
     return (
       <section className="card center symbol-card">
         <div className="symbol-confetti" aria-hidden="true">🎉⭐🎊💣🎉</div>
+        <OctopusMascot size={130} />
         <h2>🏆 {view.winnerNames.length ? view.winnerNames.join(' a ') : 'Bez víťaza'}</h2>
         <p className="muted">Horúci symbol — konečné poradie</p>
         <ol className="symbol-podium">
@@ -188,6 +208,7 @@ export function SymbolPanel({
     const roundMap = new Map(view.roundPoints.map((r) => [r.name, r.points]))
     return (
       <section className="card center symbol-card">
+        <OctopusMascot size={90} />
         <h2>🏁 Koniec {view.round}. kola</h2>
         <ol className="symbol-podium">
           {sorted.map((p, i) => (

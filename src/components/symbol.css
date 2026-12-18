@@ -90,3 +90,7 @@
 .symbol-finale-note { font-weight: 900; color: #db2777; }
 .symbol-tile-icon { font-size: 52px; line-height: 1; }
 .symbol-home-icon { font-size: 96px; line-height: 1.1; }
+
+.symbol-mascot{display:block;margin:0 auto;animation:symbol-mascot-bob 2.2s ease-in-out infinite}
+.symbol-mascot-head{display:flex;justify-content:center}
+@keyframes symbol-mascot-bob{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-7px) rotate(1.5deg)}}

@@ -28,6 +28,20 @@ import {
   type ChameleonCategory,
 } from './data/chameleonWords.ts'
 import { TIEBREAK_QUESTIONS } from './data/tiebreakQuestions.ts'
+import {
+  emptySymbolState,
+  symbolAssignments,
+  symbolMatchesAssignment,
+  symbolModeForRound,
+  symbolSegmentIndex,
+  symbolTargetAt,
+  symbolTickAt,
+  type SymbolPreset,
+  type SymbolState,
+  type SymbolTarget,
+  type SymbolToggles,
+  type SymbolView,
+} from './symbol-logic.ts'
 import { KRESLI_WORDS, kresliWordDifficulty, type KresliCategory } from './data/kresliWords.ts'
 import { NEPREZRAD_CARDS } from './data/neprezradCards.ts'
 import { KVIZ_QUESTIONS } from './data/kvizQuestions.ts'
@@ -658,6 +672,8 @@ export interface AsociacieState {
   winnerIds: string[]
   /** 12. hra Kto z nás? (13. 12. 2026) — beží v asociacie_state. */
   kto?: KtoState | null
+  /** Horúci symbol (18. 12. 2026) — nahradil Na jednej vlne. */
+  symbol?: SymbolState | null
   /** Zmrazený časovač písania pri pozastavení pod minimom. */
   pausedRemainingMs?: number | null
 }
@@ -685,6 +701,7 @@ export interface AsociacieView {
   biggestMatch: { word: string; answer: string; count: number } | null
   winnerNames: string[]
   kto: KtoView | null
+  symbol: SymbolView | null
 }
 export interface KtoState {
   phase: 'lobby' | 'voting' | 'reveal' | 'finished'
@@ -1241,7 +1258,7 @@ async function touchLastSeen(playerId: string): Promise<void> {
  *  Kvíz, pesnička a Čo je to? sa hrajú aj sólo, Hádaj kto je duel dvoch. */
 function minPlayersFor(mode: GameMode, isKto = false): number {
   // Kto z nás? beží v režime asociacie, ale hrá sa už od 2 hráčov
-  // (Daniel 13. 12. 2026); Na jednej vlne ostáva 3–10.
+  // (Daniel 13. 12. 2026); Horúci symbol ostáva 3–10.
   if (isKto) return 2
   switch (mode) {
     case 'chameleon':
@@ -2624,9 +2641,19 @@ async function resumePausedTimers(game: Game): Promise<void> {
   }
   await resumeGameTimer(fresh)
   if (game.mode === 'asociacie') {
-    await updateModeState<AsociacieState>(game.id, 'asociacie_state', (st) =>
-      resumeModeTimer(st) ? st : null,
-    ).catch(() => null)
+    await updateModeState<AsociacieState>(game.id, 'asociacie_state', (st) => {
+      let changed = resumeModeTimer(st)
+      if (st.symbol?.pausedAt) {
+        const delta = Date.now() - st.symbol.pausedAt
+        st.symbol.startedAt += delta
+        st.symbol.endsAt += delta
+        for (const k of Object.keys(st.symbol.frozenUntil)) st.symbol.frozenUntil[k] += delta
+        st.symbol.pausedAt = null
+        st.endsAt = new Date(st.symbol.endsAt).toISOString()
+        changed = true
+      }
+      return changed ? st : null
+    }).catch(() => null)
   } else if (game.mode === 'kviz') {
     await updateModeState<KvizState>(game.id, 'kviz_state', (st) =>
       resumeModeTimer(st) ? st : null,
@@ -3268,9 +3295,9 @@ export async function startGame(code: string, token: string): Promise<void> {
   } else if (game.mode === 'asociacie') {
     const prev = parseModeState<AsociacieState>(game.asociacie_state)
     if (!prev) throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
-    if (!prev.kto && players.length < 3) throw new Error('Na hru Na jednej vlne treba aspoň 3 hráčov.')
+    if (!prev.kto && players.length < 3) throw new Error('Na Horúci symbol treba aspoň 3 hráčov.')
     if (prev.kto) await startKtoGame(game, players, prev)
-    else await startAsociacieGame(game, players, prev, introDelayMs)
+    else await startSymbolGame(game, players, prev, introDelayMs)
   } else if (game.mode === 'neprezrad') {
     if (players.length < 4) throw new Error('Na Neprezraď! treba aspoň 4 hráčov (dva tímy).')
     const prev = parseModeState<NeprezradState>(game.neprezrad_state)
@@ -3441,18 +3468,25 @@ export async function rematch(code: string, token: string): Promise<void> {
     }
     if (game.mode === 'asociacie') {
       const prev = parseModeState<AsociacieState>(game.asociacie_state)
-      if (!prev?.kto && players.length < 3) throw new Error('Na hru Na jednej vlne treba aspoň 3 hráčov.')
+      if (!prev?.kto && players.length < 3) throw new Error('Na Horúci symbol treba aspoň 3 hráčov.')
       if (!prev) throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
       const fresh = emptyAsociacieState()
-      fresh.lengthMode = prev.lengthMode
-      fresh.targetScore = prev.targetScore
-      fresh.totalRounds = prev.totalRounds
-      fresh.writeSeconds = prev.writeSeconds
       fresh.version = prev.version
       if (prev.kto) {
         fresh.kto = { ...emptyKtoState(), totalRounds: prev.kto.totalRounds }
         await startKtoGame(game, players, fresh)
-      } else await startAsociacieGame(game, players, fresh, introDelayMs)
+      } else {
+        // Odveta: rovnaká partia a nastavenia, odpočet 5 s pred cvičením.
+        if (prev.symbol) {
+          fresh.symbol = {
+            ...emptySymbolState(),
+            preset: prev.symbol.preset,
+            totalRounds: prev.symbol.totalRounds,
+            toggles: { ...prev.symbol.toggles },
+          }
+        }
+        await startSymbolGame(game, players, fresh, 2000)
+      }
     } else if (game.mode === 'neprezrad') {
       if (players.length < 4) throw new Error('Na Neprezraď! treba aspoň 4 hráčov (dva tímy).')
       const prev = parseModeState<NeprezradState>(game.neprezrad_state)
@@ -6526,16 +6560,16 @@ function nameMap(players: Player[]): Map<string, string> {
 
 function emptyAsociacieState(): AsociacieState {
   return {
-    version: 1,
+    version: 0,
     phase: 'lobby',
     round: 0,
     word: '',
     usedWords: [],
     answers: {},
     endsAt: null,
-    lengthMode: 'target',
-    targetScore: 15,
-    totalRounds: 15,
+    lengthMode: 'rounds',
+    targetScore: 10,
+    totalRounds: 5,
     writeSeconds: 30,
     groups: [],
     lastPoints: {},
@@ -6545,101 +6579,123 @@ function emptyAsociacieState(): AsociacieState {
     tiedIds: [],
     hostAwardedTo: null,
     winnerIds: [],
+    symbol: emptySymbolState(),
   }
 }
 
-/** Koreň slova na spájanie podobných tvarov (A5 C): bez diakritiky,
- *  oreže bežné slovenské koncovky, kým ostane aspoň 3 znaky. */
-export function asociacieStem(raw: string): string {
-  let w = raw
-    .trim()
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z]/g, '')
-  const suffixes = [
-    'ami', 'och', 'eho', 'emu', 'ych', 'ymi', 'ove', 'ova', 'ovo', 'ovu',
-    'om', 'ov', 'ou', 'mi', 'ho', 'mu', 'ej', 'ym', 'ach', 'am',
-    'a', 'u', 'e', 'i', 'o', 'y',
-  ]
-  let changed = true
-  while (changed) {
-    changed = false
-    for (const suf of suffixes) {
-      if (w.length - suf.length >= 3 && w.endsWith(suf)) {
-        w = w.slice(0, -suf.length)
-        changed = true
-        break
-      }
-    }
-  }
-  return w
+// --- 🔥 Horúci symbol (18. 12. 2026, brožúra brozura-posun-to) -----------
+// Nahradil hru Na jednej vlne. Telefóny ležia na stole, symbol sa asi na
+// sekundu zobrazí na jednom z telefónov a každý hráč kliká na svoj cieľový
+// symbol kdekoľvek na stole. Žiadne potiahnutia ani posúvanie susedovi.
+// Symboly generuje deterministicky symbol-logic.ts zo seedu kola, server
+// pri ťuknutí prepočíta ten istý symbol a pripíše body.
+
+function symbolOf(s: AsociacieState): SymbolState {
+  if (!s.symbol) s.symbol = emptySymbolState()
+  return s.symbol
 }
 
-function pickAsociacieWord(used: string[]): string {
-  const usedSet = new Set(used.map((w) => w.toLowerCase()))
-  const pool = WORD_TRAPS.filter((w) => !usedSet.has(w.toLowerCase()))
-  return pickRandom(pool.length > 0 ? pool : WORD_TRAPS)
+function makeSymbolTargets(
+  round: number,
+  totalRounds: number,
+  seconds: number,
+  changing: boolean,
+): SymbolTarget[] {
+  const mode = symbolModeForRound(round, totalRounds)
+  const starts = changing ? [0, 20, 40].filter((x) => x < seconds) : [0]
+  return starts.map((fromSec) => ({ fromSec, mode }))
 }
 
-function setupAsociacieRound(s: AsociacieState, delayMs = 0): void {
+function setupSymbolPhase(
+  s: AsociacieState,
+  players: Player[],
+  phase: 'practice' | 'playing',
+  delayMs = 0,
+): void {
+  const sym = symbolOf(s)
+  const seconds = phase === 'practice' ? 15 : 60
+  sym.phase = phase
+  sym.seed = Math.floor(Math.random() * 2 ** 31)
+  sym.tickMs = sym.preset === 'chaos' && phase === 'playing' ? 800 : 1000
+  sym.startedAt = Date.now() + delayMs
+  sym.endsAt = sym.startedAt + seconds * 1000
+  sym.targets = makeSymbolTargets(
+    phase === 'practice' ? 1 : sym.round,
+    sym.totalRounds,
+    seconds,
+    phase === 'playing' && sym.preset !== 'rychla',
+  )
+  sym.playerIds = players.map((p) => p.id)
+  sym.claims = {}
+  sym.frozenUntil = {}
+  sym.roundPoints = {}
+  sym.lastEvent = null
   s.phase = 'writing'
-  s.word = pickAsociacieWord(s.usedWords)
-  s.usedWords = [...s.usedWords, s.word]
-  s.answers = {}
-  s.groups = []
-  s.lastPoints = {}
-  s.hostAwardedTo = null
-  s.endsAt = new Date(Date.now() + delayMs + s.writeSeconds * 1000).toISOString()
+  s.endsAt = new Date(sym.endsAt).toISOString()
 }
 
-/** Uzavrie kolo do odhalenia a vráti body na pripísanie (A1 B). */
-function revealAsociacie(s: AsociacieState): Record<string, number> {
-  const byKey = new Map<string, { display: string; playerIds: string[] }>()
-  for (const [pid, ans] of Object.entries(s.answers)) {
-    const key = asociacieStem(ans.text)
-    const g = byKey.get(key) ?? { display: ans.text, playerIds: [] }
-    g.playerIds.push(pid)
-    byKey.set(key, g)
+function finishSymbolRound(s: AsociacieState, players: Player[]): boolean {
+  const sym = symbolOf(s)
+  if (sym.phase === 'practice') {
+    sym.round = 1
+    setupSymbolPhase(s, players, 'playing')
+    return false
   }
-  const points: Record<string, number> = {}
-  s.groups = [...byKey.entries()]
-    .map(([key, g]) => {
-      const pointsEach = g.playerIds.length - 1
-      for (const pid of g.playerIds) {
-        points[pid] = pointsEach
-        if (g.playerIds.length === 1) {
-          s.uniqueCounts = { ...s.uniqueCounts, [pid]: (s.uniqueCounts[pid] ?? 0) + 1 }
-        }
-      }
-      if (
-        g.playerIds.length >= 2 &&
-        (!s.biggestMatch || g.playerIds.length > s.biggestMatch.count)
-      ) {
-        s.biggestMatch = { word: s.word, answer: g.display, count: g.playerIds.length }
-      }
-      return { key, display: g.display, playerIds: g.playerIds, pointsEach }
-    })
-    .sort((a, b) => b.playerIds.length - a.playerIds.length)
-  if (s.decisive) {
-    // Rozhodujúce kolo dvoch remizujúcich by inak nikdy neskončilo
-    // (zhoda = obaja rovnako bodov, nezhoda = obaja nula). Pri zhode
-    // remizujúcich dostane bod navyše ten, kto odpovedal skôr.
-    for (const g of s.groups) {
-      const tiedInGroup = g.playerIds.filter((id) => s.tiedIds.includes(id))
-      if (tiedInGroup.length >= 2) {
-        const fastest = [...tiedInGroup].sort((a, b) =>
-          (s.answers[a]?.at ?? '').localeCompare(s.answers[b]?.at ?? ''),
-        )[0]
-        points[fastest] = (points[fastest] ?? 0) + 1
-        break
-      }
-    }
+  if (sym.round >= sym.totalRounds) {
+    sym.phase = 'finished'
+    const max = Math.max(0, ...players.map((p) => p.total_points))
+    sym.winnerIds =
+      max > 0 ? players.filter((p) => p.total_points === max).map((p) => p.id) : []
+    s.phase = 'finished'
+    s.winnerIds = sym.winnerIds
+    s.endsAt = null
+    return true
   }
-  s.lastPoints = points
+  sym.phase = 'roundEnd'
   s.phase = 'reveal'
   s.endsAt = null
-  return points
+  return false
+}
+
+function symbolView(
+  state: AsociacieState | null,
+  players: Player[],
+): SymbolView | null {
+  if (!state?.symbol || state.kto) return null
+  const sym = state.symbol
+  const names = nameMap(players)
+  const nameOf = (id: string) => names.get(id) ?? '???'
+  return {
+    phase: sym.phase,
+    preset: sym.preset,
+    totalRounds: sym.totalRounds,
+    toggles: sym.toggles,
+    round: sym.round,
+    seed: sym.seed,
+    tickMs: sym.tickMs,
+    startedAt: sym.startedAt,
+    endsAt: sym.endsAt,
+    targets: sym.targets,
+    playerIds: sym.playerIds,
+    claims: sym.claims,
+    frozenUntil: sym.frozenUntil,
+    roundPoints: Object.entries(sym.roundPoints).map(([id, points]) => ({
+      name: nameOf(id),
+      points,
+    })),
+    stats: Object.entries(sym.stats).map(([id, st]) => ({ name: nameOf(id), ...st })),
+    lastEvent: sym.lastEvent
+      ? {
+          seq: sym.lastEvent.seq,
+          kind: sym.lastEvent.kind,
+          name: nameOf(sym.lastEvent.playerId),
+          points: sym.lastEvent.points,
+          tick: sym.lastEvent.tick,
+          frozenName: sym.lastEvent.frozenId ? nameOf(sym.lastEvent.frozenId) : null,
+        }
+      : null,
+    winnerNames: sym.winnerIds.map(nameOf),
+  }
 }
 
 function asociacieView(
@@ -6650,228 +6706,236 @@ function asociacieView(
   if (!state) return null
   const names = nameMap(players)
   const nameOf = (id: string) => names.get(id) ?? '???'
-  const revealed = state.phase === 'reveal' || state.phase === 'finished'
-  const uniqueEntries = Object.entries(state.uniqueCounts ?? {})
-  const mostUnique = uniqueEntries.sort((a, b) => b[1] - a[1])[0]
   return {
     phase: state.phase,
-    round: state.round,
-    word: state.word,
+    round: state.symbol?.round ?? state.round,
+    word: '',
     endsAt: state.endsAt,
     lengthMode: state.lengthMode,
     targetScore: state.targetScore,
-    totalRounds: state.totalRounds,
+    totalRounds: state.symbol?.totalRounds ?? state.totalRounds,
     writeSeconds: state.writeSeconds,
-    myAnswer: state.answers?.[me.id]?.text ?? null,
-    answeredCount: Object.keys(state.answers ?? {}).length,
-    answeredNames: Object.keys(state.answers ?? {}).map(nameOf),
-    canAnswer:
-      state.phase === 'writing' &&
-      !state.answers?.[me.id] &&
-      (!state.decisive || state.tiedIds.includes(me.id)),
-    decisive: !!state.decisive,
-    tiedNames: (state.tiedIds ?? []).map(nameOf),
-    groups: revealed
-      ? (state.groups ?? []).map((g) => ({
-          display: g.display,
-          names: g.playerIds.map(nameOf),
-          pointsEach: g.pointsEach,
-          mine: g.playerIds.includes(me.id),
-        }))
-      : [],
-    lastPoints: revealed
-      ? Object.entries(state.lastPoints ?? {}).map(([id, points]) => ({
-          name: nameOf(id),
-          points,
-        }))
-      : [],
-    hostAwardedName: state.hostAwardedTo ? nameOf(state.hostAwardedTo) : null,
-    mostOriginalName: mostUnique ? nameOf(mostUnique[0]) : null,
-    mostOriginalCount: mostUnique?.[1] ?? 0,
-    biggestMatch: state.biggestMatch ?? null,
-    winnerNames: (state.winnerIds ?? []).map(nameOf),
+    myAnswer: null,
+    answeredCount: 0,
+    answeredNames: [],
+    canAnswer: false,
+    decisive: false,
+    tiedNames: [],
+    groups: [],
+    lastPoints: [],
+    hostAwardedName: null,
+    mostOriginalName: null,
+    mostOriginalCount: 0,
+    biggestMatch: null,
+    winnerNames: (state.symbol?.winnerIds ?? state.winnerIds ?? []).map(nameOf),
     kto: ktoView(state, me, players),
+    symbol: symbolView(state, players),
   }
 }
 
-async function startAsociacieGame(
+async function startSymbolGame(
   game: Game,
   players: Player[],
   prev: AsociacieState,
   delayMs = 0,
 ): Promise<void> {
   const state = cloneModeState(prev)
-  state.round = 1
-  state.usedWords = []
-  state.uniqueCounts = {}
-  state.biggestMatch = null
-  state.decisive = false
-  state.tiedIds = []
+  const sym = symbolOf(state)
+  sym.round = 0
+  sym.stats = {}
+  sym.winnerIds = []
   state.winnerIds = []
-  setupAsociacieRound(state, delayMs)
+  // Odpočet pred cvičením: partia si položí telefóny na stôl.
+  setupSymbolPhase(state, players, 'practice', delayMs + 3000)
+  sym.phase = 'countdown'
   state.version = prev.version + 1
   await writeModeState(game.id, 'asociacie_state', state)
-  void players
 }
 
-export async function updateAsociacieSettings(
+export async function updateSymbolSettings(
   code: string,
   token: string,
   opts: {
-    lengthMode?: 'target' | 'rounds'
-    targetScore?: number
-    totalRounds?: number
-    writeSeconds?: number
+    preset?: SymbolPreset
+    toggles?: Partial<SymbolToggles>
   },
 ): Promise<void> {
   const { game, me } = await loadGame(code, token)
   if (!me.is_host) throw new Error('Nastavenia mení len hostiteľ.')
   if (game.status !== 'lobby') throw new Error('Nastavenia sa dajú meniť len pred štartom.')
-  if (game.mode !== 'asociacie') throw new Error('Toto nie je režim Asociácie.')
+  if (game.mode !== 'asociacie') throw new Error('Toto nie je režim Horúci symbol.')
   const prev = parseModeState<AsociacieState>(game.asociacie_state)
   if (!prev) throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
+  if (prev.kto) throw new Error('Toto nie je režim Horúci symbol.')
   const next = cloneModeState(prev)
-  if (opts.lengthMode) next.lengthMode = opts.lengthMode
-  if (opts.targetScore !== undefined) {
-    if (![10, 15, 20].includes(opts.targetScore)) throw new Error('Cieľ je 10, 15 alebo 20 bodov.')
-    next.targetScore = opts.targetScore
+  const sym = symbolOf(next)
+  if (opts.preset) {
+    sym.preset = opts.preset
+    if (opts.preset === 'rychla') {
+      sym.totalRounds = 3
+      sym.toggles = { golden: false, joker: false, freeze: false, bomb: true }
+    } else if (opts.preset === 'klasika') {
+      sym.totalRounds = 5
+      sym.toggles = { golden: true, joker: true, freeze: false, bomb: true }
+    } else {
+      sym.totalRounds = 5
+      sym.toggles = { golden: true, joker: true, freeze: true, bomb: true }
+    }
   }
-  if (opts.totalRounds !== undefined) {
-    if (![10, 15, 20].includes(opts.totalRounds)) throw new Error('Počet kôl je 10, 15 alebo 20.')
-    next.totalRounds = opts.totalRounds
-  }
-  if (opts.writeSeconds !== undefined) {
-    if (![20, 30, 45].includes(opts.writeSeconds)) throw new Error('Čas na písanie je 20, 30 alebo 45 sekúnd.')
-    next.writeSeconds = opts.writeSeconds
-  }
+  if (opts.toggles) sym.toggles = { ...sym.toggles, ...opts.toggles }
   next.version = prev.version + 1
   await writeModeState(game.id, 'asociacie_state', next)
 }
 
-export async function submitAsociacieAnswer(
+/** Ťuknutie na symbol na ktoromkoľvek telefóne na stole. */
+export async function tapSymbol(
   code: string,
   token: string,
-  text: string,
-): Promise<void> {
+  tick: number,
+): Promise<{ kind: string; points: number }> {
   const { game, me } = await loadGame(code, token)
   if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
-  if (game.mode !== 'asociacie') throw new Error('Toto nie je režim Asociácie.')
-  {
-    // Pod minimom sa čaká — okrem rozhodujúceho kola, kde stačia
-    // obaja remizujúci, aj keď zvyšok partie odišiel.
-    const st = parseModeState<AsociacieState>(game.asociacie_state)
-    const active = await fetchPlayers(game.id)
-    const decisiveOk =
-      st?.decisive && active.filter((pl) => st.tiedIds.includes(pl.id)).length >= 2
-    if (active.length < 3 && !decisiveOk) throw new Error(WAITING_MSG)
-  }
-  const clean = text.trim().replace(/\s+/g, ' ')
-  if (/\s/.test(clean)) throw new Error('Asociácia je len jedno slovo.')
-  if (clean.length < 2 || clean.length > 24 || !/^[\p{L}][\p{L}'-]*$/u.test(clean)) {
-    throw new Error('Napíš jedno slovo (2–24 písmen).')
-  }
+  if (game.mode !== 'asociacie') throw new Error('Toto nie je režim Horúci symbol.')
   const players = await fetchPlayers(game.id)
-  let points: Record<string, number> = {}
+  if (players.length < 3) throw new Error(WAITING_MSG)
+  let result = { kind: 'wrong', points: 0 }
+  const pointsByPlayer: Record<string, number> = {}
   const { changed } = await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
-    if (s.phase !== 'writing') return null
-    if (s.decisive && !s.tiedIds.includes(me.id)) {
-      throw new Error('Rozhodujúce kolo hrajú len remizujúci.')
+    if (s.kto) return null
+    const sym = symbolOf(s)
+    const now = Date.now()
+    // Odpočet pred cvičením sa po uplynutí sám prepne na cvičenie.
+    if (sym.phase === 'countdown' && now >= sym.startedAt) sym.phase = sym.round === 0 ? 'practice' : 'playing'
+    if (sym.phase !== 'practice' && sym.phase !== 'playing') return null
+    if (now < sym.startedAt || now > sym.endsAt + 300) return null
+    if ((sym.frozenUntil[me.id] ?? 0) > now) throw new Error('Si zmrazený!')
+    const expectedTick = Math.floor((now - sym.startedAt) / sym.tickMs)
+    // Tolerancia na oneskorenie siete: ťuknutie na práve zobrazený
+    // symbol alebo ten tesne pred ním.
+    if (tick !== expectedTick && tick !== expectedTick - 1) return null
+    const key = `${sym.phase}:${sym.round}:${tick}`
+    if (sym.claims[key]) return null
+    const info = symbolTickAt(
+      sym.seed,
+      sym.phase === 'practice' ? 0 : sym.round,
+      tick,
+      sym.playerIds.length,
+      sym.targets,
+      sym.toggles,
+      sym.tickMs,
+    )
+    const elapsedSec = (tick * sym.tickMs) / 1000
+    const target = symbolTargetAt(sym.targets, elapsedSec)
+    const segment = symbolSegmentIndex(sym.targets, elapsedSec)
+    const assignments = symbolAssignments(
+      sym.seed,
+      sym.phase === 'practice' ? 0 : sym.round,
+      segment,
+      sym.playerIds.length,
+      target.mode,
+    )
+    const finale = sym.phase === 'playing' && sym.round >= sym.totalRounds
+    const mult = finale ? 2 : 1
+    // Body idú hráčovi, ktorému symbol patrí, nech ho ťukne ktokoľvek
+    // (telefóny ležia na stole). Špeciály a bomba patria majiteľovi
+    // telefónu, na ktorom sa zobrazili.
+    const phoneOwnerId = sym.playerIds[info.phoneIdx] ?? me.id
+    let points = 0
+    let kind: string = info.kind
+    let frozenId: string | null = null
+    let scorerIds: string[] = [phoneOwnerId]
+    if (info.kind === 'bomb') points = -3
+    else if (info.kind === 'golden') points = 3 * mult
+    else if (info.kind === 'joker') points = 1 * mult
+    else if (info.kind === 'freeze') {
+      const opponents = players.filter((p) => p.id !== phoneOwnerId)
+      if (opponents.length > 0) {
+        frozenId = pickRandom(opponents).id
+        sym.frozenUntil = { ...sym.frozenUntil, [frozenId]: now + 3000 }
+      }
+    } else {
+      const matching =
+        info.color === 5
+          ? []
+          : sym.playerIds.filter((_, i) =>
+              symbolMatchesAssignment(info, assignments[i], target.mode),
+            )
+      if (matching.length > 0) {
+        points = 1 * mult
+        kind = 'correct'
+        scorerIds = matching
+      } else {
+        points = -1
+        kind = 'wrong'
+      }
     }
-    if (s.answers[me.id]) return null
-    s.answers = { ...s.answers, [me.id]: { text: clean, at: new Date().toISOString() } }
-    const eligible = s.decisive
-      ? players.filter((p) => s.tiedIds.includes(p.id))
-      : players
-    if (eligible.every((p) => s.answers[p.id])) {
-      points = revealAsociacie(s)
+    sym.claims = { ...sym.claims, [key]: me.id }
+    if (sym.phase === 'playing') {
+      for (const scorerId of scorerIds) {
+        pointsByPlayer[scorerId] = (pointsByPlayer[scorerId] ?? 0) + points
+        sym.roundPoints = {
+          ...sym.roundPoints,
+          [scorerId]: (sym.roundPoints[scorerId] ?? 0) + points,
+        }
+        const st = sym.stats[scorerId] ?? { correct: 0, wrong: 0, bombs: 0, golden: 0, freezes: 0 }
+        if (kind === 'correct' || kind === 'joker') st.correct += 1
+        if (kind === 'wrong') st.wrong += 1
+        if (kind === 'bomb') st.bombs += 1
+        if (kind === 'golden') st.golden += 1
+        if (kind === 'freeze') st.freezes += 1
+        sym.stats = { ...sym.stats, [scorerId]: st }
+      }
     }
+    sym.lastEvent = {
+      seq: (sym.lastEvent?.seq ?? 0) + 1,
+      kind: kind as never,
+      playerId: scorerIds[0] ?? me.id,
+      points: sym.phase === 'playing' ? points : 0,
+      tick,
+      frozenId,
+    }
+    result = { kind, points: sym.phase === 'playing' ? points : 0 }
     return s
   })
-  if (!changed) throw new Error('Odpoveď už máš odoslanú, alebo kolo práve nebeží.')
-  await applyPoints(points)
+  if (!changed) throw new Error('Symbol už zmizol alebo ho niekto stihol skôr.')
+  await applyPoints(pointsByPlayer)
+  return result
 }
 
-/** Hostiteľ v odhalení uzná bod navyše pri nezhode (poznámka Daniela). */
-export async function awardAsociaciePoint(
-  code: string,
-  token: string,
-  playerId: string,
-): Promise<void> {
+/** Posun hry: preskočenie cvičenia, ďalšie kolo po poradí, uzavretie kola. */
+export async function advanceSymbol(code: string, token: string): Promise<void> {
   const { game, me } = await loadGame(code, token)
-  if (!me.is_host) throw new Error('Bod navyše uznáva len hostiteľ.')
-  if (game.mode !== 'asociacie') throw new Error('Toto nie je režim Asociácie.')
-  const { changed } = await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
-    if (s.phase !== 'reveal' || s.hostAwardedTo) return null
-    s.hostAwardedTo = playerId
-    s.lastPoints = { ...s.lastPoints, [playerId]: (s.lastPoints[playerId] ?? 0) + 1 }
-    return s
-  })
-  if (!changed) throw new Error('Bod navyše sa dá uznať len raz za kolo, pri odhalení.')
-  await addPlayerPoints(playerId, 1)
-}
-
-export async function nextAsociacieRound(code: string, token: string): Promise<void> {
-  const { game } = await loadGame(code, token)
   if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
-  if (game.mode !== 'asociacie') throw new Error('Toto nie je režim Asociácie.')
+  if (game.mode !== 'asociacie') throw new Error('Toto nie je režim Horúci symbol.')
   const players = await fetchPlayers(game.id)
-  {
-    const st = parseModeState<AsociacieState>(game.asociacie_state)
-    const decisiveOk =
-      st?.decisive && players.filter((pl) => st.tiedIds.includes(pl.id)).length >= 2
-    if (players.length < 3 && !decisiveOk) throw new Error(WAITING_MSG)
-  }
   let finished = false
   const { changed } = await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
-    if (s.phase !== 'reveal') return null
-    const byId = new Map(players.map((p) => [p.id, p]))
-    if (s.decisive) {
-      const tied = s.tiedIds.filter((id) => byId.has(id))
-      const max = Math.max(...tied.map((id) => byId.get(id)?.total_points ?? 0))
-      const leaders = tied.filter((id) => (byId.get(id)?.total_points ?? 0) === max)
-      if (leaders.length === 1) {
-        s.phase = 'finished'
-        s.winnerIds = leaders
-        finished = true
-        return s
-      }
-      s.tiedIds = leaders
-      s.round += 1
-      setupAsociacieRound(s)
+    if (s.kto) return null
+    const sym = symbolOf(s)
+    const now = Date.now()
+    if (sym.phase === 'countdown' && now >= sym.startedAt) {
+      sym.phase = sym.round === 0 ? 'practice' : 'playing'
       return s
     }
-    const max = Math.max(...players.map((p) => p.total_points))
-    const leaders = players.filter((p) => p.total_points === max).map((p) => p.id)
-    const endReached =
-      s.lengthMode === 'target' ? max >= s.targetScore : s.round >= s.totalRounds
-    if (endReached && max <= 0 && s.lengthMode === 'questions') {
-      // Nočný test 13. 12. 2026: keď nikto nezískal ani bod, hra
-      // v režime počtu otázok bežala donekonečna (otázka 13/10).
-      // Koniec bez víťaza, ako pri dennej výzve.
-      s.phase = 'finished'
-      s.winnerIds = []
-      finished = true
+    if (sym.phase === 'practice' && (me.is_host || now >= sym.endsAt)) {
+      sym.round = 1
+      setupSymbolPhase(s, players, 'playing', me.is_host && now < sym.endsAt ? 2000 : 0)
       return s
     }
-    if (endReached && max > 0) {
-      if (leaders.length === 1) {
-        s.phase = 'finished'
-        s.winnerIds = leaders
-        finished = true
-        return s
-      }
-      // A3 B: rozhodujúce kolo remizujúcich.
-      s.decisive = true
-      s.tiedIds = leaders
-      s.round += 1
-      setupAsociacieRound(s)
+    if (sym.phase === 'playing' && now >= sym.endsAt) {
+      finished = finishSymbolRound(s, players)
       return s
     }
-    s.round += 1
-    setupAsociacieRound(s)
-    return s
+    if (sym.phase === 'roundEnd' && me.is_host) {
+      sym.round += 1
+      setupSymbolPhase(s, players, 'playing', 2000)
+      sym.phase = 'countdown'
+      // Odpočet pred ďalším kolom: startedAt je štart kola, endsAt jeho koniec.
+      return s
+    }
+    return null
   })
-  if (!changed) throw new Error('Kolo ešte neskončilo.')
+  if (!changed) throw new Error('Kolo ešte beží.')
   if (finished) {
     await supabase.from('games').update({ status: 'finished' }).eq('id', game.id)
   }
@@ -9830,23 +9894,37 @@ async function expireNewGamesIfNeeded(game: Game): Promise<boolean> {
   try {
     if (game.mode === 'asociacie') {
       const st = parseModeState<AsociacieState>(game.asociacie_state)
-      if (!st || st.phase !== 'writing' || !st.endsAt || Date.now() < Date.parse(st.endsAt)) {
-        return false
-      }
+      if (!st?.symbol || st.kto) return false
+      const sym = st.symbol
+      const now = Date.now()
+      const due =
+        (sym.phase === 'countdown' && now >= sym.startedAt) ||
+        ((sym.phase === 'practice' || sym.phase === 'playing') && now >= sym.endsAt)
+      if (!due) return false
       const players = await fetchPlayers(game.id)
       if (players.length < 3) return false
-      let points: Record<string, number> = {}
+      let finished = false
       const { changed } = await updateModeState<AsociacieState>(
         game.id,
         'asociacie_state',
         (s) => {
-          if (s.phase !== 'writing' || !s.endsAt || Date.now() < Date.parse(s.endsAt)) return null
-          points = revealAsociacie(s)
-          return s
+          if (s.kto || !s.symbol) return null
+          const y = s.symbol
+          const n = Date.now()
+          if (y.phase === 'countdown' && n >= y.startedAt) {
+            y.phase = y.round === 0 ? 'practice' : 'playing'
+            return s
+          }
+          if ((y.phase === 'practice' || y.phase === 'playing') && n >= y.endsAt) {
+            finished = finishSymbolRound(s, players)
+            return s
+          }
+          return null
         },
       )
-      if (changed) await applyPoints(points)
-      void players
+      if (changed && finished) {
+        await supabase.from('games').update({ status: 'finished' }).eq('id', game.id)
+      }
       return changed
     }
     if (game.mode === 'kviz') {
@@ -9931,29 +10009,12 @@ async function handleNewGamesLeave(game: Game, player: Player): Promise<void> {
         }
         return s
       }
-      delete s.answers[player.id]
-      const wasTied = s.tiedIds.includes(player.id)
-      s.tiedIds = s.tiedIds.filter((id) => id !== player.id)
-      if (s.decisive && wasTied && s.tiedIds.length < 2) {
-        // Rozhodujúce kolo: odchod remizujúceho = kontumácia (ako rozstrel).
-        s.phase = 'finished'
-        s.winnerIds = s.tiedIds.length === 1 ? s.tiedIds : leadersOf(remaining)
-        finished = true
-        return s
-      }
-      if (remaining.length < 3) {
-        // Pod minimom sa hra pozastaví a čaká na návrat (13. 12. 2026);
-        // časovač písania sa zmrazí, odpovede ostatných ostávajú.
+      // Horúci symbol: odídený telefón prestane svietiť od ďalšieho kola
+      // (playerIds kola ostávajú, aby sa symboly neposunuli); pod minimom
+      // sa hra pozastaví a čaká na návrat.
+      if (remaining.length < 3 && s.symbol && s.symbol.phase !== 'finished') {
         freezeModeTimer(s)
-        return s
-      }
-      if (s.phase === 'writing') {
-        const eligible = s.decisive
-          ? remaining.filter((p) => s.tiedIds.includes(p.id))
-          : remaining
-        if (eligible.length > 0 && eligible.every((p) => s.answers[p.id])) {
-          points = revealAsociacie(s)
-        }
+        if (!s.symbol.pausedAt) s.symbol.pausedAt = Date.now()
       }
       return s
     }).catch(() => null)
@@ -10388,6 +10449,11 @@ export async function endGame(code: string, token: string): Promise<void> {
       await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
         s.phase = 'finished'
         s.winnerIds = leadersOf(playersNow)
+        if (s.symbol && !s.kto) {
+          s.symbol.phase = 'finished'
+          s.symbol.winnerIds = s.winnerIds
+        }
+        if (s.kto) s.kto.phase = 'finished'
         return s
       }).catch(() => null)
     } else if (game.mode === 'kviz') {

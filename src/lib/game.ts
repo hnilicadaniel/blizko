@@ -8,6 +8,8 @@
 import { supabase, type GameMode } from './supabase'
 import { HADAJKTO_THEME_LABELS, type HadajKtoCharacter, type HadajKtoTheme } from '../data/hadajKtoCharacters'
 import type { ChameleonCategory } from '../data/chameleonWords'
+import type { SymbolPreset, SymbolToggles, SymbolView } from './symbolLogic'
+export type { SymbolPreset, SymbolToggles, SymbolView }
 
 export { HADAJKTO_THEME_LABELS }
 export type { HadajKtoCharacter, HadajKtoTheme }
@@ -331,7 +333,7 @@ export interface GameState {
   kresli: KresliView | null
   /** Pohľad na režim Hádaj kto — null mimo duelu / bez migrácie 0014. */
   hadajkto: HadajKtoView | null
-  /** Pohľad na režim Asociácie — null mimo hry / bez migrácie 0015. */
+  /** Pohľad na režim Horúci symbol — null mimo hry / bez migrácie 0015. */
   asociacie: AsociacieView | null
   /** Pohľad na režim Neprezraď! — null mimo hry / bez migrácie 0015. */
   neprezrad: NeprezradView | null
@@ -672,7 +674,7 @@ export interface HadajKtoView {
 
 
 // ---------------------------------------------------------------------------
-// Tri nové hry (11. 12. 2026): 💭 Asociácie, 🤐 Neprezraď!, 🧠 Krčmový kvíz
+// Nové hry: 🔥 Horúci symbol (nahradil Na jednej vlne), 🤐 Neprezraď!, 🧠 Krčmový kvíz
 // Rozhodnutia Daniela z brožúry brozurka-nove-hry-2. Stavy v JSONB stĺpcoch
 // games.asociacie_state / neprezrad_state / kviz_state (migrácia 0015).
 // ---------------------------------------------------------------------------
@@ -733,6 +735,7 @@ export interface AsociacieView {
   biggestMatch: { word: string; answer: string; count: number } | null
   winnerNames: string[]
   kto: KtoView | null
+  symbol: SymbolView | null
 }
 export interface KtoView {
   phase: 'lobby' | 'voting' | 'reveal' | 'finished'
@@ -1504,28 +1507,16 @@ export async function reactHadajKto(code: string,
   emoji: string,): Promise<void> {
   await callGameApi('reactHadajKto', [code, token, emoji])
 }
-export async function updateAsociacieSettings(code: string,
-  token: string,
-  opts: {
-    lengthMode?: 'target' | 'rounds'
-    targetScore?: number
-    totalRounds?: number
-    writeSeconds?: number
-  },): Promise<void> {
-  await callGameApi('updateAsociacieSettings', [code, token, opts])
+export async function updateSymbolSettings(code: string, token: string,
+  opts: { preset?: SymbolPreset; toggles?: Partial<SymbolToggles> },): Promise<void> {
+  await callGameApi('updateSymbolSettings', [code, token, opts])
 }
-export async function submitAsociacieAnswer(code: string,
-  token: string,
-  text: string,): Promise<void> {
-  await callGameApi('submitAsociacieAnswer', [code, token, text])
+export async function tapSymbol(code: string, token: string,
+  tick: number,): Promise<{ kind: string; points: number }> {
+  return await callGameApi('tapSymbol', [code, token, tick]) as { kind: string; points: number }
 }
-export async function awardAsociaciePoint(code: string,
-  token: string,
-  playerId: string,): Promise<void> {
-  await callGameApi('awardAsociaciePoint', [code, token, playerId])
-}
-export async function nextAsociacieRound(code: string, token: string): Promise<void> {
-  await callGameApi('nextAsociacieRound', [code, token])
+export async function advanceSymbol(code: string, token: string): Promise<void> {
+  await callGameApi('advanceSymbol', [code, token])
 }
 export async function initKto(code: string, token: string): Promise<void> {
   await callGameApi('initKto', [code, token])

@@ -99,7 +99,7 @@ const BREAK_GAMES: { mode: string; label: string; color: string }[] = [
   { mode: 'cmaranica', label: '✏️ Čmáranica', color: '#ff8a65' },
   { mode: 'hadajkto', label: '🔍 Hádaj kto', color: '#ff4fa3' },
   { mode: 'schody', label: '🐿️ Slovné schody', color: '#d4e157' },
-  { mode: 'asociacie', label: '🧠 Na jednej vlne', color: '#b388ff' },
+  { mode: 'asociacie', label: '🔥 Horúci symbol', color: '#2dd4bf' },
   { mode: 'neprezrad', label: '🔒 Neprezraď!', color: '#90caf9' },
   { mode: 'kviz', label: '🦉 Krčmový kvíz', color: '#ffcc80' },
   { mode: 'pesnicka', label: '🎵 Hádaj pesničku', color: '#f48fb1' },

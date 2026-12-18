@@ -1,0 +1,92 @@
+/* Horúci symbol — tyrkysová s ružovou, slabé neónové doodles. */
+.app.theme-asociacie {
+  background:
+    radial-gradient(circle at 15% 10%, rgba(236, 72, 153, 0.4) 0 3px, transparent 4px),
+    radial-gradient(circle at 85% 18%, rgba(45, 212, 191, 0.7) 0 2px, transparent 3px),
+    radial-gradient(circle at 70% 6%, rgba(236, 72, 153, 0.5) 0 2px, transparent 3px),
+    linear-gradient(165deg, #0f766e 0%, #134e4a 45%, #500f36 100%) !important;
+}
+.app.mode-asociacie {
+  background: linear-gradient(165deg, #042f2e 0%, #0f766e 55%, #831843 100%) !important;
+}
+.mode-asociacie .card { border-color: #2dd4bf !important; }
+.theme-asociacie .btn.primary, .mode-asociacie .btn.primary {
+  background: #db2777 !important; border-color: #db2777 !important; color: #fff !important;
+}
+.theme-asociacie .pill.active, .mode-asociacie .pill.active {
+  background: #0d9488 !important; border-color: #0d9488 !important; color: #fff !important;
+}
+.game-tile-asociacie { background: linear-gradient(160deg, #2dd4bf, #be185d) !important; }
+.asociacie-logo { color: #fff; text-shadow: 0 3px 0 #500f36, 0 8px 24px rgba(80, 15, 54, 0.55); }
+.rules-banner-asociacie { background: linear-gradient(160deg, #0d9488, #831843) !important; }
+.rules-pill-asociacie { border-color: #0d9488 !important; color: #134e4a !important; }
+.rules-pill-asociacie.active { background: #0d9488 !important; border-color: #0d9488 !important; color: #fff !important; }
+
+.symbol-card { position: relative; overflow: hidden; }
+.symbol-head {
+  display: flex; justify-content: space-between; align-items: center;
+  font-weight: 800; font-size: 1.05rem; margin-bottom: 8px;
+}
+.symbol-target {
+  display: flex; gap: 12px; align-items: center; text-align: left;
+  background: rgba(45, 212, 191, 0.16); border: 2px dashed #2dd4bf;
+  border-radius: 16px; padding: 8px 14px; margin-bottom: 10px;
+}
+.symbol-target strong { display: block; font-size: 1.25rem; }
+.symbol-timer {
+  position: relative; height: 26px; border-radius: 999px; overflow: hidden;
+  background: rgba(0, 0, 0, 0.35); margin-bottom: 12px;
+}
+.symbol-timer-bar {
+  position: absolute; inset: 0 auto 0 0;
+  background: linear-gradient(90deg, #2dd4bf, #ec4899);
+  transition: width 0.2s linear;
+}
+.symbol-timer span {
+  position: relative; display: block; text-align: center;
+  font-weight: 900; color: #fff; line-height: 26px; text-shadow: 0 1px 3px #000;
+}
+.symbol-stage {
+  width: 100%; min-height: 300px; border-radius: 24px; border: 3px solid rgba(255,255,255,0.25);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 10px; padding: 18px; color: inherit; font: inherit;
+}
+.symbol-stage-tap {
+  background: radial-gradient(circle at 50% 42%, rgba(255,255,255,0.95), rgba(204,251,241,0.9) 55%, rgba(45,212,191,0.55));
+  cursor: pointer; animation: symbol-pop 0.18s ease-out;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.symbol-stage-tap:active { transform: scale(0.985); }
+.symbol-stage-bomb { background: radial-gradient(circle at 50% 42%, #fff7ed, #fecaca 60%, #f87171); }
+.symbol-stage-wait { background: rgba(0, 0, 0, 0.28); color: #ecfeff; }
+.symbol-stage-frozen { background: linear-gradient(160deg, #e0f2fe, #7dd3fc); color: #0c4a6e; }
+@keyframes symbol-pop {
+  from { transform: scale(0.82); opacity: 0.4; }
+  to { transform: scale(1); opacity: 1; }
+}
+.symbol-shape { filter: drop-shadow(0 10px 14px rgba(0,0,0,0.35)); }
+.symbol-big-emoji { font-size: 130px; line-height: 1.1; }
+.symbol-stage-hint { font-weight: 900; font-size: 1.15rem; color: #134e4a; }
+.symbol-countdown { font-size: 110px; font-weight: 1000; line-height: 1; color: #5eead4; }
+.symbol-flash {
+  position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%);
+  background: rgba(0,0,0,0.78); color: #fff; font-weight: 900; font-size: 1.3rem;
+  padding: 12px 22px; border-radius: 999px; pointer-events: none; z-index: 5;
+  animation: symbol-pop 0.18s ease-out; white-space: nowrap;
+}
+.symbol-mini-scores {
+  display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center;
+  list-style: none; padding: 0; margin: 12px 0 0; font-size: 0.95rem;
+}
+.symbol-mini-scores .me { color: #db2777; font-weight: 800; }
+.symbol-podium { list-style: none; padding: 0; margin: 12px auto; max-width: 420px; text-align: left; }
+.symbol-podium li {
+  display: flex; justify-content: space-between; gap: 16px;
+  padding: 9px 14px; border-radius: 12px; background: rgba(45,212,191,0.14); margin-bottom: 6px;
+}
+.symbol-podium-first { background: rgba(250,204,21,0.35) !important; font-size: 1.15rem; }
+.symbol-stats { list-style: none; padding: 0; color: inherit; opacity: 0.85; font-size: 0.92rem; }
+.symbol-confetti { font-size: 34px; letter-spacing: 8px; }
+.symbol-finale-note { font-weight: 900; color: #db2777; }
+.symbol-tile-icon { font-size: 52px; line-height: 1; }
+.symbol-home-icon { font-size: 96px; line-height: 1.1; }

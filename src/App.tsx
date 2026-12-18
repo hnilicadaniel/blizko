@@ -83,8 +83,6 @@ const SlovneSchody = lazy(() => import('./components/SlovneSchody'))
 const SubojMozgov = lazy(() => import('./components/SubojMozgov'))
 
 import {
-  AsociaciePanel,
-  BrainSparkSvg,
   KvizPanel,
   LockEyesSvg,
   NeprezradPanel,
@@ -102,10 +100,10 @@ import { BlizkoPivkoIntro } from './components/BlizkoPivkoIntro'
 import { HadajSlovoIntro } from './components/HadajSlovoIntro'
 import { SchodyIntro } from './components/SchodyIntro'
 import { HadajKtoIntro } from './components/HadajKtoIntro'
-import { AsociacieIntro } from './components/AsociacieIntro'
 import { NeprezradIntro } from './components/NeprezradIntro'
 import { ObrazokIntro } from './components/ObrazokIntro'
 import { KtoPanel } from './components/KtoPanel'
+import { SymbolPanel } from './components/SymbolPanel'
 import { playKtoIntro } from './lib/sounds'
 
 const DOODLE_CHARS = [
@@ -134,9 +132,9 @@ const SCHODY_DOODLE_CHARS = [
   '🪜', '🔤', '📝', '⭐', '✨', '🧠', '💡', '🎯', '❓', '🪵', '🍊', '🔠',
 ]
 
-// Na jednej vlne (AD2 C): modrofialová s hviezdami.
+// Horúci symbol: tyrkysová s ružovou, symboly a bomby.
 const ASOCIACIE_DOODLE_CHARS = [
-  '💭', '⭐', '✨', '🧠', '💡', '🌙', '🔮', '💬', '❓', '🌊', '🎯', '🫧',
+  '⭐', '💣', '❤️', '⚡', '🔵', '🔺', '❄️', '🃏', '🔥', '✨', '🎯', '💗',
 ]
 
 // Neprezraď! (ND2 B): červená s čiernymi pruhmi ako výstražná páska.
@@ -364,7 +362,6 @@ function GameIntro({ mode, onDone }: { mode: HomeMode; onDone: () => void }) {
   if (mode === 'hadaj') return <HadajSlovoIntro onDone={onDone} />
   if (mode === 'schody') return <SchodyIntro onDone={onDone} />
   if (mode === 'hadajkto') return <HadajKtoIntro onDone={onDone} />
-  if (mode === 'asociacie') return <AsociacieIntro onDone={onDone} />
   if (mode === 'neprezrad') return <NeprezradIntro onDone={onDone} />
   if (mode === 'kviz') return <KvizIntro onDone={onDone} />
   if (mode === 'pesnicka') return <PesnickaIntro onDone={onDone} />
@@ -1256,24 +1253,24 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
   ],
   asociacie: [
     {
-      title: 'Napíš prvé slovo, čo ti napadne',
-      text: 'Appka ukáže slovo, ty tajne napíšeš jedno slovo — prvú asociáciu.',
+      title: 'Telefóny na stôl, obrazovkou hore',
+      text: 'Každý hráč má svoj cieľový symbol. Symboly blikajú asi na sekundu na rôznych telefónoch na stole — klikaj na svoj symbol kdekoľvek na stole!',
     },
     {
-      title: 'Body za zhodu s ostatnými',
-      text: 'Bod máš za každého hráča, s ktorým sa zhodneš. Jedinečná asociácia je za nulu.',
+      title: 'Správny symbol +1, zlý −1',
+      text: 'Body idú hráčovi, ktorému symbol patrí. Zlatý symbol je za +3, žolík za +1 a mráz zamrazí súpera na 3 sekundy.',
     },
     {
-      title: 'Podobné tvary sa spájajú',
-      text: 'Appka spája aj tvary podľa koreňa; pri nezhode môže hostiteľ uznať bod navyše.',
+      title: 'Pozor na bombu!',
+      text: 'Kto klikne na bombu, vybuchne mu a majiteľ telefónu príde o 3 body. Bomby neklikať!',
     },
     {
-      title: 'Cieľ alebo počet kôl',
-      text: 'V lobby si vyberiete cieľové skóre, alebo pevný počet kôl.',
+      title: 'Cieľ sa mení, obtiažnosť stúpa',
+      text: 'Najprv zbieraš farbu, potom tvar a vo finále farbu aj tvar. Cieľový symbol sa počas kola mení približne každých 20 sekúnd.',
     },
     {
-      title: 'Pri remíze rozhodujúce kolo',
-      text: 'Remizujúci hrajú ďalšie kolo, kým sa nerozhodne.',
+      title: '5 kôl, finále dvojnásobné',
+      text: 'Kolo trvá 60 sekúnd, pred hrou je cvičné kolo. Posledné kolo je za dvojnásobné body, potom pódium a odveta.',
     },
   ],
   neprezrad: [
@@ -1397,7 +1394,7 @@ const RULES_META: Record<HomeMode, { title: string; players: string; icon: strin
   cmaranica: { title: 'Čmáranica', players: '2–10 hráčov', icon: '🎨' },
   hadajkto: { title: 'Hádaj kto', players: '2 hráči', icon: '🕵️' },
   schody: { title: 'Slovné schody', players: '1 hráč', icon: '🪜' },
-  asociacie: { title: 'Na jednej vlne', players: '3–10 hráčov', icon: '💭' },
+  asociacie: { title: 'Horúci symbol', players: '3–10 hráčov', icon: '🔥' },
   neprezrad: { title: 'Neprezraď!', players: '4–10 hráčov', icon: '🤐' },
   kviz: { title: 'Krčmový kvíz', players: '1–10 hráčov', icon: '🧠' },
   pesnicka: { title: 'Hádaj pesničku', players: '1–10 hráčov', icon: '🎵' },
@@ -1478,7 +1475,7 @@ const ARCHIVE_MODE_LABELS: Record<string, string> = {
   chameleon: 'Chameleón',
   kresli: 'Čmáranica',
   hadajkto: 'Hádaj kto',
-  asociacie: 'Na jednej vlne',
+  asociacie: 'Horúci symbol',
   neprezrad: 'Neprezraď!',
   kviz: 'Krčmový kvíz',
   pesnicka: 'Hádaj pesničku',
@@ -6838,24 +6835,24 @@ export default function App() {
     })
   }
 
-  const submitAsociacieAnswer = (text: string) => {
+  const tapSymbol = (tick: number) => {
     if (!session) return
     void runAction(async () => {
-      await game.submitAsociacieAnswer(session.code, session.token, text)
+      await game.tapSymbol(session.code, session.token, tick)
     })
   }
 
-  const nextAsociacieRound = () => {
+  const advanceSymbol = () => {
     if (!session) return
     void runAction(async () => {
-      await game.nextAsociacieRound(session.code, session.token)
+      await game.advanceSymbol(session.code, session.token)
     })
   }
 
-  const awardAsociaciePoint = (playerId: string) => {
+  const updateSymbolSettings = (opts: Parameters<typeof game.updateSymbolSettings>[2]) => {
     if (!session) return
     void runAction(async () => {
-      await game.awardAsociaciePoint(session.code, session.token, playerId)
+      await game.updateSymbolSettings(session.code, session.token, opts)
     })
   }
 
@@ -6871,13 +6868,6 @@ export default function App() {
     if (!session) return
     void runAction(async () => { await game.updateKtoSettings(session.code, session.token, { totalRounds }) })
   }
-  const updateAsociacieSettings = (opts: Parameters<typeof game.updateAsociacieSettings>[2]) => {
-    if (!session) return
-    void runAction(async () => {
-      await game.updateAsociacieSettings(session.code, session.token, opts)
-    })
-  }
-
   const neprezradCardResult = (result: 'guessed' | 'forbidden' | 'skipped') => {
     if (!session) return
     void runAction(async () => {
@@ -7320,12 +7310,8 @@ export default function App() {
     },
     {
       key: 'asociacie',
-      icon: (
-        <span className="game-tile-mascot">
-          <MascotImg mode="asociacie" size={56} />
-        </span>
-      ),
-      name: 'Na jednej vlne',
+      icon: <span className="symbol-tile-icon" aria-hidden="true">🔥⭐</span>,
+      name: 'Horúci symbol',
       players: '3–10 hráčov',
       cls: 'game-tile-asociacie',
       mode: 'asociacie',
@@ -7461,7 +7447,7 @@ export default function App() {
             : homeMode === 'schody'
               ? 'Sólo slovná hra — zmeň vždy jedno písmeno a dôjdi od štartu k cieľu.'
               : homeMode === 'asociacie'
-                ? 'Appka ukáže slovo, všetci tajne napíšu prvú asociáciu. Body za zhodu!'
+                ? 'Telefóny na stôl! Symboly blikajú na rôznych telefónoch — klikaj na svoj a vyhýbaj sa bombám!'
                 : homeMode === 'neprezrad'
                   ? 'Opíš slovo svojmu tímu — ale zakázané slová nesmieš povedať.'
                   : homeMode === 'kviz'
@@ -7757,7 +7743,7 @@ export default function App() {
                 ) : effMode === 'schody' ? (
                   <h1 className="schody-logo">🪜 Slovné schody</h1>
                 ) : effMode === 'asociacie' ? (
-                  <h1 className="asociacie-logo">💭 Na jednej vlne</h1>
+                  <h1 className="asociacie-logo">🔥 Horúci symbol</h1>
                 ) : effMode === 'neprezrad' ? (
                   <h1 className="neprezrad-logo">🤐 Neprezraď!</h1>
                 ) : effMode === 'kviz' ? (
@@ -7785,7 +7771,7 @@ export default function App() {
                           : effMode === 'schody'
                             ? 'Sólo slovná hra — jedno písmeno po druhom.'
                             : effMode === 'asociacie'
-                              ? 'Traf sa na rovnakú vlnu ako ostatní.'
+                              ? 'Rýchle prsty, horúce symboly a žiadne bomby.'
                               : effMode === 'neprezrad'
                                 ? 'Opisuj, hádaj — a hlavne neprezraď zakázané slová.'
                                 : effMode === 'kviz'
@@ -7865,8 +7851,8 @@ export default function App() {
               )}
 
               {homeView === 'game' && homeMode === 'asociacie' && (
-                <div className="newgame-mascot mascot-bounce" aria-hidden="true">
-                  <MascotImg mode="asociacie" size={110} />
+                <div className="newgame-mascot mascot-bounce symbol-home-icon" aria-hidden="true">
+                  🔥⭐💣
                 </div>
               )}
 
@@ -8111,7 +8097,7 @@ export default function App() {
                           homeMode === 'obrazok') && (
                           <p className="muted small">
                             {homeMode === 'asociacie'
-                              ? 'Dĺžku hry (cieľ alebo kolá) a čas na písanie si hostiteľ nastaví v lobby. Treba aspoň 3 hráčov.'
+                              ? 'Preset a špeciálne symboly si hostiteľ nastaví v lobby. Treba aspoň 3 hráčov a telefóny na stole.'
                               : homeMode === 'neprezrad'
                                 ? 'Tímy, názvy tímov, cieľ a čas ťahu si hostiteľ nastaví v lobby. Treba aspoň 4 hráčov.'
                                 : homeMode === 'pesnicka'
@@ -8351,7 +8337,7 @@ export default function App() {
                     )}
                     {rulesMode === 'asociacie' && (
                       <span className="asociacie-logo rules-logo-new">
-                        <BrainSparkSvg size={44} /> Na jednej vlne
+                        🔥 Horúci symbol
                       </span>
                     )}
                     {rulesMode === 'neprezrad' && (
@@ -9241,7 +9227,7 @@ export default function App() {
                       : state.mode === 'hadajkto'
                         ? '🕵️ Režim: Hádaj kto'
                         : state.mode === 'asociacie'
-                          ? '💭 Režim: Na jednej vlne'
+                          ? '🔥 Režim: Horúci symbol'
                           : state.mode === 'neprezrad'
                             ? '🤐 Režim: Neprezraď!'
                             : state.mode === 'kviz'
@@ -9725,87 +9711,65 @@ export default function App() {
             {state.mode === 'asociacie' && !state.asociacie?.kto && (
               <section className="card">
                 <p className="muted">
-                  Appka ukáže slovo a všetci tajne napíšete prvú asociáciu. Bod máš za
-                  každého hráča, s ktorým sa zhodneš.
+                  📱 Položte telefóny na stôl obrazovkou hore. Symboly budú blikať
+                  na rôznych telefónoch — každý kliká na svoj symbol kdekoľvek
+                  na stole. Pozor na bomby! 💣
                 </p>
-                {state.asociacie ? (
+                {state.asociacie?.symbol ? (
                   <div className="chameleon-settings">
-                    <p className="label">Dĺžka hry</p>
+                    <p className="label">Preset</p>
                     <div className="pills">
                       {[
-                        { v: 'target' as const, label: 'Cieľové skóre' },
-                        { v: 'rounds' as const, label: 'Počet kôl' },
+                        { v: 'rychla' as const, label: '⚡ Rýchla · 3 kolá' },
+                        { v: 'klasika' as const, label: '🍺 Klasika · 5 kôl' },
+                        { v: 'chaos' as const, label: '🌪️ Chaos · 5 kôl' },
                       ].map((opt) => (
                         <button
                           key={opt.v}
                           type="button"
-                          className={`pill ${state.asociacie?.lengthMode === opt.v ? 'active' : ''}`}
-                          aria-pressed={state.asociacie?.lengthMode === opt.v}
+                          className={`pill ${state.asociacie?.symbol?.preset === opt.v ? 'active' : ''}`}
+                          aria-pressed={state.asociacie?.symbol?.preset === opt.v}
                           disabled={!state.me.isHost || acting}
-                          onClick={() => updateAsociacieSettings({ lengthMode: opt.v })}
+                          onClick={() => updateSymbolSettings({ preset: opt.v })}
                         >
                           {opt.label}
                         </button>
                       ))}
                     </div>
-                    {state.asociacie.lengthMode === 'target' ? (
-                      <>
-                        <p className="label">Cieľové skóre</p>
-                        <div className="pills">
-                          {[10, 15, 20].map((v) => (
-                            <button
-                              key={v}
-                              type="button"
-                              className={`pill ${state.asociacie?.targetScore === v ? 'active' : ''}`}
-                              aria-pressed={state.asociacie?.targetScore === v}
-                              disabled={!state.me.isHost || acting}
-                              onClick={() => updateAsociacieSettings({ targetScore: v })}
-                            >
-                              {v} bodov
-                            </button>
-                          ))}
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        <p className="label">Počet kôl</p>
-                        <div className="pills">
-                          {[10, 15, 20].map((v) => (
-                            <button
-                              key={v}
-                              type="button"
-                              className={`pill ${state.asociacie?.totalRounds === v ? 'active' : ''}`}
-                              aria-pressed={state.asociacie?.totalRounds === v}
-                              disabled={!state.me.isHost || acting}
-                              onClick={() => updateAsociacieSettings({ totalRounds: v })}
-                            >
-                              {v} kôl
-                            </button>
-                          ))}
-                        </div>
-                      </>
-                    )}
-                    <p className="label">Čas na písanie</p>
+                    <p className="label">Špeciálne symboly</p>
                     <div className="pills">
-                      {[20, 30, 45].map((v) => (
-                        <button
-                          key={v}
-                          type="button"
-                          className={`pill ${state.asociacie?.writeSeconds === v ? 'active' : ''}`}
-                          aria-pressed={state.asociacie?.writeSeconds === v}
-                          disabled={!state.me.isHost || acting}
-                          onClick={() => updateAsociacieSettings({ writeSeconds: v })}
-                        >
-                          {v} s
-                        </button>
-                      ))}
+                      {[
+                        { v: 'golden' as const, label: '⭐ Zlatý +3' },
+                        { v: 'joker' as const, label: '🃏 Žolík +1' },
+                        { v: 'freeze' as const, label: '❄️ Mráz' },
+                        { v: 'bomb' as const, label: '💣 Bomba −3' },
+                      ].map((opt) => {
+                        const on = !!state.asociacie?.symbol?.toggles[opt.v]
+                        return (
+                          <button
+                            key={opt.v}
+                            type="button"
+                            className={`pill ${on ? 'active' : ''}`}
+                            aria-pressed={on}
+                            disabled={!state.me.isHost || acting}
+                            onClick={() =>
+                              updateSymbolSettings({ toggles: { [opt.v]: !on } })
+                            }
+                          >
+                            {on ? '✅' : '⬜'} {opt.label}
+                          </button>
+                        )
+                      })}
                     </div>
+                    <p className="muted small">
+                      Kolo trvá 60 sekúnd, pred hrou je 15-sekundové cvičné kolo.
+                      Zvuky a vibrácie si vieš vypnúť ikonou 🔊 hore.
+                    </p>
                     {!state.me.isHost && <p className="muted small">Nastavenia mení hostiteľ.</p>}
                   </div>
                 ) : (
                   <p className="muted small">
-                    Na jednej vlne ešte nie je pripravená — v Supabase treba spustiť migráciu 0015
-                    (pozri SPEC). Hra sa nedá spustiť, kým migrácia nie je aplikovaná.
+                    Horúci symbol ešte nie je pripravený — server treba aktualizovať.
                   </p>
                 )}
               </section>
@@ -10501,7 +10465,7 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
               </p>
             )}
             {state.me.isHost && state.mode === 'asociacie' && !state.asociacie?.kto && state.players.length < 3 && (
-              <p className="center muted small">Na hru Na jednej vlne treba aspoň 3 hráčov.</p>
+              <p className="center muted small">Na Horúci symbol treba aspoň 3 hráčov.</p>
             )}
             {state.me.isHost && state.mode === 'neprezrad' && state.players.length < 4 && (
               <p className="center muted small">Na Neprezraď! treba aspoň 4 hráčov (dva tímy).</p>
@@ -10666,24 +10630,23 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
                 isHost={state.me.isHost} onVote={voteKto} onNext={nextKtoRound} onRematch={rematchGame} />
             )}
             {state.mode === 'asociacie' && !state.asociacie?.kto &&
-              (state.asociacie ? (
-                <AsociaciePanel
-                  view={state.asociacie}
+              (state.asociacie?.symbol ? (
+                <SymbolPanel
+                  view={state.asociacie.symbol}
                   players={state.players}
+                  myId={state.me.id}
                   acting={acting}
                   isHost={state.me.isHost}
-                  onSubmit={submitAsociacieAnswer}
-                  onNext={nextAsociacieRound}
-                  onAward={awardAsociaciePoint}
+                  serverNow={state.serverNow}
+                  soundOn={soundOn}
+                  onTap={tapSymbol}
+                  onAdvance={advanceSymbol}
                   onRematch={rematchGame}
                 />
               ) : (
                 <section className="card center">
-                  <h2>💭 Na jednej vlne ešte nie je pripravená</h2>
-                  <p className="muted">
-                    V Supabase chýba migrácia 0015 — Daniel ju musí spustiť v dashboarde
-                    (SQL Editor → súbor supabase/migrations/0015_nove_hry_state.sql → Run).
-                  </p>
+                  <h2>🔥 Horúci symbol ešte nie je pripravený</h2>
+                  <p className="muted">Server treba aktualizovať na novú verziu hry.</p>
                 </section>
               ))}
 
@@ -11165,15 +11128,17 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
               <KtoPanel view={state.asociacie.kto} players={state.players} acting={acting}
                 isHost={state.me.isHost} onVote={voteKto} onNext={nextKtoRound} onRematch={rematchGame} />
             )}
-            {state.mode === 'asociacie' && !state.asociacie?.kto && state.asociacie?.phase === 'finished' && (
-              <AsociaciePanel
-                view={state.asociacie}
+            {state.mode === 'asociacie' && !state.asociacie?.kto && state.asociacie?.symbol?.phase === 'finished' && (
+              <SymbolPanel
+                view={state.asociacie.symbol}
                 players={state.players}
+                myId={state.me.id}
                 acting={acting}
                 isHost={state.me.isHost}
-                onSubmit={submitAsociacieAnswer}
-                onNext={nextAsociacieRound}
-                onAward={awardAsociaciePoint}
+                serverNow={state.serverNow}
+                soundOn={soundOn}
+                onTap={tapSymbol}
+                onAdvance={advanceSymbol}
                 onRematch={rematchGame}
               />
             )}

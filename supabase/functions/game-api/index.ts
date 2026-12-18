@@ -19,6 +19,10 @@ const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
 const ACTIONS: Record<string, (...args: any[]) => Promise<any>> = {
   registerVisit: core.registerVisit,
   getTodayStats: core.getTodayStats,
+  // Prehľad návštevnosti + zálohy pre Daniela (dávka 4, PIN).
+  getTrafficOverview: core.getTrafficOverview,
+  exportBackup: core.exportBackup,
+  restoreBackup: core.restoreBackup,
   getStats: core.getStats,
   getDailyLeaderboard: core.getDailyLeaderboard,
   submitSchodyDailyResult: core.submitSchodyDailyResult,
@@ -166,6 +170,10 @@ const ACTIONS: Record<string, (...args: any[]) => Promise<any>> = {
 const NO_PING = new Set([
   'registerVisit',
   'getTodayStats',
+  // PIN akcie dávky 4 nesmú pingovať (PIN by skončil v názve kanála).
+  'getTrafficOverview',
+  'exportBackup',
+  'restoreBackup',
   'getStats',
   'getDailyLeaderboard',
   'submitSchodyDailyResult',
@@ -307,7 +315,8 @@ Deno.serve(async (req: Request) => {
     (action === 'subojVerifyPin' || action === 'subojCreateEvening' ||
       action === 'subojUnlock' || action === 'subojArchive' ||
       action === 'subojSaveCustomQuestion' || action === 'subojDeleteCustomQuestion' ||
-      action === 'subojNewSeason') &&
+      action === 'subojNewSeason' || action === 'getTrafficOverview' ||
+      action === 'exportBackup' || action === 'restoreBackup') &&
     rateLimited(`suboj-pin:${ip}`, 30, 60_000)
   ) {
     return Response.json(

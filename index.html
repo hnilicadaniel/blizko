@@ -39,6 +39,10 @@
     <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- Rýchlejšie načítanie (dávka 4): spojenie na server hry sa
+         nadviaže hneď, prvé volanie API tak nečaká na DNS + TLS. -->
+    <link rel="preconnect" href="https://bypdqwpazoehwtzpaokq.supabase.co" crossorigin />
+    <link rel="dns-prefetch" href="https://bypdqwpazoehwtzpaokq.supabase.co" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="?BLIZKO!" />

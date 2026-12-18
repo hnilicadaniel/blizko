@@ -1895,10 +1895,16 @@ async function assertArchiveHost(
 // stlačení záložky sa pýta PIN a bez správneho PIN-u sa karta vôbec
 // neukáže. Overuje sa na serveri proti secretu, PIN nie je v klientovi.
 export async function subojVerifyPin(pin: string): Promise<{ ok: true }> {
+  assertModeratorPin(pin)
+  return { ok: true }
+}
+
+/** Overí moderátorský PIN (dávka 4: prehľad návštevnosti a zálohy
+ *  pre Daniela používajú ten istý PIN ako moderátor Súboja mozgov). */
+export function assertModeratorPin(pin: string): void {
   if (String(pin ?? '').trim() !== defaultSubojPin()) {
     throw new Error('Nesprávny moderátorský PIN.')
   }
-  return { ok: true }
 }
 
 export async function subojCreateEvening(

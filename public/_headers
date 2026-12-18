@@ -1,5 +1,26 @@
 /:
   Cache-Control: no-store
 
+# Rýchlejšie načítanie (dávka 4): súbory v /assets/ majú hash v názve,
+# nikdy sa nemenia — prehliadač ich môže držať rok a pri návrate
+# ich vôbec nesťahovať.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Maskoti, intrá a avatary (base64 text): deň v keši, potom tichá
+# obnova na pozadí — návrat na stránku je okamžitý a nová verzia
+# súboru sa aj tak do týždňa prejaví.
+/maskoti/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/logo/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/timove-avatary/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/*.b64.txt
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
 /suboj/*
   Cache-Control: public, max-age=2592000, immutable

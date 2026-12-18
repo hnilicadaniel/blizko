@@ -62,7 +62,7 @@ export { REACTION_EMOJIS }
 
 // Súboj mozgov (16. 12. 2026): krčmový kvízový večer v režime kviz
 // so stavom v kviz_state (príznak suboj) — logika v suboj.ts.
-import { isSubojGame } from './suboj.ts'
+import { assertModeratorPin, isSubojGame } from './suboj.ts'
 export {
   subojVerifyPin,
   subojCreateEvening,
@@ -1892,6 +1892,9 @@ export async function registerVisit(
     }
     const { data, error } = await supabase.rpc('register_visit', { p_visitor_id: visitorId })
     if (error || typeof data !== 'number') return null
+    // Denná záloha dôležitých dát (dávka 4) — prvá návšteva dňa ju
+    // spustí, ďalšie kontroly sú v pamäti izolátu zadarmo.
+    await maybeDailyBackup()
     return data
   } catch {
     return null
@@ -1934,6 +1937,370 @@ export async function getTodayStats(): Promise<TodayStats | null> {
 
 /** Alias pre starší nasadený game-api index, ktorý volá core.getStats(). */
 export const getStats = getTodayStats
+
+// ---------------------------------------------------------------------------
+// Prehľad návštevnosti + automatické zálohy (dávka 4, 18. 12. 2026)
+// ---------------------------------------------------------------------------
+// Daniel zaklikal: prehľad, koľko ľudí chodí na blizko.win a hrá (bez
+// osobných údajov), a automatické zálohy dôležitých dát, ktoré sa dajú
+// obnoviť. Supabase free plán automatické zálohy databázy nemá, preto:
+//  - server raz denne (pri prvej návšteve dňa) uloží snímku dôležitých
+//    tabuliek do samostatného záznamu BLIZKO-ZALOHY (rovnaký vzor ako
+//    archív Súboja mozgov), drží posledných 14 denných snímok,
+//  - snímka obsahuje: daily_stats, počty návštevníkov za deň (nie ich
+//    ID), denný rebríček a denné výzvy, hlásenia chýb a archív Súboja
+//    mozgov (história večerov, liga, vlastné otázky),
+//  - prehľad aj zálohy sú za moderátorským PIN-om (len pre Daniela),
+//    záloha sa dá stiahnuť ako JSON mimo Supabase a obnoviť jedným
+//    ťuknutím; obnova prepíše súčasné dáta tými zo snímky.
+// Bežné rozohrané hry sa nezálohujú — sú krátkodobé a po odchode
+// hráčov sa aj tak mažú.
+
+const BACKUP_CODE = 'BLIZKO-ZALOHY'
+const BACKUP_MAX_SNAPSHOTS = 14
+
+interface BackupSnapshot {
+  at: string
+  day: string
+  counts: Record<string, number>
+  bytes: number
+  data: {
+    dailyStats: unknown[]
+    visitorsPerDay: Record<string, number>
+    dailyResults: unknown[]
+    dailyChallengeResults: unknown[]
+    bugReports: unknown[]
+    subojArchive: unknown
+  }
+}
+
+interface BackupStore {
+  blizkoBackups: true
+  version: number
+  snapshots: BackupSnapshot[]
+}
+
+async function fetchBackupStore(): Promise<{ id: string; store: BackupStore }> {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const { data, error } = await supabase
+      .from('games')
+      .select('id, code, kviz_state')
+      .eq('code', BACKUP_CODE)
+      .maybeSingle()
+    if (!error && data) {
+      const raw = (data.kviz_state ?? {}) as Partial<BackupStore>
+      return {
+        id: data.id as string,
+        store: {
+          blizkoBackups: true,
+          version: typeof raw.version === 'number' ? raw.version : 1,
+          snapshots: Array.isArray(raw.snapshots) ? (raw.snapshots as BackupSnapshot[]) : [],
+        },
+      }
+    }
+    if (error && (error as { code?: string }).code !== 'PGRST116') {
+      throw new Error('Zálohy sa nepodarilo načítať.')
+    }
+    const store: BackupStore = { blizkoBackups: true, version: 1, snapshots: [] }
+    const { data: inserted, error: insertError } = await supabase
+      .from('games')
+      .insert({
+        code: BACKUP_CODE,
+        status: 'finished',
+        mode: 'kviz',
+        duration_seconds: null,
+        ends_at: null,
+        round: 1,
+        target_score: null,
+        kviz_state: store,
+        is_test: true,
+      })
+      .select('id')
+      .maybeSingle()
+    if (!insertError && inserted) return { id: inserted.id as string, store }
+    if ((insertError as { code?: string } | null)?.code !== '23505') {
+      throw new Error('Zálohy sa nepodarilo vytvoriť.')
+    }
+  }
+  throw new Error('Zálohy sa nepodarilo načítať.')
+}
+
+async function buildBackupSnapshot(): Promise<BackupSnapshot> {
+  const [stats, visitors, results, challenges, bugs, archive] = await Promise.all([
+    supabase.from('daily_stats').select('day, games, players').order('day', { ascending: true }),
+    supabase.from('daily_visitors').select('day').limit(100000),
+    supabase.from('daily_results').select('*').order('day', { ascending: false }).limit(10000),
+    supabase.from('daily_challenge_results').select('*').limit(10000),
+    supabase.from('bug_reports').select('*').order('created_at', { ascending: false }).limit(1000),
+    supabase.from('games').select('kviz_state').eq('code', 'SUBOJ-ARCHIV').maybeSingle(),
+  ])
+  const visitorsPerDay: Record<string, number> = {}
+  for (const row of (visitors.data ?? []) as { day: string }[]) {
+    visitorsPerDay[row.day] = (visitorsPerDay[row.day] ?? 0) + 1
+  }
+  const data: BackupSnapshot['data'] = {
+    dailyStats: stats.data ?? [],
+    visitorsPerDay,
+    dailyResults: results.data ?? [],
+    dailyChallengeResults: challenges.data ?? [],
+    bugReports: bugs.data ?? [],
+    subojArchive: archive.data?.kviz_state ?? null,
+  }
+  return {
+    at: new Date().toISOString(),
+    day: bratislavaDayString(),
+    counts: {
+      dailyStats: data.dailyStats.length,
+      visitorsDays: Object.keys(visitorsPerDay).length,
+      dailyResults: data.dailyResults.length,
+      dailyChallengeResults: data.dailyChallengeResults.length,
+      bugReports: data.bugReports.length,
+      subojArchive: data.subojArchive ? 1 : 0,
+    },
+    bytes: JSON.stringify(data).length,
+    data,
+  }
+}
+
+let lastBackupCheckAt = 0
+
+/** Automatická záloha: prvá návšteva dňa ju vytvorí, počas dňa sa
+ *  obnoví, keď je staršia než 3 hodiny (kontrola max. raz za 30 minút
+ *  na izolát); force (prehľad/export) ju obnoví vždy. Nová snímka sa
+ *  pridá navrch a staršie ostávajú — keby sa dáta pokazili, Daniel
+ *  obnoví staršiu. Rovnaká snímka sa neukladá dvakrát.
+ *  Nikdy nevyhodí chybu do volajúceho. */
+export async function maybeDailyBackup(force = false): Promise<void> {
+  try {
+    if (!force && Date.now() - lastBackupCheckAt < 30 * 60 * 1000) return
+    lastBackupCheckAt = Date.now()
+    const today = bratislavaDayString()
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const { id, store } = await fetchBackupStore()
+      const latest = store.snapshots[0]
+      if (
+        !force &&
+        latest &&
+        latest.day === today &&
+        Date.now() - Date.parse(latest.at) < 3 * 60 * 60 * 1000
+      ) {
+        return
+      }
+      const snapshot = await buildBackupSnapshot()
+      if (latest && JSON.stringify(latest.data) === JSON.stringify(snapshot.data)) return
+      const next: BackupStore = {
+        blizkoBackups: true,
+        version: store.version + 1,
+        snapshots: [snapshot, ...store.snapshots].slice(0, BACKUP_MAX_SNAPSHOTS),
+      }
+      const { data: updated, error } = await supabase
+        .from('games')
+        .update({ kviz_state: next })
+        .eq('id', id)
+        .eq('kviz_state->>version', String(store.version))
+        .select('id')
+        .maybeSingle()
+      if (error) return
+      if (updated) return
+      // Súbežná záloha z iného izolátu — skús znova s čerstvou verziou.
+    }
+  } catch {
+    /* záloha je poistka, nesmie pokaziť návštevu ani prehľad */
+  }
+}
+
+function dayStringOffset(baseDay: string, offsetDays: number): string {
+  const d = new Date(`${baseDay}T12:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + offsetDays)
+  return d.toISOString().slice(0, 10)
+}
+
+export interface TrafficOverview {
+  days: { day: string; visitors: number; games: number; players: number }[]
+  totals: { visitors: number; games: number; players: number }
+  last7: { visitors: number; games: number; players: number }
+  last30: { visitors: number; games: number; players: number }
+  activeGames: number
+  activePlayers: number
+  modesToday: Record<string, number>
+  backups: { at: string; day: string; counts: Record<string, number>; bytes: number }[]
+}
+
+/** Prehľad návštevnosti pre Daniela — len súčty, žiadne mená ani ID
+ *  návštevníkov. Za moderátorským PIN-om. */
+export async function getTrafficOverview(pin: string): Promise<TrafficOverview> {
+  assertModeratorPin(pin)
+  await maybeDailyBackup(true)
+  const today = bratislavaDayString()
+  const since30 = dayStringOffset(today, -29)
+  const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString()
+  const [stats30, visitors30, statsAll, visitorsAll, recentGames, todayGames, backupStore] =
+    await Promise.all([
+      supabase.from('daily_stats').select('day, games, players').gte('day', since30),
+      supabase.from('daily_visitors').select('day').gte('day', since30).limit(100000),
+      supabase.from('daily_stats').select('games, players'),
+      supabase.from('daily_visitors').select('day', { count: 'exact', head: true }),
+      supabase
+        .from('games')
+        .select('id, mode, is_test, created_at')
+        .gte('created_at', twoHoursAgo),
+      supabase
+        .from('games')
+        .select('mode, is_test, created_at')
+        .gte('created_at', bratislavaDayStartISO()),
+      fetchBackupStore().catch(() => null),
+    ])
+  const statsByDay = new Map<string, { games: number; players: number }>()
+  for (const row of (stats30.data ?? []) as { day: string; games: number; players: number }[]) {
+    statsByDay.set(row.day, { games: row.games, players: row.players })
+  }
+  const visitorsByDay = new Map<string, number>()
+  for (const row of (visitors30.data ?? []) as { day: string }[]) {
+    visitorsByDay.set(row.day, (visitorsByDay.get(row.day) ?? 0) + 1)
+  }
+  const dayRow = (day: string) => ({
+    day,
+    visitors: visitorsByDay.get(day) ?? 0,
+    games: statsByDay.get(day)?.games ?? 0,
+    players: statsByDay.get(day)?.players ?? 0,
+  })
+  const days = Array.from({ length: 14 }, (_, i) => dayRow(dayStringOffset(today, i - 13)))
+  const sumRange = (n: number) => {
+    const acc = { visitors: 0, games: 0, players: 0 }
+    for (let i = 0; i < n; i++) {
+      const r = dayRow(dayStringOffset(today, -i))
+      acc.visitors += r.visitors
+      acc.games += r.games
+      acc.players += r.players
+    }
+    return acc
+  }
+  const totals = { visitors: visitorsAll.count ?? 0, games: 0, players: 0 }
+  for (const row of (statsAll.data ?? []) as { games: number; players: number }[]) {
+    totals.games += row.games
+    totals.players += row.players
+  }
+  const active = ((recentGames.data ?? []) as { id: string; is_test?: boolean }[]).filter(
+    (g) => !g.is_test,
+  )
+  let activePlayers = 0
+  if (active.length > 0) {
+    const { count } = await supabase
+      .from('players')
+      .select('id', { count: 'exact', head: true })
+      .in('game_id', active.map((g) => g.id))
+      .eq('is_bot', false)
+    activePlayers = count ?? 0
+  }
+  const modesToday: Record<string, number> = {}
+  for (const g of (todayGames.data ?? []) as { mode: string; is_test?: boolean }[]) {
+    if (g.is_test) continue
+    modesToday[g.mode] = (modesToday[g.mode] ?? 0) + 1
+  }
+  return {
+    days,
+    totals,
+    last7: sumRange(7),
+    last30: sumRange(30),
+    activeGames: active.length,
+    activePlayers,
+    modesToday,
+    backups: (backupStore?.store.snapshots ?? []).map((s) => ({
+      at: s.at,
+      day: s.day,
+      counts: s.counts,
+      bytes: s.bytes,
+    })),
+  }
+}
+
+/** Stiahnutie zálohy mimo Supabase (JSON) — len s PIN-om. */
+export async function exportBackup(pin: string, at?: string | null): Promise<unknown> {
+  assertModeratorPin(pin)
+  if (!at) await maybeDailyBackup(true)
+  const { store } = await fetchBackupStore()
+  const snapshot = at
+    ? store.snapshots.find((s) => s.at === at)
+    : store.snapshots[0]
+  if (!snapshot) throw new Error('Zatiaľ žiadna záloha — prvá vznikne pri najbližšej návšteve.')
+  return {
+    app: '?BLIZKO!',
+    kind: 'server-backup',
+    exportedAt: new Date().toISOString(),
+    snapshot,
+  }
+}
+
+/** Obnova zo zálohy — prepíše súčasné dáta snímkou. Len s PIN-om.
+ *  Počty návštevníkov sa obnoviť nedajú (ID zariadení sa nezálohujú),
+ *  ich história ostáva v stiahnutej zálohe. */
+export async function restoreBackup(
+  pin: string,
+  at: string,
+): Promise<{ restored: Record<string, number> }> {
+  assertModeratorPin(pin)
+  const { store } = await fetchBackupStore()
+  const snapshot = store.snapshots.find((s) => s.at === at) ?? store.snapshots[0]
+  if (!snapshot) throw new Error('Záloha sa nenašla.')
+  const restored: Record<string, number> = {}
+  const upsert = async (
+    table: string,
+    rows: unknown[],
+    onConflict: string,
+    stripId = false,
+  ): Promise<void> => {
+    if (rows.length === 0) {
+      restored[table] = 0
+      return
+    }
+    const clean = (rows as Record<string, unknown>[]).map((r) => {
+      if (!stripId) return r
+      const { id: _id, ...rest } = r
+      return rest
+    })
+    const { error } = await supabase.from(table).upsert(clean, { onConflict })
+    if (error) throw new Error(`Obnova tabuľky ${table} zlyhala.`)
+    restored[table] = clean.length
+  }
+  await upsert('daily_stats', snapshot.data.dailyStats, 'day')
+  await upsert('daily_results', snapshot.data.dailyResults, 'game_id,player_id,round_no', true)
+  await upsert(
+    'daily_challenge_results',
+    snapshot.data.dailyChallengeResults,
+    'day,kind,name_key',
+    true,
+  )
+  await upsert('bug_reports', snapshot.data.bugReports, 'id')
+  if (snapshot.data.subojArchive) {
+    const { data: existing } = await supabase
+      .from('games')
+      .select('id')
+      .eq('code', 'SUBOJ-ARCHIV')
+      .maybeSingle()
+    if (existing) {
+      const { error } = await supabase
+        .from('games')
+        .update({ kviz_state: snapshot.data.subojArchive })
+        .eq('id', existing.id)
+      if (error) throw new Error('Obnova archívu Súboja mozgov zlyhala.')
+    } else {
+      const { error } = await supabase.from('games').insert({
+        code: 'SUBOJ-ARCHIV',
+        status: 'finished',
+        mode: 'kviz',
+        duration_seconds: null,
+        ends_at: null,
+        round: 1,
+        target_score: null,
+        kviz_state: snapshot.data.subojArchive,
+        is_test: true,
+      })
+      if (error) throw new Error('Obnova archívu Súboja mozgov zlyhala.')
+    }
+    restored.subojArchive = 1
+  }
+  return { restored }
+}
 
 // ---------------------------------------------------------------------------
 // Denný rebríček + denné výzvy (Daniel 13. 12. 2026, migrácia 0024)

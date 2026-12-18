@@ -6371,3 +6371,37 @@ html[data-season='autumn'] .app .bottom-nav { border-top: 2px solid rgba(249,115
 
 /* Rodinný režim v lobby (dávka 3). */
 .family-mode-row { margin-top: 10px; }
+
+/* Slabý signál (dávka 4): banner nad obsahom, hru neblokuje. */
+.connection-banner {
+  position: sticky; top: 8px; z-index: 60;
+  margin: 8px 12px 0; padding: 10px 14px;
+  border-radius: 14px; text-align: center;
+  background: #7c2d12; color: #fff7ed;
+  border: 2px solid #fb923c; font-weight: 700; font-size: 14.5px;
+  box-shadow: 0 6px 18px rgba(0,0,0,.28);
+}
+
+/* Prehľad návštevnosti + zálohy (dávka 4, Viac → Štatistiky). */
+.traffic-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0; }
+.traffic-cell {
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  padding: 9px 4px; border-radius: 14px; text-align: center;
+  background: var(--surface-soft); border: 2px solid var(--border);
+}
+.traffic-cell strong { font-size: 19px; line-height: 1.15; }
+.traffic-cell small { font-size: 11px; color: var(--muted); line-height: 1.25; }
+.traffic-table { width: 100%; border-collapse: collapse; font-size: 13.5px; margin: 6px 0; }
+.traffic-table th, .traffic-table td { padding: 5px 6px; text-align: right; }
+.traffic-table th:first-child, .traffic-table td:first-child { text-align: left; }
+.traffic-table thead th { color: var(--muted); font-size: 12px; border-bottom: 2px solid var(--border); }
+.traffic-table tbody tr + tr td { border-top: 1px solid var(--border); }
+.traffic-bar { height: 7px; border-radius: 99px; background: var(--border); overflow: hidden; min-width: 44px; }
+.traffic-bar > span { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #22c55e, #facc15); }
+.backup-row {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 8px 0; border-top: 1px solid var(--border); font-size: 13.5px;
+}
+.backup-row .backup-when { flex: 1 1 130px; }
+.pin-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+.pin-row input { flex: 1 1 130px; min-height: 44px; }

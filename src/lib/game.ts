@@ -1195,11 +1195,108 @@ export interface TodayStats {
 // Volanie servera
 // ---------------------------------------------------------------------------
 
-/** Zavolá akciu game-api; slovenská chybová hláška servera sa hodí ako Error (ako doteraz). */
-export async function callGameApi(action: string, args: unknown[]): Promise<unknown> {
-  const { data, error } = await supabase.functions.invoke('game-api', {
-    body: { action, args },
+// ---------------------------------------------------------------------------
+// Odolnosť pri slabom signáli (dávka 4, 18. 12. 2026)
+// ---------------------------------------------------------------------------
+// V krčme býva slabá wifi aj dáta: požiadavka bez časového limitu vedela
+// visieť desiatky sekúnd a polling ich medzitým nakopil. Preto:
+//  - každé volanie má timeout (čítanie 8 s, akcia 12 s),
+//  - čítacie (idempotentné) akcie sa pri výpadku raz zopakujú,
+//  - akcie sa NIKDY neopakujú automaticky (mohli na serveri prejsť,
+//    len odpoveď nedorazila) — po chybe si appka dotiahne čerstvý stav,
+//  - stav spojenia (online / slabé / offline) sleduje UI a ukáže
+//    nenápadný banner; po návrate spojenia sa hra obnoví sama.
+
+export type ConnectionStatus = 'online' | 'weak' | 'offline'
+
+let connectionStatus: ConnectionStatus =
+  typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'online'
+const connectionListeners = new Set<(s: ConnectionStatus) => void>()
+let lastConnectionSuccessAt = 0
+
+function setConnectionStatus(next: ConnectionStatus): void {
+  if (connectionStatus === next) return
+  connectionStatus = next
+  for (const fn of [...connectionListeners]) {
+    try {
+      fn(next)
+    } catch {
+      /* listener nesmie pokaziť volanie */
+    }
+  }
+}
+
+export function getConnectionStatus(): ConnectionStatus {
+  return connectionStatus
+}
+
+export function onConnectionChange(fn: (s: ConnectionStatus) => void): () => void {
+  connectionListeners.add(fn)
+  return () => {
+    connectionListeners.delete(fn)
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('offline', () => setConnectionStatus('offline'))
+  window.addEventListener('online', () => {
+    // Spojenie je späť — kým neprejde prvé volanie, berieme ho ako slabé.
+    if (connectionStatus === 'offline') setConnectionStatus('weak')
   })
+}
+
+/** Chyba spojenia (timeout / výpadok siete), nie chyba hry zo servera. */
+export class ConnectionError extends Error {
+  constructor(message = '📡 Slabé spojenie — skús to o chvíľu znova, hra na teba počká.') {
+    super(message)
+    this.name = 'ConnectionError'
+  }
+}
+
+export function isConnectionError(e: unknown): boolean {
+  return (
+    e instanceof ConnectionError ||
+    (typeof navigator !== 'undefined' && !navigator.onLine) ||
+    (e instanceof Error &&
+      /failed to fetch|networkerror|load failed|fetch failed|aborted|timeout/i.test(e.message))
+  )
+}
+
+/** Čítacie akcie bez vedľajšieho účinku — bezpečné zopakovať po výpadku.
+ *  Akcie s PIN-om tu zámerne nie sú (opakovaný zlý PIN by míňal rate-limit). */
+const RETRYABLE_ACTIONS = new Set([
+  'getState',
+  'getTodayStats',
+  'getDailyLeaderboard',
+  'registerVisit',
+  'searchPesnicka',
+  'subojGetState',
+  'subojLiveStatus',
+  'subojHighScores',
+])
+
+async function callGameApiOnce(
+  action: string,
+  args: unknown[],
+  timeoutMs: number,
+): Promise<unknown> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  let data: unknown
+  let error: unknown
+  try {
+    const res = await supabase.functions.invoke('game-api', {
+      body: { action, args },
+      signal: controller.signal,
+    })
+    data = res.data
+    error = res.error
+  } catch (e) {
+    // Abort (timeout) aj sieťová chyba prídu ako výnimka.
+    throw new ConnectionError()
+  } finally {
+    clearTimeout(timer)
+  }
   if (error) {
     // Edge Function vracia chyby ako {error: 'hláška'} so statusom 400 —
     // supabase-js ich balí do FunctionsHttpError, hláška je v tele odpovede.
@@ -1212,11 +1309,50 @@ export async function callGameApi(action: string, args: unknown[]): Promise<unkn
     } catch (e) {
       if (e instanceof Error && e.message && !e.message.includes('non-2xx')) throw e
     }
-    throw new Error('Server hry neodpovedá — skús to o chvíľu znova.')
+    // Bez tela odpovede = server/sieť neodpovedá, nie chyba hry.
+    throw new ConnectionError('Server hry neodpovedá — skús to o chvíľu znova.')
   }
   const payload = data as { result?: unknown; error?: string } | null
   if (payload?.error) throw new Error(payload.error)
   return payload?.result
+}
+
+/** Zavolá akciu game-api; slovenská chybová hláška servera sa hodí ako Error (ako doteraz). */
+export async function callGameApi(action: string, args: unknown[]): Promise<unknown> {
+  const retryable = RETRYABLE_ACTIONS.has(action)
+  const attempts = retryable ? 2 : 1
+  let lastError: unknown = null
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    if (attempt > 0) {
+      // Krátka pauza pred opakovaním čítania (slabý signál sa často chytí).
+      await new Promise((r) => setTimeout(r, 700))
+    }
+    const startedAt = Date.now()
+    try {
+      const result = await callGameApiOnce(action, args, retryable ? 8000 : 12000)
+      lastConnectionSuccessAt = Date.now()
+      // Pomalá odpoveď (> 4 s) = slabý signál, aj keď prešla.
+      setConnectionStatus(Date.now() - startedAt > 4000 ? 'weak' : 'online')
+      return result
+    } catch (e) {
+      lastError = e
+      if (!isConnectionError(e)) {
+        // Server odpovedal chybou hry — spojenie funguje.
+        lastConnectionSuccessAt = Date.now()
+        setConnectionStatus('online')
+        throw e
+      }
+      setConnectionStatus(
+        typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'weak',
+      )
+    }
+  }
+  throw lastError instanceof Error ? lastError : new ConnectionError()
+}
+
+/** Kedy naposledy prešlo volanie na server (ms epoch, 0 = zatiaľ nikdy). */
+export function lastConnectionSuccess(): number {
+  return lastConnectionSuccessAt
 }
 
 export function normalizeCode(code: string): string {
@@ -1287,6 +1423,57 @@ export async function registerVisit(): Promise<number | null> {
 
 export async function getTodayStats(): Promise<TodayStats | null> {
   return await callGameApi('getTodayStats', []) as TodayStats | null
+}
+
+// --- Prehľad návštevnosti + zálohy pre Daniela (dávka 4, 18. 12. 2026) ---
+// Len súčty bez osobných údajov (návštevníci/hry/hráči za deň), chránené
+// moderátorským PIN-om Súboja mozgov — prehľad je len pre Daniela.
+
+export interface TrafficDay {
+  day: string
+  visitors: number
+  games: number
+  players: number
+}
+
+export interface BackupInfo {
+  at: string
+  day: string
+  /** Počty záznamov v zálohe podľa tabuliek. */
+  counts: Record<string, number>
+  bytes: number
+}
+
+export interface TrafficOverview {
+  days: TrafficDay[]
+  totals: { visitors: number; games: number; players: number }
+  last7: { visitors: number; games: number; players: number }
+  last30: { visitors: number; games: number; players: number }
+  /** Práve bežiace hry (posledné 2 hodiny, bez testovacích). */
+  activeGames: number
+  activePlayers: number
+  /** Hry podľa režimu dnes (len tie, čo sú ešte v DB). */
+  modesToday: Record<string, number>
+  backups: BackupInfo[]
+}
+
+export async function getTrafficOverview(pin: string): Promise<TrafficOverview> {
+  return (await callGameApi('getTrafficOverview', [pin])) as TrafficOverview
+}
+
+/** Stiahne najnovšiu (alebo vybranú) serverovú zálohu ako JSON objekt. */
+export async function exportBackup(pin: string, at?: string): Promise<unknown> {
+  return await callGameApi('exportBackup', [pin, at ?? null])
+}
+
+/** Obnoví dáta zo zálohy (prepíše súčasné štatistiky/archív Súboja). */
+export async function restoreBackup(
+  pin: string,
+  at: string,
+): Promise<{ restored: Record<string, number> }> {
+  return (await callGameApi('restoreBackup', [pin, at])) as {
+    restored: Record<string, number>
+  }
 }
 
 // --- Denný rebríček + denné výzvy (13. 12. 2026, migrácia 0024) ---

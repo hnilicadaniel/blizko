@@ -1,10 +1,8 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { QRCodeSVG } from 'qrcode.react'
 
 // PAY by square QR pre dobrovoľnú podporu hry (príjemca tím BLIZKO, poznámka „blizko", bez sumy)
 const SUPPORT_QR_PAYLOAD =
   '0804400068PGVIQ09C97P8IB3OO91L09H9VE7VT5E8J0JKR4U9VLUTGCK9MV5JBLF912OASGTJ7GDQCCDTFHMD1S6ML0U8G726HHT5T78Q27ANVU75O00'
-import jsQR from 'jsqr'
 import * as game from './lib/game'
 import { loadSubojSession, readSubojStats, subojApi } from './lib/suboj'
 import type {
@@ -91,29 +89,129 @@ const SlovneSchody = lazy(() => import('./components/SlovneSchody'))
 // Súboj mozgov (16. 12. 2026): krčmový kvízový večer, vstup dlaždicou na domovskej obrazovke.
 const SubojMozgov = lazy(() => import('./components/SubojMozgov'))
 
-import {
-  KvizPanel,
-  LockEyesSvg,
-  NeprezradPanel,
-  OwlBeerSvg,
-  readKvizSeen,
-} from './components/NewGames'
-import { KvizIntro } from './components/KvizIntro'
-import { PesnickaPanel, readPesnickaDaily } from './components/PesnickaPanel'
-import { ObrazokPanel, readObrazokDaily } from './components/ObrazokPanel'
-import { Rebricek } from './components/Rebricek'
-import { PesnickaIntro } from './components/PesnickaIntro'
-import { ChameleonIntro } from './components/ChameleonIntro'
-import { CmaranicaIntro } from './components/CmaranicaIntro'
-import { BlizkoPivkoIntro } from './components/BlizkoPivkoIntro'
-import { HadajSlovoIntro } from './components/HadajSlovoIntro'
-import { SchodyIntro } from './components/SchodyIntro'
-import { HadajKtoIntro } from './components/HadajKtoIntro'
-import { NeprezradIntro } from './components/NeprezradIntro'
-import { ObrazokIntro } from './components/ObrazokIntro'
-import { KtoPanel } from './components/KtoPanel'
-import { SymbolPanel } from './components/SymbolPanel'
+import { LockEyesSvg, OwlBeerSvg } from './components/gameIcons'
 import { playKtoIntro } from './lib/sounds'
+import {
+  autoLocalBackup,
+  autoRestoreIfMissing,
+  exportLocalBackup,
+  importLocalBackup,
+  localSnapshots,
+  restoreLocalSnapshot,
+} from './lib/localBackup'
+
+// Rýchlejšie načítanie (dávka 4, 18. 12. 2026): panely hier, intrá,
+// QR kód aj rebríček sa načítajú až keď ich hráč potrebuje — domovská
+// obrazovka tak neťahá kód všetkých hier naraz. Po zobrazení domova
+// sa v pokoji (idle) prednačítajú, aby v hre nečakali na sieť.
+const KvizPanel = lazy(() =>
+  import('./components/NewGames').then((m) => ({ default: m.KvizPanel })),
+)
+const NeprezradPanel = lazy(() =>
+  import('./components/NewGames').then((m) => ({ default: m.NeprezradPanel })),
+)
+const PesnickaPanel = lazy(() =>
+  import('./components/PesnickaPanel').then((m) => ({ default: m.PesnickaPanel })),
+)
+const ObrazokPanel = lazy(() =>
+  import('./components/ObrazokPanel').then((m) => ({ default: m.ObrazokPanel })),
+)
+const KtoPanel = lazy(() =>
+  import('./components/KtoPanel').then((m) => ({ default: m.KtoPanel })),
+)
+const SymbolPanel = lazy(() =>
+  import('./components/SymbolPanel').then((m) => ({ default: m.SymbolPanel })),
+)
+const Rebricek = lazy(() =>
+  import('./components/Rebricek').then((m) => ({ default: m.Rebricek })),
+)
+const QRCodeSVG = lazy(() =>
+  import('qrcode.react').then((m) => ({ default: m.QRCodeSVG })),
+)
+const KvizIntro = lazy(() =>
+  import('./components/KvizIntro').then((m) => ({ default: m.KvizIntro })),
+)
+const PesnickaIntro = lazy(() =>
+  import('./components/PesnickaIntro').then((m) => ({ default: m.PesnickaIntro })),
+)
+const ChameleonIntro = lazy(() =>
+  import('./components/ChameleonIntro').then((m) => ({ default: m.ChameleonIntro })),
+)
+const CmaranicaIntro = lazy(() =>
+  import('./components/CmaranicaIntro').then((m) => ({ default: m.CmaranicaIntro })),
+)
+const BlizkoPivkoIntro = lazy(() =>
+  import('./components/BlizkoPivkoIntro').then((m) => ({ default: m.BlizkoPivkoIntro })),
+)
+const HadajSlovoIntro = lazy(() =>
+  import('./components/HadajSlovoIntro').then((m) => ({ default: m.HadajSlovoIntro })),
+)
+const SchodyIntro = lazy(() =>
+  import('./components/SchodyIntro').then((m) => ({ default: m.SchodyIntro })),
+)
+const HadajKtoIntro = lazy(() =>
+  import('./components/HadajKtoIntro').then((m) => ({ default: m.HadajKtoIntro })),
+)
+const NeprezradIntro = lazy(() =>
+  import('./components/NeprezradIntro').then((m) => ({ default: m.NeprezradIntro })),
+)
+const ObrazokIntro = lazy(() =>
+  import('./components/ObrazokIntro').then((m) => ({ default: m.ObrazokIntro })),
+)
+
+const panelFallback = (
+  <section className="card center">
+    <p className="muted">
+      <span className="spinner" aria-hidden="true" /> Načítavam hru…
+    </p>
+  </section>
+)
+
+/** Prednačítanie chunkov v pokoji po štarte (dávka 4) — len keď je
+ *  spojenie v poriadku, na slabom signáli nič navyše neťaháme. */
+function prefetchGameChunks(): void {
+  if (game.getConnectionStatus() !== 'online') return
+  const load = () => {
+    void import('./components/NewGames').catch(() => undefined)
+    void import('./components/PesnickaPanel').catch(() => undefined)
+    void import('./components/ObrazokPanel').catch(() => undefined)
+    void import('./components/KtoPanel').catch(() => undefined)
+    void import('./components/SymbolPanel').catch(() => undefined)
+    void import('qrcode.react').catch(() => undefined)
+  }
+  const ric = (window as unknown as {
+    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => void
+  }).requestIdleCallback
+  if (ric) ric(load, { timeout: 4000 })
+  else window.setTimeout(load, 2500)
+}
+
+// Denné záznamy z localStorage (rovnaké kľúče ako v paneloch hier) —
+// čítajú sa tu, aby domov nemusel ťahať panely len kvôli poznámke.
+function readKvizSeen(): number[] {
+  try {
+    const parsed = JSON.parse(localStorage.getItem('blizko.kviz.seen.v1') ?? '[]') as number[]
+    return Array.isArray(parsed) ? parsed.filter((n) => typeof n === 'number') : []
+  } catch {
+    return []
+  }
+}
+function readDailyRecord<T extends { day: string }>(key: string): T | null {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key) ?? 'null') as T | null
+    return parsed && typeof parsed.day === 'string' ? parsed : null
+  } catch {
+    return null
+  }
+}
+const readPesnickaDaily = () =>
+  readDailyRecord<{ day: string; points: number; title: string }>(
+    'blizko.pesnicka.daily.v1',
+  )
+const readObrazokDaily = () =>
+  readDailyRecord<{ day: string; points: number; correct: number }>(
+    'blizko.obrazok.daily.v1',
+  )
 
 const DOODLE_CHARS = [
   '❓', '⭐', '🍺', '🍷', '🎲', '🃏', '🎵', '🎸', '🍕', '🎉', '😂', '🔥', '👀', '🤫',
@@ -477,7 +575,7 @@ function SupportOverlay({ onClose }: { onClose: () => void }) {
         {!media ? (
           phase === 'final' ? (
             <div className="support-qr-fallback">
-              <QRCodeSVG value={SUPPORT_QR_PAYLOAD} size={240} level="M" />
+              <Suspense fallback={panelFallback}><QRCodeSVG value={SUPPORT_QR_PAYLOAD} size={240} level="M" /></Suspense>
             </div>
           ) : (
             <p className="support-loading">🍺</p>
@@ -501,12 +599,12 @@ function SupportOverlay({ onClose }: { onClose: () => void }) {
               alt="Pivko vedľa QR kódu — Ak sa ti páči, tak nás podpor."
             />
             <div className="support-qr" aria-label="QR kód na podporu hry">
-              <QRCodeSVG
+              <Suspense fallback={panelFallback}><QRCodeSVG
                 value={SUPPORT_QR_PAYLOAD}
                 size={480}
                 level="M"
                 style={{ width: '94%', height: 'auto', display: 'block' }}
-              />
+              /></Suspense>
             </div>
           </>
         )}
@@ -872,13 +970,12 @@ function ConfettiRain() {
 }
 
 function errMsg(e: unknown): string {
-  // B10: chyba spojenia sa hlási ako chyba spojenia, nie ako chyba hry.
-  const offline =
-    (typeof navigator !== 'undefined' && !navigator.onLine) ||
-    (e instanceof Error &&
-      /failed to fetch|networkerror|load failed|fetch failed/i.test(e.message))
-  if (offline) {
-    return '📡 Nemáš spojenie — skontroluj internet a skús to znova.'
+  // B10 + dávka 4: chyba spojenia sa hlási ako chyba spojenia, nie ako
+  // chyba hry; hra na hráča počká a po návrate signálu sa obnoví sama.
+  if (game.isConnectionError(e)) {
+    return typeof navigator !== 'undefined' && !navigator.onLine
+      ? '📡 Nemáš spojenie — hra na teba počká, skús to po návrate signálu.'
+      : '📡 Slabé spojenie — skús to o chvíľu znova, hra na teba počká.'
   }
   if (e instanceof Error) return e.message
   return 'Niečo sa nepodarilo. Skús to ešte raz.'
@@ -5078,6 +5175,353 @@ function ChameleonPanel({
   )
 }
 
+// Prehľad návštevnosti + zálohy pre Daniela (dávka 4, 18. 12. 2026).
+// Len súčty bez osobných údajov, za moderátorským PIN-om Súboja mozgov.
+// PIN sa nikam neukladá — žije len v pamäti obrazovky.
+const MODE_LABELS: Record<string, string> = {
+  classic: '🎭 ?BLIZKO!',
+  guess: '🔍 Hádaj slovo',
+  chameleon: '🦎 Chameleón',
+  kresli: '🎨 Čmáranica',
+  hadajkto: '🕵️ Hádaj kto',
+  asociacie: '🔥 Horúci symbol / Kto z nás?',
+  neprezrad: '🤐 Neprezraď!',
+  kviz: '🧠 Krčmový kvíz',
+  pesnicka: '🎵 Hádaj pesničku',
+  obrazok: '🤖 Čo je to?',
+}
+
+function downloadJson(filename: string, value: unknown): void {
+  const blob = new Blob([JSON.stringify(value, null, 1)], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 4000)
+}
+
+function TrafficPanel({ showToast }: { showToast: (msg: string) => void }) {
+  const [pin, setPin] = useState('')
+  const [overview, setOverview] = useState<game.TrafficOverview | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [restoreAt, setRestoreAt] = useState<string | null>(null)
+  const [localInfo, setLocalInfo] = useState(() => localSnapshots())
+  const fileRef = useRef<HTMLInputElement | null>(null)
+
+  const load = async () => {
+    if (!pin.trim()) {
+      setError('Zadaj moderátorský PIN.')
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      setOverview(await game.getTrafficOverview(pin.trim()))
+    } catch (e) {
+      setOverview(null)
+      setError(errMsg(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const downloadServerBackup = async (at?: string) => {
+    setBusy(true)
+    try {
+      const data = await game.exportBackup(pin.trim(), at)
+      downloadJson(`blizko-zaloha-${new Date().toISOString().slice(0, 10)}.json`, data)
+      showToast('Záloha stiahnutá ✓ Ulož si ju mimo telefónu.')
+    } catch (e) {
+      setError(errMsg(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const restoreServerBackup = async (at: string) => {
+    setBusy(true)
+    try {
+      const res = await game.restoreBackup(pin.trim(), at)
+      const total = Object.values(res.restored).reduce((a, b) => a + b, 0)
+      showToast(`Záloha obnovená ✓ (${total} záznamov)`)
+      setRestoreAt(null)
+      await load()
+    } catch (e) {
+      setError(errMsg(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const maxVisitors = Math.max(1, ...(overview?.days.map((d) => d.visitors) ?? [1]))
+  const fmtDay = (day: string) =>
+    new Intl.DateTimeFormat('sk-SK', { day: 'numeric', month: 'numeric' }).format(
+      new Date(`${day}T12:00:00`),
+    )
+  const fmtAt = (at: string) =>
+    new Intl.DateTimeFormat('sk-SK', {
+      day: 'numeric',
+      month: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(at))
+
+  return (
+    <div>
+      <h3 style={{ margin: '14px 0 4px' }}>📈 Návštevnosť a zálohy (len pre teba)</h3>
+      <p className="muted small">
+        Koľko ľudí chodí na blizko.win a hrá — len súčty, bez mien a osobných
+        údajov. Otvorí moderátorský PIN zo Súboja mozgov.
+      </p>
+      {!overview && (
+        <div className="pin-row">
+          <input
+            type="password"
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="Moderátorský PIN"
+            value={pin}
+            onChange={(e) => setPin(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void load()
+            }}
+            aria-label="Moderátorský PIN"
+          />
+          <button type="button" className="btn primary" disabled={busy} onClick={() => void load()}>
+            {busy ? 'Načítavam…' : 'Zobraziť prehľad'}
+          </button>
+        </div>
+      )}
+      {error && <p className="error">{error}</p>}
+      {overview && (
+        <>
+          <div className="traffic-grid">
+            <div className="traffic-cell">
+              <strong>{overview.days[overview.days.length - 1]?.visitors ?? 0}</strong>
+              <small>návštevníkov dnes</small>
+            </div>
+            <div className="traffic-cell">
+              <strong>{overview.last7.visitors}</strong>
+              <small>návštevníkov za 7 dní</small>
+            </div>
+            <div className="traffic-cell">
+              <strong>{overview.last30.visitors}</strong>
+              <small>návštevníkov za 30 dní</small>
+            </div>
+            <div className="traffic-cell">
+              <strong>{overview.last7.games}</strong>
+              <small>hier za 7 dní</small>
+            </div>
+            <div className="traffic-cell">
+              <strong>{overview.last7.players}</strong>
+              <small>hráčov za 7 dní</small>
+            </div>
+            <div className="traffic-cell">
+              <strong>
+                {overview.activeGames} / {overview.activePlayers}
+              </strong>
+              <small>hier / hráčov práve teraz</small>
+            </div>
+          </div>
+          <p className="muted small">
+            Celkovo od začiatku: <strong>{overview.totals.visitors}</strong> návštev
+            (zariadenie × deň), <strong>{overview.totals.games}</strong> hier,{' '}
+            <strong>{overview.totals.players}</strong> hráčov.
+          </p>
+          <table className="traffic-table">
+            <thead>
+              <tr>
+                <th>Deň</th>
+                <th aria-label="Návštevníci graf" />
+                <th>Návštevy</th>
+                <th>Hry</th>
+                <th>Hráči</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...overview.days].reverse().map((d) => (
+                <tr key={d.day}>
+                  <td>{fmtDay(d.day)}</td>
+                  <td>
+                    <div className="traffic-bar" aria-hidden="true">
+                      <span style={{ width: `${Math.round((d.visitors / maxVisitors) * 100)}%` }} />
+                    </div>
+                  </td>
+                  <td>{d.visitors}</td>
+                  <td>{d.games}</td>
+                  <td>{d.players}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {Object.keys(overview.modesToday).length > 0 && (
+            <p className="muted small">
+              Dnes založené hry:{' '}
+              {Object.entries(overview.modesToday)
+                .sort((a, b) => b[1] - a[1])
+                .map(([mode, n]) => `${MODE_LABELS[mode] ?? mode} ${n}×`)
+                .join(' · ')}
+            </p>
+          )}
+
+          <h4 style={{ margin: '14px 0 4px' }}>💾 Automatické zálohy servera</h4>
+          <p className="muted small">
+            Samy sa ukladajú štatistiky, návštevnosť, denné rebríčky,
+            hlásenia chýb a archív Súboja mozgov (história, liga, vlastné
+            otázky) — prvá návšteva dňa zálohu vytvorí a počas dňa sa
+            obnovuje, najstaršia je 3 hodiny. Drží sa posledných 14 snímok.
+            Stiahnutá kópia mimo Supabase je poistka navyše.
+          </p>
+          {overview.backups.length === 0 && (
+            <p className="muted small">Prvá záloha vznikne pri najbližšej návšteve stránky.</p>
+          )}
+          {overview.backups.map((b) => (
+            <div className="backup-row" key={b.at}>
+              <span className="backup-when">
+                <strong>{fmtAt(b.at)}</strong>{' '}
+                <span className="muted">
+                  ({Math.max(1, Math.round(b.bytes / 1024))} kB ·{' '}
+                  {(b.counts.dailyStats ?? 0) + (b.counts.dailyResults ?? 0)} záznamov štatistík
+                  {b.counts.subojArchive ? ' · archív Súboja ✓' : ''})
+                </span>
+              </span>
+              <button
+                type="button"
+                className="btn small ghost"
+                disabled={busy}
+                onClick={() => void downloadServerBackup(b.at)}
+              >
+                ⬇️ Stiahnuť
+              </button>
+              {restoreAt === b.at ? (
+                <>
+                  <button
+                    type="button"
+                    className="btn small primary"
+                    disabled={busy}
+                    onClick={() => void restoreServerBackup(b.at)}
+                  >
+                    Naozaj obnoviť
+                  </button>
+                  <button
+                    type="button"
+                    className="btn small ghost"
+                    onClick={() => setRestoreAt(null)}
+                  >
+                    Zrušiť
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="btn small ghost"
+                  disabled={busy}
+                  onClick={() => setRestoreAt(b.at)}
+                >
+                  ↩️ Obnoviť
+                </button>
+              )}
+            </div>
+          ))}
+          {restoreAt && (
+            <p className="muted small">
+              Obnova prepíše súčasné štatistiky a archív Súboja tými zo zálohy.
+              Rozohrané hry sa nedotknú.
+            </p>
+          )}
+          <div className="pin-row">
+            <button type="button" className="btn small ghost" disabled={busy} onClick={() => void load()}>
+              🔄 Obnoviť prehľad
+            </button>
+            <button
+              type="button"
+              className="btn small ghost"
+              onClick={() => {
+                setOverview(null)
+                setPin('')
+              }}
+            >
+              Zamknúť
+            </button>
+          </div>
+        </>
+      )}
+
+      <h4 style={{ margin: '14px 0 4px' }}>📱 Záloha tohto zariadenia</h4>
+      <p className="muted small">
+        Profil, štatistiky a archív hier sa na tomto telefóne zálohujú samy
+        (posledných 7 snímok
+        {localInfo[0] ? `, najnovšia ${fmtAt(localInfo[0].at)}` : ''}). Súbor si
+        vieš stiahnuť a obnoviť aj na inom telefóne.
+      </p>
+      <div className="pin-row">
+        <button
+          type="button"
+          className="btn small ghost"
+          onClick={() => {
+            downloadJson(
+              `blizko-zariadenie-${new Date().toISOString().slice(0, 10)}.json`,
+              exportLocalBackup(),
+            )
+            showToast('Záloha zariadenia stiahnutá ✓')
+          }}
+        >
+          ⬇️ Stiahnuť zálohu zariadenia
+        </button>
+        <button
+          type="button"
+          className="btn small ghost"
+          onClick={() => fileRef.current?.click()}
+        >
+          ↩️ Obnoviť zo súboru
+        </button>
+        {localInfo.length > 0 && (
+          <button
+            type="button"
+            className="btn small ghost"
+            onClick={() => {
+              const n = restoreLocalSnapshot()
+              setLocalInfo(localSnapshots())
+              showToast(
+                n > 0
+                  ? 'Záloha zariadenia obnovená ✓ Obnov stránku.'
+                  : 'Záloha sa nenašla.',
+              )
+            }}
+          >
+            ↩️ Obnoviť poslednú snímku
+          </button>
+        )}
+        <input
+          ref={fileRef}
+          type="file"
+          accept="application/json"
+          style={{ display: 'none' }}
+          aria-label="Súbor zálohy zariadenia"
+          onChange={(e) => {
+            const file = e.target.files?.[0]
+            e.target.value = ''
+            if (!file) return
+            void file
+              .text()
+              .then((text) => {
+                const n = importLocalBackup(JSON.parse(text) as unknown)
+                showToast(
+                  n > 0
+                    ? 'Záloha obnovená ✓ Obnov stránku, nech sa prejaví.'
+                    : 'Tento súbor nevyzerá ako záloha ?BLIZKO!',
+                )
+              })
+              .catch(() => showToast('Súbor sa nepodarilo prečítať.'))
+          }}
+        />
+      </div>
+    </div>
+  )
+}
+
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
   const [state, setState] = useState<GameState | null>(null)
@@ -5088,6 +5532,14 @@ export default function App() {
   const actingFnRef = useRef<string | null>(null)
   const pendingActionRef = useRef<(() => Promise<void>) | null>(null)
   const [toast, setToast] = useState<string | null>(null)
+  // Slabý signál (dávka 4): banner + samoobnova po návrate spojenia.
+  const [connection, setConnection] = useState<game.ConnectionStatus>(() =>
+    game.getConnectionStatus(),
+  )
+  const [reconnectNonce, setReconnectNonce] = useState(0)
+  const refreshInFlightRef = useRef(false)
+  const refreshQueuedRef = useRef(false)
+  const refreshFailuresRef = useRef(0)
   const [soundOn, setSoundOn] = useState(soundEnabled())
   // Len svetlý dizajn C (Daniel 12. 12. 2026: tmavý režim odstránený).
   // Sezónna téma (dávka 3): automaticky podľa obdobia, vianočná sa dá
@@ -5153,6 +5605,8 @@ export default function App() {
     let cancelled = false
     const start = async () => {
       try {
+        // jsQR sa ťahá až pri skenovaní (dávka 4 — rýchlejší štart).
+        const { default: jsQR } = await import('jsqr')
         const stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: 'environment' },
           audio: false,
@@ -5504,6 +5958,13 @@ export default function App() {
   const refresh = useCallback(async () => {
     const s = sessionRef.current
     if (!s) return
+    // Slabý signál (dávka 4): refreshy sa nezhlukujú — kým jeden beží,
+    // ďalšie sa zlejú do jedného opakovania hneď po ňom.
+    if (refreshInFlightRef.current) {
+      refreshQueuedRef.current = true
+      return
+    }
+    refreshInFlightRef.current = true
     const seq = ++refreshSeq.current
     try {
       const next = await game.getState(s.code, s.token)
@@ -5515,18 +5976,60 @@ export default function App() {
         return
       }
       if (document.visibilityState === 'visible') game.touchSession()
+      refreshFailuresRef.current = 0
       setState(next)
       setLoadError(null)
     } catch (e) {
       if (seq !== refreshSeq.current) return
-      setLoadError(errMsg(e))
+      refreshFailuresRef.current += 1
+      // Pri výpadku spojenia ostáva posledný známy stav hry na obrazovke
+      // a ukáže sa len banner — hra sa po návrate signálu obnoví sama.
+      // Chyba hry zo servera (vyhodený hráč…) sa ukáže ako doteraz.
+      if (!game.isConnectionError(e) || !firstLoadDone.current) {
+        setLoadError(errMsg(e))
+      }
     } finally {
+      refreshInFlightRef.current = false
       if (!firstLoadDone.current) {
         firstLoadDone.current = true
         setLoading(false)
       }
+      if (refreshQueuedRef.current) {
+        refreshQueuedRef.current = false
+        void refresh()
+      }
     }
   }, [autoLeaveStale])
+
+  // Stav spojenia pre banner + samoobnova (dávka 4): po návrate signálu
+  // hneď obnov stav a znovu pripoj Realtime kanál.
+  useEffect(() => {
+    let wasDown = game.getConnectionStatus() !== 'online'
+    const off = game.onConnectionChange((status) => {
+      setConnection(status)
+      if (status !== 'online') {
+        wasDown = true
+        return
+      }
+      if (wasDown) {
+        wasDown = false
+        setReconnectNonce((n) => n + 1)
+        if (sessionRef.current) {
+          showToast('📡 Spojenie je späť — si znova v hre ✓')
+          void refresh()
+        }
+      }
+    })
+    const onOnline = () => {
+      setReconnectNonce((n) => n + 1)
+      void refresh()
+    }
+    window.addEventListener('online', onOnline)
+    return () => {
+      off()
+      window.removeEventListener('online', onOnline)
+    }
+  }, [refresh, showToast])
 
   // Deep link https://blizko.win/?code=XXXX (QR kód): rovno pripojí do hry
   // bez potvrdzovania — s uloženým menom automaticky, bez mena sa opýta
@@ -5615,12 +6118,28 @@ export default function App() {
   // a pod Viac sa nič navyše nezobrazí.
   useEffect(() => {
     let alive = true
-    void game.registerVisit().then((n) => {
-      if (alive && n !== null) setTodayVisitors(n)
-    })
+    // Rýchlejší štart (dávka 4): počítadlo návštev, záloha zariadenia
+    // aj prednačítanie chunkov až po prvom vykreslení, nech nebrzdia
+    // domovskú obrazovku. Záloha zariadenia: samoobnova, ak dáta
+    // chýbajú, a denná snímka (dávka 4).
+    const t = window.setTimeout(() => {
+      if (autoRestoreIfMissing()) {
+        setProfile(readProfile())
+        setName(readLastName())
+        setJoinName(readLastName())
+        setArchive(game.loadArchive())
+      }
+      autoLocalBackup()
+      prefetchGameChunks()
+      void game.registerVisit().then((n) => {
+        if (alive && n !== null) setTodayVisitors(n)
+      })
+    }, 1200)
     return () => {
       alive = false
+      window.clearTimeout(t)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // Dnešné štatistiky na domovskej obrazovke (len keď nie si v hre) — obnovujú sa každých 30 s.
@@ -5650,10 +6169,25 @@ export default function App() {
   }, [session])
 
   // Polling každé 2 s + Realtime pingy (synchronizácia 13. 12. 2026).
+  // Pri slabom signáli (dávka 4) sa interval predlžuje (2 → 4 → 6 → 8 s),
+  // aby sa požiadavky nehromadili; po úspechu je späť na 2 s a návrat
+  // spojenia refresh spustí hneď (efekt vyššie).
   useEffect(() => {
     if (!session) return
-    const t = window.setInterval(() => void refresh(), 2000)
-    return () => window.clearInterval(t)
+    let alive = true
+    let timer = 0
+    const loop = () => {
+      if (!alive) return
+      void refresh()
+      const failures = refreshFailuresRef.current
+      const delay = failures === 0 ? 2000 : Math.min(8000, 2000 + failures * 2000)
+      timer = window.setTimeout(loop, delay)
+    }
+    timer = window.setTimeout(loop, 2000)
+    return () => {
+      alive = false
+      window.clearTimeout(timer)
+    }
   }, [session, refresh])
 
   // Natívny inštalačný prompt (Chrome/Android) — zachytiť, aby ho karta
@@ -5700,7 +6234,8 @@ export default function App() {
     if (!session || !state?.gameId) return
     const unsub = game.subscribeToGame(state.gameId, () => void refresh())
     return unsub
-  }, [state?.gameId, session, refresh])
+    // reconnectNonce: po návrate signálu sa kanál pripojí nanovo (dávka 4).
+  }, [state?.gameId, session, refresh, reconnectNonce])
 
 
   // Tikanie časomiery (lokálne odpočítavanie každú sekundu).
@@ -7610,6 +8145,16 @@ export default function App() {
     }
   }
 
+  // Banner slabého signálu (dávka 4): nenápadný, hru neblokuje.
+  const connectionBanner =
+    connection !== 'online' ? (
+      <div className="connection-banner" role="status" aria-live="polite">
+        {connection === 'offline'
+          ? '📡 Nemáš spojenie — hra na teba počká, po návrate signálu sa obnoví sama.'
+          : '📡 Slabé spojenie — hra beží ďalej, obnovuje sa sama.'}
+      </div>
+    ) : null
+
   // Súboj mozgov overlay + návratový banner (prestávkové hry z ?BLIZKO!).
   const subojOverlay = subojOpen ? (
     <Suspense fallback={null}>
@@ -7778,6 +8323,7 @@ export default function App() {
       <div className={homeClass}>
         {subojOverlay}
         {subojBannerEl}
+        {connectionBanner}
         {!(homeTab === 'domov' && homeView === 'grid') && <Doodles variant={effMode} />}
         {homeTab === 'domov' && homeView === 'grid' && <NeonDoodles />}
         {homeTab === 'domov' && homeView === 'game' && <MascotRunner mode={homeMode} />}
@@ -8860,6 +9406,7 @@ export default function App() {
                             : 'návštevníkov'}
                       </p>
                     )}
+                    <TrafficPanel showToast={showToast} />
                   </div>
                 )}
 
@@ -8878,7 +9425,7 @@ export default function App() {
                 </button>
                 {moreOpen === 'rebricek' && (
                   <div className="more-body">
-                    <Rebricek myName={profile.name} />
+                    <Suspense fallback={panelFallback}><Rebricek myName={profile.name} /></Suspense>
                   </div>
                 )}
 
@@ -9112,7 +9659,7 @@ export default function App() {
             {toast}
           </div>
         )}
-        {introMode && <GameIntro mode={introMode} onDone={closeIntro} />}
+        {introMode && (<Suspense fallback={null}><GameIntro mode={introMode} onDone={closeIntro} /></Suspense>)}
         {supportOpen && <SupportOverlay onClose={() => setSupportOpen(false)} />}
         {bugModal}
       </div>
@@ -9193,6 +9740,7 @@ export default function App() {
     >
       {subojOverlay}
       {subojBannerEl}
+        {connectionBanner}
       <Doodles
         variant={
           state?.mode === 'guess'
@@ -9289,9 +9837,10 @@ export default function App() {
             <h2>Niečo sa nepodarilo</h2>
             <p>{loadError}</p>
             <p className="muted small">
-              Ak ťa hostiteľ vyhodil alebo tvoje miesto prevzal iný telefón s rovnakým menom,
-              domovská obrazovka je správna cesta. Ak ti len vypadlo pripojenie, zadaj rovnaké
-              meno a kód a vrátiš sa do hry.
+              Ak ti len vypadlo pripojenie, nič nemusíš robiť — appka to skúša
+              sama a po návrate signálu ťa vráti rovno do hry. Ak ťa hostiteľ
+              vyhodil alebo tvoje miesto prevzal iný telefón s rovnakým menom,
+              domovská obrazovka je správna cesta.
             </p>
             <div className="row center-row">
               <button type="button" className="btn primary" onClick={() => void refresh()}>
@@ -9310,12 +9859,12 @@ export default function App() {
               <p className="muted">Kód hry — ukáž ho partii</p>
               <p className="big-code">{state.code}</p>
               <div className="qr">
-                <QRCodeSVG
+                <Suspense fallback={panelFallback}><QRCodeSVG
                   value={`https://blizko.win/?code=${state.code}`}
                   size={132}
                   fgColor="#171233"
                   bgColor="#ffffff"
-                />
+                /></Suspense>
               </div>
               <p className="muted small">
                 Naskenuj QR fotoaparátom — hra sa otvorí s predvyplneným kódom.
@@ -10794,12 +11343,12 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
 
 
             {state.mode === 'asociacie' && state.asociacie?.kto && (
-              <KtoPanel view={state.asociacie.kto} players={state.players} acting={acting}
-                isHost={state.me.isHost} onVote={voteKto} onNext={nextKtoRound} onRematch={rematchGame} />
+              <Suspense fallback={panelFallback}><KtoPanel view={state.asociacie.kto} players={state.players} acting={acting}
+                isHost={state.me.isHost} onVote={voteKto} onNext={nextKtoRound} onRematch={rematchGame} /></Suspense>
             )}
             {state.mode === 'asociacie' && !state.asociacie?.kto &&
               (state.asociacie?.symbol ? (
-                <SymbolPanel
+                <Suspense fallback={panelFallback}><SymbolPanel
                   view={state.asociacie.symbol}
                   players={state.players}
                   myId={state.me.id}
@@ -10810,7 +11359,7 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
                   onTap={tapSymbol}
                   onAdvance={advanceSymbol}
                   onRematch={rematchGame}
-                />
+                /></Suspense>
               ) : (
                 <section className="card center">
                   <h2>🔥 Horúci symbol ešte nie je pripravený</h2>
@@ -10820,7 +11369,7 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
 
             {state.mode === 'neprezrad' &&
               (state.neprezrad ? (
-                <NeprezradPanel
+                <Suspense fallback={panelFallback}><NeprezradPanel
                   view={state.neprezrad}
                   players={state.players}
                   acting={acting}
@@ -10830,7 +11379,7 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
                   onNextTurn={nextNeprezradTurn}
                   onReact={reactNeprezrad}
                   onRematch={rematchGame}
-                />
+                /></Suspense>
               ) : (
                 <section className="card center">
                   <h2>🤐 Neprezraď! ešte nie je pripravené</h2>
@@ -10843,7 +11392,7 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
 
             {state.mode === 'kviz' &&
               (state.kviz ? (
-                <KvizPanel
+                <Suspense fallback={panelFallback}><KvizPanel
                   view={state.kviz}
                   players={state.players}
                   acting={acting}
@@ -10852,7 +11401,7 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
                   onFifty={useKvizFifty}
                   onNext={nextKvizQuestion}
                   onRematch={rematchGame}
-                />
+                /></Suspense>
               ) : (
                 <section className="card center">
                   <h2>🧠 Krčmový kvíz ešte nie je pripravený</h2>
@@ -10866,7 +11415,7 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
 
             {state.mode === 'pesnicka' &&
               (state.pesnicka ? (
-                <PesnickaPanel
+                <Suspense fallback={panelFallback}><PesnickaPanel
                   view={state.pesnicka}
                   players={state.players}
                   acting={acting}
@@ -10879,7 +11428,7 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
                   onGuess={guessPesnicka}
                   onNext={nextPesnickaRound}
                   onRematch={rematchGame}
-                />
+                /></Suspense>
               ) : (
                 <section className="card center">
                   <h2>🎵 Hádaj pesničku ešte nie je pripravené</h2>
@@ -10893,7 +11442,7 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
 
             {state.mode === 'obrazok' &&
               (state.obrazok ? (
-                <ObrazokPanel
+                <Suspense fallback={panelFallback}><ObrazokPanel
                   view={state.obrazok}
                   players={state.players}
                   acting={acting}
@@ -10902,7 +11451,7 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
                   onGuess={guessObrazok}
                   onNext={nextObrazokRound}
                   onRematch={rematchGame}
-                />
+                /></Suspense>
               ) : (
                 <section className="card center">
                   <h2>🤖📸 Čo je to? ešte nie je pripravené</h2>
@@ -11293,11 +11842,11 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
               />
             )}
             {state.mode === 'asociacie' && state.asociacie?.kto?.phase === 'finished' && (
-              <KtoPanel view={state.asociacie.kto} players={state.players} acting={acting}
-                isHost={state.me.isHost} onVote={voteKto} onNext={nextKtoRound} onRematch={rematchGame} />
+              <Suspense fallback={panelFallback}><KtoPanel view={state.asociacie.kto} players={state.players} acting={acting}
+                isHost={state.me.isHost} onVote={voteKto} onNext={nextKtoRound} onRematch={rematchGame} /></Suspense>
             )}
             {state.mode === 'asociacie' && !state.asociacie?.kto && state.asociacie?.symbol?.phase === 'finished' && (
-              <SymbolPanel
+              <Suspense fallback={panelFallback}><SymbolPanel
                 view={state.asociacie.symbol}
                 players={state.players}
                 myId={state.me.id}
@@ -11308,10 +11857,10 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
                 onTap={tapSymbol}
                 onAdvance={advanceSymbol}
                 onRematch={rematchGame}
-              />
+              /></Suspense>
             )}
             {state.mode === 'neprezrad' && state.neprezrad?.phase === 'finished' && (
-              <NeprezradPanel
+              <Suspense fallback={panelFallback}><NeprezradPanel
                 view={state.neprezrad}
                 players={state.players}
                 acting={acting}
@@ -11321,10 +11870,10 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
                 onNextTurn={nextNeprezradTurn}
                 onReact={reactNeprezrad}
                 onRematch={rematchGame}
-              />
+              /></Suspense>
             )}
             {state.mode === 'kviz' && state.kviz?.phase === 'finished' && (
-              <KvizPanel
+              <Suspense fallback={panelFallback}><KvizPanel
                 view={state.kviz}
                 players={state.players}
                 acting={acting}
@@ -11333,7 +11882,7 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
                 onFifty={useKvizFifty}
                 onNext={nextKvizQuestion}
                 onRematch={rematchGame}
-              />
+              /></Suspense>
             )}
             {tbActive ? (
               <TiebreakPanel
@@ -11370,7 +11919,7 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
             )}
 
             {state.mode === 'pesnicka' && state.pesnicka?.phase === 'finished' && (
-              <PesnickaPanel
+              <Suspense fallback={panelFallback}><PesnickaPanel
                 view={state.pesnicka}
                 players={state.players}
                 acting={acting}
@@ -11383,10 +11932,10 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
                 onGuess={guessPesnicka}
                 onNext={nextPesnickaRound}
                 onRematch={rematchGame}
-              />
+              /></Suspense>
             )}
             {!tbActive && state.mode === 'obrazok' && state.obrazok?.phase === 'finished' && (
-              <ObrazokPanel
+              <Suspense fallback={panelFallback}><ObrazokPanel
                 view={state.obrazok}
                 players={state.players}
                 acting={acting}
@@ -11400,7 +11949,7 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
                 onGuess={guessObrazok}
                 onNext={nextObrazokRound}
                 onRematch={rematchGame}
-              />
+              /></Suspense>
             )}
             {!tbActive && !ownFinale && state.mode !== 'hadajkto' && state.mode !== 'asociacie' && state.mode !== 'neprezrad' && state.mode !== 'kviz' && state.mode !== 'pesnicka' && state.mode !== 'obrazok' && (
               <button type="button" className="btn primary big" onClick={() => void shareResults()}>
@@ -11518,7 +12067,7 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
           {toast}
         </div>
       )}
-      {introMode && <GameIntro mode={introMode} onDone={closeIntro} />}
+      {introMode && (<Suspense fallback={null}><GameIntro mode={introMode} onDone={closeIntro} /></Suspense>)}
       {introWaitOverlay}
       {bugModal}
     </div>

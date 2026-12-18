@@ -16,7 +16,9 @@
 const CLAIM_TAG = 'blizko-claim'
 // v2 (16. 12. 2026): stará keš držala predchádzajúcu verziu appky,
 // ktorá po nasadení ťahala už zmazaný chunk a padala na chybovú obrazovku.
-const SHELL_CACHE = 'blizko-shell-v2'
+// v3 (dávka 4, 18. 12. 2026): maskoti/intrá (.b64.txt) sa kešujú
+// s tichou obnovou na pozadí — návrat do appky je okamžitý aj offline.
+const SHELL_CACHE = 'blizko-shell-v3'
 const SHELL_URLS = [
   '/',
   '/manifest.webmanifest',
@@ -89,6 +91,24 @@ self.addEventListener('fetch', (event) => {
             headers: { 'Content-Type': 'text/html; charset=utf-8' },
           })
         }),
+    )
+    return
+  }
+
+  // Maskoti, intrá a avatary (.b64.txt): stale-while-revalidate —
+  // z keše hneď, čerstvá verzia sa dotiahne na pozadí pre nabudúce.
+  if (url.pathname.endsWith('.b64.txt')) {
+    event.respondWith(
+      caches.open(SHELL_CACHE).then(async (cache) => {
+        const cached = await cache.match(request, { ignoreSearch: true })
+        const network = fetch(request)
+          .then((response) => {
+            if (response.ok) cache.put(request, response.clone()).catch(() => undefined)
+            return response
+          })
+          .catch(() => cached)
+        return cached || network
+      }),
     )
     return
   }

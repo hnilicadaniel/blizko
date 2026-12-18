@@ -6911,7 +6911,11 @@ export async function tapSymbol(
 }
 
 /** Posun hry: preskočenie cvičenia, ďalšie kolo po poradí, uzavretie kola. */
-export async function advanceSymbol(code: string, token: string): Promise<void> {
+export async function advanceSymbol(
+  code: string,
+  token: string,
+  intent?: 'timeout' | 'next' | 'skipPractice',
+): Promise<void> {
   const { game, me } = await loadGame(code, token)
   if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
   if (game.mode !== 'asociacie') throw new Error('Toto nie je režim Horúci symbol.')
@@ -6925,16 +6929,28 @@ export async function advanceSymbol(code: string, token: string): Promise<void> 
       sym.phase = sym.round === 0 ? 'practice' : 'playing'
       return s
     }
-    if (sym.phase === 'practice' && (me.is_host || now >= sym.endsAt)) {
+    if (
+      sym.phase === 'practice' &&
+      (now >= sym.endsAt || (intent === 'skipPractice' && me.is_host))
+    ) {
       sym.round = 1
-      setupSymbolPhase(s, players, 'playing', me.is_host && now < sym.endsAt ? 2000 : 0)
+      setupSymbolPhase(s, players, 'playing', now < sym.endsAt ? 2000 : 0)
       return s
     }
     if (sym.phase === 'playing' && now >= sym.endsAt) {
       finished = finishSymbolRound(s, players)
       return s
     }
-    if (sym.phase === 'roundEnd' && me.is_host) {
+    // Ďalšie kolo smie spustiť len hostiteľ tlačidlom ('next'). Automatické
+    // timeout volania všetkých telefónov po konci kola nesmú poradie
+    // preskočiť (18. 12. 2026: oneskorené hostiteľovo volanie po hosťovom
+    // uzavretí kola rovno odštartovalo ďalšie kolo). Starý klient bez
+    // intentu smie ďalej až 3 s po konci kola.
+    if (
+      sym.phase === 'roundEnd' &&
+      me.is_host &&
+      (intent === 'next' || (!intent && now > sym.endsAt + 3000))
+    ) {
       sym.round += 1
       setupSymbolPhase(s, players, 'playing', 2000)
       sym.phase = 'countdown'
@@ -7134,9 +7150,7 @@ async function startKtoGame(game: Game, players: Player[], prev: AsociacieState)
   void players
 }
 export async function initKto(code: string, token: string): Promise<void> {
-  // Zablokované ako „Už čoskoro“, kým Daniel 12. hru ráno nepotvrdí
-  // (13. 12. 2026). Po potvrdení tento riadok odstrániť.
-  throw new Error('Kto z nás? — už čoskoro!')
+  // Daniel hru odblokoval 18. 12. 2026.
   const { game, me } = await loadGame(code, token)
   if (!me.is_host) throw new Error('Hru zakladá hostiteľ.')
   if (game.mode !== 'asociacie' || game.status !== 'lobby') throw new Error('Kto z nás? sa zakladá pred štartom.')

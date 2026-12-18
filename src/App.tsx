@@ -250,9 +250,8 @@ export type HomeMode =
 
 const HOME_MODE_KEY = 'blizko-home-mode'
 
-/** 12. hra Kto z nás? je zablokovaná ako „Už čoskoro“, kým ju Daniel
- *  ráno nepotvrdí (13. 12. 2026). Po potvrdení stačí prepnúť na false. */
-const KTOZNAS_BLOCKED = true
+/** 12. hra Kto z nás? — Daniel ju odblokoval 18. 12. 2026. */
+const KTOZNAS_BLOCKED = false
 
 function readHomeMode(): HomeMode {
   try {
@@ -1384,7 +1383,7 @@ const RULES_ORDER: HomeMode[] = [
   'kviz',
   'pesnicka',
   'obrazok',
-  // 'ktoznas' — zablokovaná ako Už čoskoro, kým ju Daniel nepotvrdí.
+  'ktoznas',
 ]
 
 const RULES_META: Record<HomeMode, { title: string; players: string; icon: string }> = {
@@ -6842,10 +6841,10 @@ export default function App() {
     })
   }
 
-  const advanceSymbol = () => {
+  const advanceSymbol = (intent: 'timeout' | 'next' | 'skipPractice') => {
     if (!session) return
     void runAction(async () => {
-      await game.advanceSymbol(session.code, session.token)
+      await game.advanceSymbol(session.code, session.token, intent)
     })
   }
 

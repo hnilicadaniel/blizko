@@ -1515,8 +1515,12 @@ export async function tapSymbol(code: string, token: string,
   tick: number,): Promise<{ kind: string; points: number }> {
   return await callGameApi('tapSymbol', [code, token, tick]) as { kind: string; points: number }
 }
-export async function advanceSymbol(code: string, token: string): Promise<void> {
-  await callGameApi('advanceSymbol', [code, token])
+export async function advanceSymbol(
+  code: string,
+  token: string,
+  intent: 'timeout' | 'next' | 'skipPractice' = 'timeout',
+): Promise<void> {
+  await callGameApi('advanceSymbol', [code, token, intent])
 }
 export async function initKto(code: string, token: string): Promise<void> {
   await callGameApi('initKto', [code, token])

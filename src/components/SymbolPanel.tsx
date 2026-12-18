@@ -107,7 +107,7 @@ export function SymbolPanel({
   serverNow?: string
   soundOn: boolean
   onTap: (tick: number) => void
-  onAdvance: () => void
+  onAdvance: (intent: 'timeout' | 'next' | 'skipPractice') => void
   onRematch: () => void
 }) {
   const [nowMs, setNowMs] = useState(() => Date.now())
@@ -157,11 +157,11 @@ export function SymbolPanel({
       advancedRef.current !== key
     ) {
       advancedRef.current = key
-      onAdvance()
+      onAdvance('timeout')
     }
     if (view.phase === 'countdown' && nowMs >= view.startedAt && advancedRef.current !== key) {
       advancedRef.current = key
-      onAdvance()
+      onAdvance('timeout')
     }
   }, [view.phase, view.round, view.endsAt, view.startedAt, nowMs, onAdvance])
 
@@ -222,7 +222,7 @@ export function SymbolPanel({
           <p className="symbol-finale-note">🔥 Posledné kolo = dvojnásobné body!</p>
         )}
         {isHost ? (
-          <button type="button" className="btn primary big" disabled={acting} onClick={onAdvance}>
+          <button type="button" className="btn primary big" disabled={acting} onClick={() => onAdvance('next')}>
             ▶️ Ďalšie kolo ({view.round + 1}/{view.totalRounds})
           </button>
         ) : (
@@ -355,7 +355,7 @@ export function SymbolPanel({
 
       {flash && <div className="symbol-flash" role="status">{flash}</div>}
       {phase === 'practice' && isHost && (
-        <button type="button" className="btn ghost" disabled={acting} onClick={onAdvance}>
+        <button type="button" className="btn ghost" disabled={acting} onClick={() => onAdvance('skipPractice')}>
           ⏭️ Preskočiť cvičné kolo
         </button>
       )}

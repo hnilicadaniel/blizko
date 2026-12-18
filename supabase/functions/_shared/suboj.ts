@@ -240,6 +240,12 @@ export interface SubojState {
   tvTokenHashes: string[]
   tvEnded?: boolean
   tvDisplay?: 'auto' | 'standings' | 'break'
+  /** Inštruktážne video na TV (Daniel 18. 12. 2026): koniec prehrávania.
+   *  Moderátor ho spustí tlačidlom v lobby, vie ho zastaviť; po skončení
+   *  sa TV sama vráti do lobby. */
+  introVideoEndsAt?: string | null
+  /** Heartbeat TV obrazovky — moderátor vidí, či je TV pripojená. */
+  tvLastSeenAt?: string | null
   /** Začiatočný odpočet 60 s (Daniel 16. 12. 2026): koniec odpočtu. */
   countdownEndsAt?: string | null
   venue: string
@@ -1227,6 +1233,16 @@ export function subojView(code: string, state: SubojState, role: SubojRole, myTe
     winnerIds: state.winnerIds,
     tvEnded: state.tvEnded === true,
     tvDisplay: state.tvDisplay ?? 'auto',
+    // Video po vypršaní času zmizne samo (TV sa vráti do lobby aj bez
+    // ďalšieho zápisu); predĺžený čas kryje načítanie videa na TV.
+    introVideoEndsAt:
+      state.introVideoEndsAt && Date.parse(state.introVideoEndsAt) > Date.now()
+        ? state.introVideoEndsAt
+        : null,
+    tvConnected:
+      state.tvEnded !== true &&
+      !!state.tvLastSeenAt &&
+      Date.now() - Date.parse(state.tvLastSeenAt) < 45_000,
     countdownEndsAt: state.countdownEndsAt ?? null,
     tiebreak:
       state.phase === 'tiebreak' || (state.phase === 'finished' && state.tiebreakRan)
@@ -1782,7 +1798,24 @@ export async function subojGetState(
   }
   let myTeamId: string | null = null
   if (r === 'host') await assertHost(state, token)
-  else if (r === 'tv') await assertTvOrHost(state, token)
+  else if (r === 'tv') {
+    await assertTvOrHost(state, token)
+    // Heartbeat TV (plné čítanie je aspoň každých ~20 s): moderátor
+    // podľa neho vie, či je TV pripojená, skôr než pustí video.
+    if (!state.tvLastSeenAt || Date.now() - Date.parse(state.tvLastSeenAt) > 10_000) {
+      const heartbeat = updateSuboj(
+        cleanCode,
+        (s) => {
+          s.tvLastSeenAt = new Date().toISOString()
+          return s
+        },
+        { bumpVersion: false },
+      ).catch(() => null)
+      const runtime = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime
+      if (runtime?.waitUntil) runtime.waitUntil(heartbeat)
+      else void heartbeat
+    }
+  }
   else if (r === 'team') {
     const team = await findTeam(state, token)
     myTeamId = team.id
@@ -1996,6 +2029,7 @@ export async function subojStartPractice(code: string, hostToken: string): Promi
   const { state: nextState } = await updateSuboj(code, (s) => {
     if (s.phase !== 'lobby') throw new Error('Cvičné otázky bežia len pred večerom.')
     if (s.practice.length === 0) throw new Error('Cvičné otázky chýbajú.')
+    s.introVideoEndsAt = null
     openQuestion(s, 0, true)
     s.log.push('Cvičné otázky spustené (bez bodov).')
     return s
@@ -2020,6 +2054,7 @@ export async function subojStartEvening(code: string, hostToken: string): Promis
       t.correct = 0
       t.fastestMs = null
     }
+    s.introVideoEndsAt = null
     openQuestion(s, 0, false)
     s.log.push('Večer spustený. Moderátor číta prvú otázku.')
     return s
@@ -2617,6 +2652,46 @@ export async function subojStopCountdown(code: string, hostToken: string): Promi
     if (s.countdownEndsAt && Date.parse(s.countdownEndsAt) > Date.now() + 1000) {
       s.countdownEndsAt = new Date(Date.now() + 1000).toISOString()
       s.log.push('Začiatočný odpočet preskočený.')
+    }
+    return s
+  }, { initial })
+  return subojPingResult(code, nextState)
+}
+
+/** Inštruktážne video pred začiatkom (Daniel 18. 12. 2026): moderátor
+ *  ho tlačidlom v lobby pustí na TV na celú obrazovku so zvukom.
+ *  Video má 60 s; čas na serveri je o niečo dlhší kvôli načítaniu.
+ *  Ak TV nie je pripojená, nič sa nespustí a klient video prehrá
+ *  moderátorovi na jeho zariadení. */
+export async function subojStartIntroVideo(
+  code: string,
+  hostToken: string,
+): Promise<{ tvConnected: boolean }> {
+  const initial = await fetchSubojGame(code)
+  const { state } = initial
+  await assertHost(state, hostToken)
+  const tvConnected =
+    state.tvEnded !== true &&
+    !!state.tvLastSeenAt &&
+    Date.now() - Date.parse(state.tvLastSeenAt) < 45_000
+  if (!tvConnected) return { tvConnected: false }
+  const { state: nextState } = await updateSuboj(code, (s) => {
+    s.introVideoEndsAt = new Date(Date.now() + 65_000).toISOString()
+    s.log.push('Inštruktážne video spustené na TV.')
+    return s
+  }, { initial })
+  return { tvConnected: true, ...subojPingResult(code, nextState) }
+}
+
+/** Moderátor inštruktážne video zastaví/skryje — TV sa vráti do lobby. */
+export async function subojStopIntroVideo(code: string, hostToken: string): Promise<unknown> {
+  const initial = await fetchSubojGame(code)
+  const { state } = initial
+  await assertHost(state, hostToken)
+  const { state: nextState } = await updateSuboj(code, (s) => {
+    if (s.introVideoEndsAt) {
+      s.introVideoEndsAt = null
+      s.log.push('Inštruktážne video zastavené moderátorom.')
     }
     return s
   }, { initial })

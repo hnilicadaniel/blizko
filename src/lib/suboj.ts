@@ -198,6 +198,10 @@ export interface SubojView {
   tvEnded: boolean
   tvDisplay?: 'auto' | 'standings' | 'break'
   countdownEndsAt?: string | null
+  /** Inštruktážne video beží na TV do tohto času (Daniel 18. 12. 2026). */
+  introVideoEndsAt?: string | null
+  /** TV obrazovka je práve pripojená (heartbeat zo servera). */
+  tvConnected?: boolean
   tiebreak: {
     question: string
     tiedIds: string[]
@@ -305,6 +309,8 @@ export function normalizeSubojView(v: SubojView): SubojView {
     v.host.log = arr<string>(v.host.log).map((o) => str(o))
   }
   v.tvEnded = v.tvEnded === true
+  if (typeof v.introVideoEndsAt !== 'string') v.introVideoEndsAt = null
+  v.tvConnected = v.tvConnected === true
   if (v.tvDisplay !== 'standings' && v.tvDisplay !== 'break') v.tvDisplay = 'auto'
   if (typeof v.countdownEndsAt !== 'string') v.countdownEndsAt = null
   return v
@@ -392,6 +398,9 @@ export const subojApi = {
   cancelFromTv: (code: string, token: string) => call<void>('subojCancelFromTv', [code, token]),
   startCountdown: (code: string, token: string) => call<void>('subojStartCountdown', [code, token]),
   stopCountdown: (code: string, token: string) => call<void>('subojStopCountdown', [code, token]),
+  startIntroVideo: (code: string, token: string) =>
+    call<{ tvConnected: boolean }>('subojStartIntroVideo', [code, token]),
+  stopIntroVideo: (code: string, token: string) => call<void>('subojStopIntroVideo', [code, token]),
   deleteEvening: (code: string, token: string) => call<void>('subojDeleteEvening', [code, token]),
   liveStatus: () => call<{ live: boolean; teams: number }>('subojLiveStatus', []),
   highScores: () =>

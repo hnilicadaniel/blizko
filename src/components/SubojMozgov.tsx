@@ -40,6 +40,40 @@ interface Props {
 }
 
 const LETTERS = ['A', 'B', 'C', 'D']
+/** Inštruktážne video (Daniel 18. 12. 2026): moderátor ho tlačidlom
+ *  v lobby pustí na TV. Súbor sa načítava len na TV/moderátorovi,
+ *  tímy ho nesťahujú. */
+const INTRO_VIDEO_FILE = '/suboj/instruktazne-video-v1.b64.txt'
+const INTRO_VIDEO_POSTER_FILE = '/suboj/instruktazne-video-v1-poster.b64.txt'
+
+/** Video aj poster sú v public/ ako base64 text (snapshot push na
+ *  GitHub berie len UTF-8 súbory, ako intrá hier). Dekódujú sa raz
+ *  a cachujú; sťahujú sa len na TV a u moderátora, tímy nie. */
+let introVideoUrlPromise: Promise<string> | null = null
+function loadIntroVideoUrl(): Promise<string> {
+  if (!introVideoUrlPromise) {
+    introVideoUrlPromise = fetch(INTRO_VIDEO_FILE)
+      .then((r) => (r.ok ? r.text() : Promise.reject(new Error('video'))))
+      .then((t) => {
+        const bin = atob(t.replace(/\s/g, ''))
+        const bytes = new Uint8Array(bin.length)
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+        return URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' }))
+      })
+    introVideoUrlPromise.catch(() => { introVideoUrlPromise = null })
+  }
+  return introVideoUrlPromise
+}
+let introPosterUrlPromise: Promise<string> | null = null
+function loadIntroPosterUrl(): Promise<string> {
+  if (!introPosterUrlPromise) {
+    introPosterUrlPromise = fetch(INTRO_VIDEO_POSTER_FILE)
+      .then((r) => (r.ok ? r.text() : Promise.reject(new Error('poster'))))
+      .then((t) => `data:image/jpeg;base64,${t.replace(/\s/g, '')}`)
+    introPosterUrlPromise.catch(() => { introPosterUrlPromise = null })
+  }
+  return introPosterUrlPromise
+}
 const SHAPES = ['▲', '◆', '●', '■']
 const ANSWER_CLS = ['a', 'b', 'c', 'd']
 
@@ -293,6 +327,79 @@ function StartCountdown({ endsAt, now, onSkip }: { endsAt: string; now: number; 
   )
 }
 
+/** Inštruktážne video na celú obrazovku so zvukom (Daniel 18. 12. 2026).
+ *  Na TV ho spustí moderátor; po skončení sa TV vráti do lobby.
+ *  Ak prehliadač zvukový autoplay zablokuje, ukáže veľké tlačidlo. */
+function IntroVideo({
+  endsAt,
+  onEnded,
+  onClose,
+}: {
+  endsAt?: string | null
+  onEnded: () => void
+  onClose?: () => void
+}) {
+  const videoRef = useRef<HTMLVideoElement | null>(null)
+  const [needsTap, setNeedsTap] = useState(false)
+  const [url, setUrl] = useState<string | null>(null)
+  const [poster, setPoster] = useState<string | undefined>(undefined)
+  useEffect(() => {
+    let alive = true
+    loadIntroVideoUrl().then((u) => { if (alive) setUrl(u) }).catch(() => onEnded())
+    loadIntroPosterUrl().then((u) => { if (alive) setPoster(u) }).catch(() => {})
+    return () => { alive = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  useEffect(() => {
+    const v = videoRef.current
+    if (!v || !url) return
+    // TV, ktorá sa pripojila neskôr, skočí približne na miesto,
+    // kde video práve je (serverové okno je 65 s, video má 60 s).
+    if (endsAt) {
+      const elapsed = (Date.now() - (Date.parse(endsAt) - 65_000)) / 1000 - 1
+      if (elapsed > 2 && elapsed < 55) {
+        try { v.currentTime = elapsed } catch { /* seek je doplnok */ }
+      }
+    }
+    v.play().catch(() => setNeedsTap(true))
+  }, [endsAt, url])
+  return (
+    <div className="suboj-intro-video" role="dialog" aria-label="Inštruktážne video Súboj mozgov">
+      {url ? (
+        <video
+          ref={videoRef}
+          src={url}
+          poster={poster}
+          autoPlay
+          playsInline
+          preload="auto"
+          onEnded={onEnded}
+          onPlay={() => setNeedsTap(false)}
+        />
+      ) : (
+        <div className="suboj-intro-video-loading">
+          {poster && <img src={poster} alt="" aria-hidden="true" />}
+          <p>🎬 Načítavam inštruktážne video…</p>
+        </div>
+      )}
+      {needsTap && (
+        <button
+          type="button"
+          className="suboj-intro-video-play"
+          onClick={() => { void videoRef.current?.play().catch(() => {}) }}
+        >
+          ▶️ Prehrať inštruktážne video so zvukom
+        </button>
+      )}
+      {onClose && (
+        <button type="button" className="suboj-intro-video-close" aria-label="Zavrieť video" onClick={onClose}>
+          ✕ Zavrieť
+        </button>
+      )}
+    </div>
+  )
+}
+
 /** Smutná animácia, keď ani jeden tím neuhádne (Daniel 16. 12. 2026):
  *  plačúci avatari tímov so slzami + smutný chiptune, asi 3 s. */
 function SadReveal({ teams, onSkip }: { teams: SubojView['teams']; onSkip?: () => void }) {
@@ -341,6 +448,10 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
   // Optimistické preskočenie odpočtu: UI skočí na ŠTART! hneď po kliknutí,
   // bez čakania na broadcast/polling (ten vedel meškať aj >15 s).
   const [countdownOverride, setCountdownOverride] = useState<string | null>(null)
+  // Inštruktážne video: lokálne prehrávanie u moderátora (keď TV nie je
+  // pripojená) a skrytie na TV po skončení, kým server čas nevymaže.
+  const [localIntroVideo, setLocalIntroVideo] = useState(false)
+  const [dismissedIntroEndsAt, setDismissedIntroEndsAt] = useState<string | null>(null)
   const celebratedRef = useRef<string>('')
   const celebrationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const sadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -673,6 +784,16 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
     }
   }, [countdownEndsAt, now, session?.role])
 
+  // TV si inštruktážne video v lobby prednačíta, aby po stlačení
+  // tlačidla moderátorom začalo hrať hneď. Tímy video nesťahujú.
+  const introPreloadedRef = useRef(false)
+  useEffect(() => {
+    if (session?.role !== 'tv' || view?.phase !== 'lobby' || introPreloadedRef.current) return
+    introPreloadedRef.current = true
+    void loadIntroVideoUrl().catch(() => {})
+    void loadIntroPosterUrl().catch(() => {})
+  }, [session?.role, view?.phase])
+
   // TV celá obrazovka: tlačidlo zmizne po zapnutí, Esc ju ukončí.
   useEffect(() => {
     const onFs = () => setIsFullscreen(!!document.fullscreenElement)
@@ -815,6 +936,7 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
             onLeave={leave}
             onPlayGame={onPlayGame}
             showToast={showToast}
+            onPlayLocalIntroVideo={() => setLocalIntroVideo(true)}
           />
         )}
       </div>
@@ -862,6 +984,22 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
         >
           ✕ Zrušiť hru
         </button>
+      )}
+      {session?.role === 'tv' &&
+        view?.phase === 'lobby' &&
+        view.introVideoEndsAt &&
+        Date.parse(view.introVideoEndsAt) > now &&
+        view.introVideoEndsAt !== dismissedIntroEndsAt && (
+          <IntroVideo
+            endsAt={view.introVideoEndsAt}
+            onEnded={() => setDismissedIntroEndsAt(view.introVideoEndsAt ?? null)}
+          />
+        )}
+      {localIntroVideo && (
+        <IntroVideo
+          onEnded={() => setLocalIntroVideo(false)}
+          onClose={() => setLocalIntroVideo(false)}
+        />
       )}
       {countdownEndsAt && (
         <StartCountdown
@@ -1979,6 +2117,7 @@ function EveningScreen({
   onLeave,
   onPlayGame,
   showToast,
+  onPlayLocalIntroVideo,
 }: {
   session: SubojSession
   view: SubojView
@@ -1989,6 +2128,7 @@ function EveningScreen({
   onLeave: () => void
   onPlayGame: (mode: string) => void
   showToast: (m: string) => void
+  onPlayLocalIntroVideo: () => void
 }) {
   const isHost = session.role === 'host'
   const isTv = session.role === 'tv'
@@ -2205,6 +2345,7 @@ function EveningScreen({
           act={act}
           refresh={refresh}
           showToast={showToast}
+          onPlayLocalIntroVideo={onPlayLocalIntroVideo}
         />
       )}
 
@@ -2376,6 +2517,7 @@ function HostPanel({
   act,
   refresh,
   showToast,
+  onPlayLocalIntroVideo,
 }: {
   session: SubojSession
   view: SubojView
@@ -2383,6 +2525,7 @@ function HostPanel({
   act: (fn: () => Promise<void>, ok?: string) => Promise<void>
   refresh: () => Promise<void>
   showToast: (m: string) => void
+  onPlayLocalIntroVideo: () => void
 }) {
   const code = view.code
   const token = session.token
@@ -2390,6 +2533,13 @@ function HostPanel({
   const [venueQ, setVenueQ] = useState({ question: '', options: ['', '', '', ''], correct: 0, fact: '' })
   const [poster, setPoster] = useState({ date: '', time: '19:00', place: view.venue })
   const [checklist, setChecklist] = useState<Record<string, boolean>>({})
+  const [introPoster, setIntroPoster] = useState<string | null>(null)
+  useEffect(() => {
+    if (view.phase !== 'lobby') return
+    let alive = true
+    loadIntroPosterUrl().then((u) => { if (alive) setIntroPoster(u) }).catch(() => {})
+    return () => { alive = false }
+  }, [view.phase])
 
   const nextLabel =
     view.phase === 'practice'
@@ -2443,6 +2593,55 @@ Pripojte sa na blizko.win → dlaždica Súboj mozgov na domovskej obrazovke.`
             ? '✅ Automatická kontrola bodov po tejto otázke: všetko sedí, nemusíš nič sledovať ani pridávať.'
             : '🤖 Automatická kontrola body sama opravila, nemusíš nič robiť.'}
         </p>
+      )}
+
+      {view.phase === 'lobby' && (
+        <div className="suboj-intro-video-card">
+          {introPoster ? (
+            <img src={introPoster} alt="" aria-hidden="true" loading="lazy" />
+          ) : (
+            <div className="suboj-intro-video-thumb" aria-hidden="true">🎬</div>
+          )}
+          <div>
+            <strong>🎬 Inštruktážne video</strong>
+            <p className="muted small">
+              {view.introVideoEndsAt
+                ? 'Video práve beží na TV obrazovke.'
+                : view.tvConnected
+                  ? 'TV je pripojená — video sa prehrá na nej na celú obrazovku so zvukom.'
+                  : 'TV nie je pripojená — video sa prehrá na tomto zariadení.'}
+            </p>
+            {view.introVideoEndsAt ? (
+              <button
+                type="button"
+                className="suboj-btn"
+                disabled={acting}
+                onClick={() => void act(() => subojApi.stopIntroVideo(code, token), 'Video zastavené, TV je späť v lobby.')}
+              >
+                ⏹️ Zastaviť video na TV
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="suboj-btn green"
+                disabled={acting}
+                onClick={() =>
+                  void act(async () => {
+                    const r = await subojApi.startIntroVideo(code, token)
+                    if (r.tvConnected) {
+                      showToast('Inštruktážne video beží na TV.')
+                    } else {
+                      showToast('TV nie je pripojená — video prehrávam na tomto zariadení.')
+                      onPlayLocalIntroVideo()
+                    }
+                  })
+                }
+              >
+                ▶️ Spustiť inštruktážne video (60 s)
+              </button>
+            )}
+          </div>
+        </div>
       )}
 
       {/* Hlavné ovládanie — veľké tlačidlá */}

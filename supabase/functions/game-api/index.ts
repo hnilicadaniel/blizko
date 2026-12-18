@@ -145,6 +145,8 @@ const ACTIONS: Record<string, (...args: any[]) => Promise<any>> = {
   subojCancelFromTv: core.subojCancelFromTv,
   subojStartCountdown: core.subojStartCountdown,
   subojStopCountdown: core.subojStopCountdown,
+  subojStartIntroVideo: core.subojStartIntroVideo,
+  subojStopIntroVideo: core.subojStopIntroVideo,
   subojDeleteEvening: core.subojDeleteEvening,
   subojLiveStatus: core.subojLiveStatus,
   subojHighScores: core.subojHighScores,

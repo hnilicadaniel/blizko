@@ -584,3 +584,49 @@ button.suboj-order-pick:disabled { cursor: default; opacity: .75; }
 .suboj.compact .suboj-card.revealed .suboj-answer { min-height: 48px; }
 .suboj.compact .suboj-card.revealed .suboj-fact img { max-height: 11vh; }
 .suboj.compact .suboj-card.revealed .suboj-qmeta { margin-bottom: 0; }
+
+/* Inštruktážne video na TV / u moderátora (Daniel 18. 12. 2026). */
+.suboj-intro-video {
+  position: fixed; inset: 0; z-index: 78; background: #000;
+  display: grid; place-items: center;
+}
+.suboj-intro-video video {
+  width: 100%; height: 100%; object-fit: contain; background: #000;
+}
+.suboj-intro-video-play {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  background: #37e08b; color: #04150b; border: 4px solid #000; border-radius: 999px;
+  padding: 18px 34px; font-size: clamp(20px, 3.4vw, 34px); font-weight: 900;
+  cursor: pointer; box-shadow: 0 8px 0 #000;
+}
+.suboj-intro-video-close {
+  position: absolute; right: 14px; top: calc(14px + env(safe-area-inset-top));
+  background: rgba(10,16,48,.8); color: #fff; border: 2px solid rgba(255,255,255,.6);
+  border-radius: 999px; padding: 10px 18px; font-weight: 900; cursor: pointer;
+}
+.suboj-intro-video-card {
+  display: flex; gap: 14px; align-items: center; margin: 12px 0;
+  background: #0a1030; border: 3px solid rgba(55,224,139,.55);
+  border-radius: 16px; padding: 12px;
+}
+.suboj-intro-video-card img {
+  width: 128px; aspect-ratio: 16 / 9; object-fit: cover;
+  border-radius: 10px; flex: none;
+}
+.suboj-intro-video-card p { margin: 4px 0 10px; }
+@media (max-width: 560px) {
+  .suboj-intro-video-card { align-items: flex-start; }
+  .suboj-intro-video-card img { width: 96px; }
+}
+.suboj-intro-video-loading {
+  display: grid; justify-items: center; gap: 16px; color: #fff;
+  font-size: clamp(20px, 3vw, 32px); font-weight: 900; text-align: center; padding: 20px;
+}
+.suboj-intro-video-loading img {
+  width: min(88vw, 960px); aspect-ratio: 16 / 9; object-fit: cover; border-radius: 18px;
+}
+.suboj-intro-video-thumb {
+  width: 128px; aspect-ratio: 16 / 9; flex: none; display: grid; place-items: center;
+  background: #141448; border-radius: 10px; font-size: 40px;
+}
+@media (max-width: 560px) { .suboj-intro-video-thumb { width: 96px; } }

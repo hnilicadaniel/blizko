@@ -770,3 +770,35 @@ button.suboj-order-pick:disabled { cursor: default; opacity: .75; }
 .suboj.tv-playing .suboj-qimg-wrap.full, .suboj.tv .suboj-qimg-wrap.full {
   width: 100vw; height: 100dvh; max-height: none; max-width: none;
 }
+
+/* Dávka 1 (18. 12. 2026): pozastavený večer, preskočená otázka,
+   malý QR v rohu TV počas prestávky. */
+.suboj-paused-banner {
+  position: fixed; top: calc(10px + env(safe-area-inset-top)); left: 50%;
+  transform: translateX(-50%); z-index: 72; width: min(94vw, 760px);
+  display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap;
+  background: rgba(10, 16, 48, .96); border: 3px solid #ffe600; border-radius: 16px;
+  padding: 12px 18px; text-align: center; box-shadow: 0 12px 34px rgba(0,0,0,.55);
+}
+.suboj-paused-banner strong { font-size: clamp(20px, 3.4vw, 32px); color: #ffe600; }
+.suboj-paused-banner span { color: #f4f6ff; font-weight: 700; }
+.suboj.tv .suboj-paused-banner { width: min(94vw, 980px); }
+.suboj-skipped-banner {
+  position: fixed; top: calc(10px + env(safe-area-inset-top)); left: 50%;
+  transform: translateX(-50%); z-index: 71; width: fit-content; max-width: 94vw;
+  background: rgba(10, 16, 48, .96); border: 3px solid #19d3da; border-radius: 24px;
+  padding: 10px 22px; font-weight: 900; font-size: clamp(16px, 2.6vw, 24px);
+  color: #9be7ff; text-align: center; box-shadow: 0 12px 34px rgba(0,0,0,.55);
+}
+.suboj-break-qr {
+  position: fixed; right: calc(14px + env(safe-area-inset-right));
+  bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 65;
+  background: #fff; border: 3px solid #19d3da; border-radius: 14px;
+  padding: 7px 7px 3px; line-height: 0; text-align: center;
+  box-shadow: 0 10px 28px rgba(0,0,0,.5);
+}
+.suboj-break-qr span {
+  display: block; line-height: 1.25; font-family: "Courier New", monospace;
+  font-weight: 900; font-size: 17px; letter-spacing: 3px; color: #141414;
+}
+.suboj-tv-header-qr.break-hidden { visibility: hidden; }

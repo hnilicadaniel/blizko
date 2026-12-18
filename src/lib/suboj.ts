@@ -204,6 +204,11 @@ export interface SubojView {
   introVideoEndsAt?: string | null
   /** TV obrazovka je práve pripojená (heartbeat zo servera). */
   tvConnected?: boolean
+  /** Pozastavený večer (dávka 1): časomiera stojí, tímy aj TV ostávajú. */
+  paused?: boolean
+  pausedAt?: string | null
+  /** Posledné preskočenie otázky bez bodov (oznam na obrazovkách). */
+  lastSkippedAt?: string | null
   tiebreak: {
     question: string
     tiedIds: string[]
@@ -313,6 +318,9 @@ export function normalizeSubojView(v: SubojView): SubojView {
   }
   v.tvEnded = v.tvEnded === true
   if (typeof v.introVideoEndsAt !== 'string') v.introVideoEndsAt = null
+  if (typeof v.pausedAt !== 'string') v.pausedAt = null
+  v.paused = v.paused === true || !!v.pausedAt
+  if (typeof v.lastSkippedAt !== 'string') v.lastSkippedAt = null
   v.tvConnected = v.tvConnected === true
   if (v.tvDisplay !== 'standings' && v.tvDisplay !== 'break') v.tvDisplay = 'auto'
   if (typeof v.countdownEndsAt !== 'string') v.countdownEndsAt = null
@@ -376,6 +384,9 @@ export const subojApi = {
   ) => call<{ ack: SubojAnswerAck | null } | null>('subojAnswer', [code, token, choice, meta ?? null]),
   reveal: (code: string, token: string) => call<void>('subojReveal', [code, token]),
   next: (code: string, token: string) => call<void>('subojNext', [code, token]),
+  skipQuestion: (code: string, token: string) => call<void>('subojSkipQuestion', [code, token]),
+  pauseEvening: (code: string, token: string) => call<void>('subojPauseEvening', [code, token]),
+  resumeEvening: (code: string, token: string) => call<void>('subojResumeEvening', [code, token]),
   tieGuess: (code: string, token: string, guess: number) =>
     call<void>('subojTieGuess', [code, token, guess]),
   tieReveal: (code: string, token: string) => call<void>('subojTieReveal', [code, token]),

@@ -334,10 +334,13 @@ function IntroVideo({
   endsAt,
   onEnded,
   onClose,
+  paused = false,
 }: {
   endsAt?: string | null
   onEnded: () => void
   onClose?: () => void
+  /** Pozastavený večer: video stojí spolu s časomierou. */
+  paused?: boolean
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const [needsTap, setNeedsTap] = useState(false)
@@ -361,8 +364,15 @@ function IntroVideo({
         try { v.currentTime = elapsed } catch { /* seek je doplnok */ }
       }
     }
-    v.play().catch(() => setNeedsTap(true))
+    if (!paused) v.play().catch(() => setNeedsTap(true))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [endsAt, url])
+  useEffect(() => {
+    const v = videoRef.current
+    if (!v || !url) return
+    if (paused) v.pause()
+    else v.play().catch(() => setNeedsTap(true))
+  }, [paused, url])
   return (
     <div className="suboj-intro-video" role="dialog" aria-label="Inštruktážne video Súboj mozgov">
       {url ? (
@@ -471,6 +481,16 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
     const id = setTimeout(() => setCountdownOverride(null), 6000)
     return () => clearTimeout(id)
   }, [countdownOverride])
+  // Pozastavený večer (dávka 1): časomiera/prestávka sa vykresľujú
+  // k okamihu pozastavenia, takže stoja; server pri pokračovaní
+  // všetky časovače posunie o dĺžku pauzy.
+  const pausedAtMs = view?.pausedAt ? Date.parse(view.pausedAt) : null
+  const isPaused = !!view?.paused && pausedAtMs != null && Number.isFinite(pausedAtMs)
+  const effectiveNow = isPaused ? (pausedAtMs as number) : now
+  const countdownDisplayEndsAt =
+    isPaused && countdownEndsAt
+      ? new Date(Date.parse(countdownEndsAt) + (now - (pausedAtMs as number))).toISOString()
+      : countdownEndsAt
 
   const showToast = useCallback((msg: string) => {
     setToast(msg)
@@ -783,7 +803,8 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
   // Zvuk začiatočného odpočtu: pípnutie pri každom čísle, fanfára pri ŠTART.
   const countdownStepRef = useRef<string>('')
   useEffect(() => {
-    const endsAt = countdownEndsAt
+    if (isPaused) return
+    const endsAt = countdownDisplayEndsAt
     if (!endsAt || (session?.role !== 'tv' && session?.role !== 'team' && session?.role !== 'host')) return
     const remain = Date.parse(endsAt) - Date.now()
     if (!Number.isFinite(remain) || remain <= 0) return
@@ -797,7 +818,24 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
       beep(660 + (10 - Number(step)) * 44, 180)
       navigator.vibrate?.(60)
     }
-  }, [countdownEndsAt, now, session?.role])
+  }, [countdownDisplayEndsAt, now, session?.role, isPaused])
+
+  // Zvukový signál na TV v posledných 5 sekundách časomiery
+  // (dávka 1): pípnutie každú sekundu, čoraz vyššie, na konci
+  // dlhší tón. Len TV — telefóny tímov nepípajú všetky naraz.
+  const lastTickRef = useRef<string>('')
+  useEffect(() => {
+    if (session?.role !== 'tv' || isPaused) return
+    const q = view?.question
+    if (!q || !q.startedAt || !q.endsAt || q.revealed) return
+    const remainSec = Math.ceil((Date.parse(q.endsAt) - now) / 1000)
+    if (remainSec < 0 || remainSec > 5) return
+    const key = `${view.code}:${q.practice ? 'p' : 'q'}${q.index}:${q.startedAt}:${remainSec}`
+    if (lastTickRef.current === key) return
+    lastTickRef.current = key
+    if (remainSec === 0) beep(440, 420, 0, 'square')
+    else beep(880 + (5 - remainSec) * 110, 140)
+  }, [view, now, session?.role, isPaused])
 
   // TV si inštruktážne video v lobby prednačíta, aby po stlačení
   // tlačidla moderátorom začalo hrať hneď. Tímy video nesťahujú.
@@ -899,7 +937,10 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
              a kód večera vpravo od názvu, nech sa neskoré tímy pripoja
              aj počas hry. Malé v hlavičke, otázky to neruší. */
           <div className="suboj-tv-header">
-            <div className="suboj-tv-header-qr" aria-label={`QR kód na pripojenie, kód večera ${view.code}`}>
+            <div
+              className={`suboj-tv-header-qr${view.phase === 'break' ? ' break-hidden' : ''}`}
+              aria-label={`QR kód na pripojenie, kód večera ${view.code}`}
+            >
               <QRCodeSVG value={`https://blizko.win/?suboj=${view.code}`} size={76} level="M" />
             </div>
             <h1 className="suboj-title">🧠 Súboj mozgov</h1>
@@ -944,7 +985,7 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
           <EveningScreen
             session={session}
             view={view}
-            now={now}
+            now={effectiveNow}
             acting={acting}
             act={act}
             refresh={refresh}
@@ -1003,10 +1044,11 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
       {session?.role === 'tv' &&
         view?.phase === 'lobby' &&
         view.introVideoEndsAt &&
-        Date.parse(view.introVideoEndsAt) > now &&
+        (isPaused || Date.parse(view.introVideoEndsAt) > now) &&
         view.introVideoEndsAt !== dismissedIntroEndsAt && (
           <IntroVideo
             endsAt={view.introVideoEndsAt}
+            paused={isPaused}
             onEnded={() => setDismissedIntroEndsAt(view.introVideoEndsAt ?? null)}
           />
         )}
@@ -1016,12 +1058,12 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
           onClose={() => setLocalIntroVideo(false)}
         />
       )}
-      {countdownEndsAt && (
+      {countdownDisplayEndsAt && (
         <StartCountdown
-          endsAt={countdownEndsAt}
+          endsAt={countdownDisplayEndsAt}
           now={now}
           onSkip={
-            session?.role === 'host'
+            session?.role === 'host' && !isPaused
               ? () => {
                   setCountdownOverride(new Date(Date.now() + 1000).toISOString())
                   void subojApi
@@ -1054,6 +1096,43 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
           }}
         />
       )}
+      {isPaused && view && !view.tvEnded && (
+        <div className="suboj-paused-banner" role="status">
+          <strong>⏸️ Večer je pozastavený</strong>
+          <span>
+            {session?.role === 'host'
+              ? 'Časomiera stojí, tímy aj TV ostávajú pripojené.'
+              : 'Moderátor večer pozastavil — časomiera stojí, o chvíľu pokračujeme.'}
+          </span>
+          {session?.role === 'host' && (
+            <button
+              type="button"
+              className="suboj-btn green"
+              disabled={acting}
+              onClick={() => void act(() => subojApi.resumeEvening(view.code, session.token), 'Večer pokračuje!')}
+            >
+              ▶️ Pokračovať
+            </button>
+          )}
+        </div>
+      )}
+      {view?.lastSkippedAt &&
+        now - Date.parse(view.lastSkippedAt) >= 0 &&
+        now - Date.parse(view.lastSkippedAt) < 7000 &&
+        !view.tvEnded && (
+          <div className="suboj-skipped-banner" role="status">
+            ⏭️ Moderátor preskočil otázku — bez bodov, ideme na ďalšiu.
+          </div>
+        )}
+      {session?.role === 'tv' &&
+        view &&
+        !view.tvEnded &&
+        (view.phase === 'break' || view.tvDisplay === 'break') && (
+          <div className="suboj-break-qr" aria-label={`QR kód na pripojenie, kód večera ${view.code}`}>
+            <QRCodeSVG value={`https://blizko.win/?suboj=${view.code}`} size={92} level="M" />
+            <span>{view.code}</span>
+          </div>
+        )}
       {toast && <div className="suboj-toast">{toast}</div>}
     </div>
   )
@@ -1685,18 +1764,25 @@ function QuestionCard({
   const previewUrl = q?.previewUrl ?? null
   const timerStartedAt = q?.startedAt ?? null
   const qRevealed = q?.revealed ?? false
+  const eveningPaused = !!view.paused
+  const previewStartedForRef = useRef<string | null>(null)
   useEffect(() => {
     const a = audioRef.current
     if (!a) return
-    if (qRevealed) {
+    if (qRevealed || eveningPaused) {
       a.pause()
       return
     }
     if (previewUrl && timerStartedAt && session.role !== 'team') {
-      a.currentTime = 0
+      // Po pauze ukážka pokračuje tam, kde stála — od začiatku hrá
+      // len pri novej časomiere.
+      if (previewStartedForRef.current !== timerStartedAt) {
+        previewStartedForRef.current = timerStartedAt
+        a.currentTime = 0
+      }
       void a.play().catch(() => {})
     }
-  }, [previewUrl, timerStartedAt, qRevealed, session.role])
+  }, [previewUrl, timerStartedAt, qRevealed, session.role, eveningPaused])
   if (!q) return null
 
   const endsMs = q.endsAt ? Date.parse(q.endsAt) : null
@@ -1732,7 +1818,9 @@ function QuestionCard({
   const isTeam = session.role === 'team'
   const teamPictureHidden = isTeam && q.type === 'obrazkova' && !q.imageOnPhones
   const answered = q.myAnswer != null
-  const canAnswer = isTeam && !!q.startedAt && !q.revealed && !answered && (remainMs == null || remainMs > 0)
+  const canAnswer =
+    isTeam && !!q.startedAt && !q.revealed && !answered && !view.paused &&
+    (remainMs == null || remainMs > 0)
 
   const submitAnswer = (choice: number | number[], label: string, meta: { optionText?: string; optionTexts?: string[] }) => {
     setTappedLabel(label)
@@ -1828,7 +1916,7 @@ function QuestionCard({
 
       {!tvPicture && q.startedAt && !q.revealed && remainSec != null && (
         <>
-          <div className="suboj-timer-num">{remainSec}</div>
+          <div className="suboj-timer-num">{view.paused ? `⏸️ ${remainSec}` : remainSec}</div>
           <div className={`suboj-timer ${remainSec <= 5 ? 'low' : ''}`} aria-hidden="true">
             <div style={{ width: `${pct}%` }} />
           </div>
@@ -2532,6 +2620,205 @@ function Finale({
     [],
   )
   const photoRef = useRef<HTMLInputElement | null>(null)
+  const [makingImage, setMakingImage] = useState(false)
+
+  // Výsledok večera na zdieľanie (dávka 1): obrázok s pódiom a celým
+  // poradím, tlačidlá zdieľať/stiahnuť po finále. Kreslí sa na canvas
+  // vrátane avatarov tímov na pódiu.
+  const makeResultImage = async (): Promise<Blob | null> => {
+    const W = 1080
+    const H = 1600
+    const canvas = document.createElement('canvas')
+    canvas.width = W
+    canvas.height = H
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return null
+    const grad = ctx.createLinearGradient(0, 0, 0, H)
+    grad.addColorStop(0, '#0a1030')
+    grad.addColorStop(0.55, '#141448')
+    grad.addColorStop(1, '#12082e')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, W, H)
+    // Hviezdy ako na TV obrazovke.
+    const starColors = ['#ffffff', '#ffe27a', '#9be7ff', '#ffb3d9']
+    for (let i = 0; i < 140; i++) {
+      ctx.fillStyle = starColors[i % starColors.length]
+      ctx.globalAlpha = 0.35 + ((i * 37) % 60) / 100
+      ctx.fillRect((i * 197) % W, (i * 311) % H, i % 5 === 0 ? 4 : 2, i % 5 === 0 ? 4 : 2)
+    }
+    ctx.globalAlpha = 1
+    ctx.strokeStyle = '#ff8c1a'
+    ctx.lineWidth = 16
+    ctx.strokeRect(8, 8, W - 16, H - 16)
+    ctx.strokeStyle = '#19d3da'
+    ctx.lineWidth = 5
+    ctx.strokeRect(28, 28, W - 56, H - 56)
+    ctx.textAlign = 'center'
+    const fitFont = (text: string, weight: number, size: number, family: string, maxWidth: number) => {
+      let px = size
+      ctx.font = `${weight} ${px}px ${family}`
+      while (ctx.measureText(text).width > maxWidth && px > 18) {
+        px -= 2
+        ctx.font = `${weight} ${px}px ${family}`
+      }
+      return px
+    }
+    ctx.font = '64px sans-serif'
+    ctx.fillText('🧠', W / 2, 108)
+    ctx.fillStyle = '#ffe600'
+    ctx.shadowColor = '#ff6a00'
+    ctx.shadowOffsetX = 5
+    ctx.shadowOffsetY = 5
+    fitFont('SÚBOJ MOZGOV', 900, 84, '"Courier New", monospace', W - 140)
+    ctx.fillText('SÚBOJ MOZGOV', W / 2, 196)
+    ctx.shadowOffsetX = 0
+    ctx.shadowOffsetY = 0
+    const dateText = new Date().toLocaleDateString('sk-SK', {
+      day: 'numeric', month: 'long', year: 'numeric',
+    })
+    ctx.fillStyle = '#9be7ff'
+    fitFont(`${view.venue ? `${view.venue} · ` : ''}${dateText}`, 700, 38, 'sans-serif', W - 140)
+    ctx.fillText(`${view.venue ? `${view.venue} · ` : ''}${dateText}`, W / 2, 252)
+    const winnerText =
+      winners.length > 0
+        ? `🏆 Víťaz: ${winners.map((t) => t.name).join(' + ')}`
+        : '🏆 Výsledok večera'
+    ctx.fillStyle = '#ffffff'
+    fitFont(winnerText, 900, 52, 'sans-serif', W - 120)
+    ctx.fillText(winnerText, W / 2, 326)
+
+    // Pódium: 2. – 1. – 3. miesto s avatarom, medailou a bodmi.
+    const podiumBase = 862
+    const slots = [
+      { team: top3[1], place: 2, x: 210, blockH: 172, color: '#cfd8dc' },
+      { team: top3[0], place: 1, x: W / 2, blockH: 242, color: '#ffd23f' },
+      { team: top3[2], place: 3, x: W - 210, blockH: 122, color: '#ffab91' },
+    ]
+    for (const slot of slots) {
+      if (!slot.team) continue
+      const t = slot.team
+      const blockTop = podiumBase - slot.blockH
+      // Avatar nad stupienkom.
+      const avatarSize = slot.place === 1 ? 158 : 128
+      const avatarY = blockTop - avatarSize - 118
+      const def = TEAM_AVATARS.find((a) => a.id === t.avatar)
+      let drawn = false
+      if (def) {
+        try {
+          const url = await loadAvatarUrl(def.file)
+          const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+            const im = new Image()
+            im.onload = () => resolve(im)
+            im.onerror = reject
+            im.src = url
+          })
+          ctx.drawImage(img, slot.x - avatarSize / 2, avatarY, avatarSize, avatarSize)
+          drawn = true
+        } catch {
+          drawn = false
+        }
+      }
+      if (!drawn) {
+        ctx.font = `${avatarSize * 0.8}px sans-serif`
+        ctx.fillText(t.avatar && !t.avatar.startsWith('tim:') ? t.avatar : '🧠', slot.x, avatarY + avatarSize * 0.82)
+      }
+      ctx.font = '54px sans-serif'
+      ctx.fillText(['🥇', '🥈', '🥉'][slot.place - 1], slot.x, blockTop - 64)
+      ctx.fillStyle = '#ffffff'
+      fitFont(t.name, 900, 40, 'sans-serif', 300)
+      ctx.fillText(t.name, slot.x, blockTop - 18)
+      ctx.fillStyle = slot.color
+      ctx.fillRect(slot.x - 150, blockTop, 300, slot.blockH)
+      ctx.strokeStyle = '#000000'
+      ctx.lineWidth = 5
+      ctx.strokeRect(slot.x - 150, blockTop, 300, slot.blockH)
+      ctx.fillStyle = '#141414'
+      const placeFont = Math.min(80, Math.round(slot.blockH * 0.42))
+      ctx.font = `900 ${placeFont}px "Courier New", monospace`
+      ctx.fillText(String(slot.place), slot.x, blockTop + placeFont + 16)
+      ctx.font = '900 38px sans-serif'
+      ctx.fillText(`${fmtPts(t.score)} b`, slot.x, blockTop + slot.blockH - 22)
+    }
+
+    // Celé poradie pod pódiom.
+    ctx.fillStyle = '#ffe600'
+    ctx.font = '900 42px "Courier New", monospace'
+    ctx.fillText('KONEČNÉ PORADIE', W / 2, 932)
+    const rows = view.teams.slice(0, 15)
+    const rowH = rows.length > 10 ? 37 : 46
+    rows.forEach((t, i) => {
+      const y = 982 + i * rowH
+      const isWinner = view.winnerIds.includes(t.id)
+      if (isWinner) {
+        ctx.fillStyle = 'rgba(255,210,63,0.16)'
+        ctx.fillRect(90, y - 31, W - 180, rowH)
+      }
+      ctx.fillStyle = t.color || '#ffd23f'
+      ctx.beginPath()
+      ctx.arc(140, y - 12, 13, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.textAlign = 'left'
+      ctx.fillStyle = '#ffffff'
+      fitFont(`${i + 1}. ${t.name}`, isWinner ? 900 : 700, 36, 'sans-serif', W - 430)
+      ctx.fillText(`${i + 1}. ${t.name}`, 175, y)
+      ctx.textAlign = 'right'
+      ctx.fillStyle = '#ffe600'
+      ctx.font = '900 38px "Courier New", monospace'
+      ctx.fillText(`${fmtPts(t.score)} b`, W - 120, y)
+      ctx.textAlign = 'center'
+    })
+    ctx.fillStyle = '#9be7ff'
+    ctx.font = '700 36px sans-serif'
+    ctx.fillText('blizko.win · ?BLIZKO!', W / 2, H - 56)
+    return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
+  }
+
+  const downloadResultImage = async () => {
+    setMakingImage(true)
+    try {
+      const blob = await makeResultImage()
+      if (!blob) throw new Error('canvas')
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(blob)
+      a.download = `suboj-mozgov-vysledok-${view.code}.png`
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000)
+      showToast('Obrázok s výsledkom je stiahnutý.')
+    } catch {
+      showToast('Obrázok sa nepodarilo vytvoriť.')
+    } finally {
+      setMakingImage(false)
+    }
+  }
+
+  const shareResultImage = async () => {
+    setMakingImage(true)
+    try {
+      const blob = await makeResultImage()
+      if (!blob) throw new Error('canvas')
+      const file = new File([blob], `suboj-mozgov-vysledok-${view.code}.png`, { type: 'image/png' })
+      const text = `🧠 Súboj mozgov${view.venue ? ` (${view.venue})` : ''}: vyhral tím ${winners.map((t) => t.name).join(' + ')} s ${fmtPts(winners[0]?.score ?? 0)} bodmi! 🏆 blizko.win`
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: 'Súboj mozgov — výsledok večera', text })
+      } else if (navigator.share) {
+        await navigator.share({ title: 'Súboj mozgov — výsledok večera', text })
+        showToast('Obrázok si stiahni tlačidlom nižšie.')
+      } else {
+        const a = document.createElement('a')
+        a.href = URL.createObjectURL(blob)
+        a.download = file.name
+        a.click()
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000)
+        showToast('Zdieľanie tu nie je dostupné — obrázok je stiahnutý.')
+      }
+    } catch (e) {
+      if ((e as { name?: string })?.name !== 'AbortError') {
+        showToast('Zdieľanie sa nepodarilo — skús stiahnuť obrázok.')
+      }
+    } finally {
+      setMakingImage(false)
+    }
+  }
 
   const makeWinnerPhoto = (file: File) => {
     const img = new Image()
@@ -2612,7 +2899,25 @@ function Finale({
         <div className="suboj-row">
           <button
             type="button"
+            className="suboj-btn green"
+            disabled={makingImage}
+            onClick={() => void shareResultImage()}
+          >
+            📤 Zdieľať výsledok (obrázok s pódiom)
+          </button>
+          <button
+            type="button"
             className="suboj-btn"
+            disabled={makingImage}
+            onClick={() => void downloadResultImage()}
+          >
+            ⬇️ Stiahnuť obrázok
+          </button>
+        </div>
+        <div className="suboj-row" style={{ marginTop: 10 }}>
+          <button
+            type="button"
+            className="suboj-btn ghost"
             onClick={() => {
               const text = `🧠 Súboj mozgov${view.venue ? ` (${view.venue})` : ''}: vyhral tím ${winners.map((t) => t.name).join(' + ')} s ${fmtPts(winners[0]?.score ?? 0)} bodmi! 🏆 blizko.win`
               void navigator.clipboard?.writeText(text).then(
@@ -2814,7 +3119,7 @@ Pripojte sa na blizko.win → dlaždica Súboj mozgov na domovskej obrazovke.`
             <button
               type="button"
               className="suboj-btn"
-              disabled={acting || view.teams.length === 0}
+              disabled={acting || view.teams.length === 0 || !!view.paused}
               onClick={() => void act(() => subojApi.startEvening(code, token), 'Večer spustený!')}
             >
               ▶️ Štart večera
@@ -2825,7 +3130,7 @@ Pripojte sa na blizko.win → dlaždica Súboj mozgov na domovskej obrazovke.`
           <button
             type="button"
             className="suboj-btn green"
-            disabled={acting}
+            disabled={acting || !!view.paused}
             onClick={() => void act(() => subojApi.startTimer(code, token))}
           >
             ⏱️ Prečítané — spustiť {q.seconds} s časomieru
@@ -2835,7 +3140,7 @@ Pripojte sa na blizko.win → dlaždica Súboj mozgov na domovskej obrazovke.`
           <button
             type="button"
             className="suboj-btn green"
-            disabled={acting}
+            disabled={acting || !!view.paused}
             onClick={() => void act(() => subojApi.startCountdown(code, token), 'Odpočet 60 sekúnd beží!')}
           >
             ⏳ Začiatočný odpočet 60 sekúnd
@@ -2845,17 +3150,60 @@ Pripojte sa na blizko.win → dlaždica Súboj mozgov na domovskej obrazovke.`
           <button
             type="button"
             className="suboj-btn"
-            disabled={acting}
+            disabled={acting || !!view.paused}
             onClick={() => void act(() => subojApi.next(code, token))}
           >
             {nextLabel}
           </button>
         )}
+        {(view.phase === 'question' || view.phase === 'practice') && q && !q.revealed && (
+          <button
+            type="button"
+            className="suboj-btn ghost"
+            disabled={acting}
+            onClick={() => {
+              if (
+                window.confirm(
+                  'Preskočiť túto otázku? Nikto za ňu nedostane body a pôjde sa rovno na ďalšiu.',
+                )
+              ) {
+                void act(() => subojApi.skipQuestion(code, token), 'Otázka preskočená — bez bodov.')
+              }
+            }}
+          >
+            ⏭️ Preskočiť otázku (bez bodov)
+          </button>
+        )}
+        {view.phase !== 'finished' &&
+          (view.paused ? (
+            <button
+              type="button"
+              className="suboj-btn green"
+              disabled={acting}
+              onClick={() => void act(() => subojApi.resumeEvening(code, token), 'Večer pokračuje!')}
+            >
+              ▶️ Pokračovať vo večeri
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="suboj-btn ghost"
+              disabled={acting}
+              onClick={() =>
+                void act(
+                  () => subojApi.pauseEvening(code, token),
+                  'Večer pozastavený — časomiera stojí, tímy aj TV ostávajú pripojené.',
+                )
+              }
+            >
+              ⏸️ Pozastaviť večer
+            </button>
+          ))}
         {view.phase === 'tiebreak' && (
           <button
             type="button"
             className="suboj-btn"
-            disabled={acting}
+            disabled={acting || !!view.paused}
             onClick={() => void act(() => subojApi.tieReveal(code, token))}
           >
             Vyhodnotiť tipovačku
@@ -3382,7 +3730,7 @@ Pripojte sa na blizko.win → dlaždica Súboj mozgov na domovskej obrazovke.`
         <button
           type="button"
           className="suboj-btn ghost"
-          disabled={acting}
+          disabled={acting || !!view.paused}
           onClick={() => void act(() => subojApi.reveal(code, token), 'Otázka odhalená.')}
         >
           Odhaľ hneď

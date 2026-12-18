@@ -251,6 +251,14 @@ export interface SubojState {
   tvLastSeenAt?: string | null
   /** Začiatočný odpočet 60 s (Daniel 16. 12. 2026): koniec odpočtu. */
   countdownEndsAt?: string | null
+  /** Pozastavený večer (dávka 1, 18. 12. 2026): čas pozastavenia.
+   *  Kým je nastavený, časomiera/prestávka/odpočet stoja (lenivé
+   *  prechody aj odpovede sú zablokované) a pri pokračovaní sa všetky
+   *  časovače posunú o dĺžku pauzy. Tímy aj TV ostávajú pripojené. */
+  pausedAt?: string | null
+  /** Posledné preskočenie otázky moderátorom (bez bodov) — klient
+   *  podľa neho krátko ukáže oznam tímom aj na TV. */
+  lastSkippedAt?: string | null
   venue: string
   theme: string
   settings: { rounds: number; perRound: number; breakMinutes: number }
@@ -566,6 +574,12 @@ function rpcError(result: Record<string, unknown>): void {
 async function assertHost(state: SubojState, token: string): Promise<void> {
   if (!token || (await hashToken(token)) !== state.hostTokenHash) {
     throw new Error('Moderátorská verzia je zamknutá PIN-om.')
+  }
+}
+
+function assertNotPaused(state: SubojState): void {
+  if (state.pausedAt) {
+    throw new Error('Večer je pozastavený — moderátor ho musí najprv pokračovať.')
   }
 }
 
@@ -1263,9 +1277,13 @@ export function subojView(code: string, state: SubojState, role: SubojRole, myTe
     // Video po vypršaní času zmizne samo (TV sa vráti do lobby aj bez
     // ďalšieho zápisu); predĺžený čas kryje načítanie videa na TV.
     introVideoEndsAt:
-      state.introVideoEndsAt && Date.parse(state.introVideoEndsAt) > Date.now()
+      state.introVideoEndsAt &&
+      (state.pausedAt || Date.parse(state.introVideoEndsAt) > Date.now())
         ? state.introVideoEndsAt
         : null,
+    paused: !!state.pausedAt,
+    pausedAt: state.pausedAt ?? null,
+    lastSkippedAt: state.lastSkippedAt ?? null,
     tvConnected: tvSeenRecently(state, 45_000),
     countdownEndsAt: state.countdownEndsAt ?? null,
     tiebreak:
@@ -1482,6 +1500,7 @@ function revealCurrent(state: SubojState): void {
 }
 
 function lazyTransitions(state: SubojState): boolean {
+  if (state.pausedAt) return false
   let changed = false
   const cur = state.current
   if (
@@ -1510,6 +1529,7 @@ function lazyTransitions(state: SubojState): boolean {
 /** Je splnená podmienka lenivého prechodu? Čistá kontrola bez klonu
  *  celého stavu (predtým sa pri každom pollingu klonoval celý večer). */
 function lazyDue(state: SubojState): boolean {
+  if (state.pausedAt) return false
   const cur = state.current
   if (
     (state.phase === 'question' || state.phase === 'practice') &&
@@ -1797,7 +1817,7 @@ export async function subojGetState(
     const { data, error } = await supabase
       .from('games')
       .select(
-        'ver:kviz_state->version, phase:kviz_state->>phase, endsAt:kviz_state->current->>endsAt, revealed:kviz_state->current->revealed, breakEndsAt:kviz_state->>breakEndsAt',
+        'ver:kviz_state->version, phase:kviz_state->>phase, endsAt:kviz_state->current->>endsAt, revealed:kviz_state->current->revealed, breakEndsAt:kviz_state->>breakEndsAt, pausedAt:kviz_state->>pausedAt',
       )
       .eq('code', cleanCode)
       .eq('kviz_state->>suboj', 'true')
@@ -1805,11 +1825,12 @@ export async function subojGetState(
     if (!error && data && Number(data.ver) === knownVersion) {
       const now = Date.now()
       const lazyPending =
-        ((data.phase === 'question' || data.phase === 'practice') &&
+        !data.pausedAt &&
+        (((data.phase === 'question' || data.phase === 'practice') &&
           data.revealed !== true &&
           data.endsAt &&
           now >= Date.parse(data.endsAt) + ANSWER_GRACE_MS) ||
-        (data.phase === 'break' && data.breakEndsAt && now >= Date.parse(data.breakEndsAt))
+        (data.phase === 'break' && data.breakEndsAt && now >= Date.parse(data.breakEndsAt)))
       if (!lazyPending) return { unchanged: true, version: knownVersion }
     }
   }
@@ -2053,6 +2074,7 @@ export async function subojStartPractice(code: string, hostToken: string): Promi
   const { state } = initial
   await assertHost(state, hostToken)
   const { state: nextState } = await updateSuboj(code, (s) => {
+    assertNotPaused(s)
     if (s.phase !== 'lobby') throw new Error('Cvičné otázky bežia len pred večerom.')
     if (s.practice.length === 0) throw new Error('Cvičné otázky chýbajú.')
     s.introVideoEndsAt = null
@@ -2068,6 +2090,7 @@ export async function subojStartEvening(code: string, hostToken: string): Promis
   const { state } = initial
   await assertHost(state, hostToken)
   const { state: nextState } = await updateSuboj(code, (s) => {
+    assertNotPaused(s)
     if (s.phase !== 'lobby' && s.phase !== 'practice') {
       throw new Error('Večer už beží.')
     }
@@ -2093,6 +2116,7 @@ export async function subojStartTimer(code: string, hostToken: string): Promise<
   const { state } = initial
   await assertHost(state, hostToken)
   const { state: nextState } = await updateSuboj(code, (s) => {
+    assertNotPaused(s)
     const cur = s.current
     if (!cur || cur.revealed || (s.phase !== 'question' && s.phase !== 'practice')) {
       throw new Error('Časomiera sa spúšťa pri otvorenej otázke.')
@@ -2124,6 +2148,7 @@ export async function subojAnswer(
   let corrected = false
   if (meta && typeof meta.optionText === 'string' && meta.optionText) {
     const { state } = await fetchSubojGame(code)
+    assertNotPaused(state)
     const cur = state.current
     const q = currentQuestion(state)
     if (!cur || !q || cur.revealed) throw new Error('Otázka práve nebeží.')
@@ -2140,6 +2165,7 @@ export async function subojAnswer(
     choice = idx
   } else if (meta && Array.isArray(meta.optionTexts) && meta.optionTexts.length === 4) {
     const { state } = await fetchSubojGame(code)
+    assertNotPaused(state)
     const cur = state.current
     const q = currentQuestion(state)
     if (!cur || !q || cur.revealed) throw new Error('Otázka práve nebeží.')
@@ -2156,6 +2182,12 @@ export async function subojAnswer(
     }
     corrected = JSON.stringify(mapped) !== JSON.stringify(tappedChoice)
     choice = mapped
+  }
+  if (!meta) {
+    // Bez meta server stav ešte nečítal — pauza sa musí skontrolovať
+    // pred RPC, RPC v DB o pozastavení nevie.
+    const { state } = await fetchSubojGame(code)
+    assertNotPaused(state)
   }
   const rpc = await subojRpc('suboj_answer', {
     p_code: code.trim().toUpperCase(),
@@ -2190,7 +2222,7 @@ export async function subojAnswer(
     // Všetci odpovedali → odhalenie hneď (jeden zápis posledného tímu).
     if (rpc.allAnswered === true) {
       const { state: nextState } = await updateSuboj(code, (s) => {
-        if (!s.current || s.current.revealed) return null
+        if (s.pausedAt || !s.current || s.current.revealed) return null
         if (activeTeams(s).every((t) => s.current!.answers[t.id])) revealCurrent(s)
         return s
       })
@@ -2207,6 +2239,7 @@ export async function subojAnswer(
   const initial = await fetchSubojGame(code)
   const team = await findTeam(initial.state, teamToken)
   const { state: nextState } = await updateSuboj(code, (s) => {
+    assertNotPaused(s)
     const cur = s.current
     const q = currentQuestion(s)
     if (!cur || !q || cur.revealed || (s.phase !== 'question' && s.phase !== 'practice')) {
@@ -2257,6 +2290,7 @@ export async function subojReveal(code: string, hostToken: string): Promise<unkn
   const { state } = initial
   await assertHost(state, hostToken)
   const { state: nextState } = await updateSuboj(code, (s) => {
+    assertNotPaused(s)
     if (!s.current) return null
     revealCurrent(s)
     return s
@@ -2270,17 +2304,11 @@ export async function subojNext(code: string, hostToken: string): Promise<unknow
   const { state } = initial
   await assertHost(state, hostToken)
   const { state: nextState } = await updateSuboj(code, (s) => {
+    assertNotPaused(s)
     // Cvičné otázky: ďalšia cvičná, po poslednej späť do lobby.
     if (s.phase === 'practice' && s.current?.practice) {
       if (!s.current.revealed) revealCurrent(s)
-      const next = s.current.index + 1
-      if (next < s.practice.length) {
-        openQuestion(s, next, true)
-      } else {
-        s.current = null
-        s.phase = 'lobby'
-        s.log.push('Cvičné otázky skončili.')
-      }
+      advancePastCurrent(s)
       return s
     }
     if (s.phase === 'question' && s.current && !s.current.revealed) {
@@ -2289,21 +2317,7 @@ export async function subojNext(code: string, hostToken: string): Promise<unknow
     }
     if (s.phase === 'reveal' && s.current) {
       auditCurrent(s)
-      const idx = s.current.index
-      const round = roundOf(s, idx)
-      const lastOfRound = (idx + 1) % s.settings.perRound === 0
-      const lastOverall = idx + 1 >= s.questions.length
-      if (lastOverall) {
-        finishEvening(s)
-        return s
-      }
-      if (lastOfRound) {
-        s.phase = 'standings'
-        s.breakAfterRound = breakDueAfterRound(s, round) ? round : null
-        s.log.push(`Poradie po ${round}. kole.`)
-        return s
-      }
-      openQuestion(s, idx + 1, false)
+      advancePastCurrent(s)
       return s
     }
     if (s.phase === 'standings') {
@@ -2326,6 +2340,106 @@ export async function subojNext(code: string, hostToken: string): Promise<unknow
     if (s.phase === 'lobby') {
       throw new Error('Večer spustíte tlačidlom Štart večera.')
     }
+    return s
+  }, { initial })
+  return subojPingResult(code, nextState)
+}
+
+/** Posun za aktuálnu otázku: ďalšia otázka / poradie po kole / finále.
+ *  Používa ho Ďalej po odhalení aj preskočenie otázky bez bodov. */
+function advancePastCurrent(s: SubojState): void {
+  const cur = s.current
+  if (!cur) return
+  if (cur.practice) {
+    const next = cur.index + 1
+    if (next < s.practice.length) {
+      openQuestion(s, next, true)
+    } else {
+      s.current = null
+      s.phase = 'lobby'
+      s.log.push('Cvičné otázky skončili.')
+    }
+    return
+  }
+  const idx = cur.index
+  const round = roundOf(s, idx)
+  const lastOfRound = (idx + 1) % s.settings.perRound === 0
+  const lastOverall = idx + 1 >= s.questions.length
+  if (lastOverall) {
+    finishEvening(s)
+    return
+  }
+  if (lastOfRound) {
+    s.phase = 'standings'
+    s.breakAfterRound = breakDueAfterRound(s, round) ? round : null
+    s.log.push(`Poradie po ${round}. kole.`)
+    return
+  }
+  openQuestion(s, idx + 1, false)
+}
+
+/** Preskočiť otázku bez bodov (dávka 1, 18. 12. 2026): moderátor
+ *  otázku zahodí a ide rovno na ďalšiu — nikto za ňu nedostane body,
+ *  ani tímy, čo už odpovedali. Po odhalení sa už preskočiť nedá
+ *  (body sú rozdané), vtedy platí obyčajné Ďalej. Funguje aj počas
+ *  pozastavenia; ďalšia otázka čaká na prečítanie. */
+export async function subojSkipQuestion(code: string, hostToken: string): Promise<unknown> {
+  const initial = await fetchSubojGame(code)
+  const { state } = initial
+  await assertHost(state, hostToken)
+  const { state: nextState } = await updateSuboj(code, (s) => {
+    const cur = s.current
+    if (!cur || cur.revealed || (s.phase !== 'question' && s.phase !== 'practice')) {
+      throw new Error('Preskočiť sa dá len otvorená otázka pred odhalením.')
+    }
+    s.lastSkippedAt = new Date().toISOString()
+    s.log.push(
+      cur.practice
+        ? `Cvičná otázka ${cur.index + 1} preskočená moderátorom.`
+        : `Otázka ${cur.index + 1}/${s.questions.length} preskočená moderátorom — bez bodov.`,
+    )
+    advancePastCurrent(s)
+    return s
+  }, { initial })
+  return subojPingResult(code, nextState)
+}
+
+/** Pozastaviť večer (dávka 1, 18. 12. 2026): časomiera, prestávka aj
+ *  odpočet stoja, tímy aj TV ostávajú pripojené a vidia oznam.
+ *  Odpovede sa počas pauzy neprijímajú. */
+export async function subojPauseEvening(code: string, hostToken: string): Promise<unknown> {
+  const initial = await fetchSubojGame(code)
+  const { state } = initial
+  await assertHost(state, hostToken)
+  const { state: nextState } = await updateSuboj(code, (s) => {
+    if (s.phase === 'finished') throw new Error('Večer už skončil.')
+    if (s.pausedAt) return null
+    s.pausedAt = new Date().toISOString()
+    s.log.push('Večer pozastavený moderátorom.')
+    return s
+  }, { initial })
+  return subojPingResult(code, nextState)
+}
+
+/** Pokračovať po pozastavení: všetky časovače sa posunú o dĺžku
+ *  pauzy, takže časomiera pokračuje presne tam, kde stála, a časy
+ *  odpovedí (bonus za rýchlosť) pauzu neobsahujú. */
+export async function subojResumeEvening(code: string, hostToken: string): Promise<unknown> {
+  const initial = await fetchSubojGame(code)
+  const { state } = initial
+  await assertHost(state, hostToken)
+  const { state: nextState } = await updateSuboj(code, (s) => {
+    if (!s.pausedAt) return null
+    const shiftMs = Math.max(0, Date.now() - Date.parse(s.pausedAt))
+    const shift = (iso: string | null | undefined): string | null =>
+      iso ? new Date(Date.parse(iso) + shiftMs).toISOString() : null
+    if (s.current?.startedAt) s.current.startedAt = shift(s.current.startedAt)
+    if (s.current?.endsAt) s.current.endsAt = shift(s.current.endsAt)
+    s.breakEndsAt = shift(s.breakEndsAt)
+    s.countdownEndsAt = shift(s.countdownEndsAt)
+    s.introVideoEndsAt = shift(s.introVideoEndsAt)
+    s.pausedAt = null
+    s.log.push(`Večer pokračuje po pauze (${Math.round(shiftMs / 1000)} s).`)
     return s
   }, { initial })
   return subojPingResult(code, nextState)
@@ -2358,6 +2472,7 @@ export async function subojTieGuess(code: string, teamToken: string, guess: numb
     throw new Error('Tip musí byť číslo v metroch.')
   }
   await updateSuboj(code, (s) => {
+    assertNotPaused(s)
     if (s.phase !== 'tiebreak') throw new Error('Tipovačka práve nebeží.')
     if (s.tieGuesses[team.id] != null) throw new Error('Tip už máte odoslaný.')
     s.tieGuesses[team.id] = value
@@ -2370,6 +2485,7 @@ export async function subojTieReveal(code: string, hostToken: string): Promise<v
   const { state } = initial
   await assertHost(state, hostToken)
   await updateSuboj(code, (s) => {
+    assertNotPaused(s)
     if (s.phase !== 'tiebreak') return null
     const teams = activeTeams(s)
     const max = Math.max(0, ...teams.map((t) => t.score))
@@ -2539,6 +2655,7 @@ export async function subojCmaranicaStart(code: string, hostToken: string): Prom
   const { state } = initial
   await assertHost(state, hostToken)
   await updateSuboj(code, (s) => {
+    assertNotPaused(s)
     if (s.phase !== 'break' && s.phase !== 'lobby' && s.phase !== 'standings') {
       throw new Error('Čmáranica na TV beží počas prestávky alebo čakania.')
     }
@@ -2576,7 +2693,7 @@ export async function subojCmaranicaStrokes(
     throw new Error('Kresba je príliš veľká.')
   }
   await updateSuboj(code, (s) => {
-    if (!s.cmaranica || s.cmaranica.state !== 'drawing') return null
+    if (s.pausedAt || !s.cmaranica || s.cmaranica.state !== 'drawing') return null
     if (s.cmaranica.drawerTeamId !== team.id) {
       throw new Error('Kreslí len vylosovaný tím.')
     }
@@ -2591,6 +2708,7 @@ export async function subojCmaranicaBuzz(code: string, teamToken: string): Promi
   const { state } = initial
   const team = await findTeam(state, teamToken)
   await updateSuboj(code, (s) => {
+    assertNotPaused(s)
     if (!s.cmaranica || s.cmaranica.state !== 'drawing') {
       throw new Error('Čmáranica práve nebeží.')
     }
@@ -2618,6 +2736,7 @@ export async function subojCmaranicaJudge(
   const { state } = initial
   await assertHost(state, hostToken)
   await updateSuboj(code, (s) => {
+    assertNotPaused(s)
     if (!s.cmaranica) return null
     if (correct) {
       s.cmaranica.state = 'revealed'
@@ -2661,6 +2780,7 @@ export async function subojStartCountdown(code: string, hostToken: string): Prom
   const { state } = initial
   await assertHost(state, hostToken)
   const { state: nextState } = await updateSuboj(code, (s) => {
+    assertNotPaused(s)
     // 60 sekúnd čísel 60..1 + 1 sekunda ŠTART! (Daniel 16. 12. 2026).
     s.countdownEndsAt = new Date(Date.now() + 61_000).toISOString()
     s.log.push('Začiatočný odpočet 60 sekúnd.')
@@ -2737,6 +2857,7 @@ export async function subojEndEvening(code: string, hostToken: string): Promise<
   const { state } = initial
   await assertHost(state, hostToken)
   await updateSuboj(code, (s) => {
+    s.pausedAt = null
     if (s.phase !== 'finished') finishEvening(s)
     if (s.phase === 'tiebreak') {
       const teams = activeTeams(s)
@@ -2778,6 +2899,8 @@ export async function subojNewGame(code: string, hostToken: string, theme: strin
     s.cmaranica = null
     s.countdownEndsAt = null
     s.introVideoEndsAt = null
+    s.pausedAt = null
+    s.lastSkippedAt = null
     s.tvDisplay = 'auto'
     s.tvEnded = false
     s.breakVote = { open: false, votes: {}, result: s.breakVote?.result ?? null }

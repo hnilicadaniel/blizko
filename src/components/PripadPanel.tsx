@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import './pripad.css'
+import { PRIPAD_CASES_11_50, PRIPAD_EXTRA_11_50 } from './pripadCasesExtra'
 
 /** Prípad večera (20. 12. 2026) — detektívna kooperatívna hra podľa
  *  zaklikanej brožúry brozura-pripad-vecera (50 rozhodnutí).
@@ -30,7 +31,7 @@ type CaseDef = {
 
 const ev = (icon: string, kind: string, text: string) => ({ icon, kind, text })
 
-export const PRIPAD_CASES: CaseDef[] = [
+const PRIPAD_CASES_BASE: CaseDef[] = [
   {
     title: 'Zmiznutý poklad krčmy',
     intro: 'Z trezoru v krčme zmizla obálka s tržbou z celého týždňa. Trezor nie je poškodený a kľúč mali len štyria ľudia.',
@@ -348,7 +349,7 @@ export const PRIPAD_CASES: CaseDef[] = [
 
 /** Doplnky ku každému prípadu: ktorá výpoveď klame, kľúčové dôkazy
  *  (indexy) a doplňujúce otázky pri výsluchu pre každého podozrivého. */
-const CASE_EXTRA: { lie: number; key: number[]; followups: string[] }[] = [
+const CASE_EXTRA_BASE: { lie: number; key: number[]; followups: string[] }[] = [
   {
     lie: 2, key: [3, 4, 6],
     followups: [
@@ -440,6 +441,10 @@ const CASE_EXTRA: { lie: number; key: number[]; followups: string[] }[] = [
     ],
   },
 ]
+
+
+export const PRIPAD_CASES: CaseDef[] = [...PRIPAD_CASES_BASE, ...(PRIPAD_CASES_11_50 as CaseDef[])]
+const CASE_EXTRA = [...CASE_EXTRA_BASE, ...PRIPAD_EXTRA_11_50]
 
 const HINTS = [
   'Porovnaj časovú os s výpoveďami – jedna výpoveď nesedí s časom.',
@@ -553,6 +558,7 @@ export default function PripadPanel() {
   const [asked, setAsked] = useState<Set<number>>(new Set())
   const [trust, setTrust] = useState<Record<number, 'verim' | 'neverim'>>({})
   const [evFilter, setEvFilter] = useState<'vsetky' | 'otvorene' | 'pripnute'>('vsetky')
+  const [caseQuery, setCaseQuery] = useState('')
   const audioRef = useRef<{ ctx: AudioContext; oscs: OscillatorNode[]; gain: GainNode } | null>(null)
 
   const players = useMemo(
@@ -670,7 +676,7 @@ export default function PripadPanel() {
   if (!c) {
     return (
       <section className="pripad-panel">
-        <p className="pripad-tape">DÔKAZNÝ SPIS · UŽ ČOSKORO</p>
+        <p className="pripad-tape">DÔKAZNÝ SPIS · 50 PRÍPADOV</p>
         <h2>🗂️ Prípad večera</h2>
         <p>Spolupracujte ako detektívi: dôkazy, výpovede a audiozáznamy vás dovedú k páchateľovi. 1–10 hráčov, aj sólo.</p>
         <label>
@@ -693,9 +699,13 @@ export default function PripadPanel() {
             </button>
           ))}
         </div>
-        <p className="label">Vyber prípad (10 prípadov, týždenný prípad je zvýraznený)</p>
+        <p className="label">Vyber prípad (50 prípadov, týždenný prípad je zvýraznený)</p>
+        <label>
+          Hľadať prípad
+          <input value={caseQuery} onChange={(e) => setCaseQuery(e.target.value)} placeholder="napr. hotel, vlak, trofej…" maxLength={80} />
+        </label>
         <div className="pripad-cases">
-          {PRIPAD_CASES.map((k, i) => (
+          {PRIPAD_CASES.map((k, i) => ({ k, i })).filter(({ k }) => !caseQuery.trim() || `${k.title} ${k.intro}`.toLocaleLowerCase('sk').includes(caseQuery.trim().toLocaleLowerCase('sk'))).map(({ k, i }) => (
             <button key={k.title} type="button" className={`pripad-case${i === weekCase ? ' weekly' : ''}`} onClick={() => start(i)}>
               <span>Prípad č. {String(i + 1).padStart(2, '0')}{i === weekCase ? ' · 📅 týždenný' : ''}{k.premium ? ' · ⭐ prémiový' : ''}</span>
               <strong>{k.title}</strong>
@@ -703,7 +713,7 @@ export default function PripadPanel() {
             </button>
           ))}
         </div>
-        <p className="muted small">Testovacia verzia je zadarmo vrátane prémiových prípadov. Ďalšie prípady pribudnú po vydaní.</p>
+        <p className="muted small">Testovacia verzia je zadarmo vrátane prémiových prípadov. Prémiové prípady sú označené hviezdičkou.</p>
       </section>
     )
   }

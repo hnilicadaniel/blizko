@@ -88,6 +88,7 @@ import {
 const SlovneSchody = lazy(() => import('./components/SlovneSchody'))
 // Súboj mozgov (16. 12. 2026): krčmový kvízový večer, vstup dlaždicou na domovskej obrazovke.
 const SubojMozgov = lazy(() => import('./components/SubojMozgov'))
+const PripadPanel = lazy(() => import('./components/PripadPanel'))
 
 import { LockEyesSvg, OwlBeerSvg } from './components/gameIcons'
 import { playKtoIntro } from './lib/sounds'
@@ -360,6 +361,7 @@ export type HomeMode =
   | 'obrazok'
   | 'ktoznas'
   | 'blesk'
+  | 'pripad'
 
 const HOME_MODE_KEY = 'blizko-home-mode'
 
@@ -370,6 +372,11 @@ const KTOZNAS_BLOCKED = false
  *  zablokovaná ako Už čoskoro, kým ju Daniel neschváli. V test režime
  *  (?test=1) sa dá otestovať, štatistiky sa vtedy nehýbu. */
 const BLESK_BLOCKED = true
+
+/** 14. hra Prípad večera (20. 12. 2026) — detektívna kooperatívna hra
+ *  podľa zaklikanej brožúry, zablokovaná ako Už čoskoro. V test režime
+ *  (?test=1) sa dá otestovať, štatistiky sa vtedy nehýbu. */
+const PRIPAD_BLOCKED = true
 
 function readHomeMode(): HomeMode {
   try {
@@ -386,7 +393,8 @@ function readHomeMode(): HomeMode {
       v === 'pesnicka' ||
       v === 'obrazok' ||
       (v === 'ktoznas' && !KTOZNAS_BLOCKED) ||
-      (v === 'blesk' && (!BLESK_BLOCKED || game.isTestMode()))
+      (v === 'blesk' && (!BLESK_BLOCKED || game.isTestMode())) ||
+      (v === 'pripad' && (!PRIPAD_BLOCKED || game.isTestMode()))
     )
       return v
   } catch {
@@ -471,6 +479,21 @@ function KtoIntro({ onDone }: { onDone: () => void }) {
   )
 }
 
+function PripadIntro({ onDone }: { onDone: () => void }) {
+  useEffect(() => {
+    const t = window.setTimeout(onDone, 2600)
+    return () => window.clearTimeout(t)
+  }, [onDone])
+  return (
+    <div className="pripad-intro" role="dialog" aria-label="Prípad večera" onClick={onDone}>
+      <div className="pripad-intro-dog" aria-hidden="true">🐶🔎</div>
+      <h1>🗂️ Prípad večera</h1>
+      <p>Dôkazný spis sa otvára…</p>
+      <span className="muted small">Ťuknutím preskočiť</span>
+    </div>
+  )
+}
+
 /** Úvodná animácia pri otvorení stránky hry z domova (Daniel 13. 12. 2026); pri štarte hry sa už neprehráva (Daniel 11. 12. 2026): celá obrazovka
  *  v téme hry, maskot v pohybe, nápis s odrazom, asi 3,6 s, ťuknutím sa
  *  preskočí. Len vizuálna vrstva nad hrou — hra pod ňou už beží. */
@@ -487,6 +510,7 @@ function GameIntro({ mode, onDone }: { mode: HomeMode; onDone: () => void }) {
   if (mode === 'cmaranica') return <CmaranicaIntro onDone={onDone} />
   if (mode === 'obrazok') return <ObrazokIntro onDone={onDone} />
   if (mode === 'ktoznas') return <KtoIntro onDone={onDone} />
+  if (mode === 'pripad') return <PripadIntro onDone={onDone} />
   return null
 }
 
@@ -1473,6 +1497,13 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
     { title: '5, 8 alebo 12 kôl', text: 'Hostiteľ v lobby zvolí počet kôl. Kategórie sa neopakujú.' },
     { title: 'Appka slovo skontroluje', text: 'Slovo musí dávať zmysel pre kategóriu aj písmeno. Neuznané slovo ti appka ukáže a môžeš ho opraviť, kým beží čas. Preklep appka opraví na uznané slovo, takže sa neráta ako jedinečné.' },
   ],
+  pripad: [
+    { title: 'Spolupracujte na prípade', text: '1–10 hráčov pri jednom telefóne, dá sa hrať aj sólo. Dôkazy sú rozdelené medzi hráčov, ale každý môže nahliadnuť do všetkých.' },
+    { title: 'Dôkazy a výpovede', text: 'Fotografie, odtlačky, správy, kamera, laboratórium, mapa, dokumenty a časová os. Výpovede si môžete prehrať ako audiozáznamy – jedna z nich klame.' },
+    { title: 'Nástenka a poznámky', text: 'Dôležité dôkazy si pripnite na nástenku a zapisujte si poznámky. Nápoveda stojí body.' },
+    { title: 'Tvrdý časový limit', text: 'Pred hrou si vyberiete 30, 60 alebo 90 minút a obtiažnosť. Po vypršaní času musíte obviniť. Prestávka časomieru zastaví.' },
+    { title: 'Jedno obvinenie', text: 'Obviníte páchateľa, spôsob, motív, miesto a čas. Len 1 pokus, čiastočné body, bonus za rýchlosť a trest za zlé časti.' },
+  ],
   kviz: [
     {
       title: 'Každý odpovedá sám za seba',
@@ -1528,6 +1559,7 @@ const RULES_META: Record<HomeMode, { title: string; players: string; icon: strin
   obrazok: { title: 'Čo je to?', players: '1–10 hráčov', icon: '🤖📸' },
   ktoznas: { title: 'Kto z nás?', players: '2–10 hráčov', icon: '👉' },
   blesk: { title: 'Bleskové slová', players: '2–10 hráčov', icon: '⚡' },
+  pripad: { title: 'Prípad večera', players: '1–10 hráčov', icon: '🗂️' },
 }
 
 /** Pravidlá jednej hry — 5 pravidiel, prvé 3 zakrúžkované navrchu;
@@ -8064,6 +8096,16 @@ export default function App() {
       badge: BLESK_BLOCKED ? 'Už čoskoro' : 'Nová hra',
       blocked: BLESK_BLOCKED && !game.isTestMode(),
     },
+    {
+      key: 'pripad',
+      icon: <span className="game-tile-mascot" aria-hidden="true">🐶🔎</span>,
+      name: 'Prípad večera',
+      players: '1–10 hráčov',
+      cls: 'game-tile-pripad',
+      mode: 'pripad',
+      badge: PRIPAD_BLOCKED ? 'Už čoskoro' : 'Nová hra',
+      blocked: PRIPAD_BLOCKED && !game.isTestMode(),
+    },
   ]
   const gameGrid = (
     <div className="game-grid" role="group" aria-label="Hry">
@@ -8099,7 +8141,7 @@ export default function App() {
           className={`game-tile ${t.cls}`}
           onClick={() => {
             if (t.blocked) {
-              showToast(t.key === 'blesk' ? '⚡ Bleskové slová — už čoskoro!' : '👉 Kto z nás? — už čoskoro!')
+              showToast(t.key === 'blesk' ? '⚡ Bleskové slová — už čoskoro!' : t.key === 'pripad' ? '🗂️ Prípad večera — už čoskoro!' : '👉 Kto z nás? — už čoskoro!')
               return
             }
             if (t.mode) {
@@ -8147,6 +8189,8 @@ export default function App() {
                           ? 'Na koho z partie to najviac sedí? Tajne hlasujte!'
                           : homeMode === 'blesk'
                             ? 'Kategória a písmeno — kto napíše jedinečné slovo najrýchlejšie?'
+                            : homeMode === 'pripad'
+                              ? 'Detektívny prípad pre celú partiu — dôkazy, výpovede a jedno obvinenie.'
                         : 'Jeden z vás je chameleón — nájdite ho skôr, ako uhádne slovo.'
 
   const rulesTitle = RULES_META[rulesMode].title
@@ -8306,6 +8350,8 @@ export default function App() {
                           ? 'app theme-ktoznas'
                           : effMode === 'blesk'
                             ? 'app theme-blesk'
+                            : effMode === 'pripad'
+                              ? 'app theme-pripad'
                           : 'app'
     // D2: pripojenie kódom priamo na stránke režimu aj na domove.
     const joinForm = (
@@ -8461,6 +8507,8 @@ export default function App() {
                   <h1 className="ktoznas-logo">👉 Kto z nás?</h1>
                 ) : effMode === 'blesk' ? (
                   <h1 className="blesk-logo">⚡ Bleskové slová</h1>
+                ) : effMode === 'pripad' ? (
+                  <h1 className="pripad-logo">🗂️ Prípad večera</h1>
                 ) : (
                   <h1>
                     <span className="q-mark">?</span>BLIZKO<span className="q-excl">!</span>
@@ -8491,6 +8539,8 @@ export default function App() {
                                         ? 'Hlasovacia párty hra o vašej partii.'
                                         : effMode === 'blesk'
                                           ? 'Rýchla slovná hra pre partiu pri stole.'
+                                          : effMode === 'pripad'
+                                            ? 'Detektívna hra pre partiu pri stole.'
                                       : 'Tajná párty hra pre partiu pri stole v krčme.'}
                 </p>
               </header>
@@ -8526,7 +8576,7 @@ export default function App() {
                     ))}
                   </div>
                   <p className="carousel-hint">‹ Posuň prstom do boku pre ďalšiu hru ›</p>
-                  {homeMode !== 'schody' && (
+                  {homeMode !== 'schody' && homeMode !== 'pripad' && (
                     <div className="quick-start">
                       <div className="pills preset-pills" role="group" aria-label="Preset hry">
                         {[{label:'⚡ Rýchla hra',v:5},{label:'🍺 Klasika',v:10},{label:'🌙 Dlhý večer',v:15}].map((pr)=>(
@@ -8660,7 +8710,12 @@ export default function App() {
                   <SlovneSchody onPlayingChange={setSchodyPlaying} introPaused={introMode === 'schody'} />
                 </Suspense>
               )}
-              {homeView === 'game' && homeMode !== 'schody' && (
+              {homeView === 'game' && homeMode === 'pripad' && (
+                <Suspense fallback={<p className="muted"><span className="spinner" aria-hidden="true" /> Otváram dôkazný spis…</p>}>
+                  <PripadPanel />
+                </Suspense>
+              )}
+              {homeView === 'game' && homeMode !== 'schody' && homeMode !== 'pripad' && (
                 <>
                   <button
                     type="button"
@@ -8931,7 +8986,7 @@ export default function App() {
                   )}
                 </>
               )}
-              {homeView === 'game' && homeMode !== 'schody' && (
+              {homeView === 'game' && homeMode !== 'schody' && homeMode !== 'pripad' && (
                 <>
                   <button
                     type="button"

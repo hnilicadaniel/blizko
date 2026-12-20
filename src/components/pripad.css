@@ -1,0 +1,44 @@
+/* Prípad večera — spisová estetika: tmavomodrá, papier, žltá páska, červené značky */
+.app.theme-pripad{background:radial-gradient(circle at 50% -10%,rgba(250,204,21,.35),transparent 55%),linear-gradient(165deg,#0f172a 0%,#1e3a5f 50%,#020617 100%);--m-accent:#facc15}
+.theme-pripad .tagline,.theme-pripad .mode-note,.theme-pripad .mode-players,.theme-pripad .carousel-hint{color:#fef9c3}
+.theme-pripad .pill.active{background:#b91c1c;border-color:#7f1d1d;color:#fff}
+.theme-pripad .rule-top{background:#fffbeb;border-color:#facc15}
+.theme-pripad .rule-num{background:#b91c1c;border-color:#7f1d1d;color:#fff}
+.game-tile-pripad{background:linear-gradient(160deg,#1e3a5f 0%,#0f172a 60%,#020617 100%);border-color:rgba(250,204,21,.9);box-shadow:0 8px 22px rgba(2,6,23,.6),0 0 18px rgba(250,204,21,.35);color:#fff}
+.game-tile-pripad .game-tile-badge{position:absolute;top:8px;right:8px;margin-top:0;background:rgba(185,28,28,.9)}
+.pripad-logo{color:#fef9c3;text-shadow:0 3px 0 #7f1d1d,0 0 30px rgba(250,204,21,.7)}
+.pripad-intro{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:linear-gradient(165deg,#0f172a,#1e3a5f 55%,#020617);color:#fef9c3;text-align:center;padding:24px}
+.pripad-intro-dog{font-size:5rem;animation:pripad-sniff 1.2s ease-in-out infinite alternate}
+@keyframes pripad-sniff{from{transform:translateX(-14px) rotate(-4deg)}to{transform:translateX(14px) rotate(4deg)}}
+.pripad-panel{background:#fffbeb;color:#1c1917;border:3px solid #facc15;border-radius:18px;padding:16px;margin:12px auto;max-width:760px;box-shadow:0 14px 34px rgba(2,6,23,.45);text-align:left}
+.pripad-panel h2{margin:4px 0 8px}
+.pripad-panel label{display:block;margin:10px 0;font-weight:700}
+.pripad-panel input,.pripad-panel textarea{width:100%;box-sizing:border-box;margin-top:6px;padding:12px;border:2px solid #d6d3d1;border-radius:12px;font:inherit;background:#fff}
+.pripad-tape{display:inline-block;background:#facc15;color:#1c1917;font-weight:900;letter-spacing:.08em;padding:4px 12px;transform:rotate(-1.5deg);border-radius:4px;margin:0}
+.pripad-cases{display:grid;gap:10px;margin:10px 0}
+.pripad-case{display:flex;flex-direction:column;gap:4px;text-align:left;background:#fff;border:2px solid #d6d3d1;border-left:8px solid #b91c1c;border-radius:14px;padding:12px;cursor:pointer;font:inherit}
+.pripad-case.weekly{border-color:#facc15;box-shadow:0 0 0 3px rgba(250,204,21,.45)}
+.pripad-case span{font-size:.8rem;font-weight:800;color:#b91c1c;letter-spacing:.05em}
+.pripad-case small{color:#57534e}
+.pripad-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.pripad-timer{font-weight:900;font-size:1.2rem}
+.pripad-timer.low{color:#b91c1c}
+.pripad-pause{background:#fef3c7;border:2px dashed #f59e0b;border-radius:12px;padding:10px;font-weight:700}
+.pripad-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.pripad-tabs button{border:2px solid #1e3a5f;background:#fff;color:#1e3a5f;border-radius:999px;padding:8px 12px;font-weight:800;cursor:pointer;font:inherit}
+.pripad-tabs button.active{background:#b91c1c;border-color:#7f1d1d;color:#fff}
+.pripad-evidence{display:grid;gap:10px}
+.pripad-card{background:#fff;border:2px solid #e7e5e4;border-radius:14px;padding:12px;position:relative}
+.pripad-card::before{content:'';position:absolute;top:-7px;left:18px;width:14px;height:14px;border-radius:50%;background:#b91c1c;box-shadow:0 2px 4px rgba(0,0,0,.3)}
+.pripad-card header{display:flex;justify-content:space-between;gap:8px;font-weight:900;color:#1e3a5f}
+.pripad-card header small{color:#78716c;font-weight:600}
+.pripad-wave{color:#b91c1c;font-size:1.4rem;letter-spacing:2px;line-height:1;margin:6px 0}
+.pripad-board{background:linear-gradient(160deg,#b45309,#92400e);border-radius:16px;padding:14px;color:#fff7ed}
+.pripad-board .pripad-card{color:#1c1917;margin-bottom:10px}
+.pripad-board label{color:#fff7ed}
+.pripad-stamp{color:#b91c1c;border:2px solid #b91c1c;border-radius:6px;padding:1px 7px;transform:rotate(-4deg);font-size:.75rem}
+.pripad-hint{margin-top:14px;display:grid;gap:6px;justify-items:start}
+.pripad-accuse .pills{margin-bottom:12px}
+.pripad-result{text-align:center}
+.pripad-result ul{list-style:none;padding:0}
+.pripad-stars{font-size:1.8rem;letter-spacing:4px}

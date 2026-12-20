@@ -6446,3 +6446,15 @@ html[data-season='autumn'] .app .bottom-nav { border-top: 2px solid rgba(249,115
 @media (min-width:900px){
   .game-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:18px}
 }
+/* Prípad večera — spisová estetika: tmavomodrá, papier, žltá páska, červené značky */
+.app.theme-pripad{background:radial-gradient(circle at 50% -10%,rgba(250,204,21,.35),transparent 55%),linear-gradient(165deg,#0f172a 0%,#1e3a5f 50%,#020617 100%);--m-accent:#facc15}
+.theme-pripad .tagline,.theme-pripad .mode-note,.theme-pripad .mode-players,.theme-pripad .carousel-hint{color:#fef9c3}
+.theme-pripad .pill.active{background:#b91c1c;border-color:#7f1d1d;color:#fff}
+.theme-pripad .rule-top{background:#fffbeb;border-color:#facc15}
+.theme-pripad .rule-num{background:#b91c1c;border-color:#7f1d1d;color:#fff}
+.game-tile-pripad{background:linear-gradient(160deg,#1e3a5f 0%,#0f172a 60%,#020617 100%);border-color:rgba(250,204,21,.9);box-shadow:0 8px 22px rgba(2,6,23,.6),0 0 18px rgba(250,204,21,.35);color:#fff}
+.game-tile-pripad .game-tile-badge{position:absolute;top:8px;right:8px;margin-top:0;background:rgba(185,28,28,.9)}
+.pripad-logo{color:#fef9c3;text-shadow:0 3px 0 #7f1d1d,0 0 30px rgba(250,204,21,.7)}
+.pripad-intro{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:linear-gradient(165deg,#0f172a,#1e3a5f 55%,#020617);color:#fef9c3;text-align:center;padding:24px}
+.pripad-intro-dog{font-size:5rem;animation:pripad-sniff 1.2s ease-in-out infinite alternate}
+@keyframes pripad-sniff{from{transform:translateX(-14px) rotate(-4deg)}to{transform:translateX(14px) rotate(4deg)}}

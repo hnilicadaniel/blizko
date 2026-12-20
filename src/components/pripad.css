@@ -90,3 +90,15 @@
 .pripad-exhibit.photo .pripad-exhibit-tag,.pripad-exhibit.fingerprint .pripad-exhibit-tag{z-index:2;box-shadow:0 2px 6px rgba(0,0,0,.45)}
 .pripad-exhibit.camera .rec{z-index:2;background:rgba(2,6,23,.65);padding:2px 8px;border-radius:999px}
 .pripad-exhibit.chat,.pripad-exhibit.map,.pripad-exhibit.lab{background:#fff7ed}
+/* Kamerový záznam: nočné videnie, riadky, zachytená postava a detekcia pohybu */
+.pripad-exhibit.camera .pripad-exhibit-img{filter:grayscale(1) contrast(1.25) brightness(.82) sepia(.35) hue-rotate(55deg) saturate(1.7)}
+.pripad-exhibit.camera::after{content:'';position:absolute;inset:0;z-index:1;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.08) 0 1px,transparent 1px 4px),radial-gradient(circle at center,transparent 52%,rgba(0,0,0,.62) 100%);mix-blend-mode:screen}
+.camera-cam{position:absolute;top:8px;right:10px;z-index:3;color:#bbf7d0;background:rgba(2,6,23,.68);border:1px solid rgba(187,247,208,.65);padding:2px 8px;border-radius:4px;font:900 .78rem ui-monospace,monospace;letter-spacing:.12em}
+.camera-person{position:absolute;z-index:2;bottom:5%;left:16%;width:24%;max-width:118px;filter:drop-shadow(0 0 7px rgba(187,247,208,.75));animation:pripad-camera-walk 4.8s ease-in-out infinite alternate}
+.camera-person svg{display:block;width:100%;height:auto;overflow:visible}
+.camera-person::before{content:'';position:absolute;inset:-5% -12%;border:2px solid #4ade80;border-radius:4px;box-shadow:0 0 0 1px rgba(2,6,23,.65),inset 0 0 18px rgba(74,222,128,.18)}
+.camera-motion{position:absolute;z-index:3;right:10px;bottom:8px;color:#052e16;background:#4ade80;padding:2px 7px;border-radius:3px;font:900 .68rem ui-monospace,monospace;letter-spacing:.12em}
+@keyframes pripad-camera-walk{from{transform:translateX(0) translateY(0)}50%{transform:translateX(115%) translateY(-4px)}to{transform:translateX(215%) translateY(0)}}
+@media (prefers-reduced-motion:reduce){.camera-person{animation:none;left:42%}}
+.camera-person{width:19%;max-width:92px}
+.camera-person-img{display:block;width:100%;height:auto;opacity:.92}

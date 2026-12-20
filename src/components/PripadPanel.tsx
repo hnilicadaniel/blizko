@@ -539,6 +539,20 @@ function fingerprintFor(text: string): string {
 
 /** Vizuálny exponát dôkazu podľa druhu – skutočná fotografia miesta,
  *  makro odtlačok, záznam z kamery ako fotka s REC… */
+function CameraPerson() {
+  const [src, setSrc] = useState('')
+  useEffect(() => { let alive = true; exhibitUrl('kamera-postava').then((u) => { if (alive) setSrc(u) }).catch(() => {}); return () => { alive = false } }, [])
+  return src ? <img className="camera-person-img" src={src} alt="" /> : null
+}
+
+function labFor(text: string): string {
+  const h = text.toLowerCase()
+  if (/atrament|papier|obálk|líst|etik|glazúr|pigment|lak|farba|lepidl/.test(h)) return 'lab-papier'
+  if (/vlákn|peľ|vosk|med|zemin|substrát|šupin|popol|múk|mak|kvasnic|kultúr|voda|bahno|olej|benzín|liek|čaj|víno|prášok|čistiac|eukalypt|chlórovan|živic/.test(h)) return 'lab-vlakna'
+  if (/kvap|vzork|rozbor|analýz|teplot|zvuk|záznam systému|súbor/.test(h)) return 'lab-kvapalina'
+  return 'lab-kov'
+}
+
 function Exhibit({ kind, icon, text, scene, time }: { kind: string; icon: string; text: string; scene: string; time: string }) {
   if (kind === 'Odtlačok') {
     return (
@@ -552,7 +566,14 @@ function Exhibit({ kind, icon, text, scene, time }: { kind: string; icon: string
     return (
       <div className={`pripad-exhibit photo${kind === 'Kamera' ? ' camera' : ''}`}>
         <ExhibitImage name={scene} alt={kind === 'Kamera' ? 'Záznam z kamery z miesta činu' : 'Fotografia z miesta činu'} />
-        {kind === 'Kamera' && <span className="rec">● REC {time}</span>}
+        {kind === 'Kamera' && <>
+          <span className="rec">● REC {time}</span>
+          <span className="camera-cam">CAM 01</span>
+          <span className="camera-person" aria-hidden="true">
+            <CameraPerson />
+          </span>
+          <span className="camera-motion">POHYB</span>
+        </>}
         <span className="pripad-exhibit-tag">{kind === 'Kamera' ? 'záznam z kamery' : kind === 'Dokument' ? 'dokument zo spisu' : 'fotografia zo spisu'}</span>
       </div>
     )
@@ -580,6 +601,14 @@ function Exhibit({ kind, icon, text, scene, time }: { kind: string; icon: string
       <div className="pripad-exhibit timeline" aria-hidden="true">
         <span /><span /><span /><span />
         <span className="pripad-exhibit-tag">časová os udalostí</span>
+      </div>
+    )
+  }
+  if (kind === 'Laboratórium') {
+    return (
+      <div className="pripad-exhibit photo lab-photo">
+        <ExhibitImage name={labFor(text)} alt="Fotografia laboratórneho rozboru dôkazu" />
+        <span className="pripad-exhibit-tag">laboratórny rozbor</span>
       </div>
     )
   }

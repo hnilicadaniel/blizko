@@ -579,27 +579,45 @@ function Exhibit({ kind, icon, text, scene, time }: { kind: string; icon: string
     )
   }
   if (kind === 'Správy') {
+    const quoted = text.match(/„([^“]{4,})“/)?.[1]
     return (
-      <div className="pripad-exhibit chat" aria-hidden="true">
-        <span className="bubble in">…</span><span className="bubble out">!</span><span className="bubble in">?</span>
+      <div className="pripad-exhibit chat">
+        <div className="phone-frame">
+          <div className="phone-head"><span>●</span> Neznáme číslo <small>zaistený telefón</small></div>
+          <div className="bubble in">{quoted ?? text}</div>
+          <div className="bubble meta">doručené · bez odpovede</div>
+        </div>
         <span className="pripad-exhibit-tag">správy z telefónu</span>
       </div>
     )
   }
   if (kind === 'Mapa') {
     return (
-      <div className="pripad-exhibit map" aria-hidden="true">
-        <svg viewBox="0 0 120 70"><g fill="none" stroke="#92400e" strokeWidth="2">
-          <path d="M5 55 H60 V20 H115 M60 55 V68 M30 55 V35 H85" strokeDasharray="5 4" />
-        </g><circle cx="60" cy="20" r="5" fill="#b91c1c" /><circle cx="5" cy="55" r="4" fill="#1e3a5f" /></svg>
+      <div className="pripad-exhibit map">
+        <svg viewBox="0 0 320 170" role="img" aria-label="Plán miesta činu">
+          <rect x="8" y="8" width="304" height="154" rx="6" className="plan-wall" />
+          <path d="M8 88 H180 M180 8 V162 M180 112 H312 M92 88 V162" className="plan-wall" />
+          <path d="M30 140 H140 V52 H262" className="plan-route" />
+          <circle cx="262" cy="52" r="10" className="plan-x" /><path d="M256 46 L268 58 M268 46 L256 58" className="plan-xline" />
+          <circle cx="30" cy="140" r="6" className="plan-start" />
+          <text x="24" y="34" className="plan-label">VSTUP</text>
+          <text x="200" y="34" className="plan-label">MIESTO ČINU</text>
+          <text x="24" y="112" className="plan-label">CHODBA</text>
+          <text x="200" y="140" className="plan-label">ÚNIKOVÁ CESTA?</text>
+        </svg>
         <span className="pripad-exhibit-tag">plán miesta činu</span>
       </div>
     )
   }
   if (kind === 'Časová os') {
+    const events = [...text.matchAll(/(\d{1,2}:\d{2})\s*([^·;.]+)/g)].map((m) => [m[1], m[2].trim()] as const)
     return (
-      <div className="pripad-exhibit timeline" aria-hidden="true">
-        <span /><span /><span /><span />
+      <div className="pripad-exhibit timeline">
+        {events.length >= 2 ? (
+          <ol className="timeline-list">
+            {events.map(([t, what]) => <li key={t + what}><strong>{t}</strong><span>{what}</span></li>)}
+          </ol>
+        ) : <p className="timeline-note">{text}</p>}
         <span className="pripad-exhibit-tag">časová os udalostí</span>
       </div>
     )
@@ -618,6 +636,17 @@ function Exhibit({ kind, icon, text, scene, time }: { kind: string; icon: string
       <span className="lab-lines"><i /><i /><i /></span>
       <span className="pripad-exhibit-tag">laboratórna správa</span>
     </div>
+  )
+}
+
+function SuspectFace({ name, index }: { name: string; index: number }) {
+  const clean = name.split('–')[0].trim()
+  const initials = clean.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()
+  return (
+    <span className={`suspect-face hue-${index % 4}`} aria-hidden="true">
+      <span className="suspect-silhouette" />
+      <span className="suspect-initials">{initials}</span>
+    </span>
   )
 }
 
@@ -642,6 +671,7 @@ export default function PripadPanel() {
   const [trust, setTrust] = useState<Record<number, 'verim' | 'neverim'>>({})
   const [evFilter, setEvFilter] = useState<'vsetky' | 'otvorene' | 'pripnute'>('vsetky')
   const [caseQuery, setCaseQuery] = useState('')
+  const [zoom, setZoom] = useState<number | null>(null)
   const audioRef = useRef<{ ctx: AudioContext; oscs: OscillatorNode[]; gain: GainNode } | null>(null)
 
   const players = useMemo(
@@ -843,7 +873,7 @@ export default function PripadPanel() {
           <div className="pripad-suspects">
             {c.suspects.map((s, i) => (
               <article key={s} className={`pripad-suspect${trust[i] === 'neverim' ? ' doubted' : ''}${trust[i] === 'verim' ? ' trusted' : ''}`}>
-                <span className="pripad-suspect-face" aria-hidden="true">{['🕵️', '👩', '🧑', '👨'][i % 4]}</span>
+                <SuspectFace name={s} index={i} />
                 <strong>{s}</strong>
                 <small>{trust[i] === 'neverim' ? '🚩 neveríte mu/jej' : trust[i] === 'verim' ? '✅ veríte mu/jej' : 'zatiaľ bez názoru'}</small>
               </article>
@@ -887,7 +917,10 @@ export default function PripadPanel() {
                 <header><span>{e.icon} D-{String(i + 1).padStart(2, '0')} · {e.kind}</span><small>u hráča: {owner}</small></header>
                 {opened.has(i) ? (
                   <>
-                    <Exhibit kind={e.kind} icon={e.icon} text={e.text} scene={sceneFor(`${c.title} ${c.place} ${c.intro}`)} time={c.time} />
+                    <button type="button" className="exhibit-zoom" onClick={() => setZoom(i)} aria-label={`Zväčšiť dôkaz ${e.kind}`}>
+                      <Exhibit kind={e.kind} icon={e.icon} text={e.text} scene={sceneFor(`${c.title} ${c.place} ${c.intro}`)} time={c.time} />
+                      <span className="zoom-hint">🔍 ťukni pre zväčšenie</span>
+                    </button>
                     <p>{e.text}</p>
                     <button
                       type="button"
@@ -900,11 +933,13 @@ export default function PripadPanel() {
                 ) : (
                   <button
                     type="button"
-                    className="btn primary small"
+                    className="sealed-evidence"
                     disabled={labLocked}
                     onClick={() => setOpened((o) => new Set(o).add(i))}
                   >
-                    {labLocked ? '🔒 Laboratórium: najprv otvorte 4 dôkazy' : 'Otvoriť dôkaz'}
+                    <span className="sealed-stamp">ZAPEČATENÉ</span>
+                    <span>{labLocked ? '🔒 Laboratórium: najprv otvorte 4 dôkazy' : 'Otvoriť dôkaz'}</span>
+                    <small>D-{String(i + 1).padStart(2, '0')} · {e.kind} · u hráča: {owner}</small>
                   </button>
                 )}
               </article>
@@ -921,7 +956,7 @@ export default function PripadPanel() {
             <article key={s} className={`pripad-card${trust[i] === 'neverim' ? ' doubted' : ''}`}>
               <header><span>🎙️ {c.suspects[i]}</span>{playing === i && <span className="pripad-rec">● PREHRÁVA</span>}</header>
               <div className={`pripad-wave${playing === i ? ' playing' : ''}`} aria-hidden="true">
-                {'▂▅▃▇▅▂▆▃▅▇▂▅▃▆▅▂▅▃▇▅▂▆▃▅'.split('').map((ch, j) => <span key={j} style={{ animationDelay: `${j * 0.07}s` }}>{ch}</span>)}
+                {[38,72,50,92,64,34,84,46,66,98,40,74,52,88,60,36,70,48,94,58,42,80,54,68].map((h, j) => <span key={j} style={{ height: `${h}%`, animationDelay: `${j * 0.07}s` }} />)}
               </div>
               {(difficulty !== 'ťažká' || showText.has(i)) && <p>{s}</p>}
               <div className="pripad-actions">
@@ -983,6 +1018,7 @@ export default function PripadPanel() {
           <div className="pripad-board-suspects">
             {c.suspects.map((s, i) => (
               <article key={s} className="pripad-board-suspect">
+                <SuspectFace name={s} index={i} />
                 <strong>{s}</strong>
                 <span>{trust[i] === 'neverim' ? '🚩 PODOZRIVÝ?' : trust[i] === 'verim' ? '✅ dôveryhodný' : '❔ bez názoru'}</span>
               </article>
@@ -1009,6 +1045,10 @@ export default function PripadPanel() {
       {tab === 'obvinit' && !result && (
         <div className="pripad-accuse">
           <p>⚖️ Obvinenie máte len <strong>1 pokus</strong>. Čiastočné body za každú správnu časť, bonus za rýchlosť, trest za zlé časti.</p>
+          <div className="accuse-progress" aria-label="Vyplnené časti obvinenia">
+            {(['culprit','method','motive','place','time'] as const).map((k) => <span key={k} className={choice[k] ? 'done' : ''} />)}
+          </div>
+          <p className="muted small">Vyplnené {Object.values(choice).filter(Boolean).length}/5 častí obvinenia. Pred podaním si skontrolujte nástenku.</p>
           {([
             ['culprit', 'Páchateľ', c.suspects],
             ['method', 'Spôsob', c.methods],
@@ -1045,6 +1085,7 @@ export default function PripadPanel() {
 
       {result && (
         <div className="pripad-result">
+          <p className={`result-stamp ${result.score >= 80 ? 'solved' : 'unsolved'}`}>{result.score >= 80 ? 'VYRIEŠENÉ' : 'ODHALENIE'}</p>
           <h3>{result.score >= 80 ? '🎉 Prípad vyriešený!' : '🗂️ Odhalenie prípadu'}</h3>
           <p className="pripad-stars" aria-label={`Hodnotenie ${stars} z 5`}>{'⭐'.repeat(stars)}{'☆'.repeat(5 - stars)}</p>
           <p><strong>{result.score} bodov</strong> (vrátane bonusu za rýchlosť a odpočtu nápovedí)</p>
@@ -1061,6 +1102,18 @@ export default function PripadPanel() {
           )}
           <p>{c.reveal}</p>
           <button type="button" className="btn primary" onClick={() => setCaseIdx(null)}>Ďalší prípad</button>
+        </div>
+      )}
+      {zoom !== null && (
+        <div className="pripad-lightbox" role="dialog" aria-modal="true" aria-label="Zväčšený dôkaz" onClick={() => setZoom(null)}>
+          <div className="lightbox-card" onClick={(e) => e.stopPropagation()}>
+            <header>
+              <strong>{c.evidence[zoom].icon} D-{String(zoom + 1).padStart(2, '0')} · {c.evidence[zoom].kind}</strong>
+              <button type="button" className="btn ghost small" onClick={() => setZoom(null)}>✕ Zavrieť</button>
+            </header>
+            <Exhibit kind={c.evidence[zoom].kind} icon={c.evidence[zoom].icon} text={c.evidence[zoom].text} scene={sceneFor(`${c.title} ${c.place} ${c.intro}`)} time={c.time} />
+            <p>{c.evidence[zoom].text}</p>
+          </div>
         </div>
       )}
     </section>

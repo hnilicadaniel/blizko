@@ -116,6 +116,8 @@ const ACTIONS: Record<string, (...args: any[]) => Promise<any>> = {
   savePushSubscription: core.savePushSubscription,
   saveDevicePushSubscription: core.saveDevicePushSubscription,
   deletePushSubscriptions: core.deletePushSubscriptions,
+  // Prípad večera: vstup len s PIN-om zo serverového secretu.
+  pripadVerifyPin: core.pripadVerifyPin,
   // Súboj mozgov (16. 12. 2026)
   subojVerifyPin: core.subojVerifyPin,
   subojCreateEvening: core.subojCreateEvening,
@@ -193,6 +195,7 @@ const NO_PING = new Set([
   'subojHighScores',
   // Akcie s PIN-om ako prvým argumentom nesmú pingovať — kód pre ping
   // sa berie z prvého argumentu a PIN by skončil v názve kanála.
+  'pripadVerifyPin',
   'subojVerifyPin',
   'subojArchive',
   'subojLeague',
@@ -317,7 +320,7 @@ Deno.serve(async (req: Request) => {
     )
   }
   if (
-    (action === 'subojVerifyPin' || action === 'subojCreateEvening' ||
+    (action === 'pripadVerifyPin' || action === 'subojVerifyPin' || action === 'subojCreateEvening' ||
       action === 'subojUnlock' || action === 'subojArchive' ||
       action === 'subojSaveCustomQuestion' || action === 'subojDeleteCustomQuestion' ||
       action === 'subojNewSeason' || action === 'getTrafficOverview' ||

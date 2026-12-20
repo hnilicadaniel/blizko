@@ -5,6 +5,7 @@ const SUPPORT_QR_PAYLOAD =
   '0804400068PGVIQ09C97P8IB3OO91L09H9VE7VT5E8J0JKR4U9VLUTGCK9MV5JBLF912OASGTJ7GDQCCDTFHMD1S6ML0U8G726HHT5T78Q27ANVU75O00'
 import * as game from './lib/game'
 import { loadSubojSession, readSubojStats, subojApi } from './lib/suboj'
+import { verifyPripadPin } from './lib/pripad'
 import type {
   ArchiveEntry,
   ChameleonDifficulty,
@@ -374,9 +375,9 @@ const KTOZNAS_BLOCKED = false
 const BLESK_BLOCKED = true
 
 /** 14. hra Prípad večera (20. 12. 2026) — detektívna kooperatívna hra
- *  podľa zaklikanej brožúry, zablokovaná ako Už čoskoro. V test režime
- *  (?test=1) sa dá otestovať, štatistiky sa vtedy nehýbu. */
-const PRIPAD_BLOCKED = true
+ *  podľa zaklikanej brožúry. Daniel ju odblokoval, ale vstup je len
+ *  s PIN-om overovaným na serveri (ako moderátor/TV v Súboji mozgov). */
+const PRIPAD_BLOCKED = false
 
 function readHomeMode(): HomeMode {
   try {
@@ -5748,6 +5749,12 @@ export default function App() {
   const [homeView, setHomeView] = useState<'grid' | 'game'>('grid')
   // Súboj mozgov: overlay z dlaždice na domove / QR ?suboj=KÓD.
   const [subojOpen, setSubojOpen] = useState(false)
+  // Prípad večera: odomknutie PIN-om platí len v pamäti tejto stránky;
+  // PIN ani odomknutie sa nikam neukladajú, po obnovení sa pýta znova.
+  const [pripadUnlocked, setPripadUnlocked] = useState(false)
+  const [pripadPin, setPripadPin] = useState('')
+  const [pripadPinBusy, setPripadPinBusy] = useState(false)
+  const [pripadPinError, setPripadPinError] = useState('')
   const [subojInitialCode, setSubojInitialCode] = useState('')
   const [subojLive, setSubojLive] = useState<{ live: boolean; teams: number } | null>(null)
   const [subojBanner, setSubojBanner] = useState<{
@@ -5864,6 +5871,25 @@ export default function App() {
     setIntroMode(m)
   }, [])
   const closeIntro = useCallback(() => setIntroMode(null), [])
+  const unlockPripad = async () => {
+    if (pripadPinBusy) return
+    if (pripadPin.length < 4) {
+      setPripadPinError('Zadaj PIN.')
+      return
+    }
+    setPripadPinBusy(true)
+    setPripadPinError('')
+    try {
+      await verifyPripadPin(pripadPin)
+      setPripadPin('')
+      setPripadUnlocked(true)
+      showIntro('pripad')
+    } catch (e) {
+      setPripadPinError(e instanceof Error ? e.message : 'Nesprávny PIN.')
+    } finally {
+      setPripadPinBusy(false)
+    }
+  }
   // Bot v Chameleónovi: ťahy vykonáva hostiteľov telefón s oneskorením,
   // aby pôsobili prirodzene; funguje aj po obnovení stránky hostiteľa.
   const botKey =
@@ -8147,7 +8173,12 @@ export default function App() {
             if (t.mode) {
               setHomeMode(t.mode)
               setHomeView('game')
-              showIntro(t.mode)
+              if (t.mode === 'pripad' && !pripadUnlocked) {
+                setPripadPin('')
+                setPripadPinError('')
+              } else {
+                showIntro(t.mode)
+              }
               setCreateOpen(false)
               setJoinOpen(false)
               setModeRulesOpen(false)
@@ -8710,7 +8741,43 @@ export default function App() {
                   <SlovneSchody onPlayingChange={setSchodyPlaying} introPaused={introMode === 'schody'} />
                 </Suspense>
               )}
-              {homeView === 'game' && homeMode === 'pripad' && (
+              {homeView === 'game' && homeMode === 'pripad' && !pripadUnlocked && (
+                <section className="form-card pripad-pin-gate" aria-label="PIN pre Prípad večera">
+                  <div className="panel-body">
+                    <div className="pripad-pin-dog" aria-hidden="true">🐶🔎</div>
+                    <h2>🔐 Prípad večera</h2>
+                    <p className="muted">Sem sa dostane iba osoba s PIN-om.</p>
+                    <label htmlFor="pripad-gate-pin">PIN</label>
+                    <input
+                      id="pripad-gate-pin"
+                      type="password"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      autoFocus
+                      value={pripadPin}
+                      onChange={(e) => {
+                        setPripadPin(e.target.value.replace(/\D/g, '').slice(0, 8))
+                        setPripadPinError('')
+                      }}
+                      placeholder="Zadaj PIN"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') void unlockPripad()
+                      }}
+                    />
+                    {pripadPinError && <p className="pripad-pin-error" role="alert">{pripadPinError}</p>}
+                    <button
+                      id="pripad-gate-btn"
+                      type="button"
+                      className="btn primary big"
+                      disabled={pripadPinBusy || pripadPin.length < 4}
+                      onClick={() => void unlockPripad()}
+                    >
+                      {pripadPinBusy ? 'Overujem…' : '🔐 Odomknúť'}
+                    </button>
+                  </div>
+                </section>
+              )}
+              {homeView === 'game' && homeMode === 'pripad' && pripadUnlocked && (
                 <Suspense fallback={<p className="muted"><span className="spinner" aria-hidden="true" /> Otváram dôkazný spis…</p>}>
                   <PripadPanel />
                 </Suspense>

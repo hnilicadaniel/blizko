@@ -64,6 +64,7 @@ export { REACTION_EMOJIS }
 // Súboj mozgov (16. 12. 2026): krčmový kvízový večer v režime kviz
 // so stavom v kviz_state (príznak suboj) — logika v suboj.ts.
 import { assertModeratorPin, isSubojGame } from './suboj.ts'
+export { pripadVerifyPin } from './pripad-pin.ts'
 export {
   subojVerifyPin,
   subojCreateEvening,

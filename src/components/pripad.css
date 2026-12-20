@@ -161,3 +161,60 @@
 .lightbox-card header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
 .lightbox-card .pripad-exhibit{min-height:220px}
 @media (max-width:560px){.pripad-tabs button{font-size:.78rem;padding:9px 2px}.pripad-panel{padding:12px}}
+
+/* === Prípad večera 3.0 — noir detektívka (20. 12. 2026) === */
+.app.theme-pripad{background:radial-gradient(ellipse 90% 55% at 50% -5%,rgba(220,38,38,.28),transparent 60%),radial-gradient(ellipse 70% 40% at 85% 100%,rgba(180,83,9,.25),transparent 60%),linear-gradient(170deg,#181410 0%,#0c0a09 55%,#000 100%)}
+.pripad-panel{background:linear-gradient(180deg,#292524,#1c1917 30%,#141210);color:#f5f0e6;border:1px solid rgba(212,175,55,.55);border-radius:22px;box-shadow:0 30px 70px rgba(0,0,0,.75),inset 0 1px 0 rgba(255,255,255,.08);background-image:none}
+.pripad-panel h2{color:#faf3e0;font-size:1.8rem;letter-spacing:.01em}
+.pripad-panel .muted,.pripad-panel .small{color:#c9bda6}
+.pripad-panel .label{color:#e7dcc3}
+.pripad-panel input,.pripad-panel textarea{background:#0c0a09;border:1px solid rgba(212,175,55,.4);color:#faf3e0}
+.pripad-tape{background:linear-gradient(90deg,#b91c1c,#dc2626);color:#fff;box-shadow:0 4px 14px rgba(185,28,28,.5)}
+.pripad-case{background:linear-gradient(160deg,#33302b,#211e1a);border:1px solid rgba(212,175,55,.3);border-left:6px solid #b91c1c;color:#f5f0e6;box-shadow:0 8px 20px rgba(0,0,0,.45)}
+.pripad-case small{color:#c9bda6}.pripad-case span{color:#fca5a5}
+.pripad-case.weekly{border-color:#d4af37;box-shadow:0 0 0 2px rgba(212,175,55,.6),0 10px 26px rgba(0,0,0,.5)}
+.pripad-tabs{background:rgba(12,10,9,.92);border:1px solid rgba(212,175,55,.4);box-shadow:0 10px 26px rgba(0,0,0,.55)}
+.pripad-tabs button{background:transparent;border:0;color:#e7dcc3;border-radius:999px}
+.pripad-tabs button.active{background:linear-gradient(180deg,#dc2626,#991b1b);color:#fff;box-shadow:0 4px 14px rgba(220,38,38,.55)}
+.pripad-card{background:linear-gradient(180deg,#2e2a25,#211e1a);border:1px solid rgba(212,175,55,.28);color:#f5f0e6;box-shadow:0 14px 32px rgba(0,0,0,.55)}
+.pripad-card header{color:#faf3e0}.pripad-card header small{color:#a89a80}
+.pripad-card::before{background:radial-gradient(circle at 35% 30%,#fca5a5,#b91c1c 65%);box-shadow:0 3px 8px rgba(0,0,0,.7)}
+.pripad-card.doubted{border-color:#dc2626;box-shadow:0 0 0 2px rgba(220,38,38,.45),0 14px 32px rgba(0,0,0,.55)}
+.pripad-exhibit{border:1px solid rgba(0,0,0,.8);border-radius:14px;box-shadow:0 10px 28px rgba(0,0,0,.6)}
+.pripad-exhibit.photo,.pripad-exhibit.fingerprint{box-shadow:inset 0 0 0 5px #f5f0e6,0 12px 30px rgba(0,0,0,.65)}
+.pripad-exhibit-tag{background:rgba(12,10,9,.85);color:#facc15;border:1px solid rgba(250,204,21,.6);transform:none;letter-spacing:.1em;text-transform:uppercase}
+.zoom-hint{bottom:auto;top:10px;right:10px;background:rgba(12,10,9,.85);border:1px solid rgba(250,204,21,.55)}
+.sealed-evidence{background:repeating-linear-gradient(45deg,#3a332a,#3a332a 14px,#2c2721 14px,#2c2721 28px);border:2px dashed rgba(212,175,55,.7);color:#faf3e0}
+.sealed-evidence small{color:#c9bda6}
+.pripad-suspect{background:linear-gradient(180deg,#33302b,#211e1a);border:1px solid rgba(212,175,55,.3);color:#f5f0e6;align-items:center;text-align:center;padding:14px 8px}
+.pripad-suspect small{color:#c9bda6}
+.suspect-face{width:72px;height:72px;border-radius:50%;border:2px solid rgba(212,175,55,.65);box-shadow:0 8px 20px rgba(0,0,0,.6)}
+.pripad-meta span{background:#0c0a09;border:1px solid rgba(212,175,55,.45);color:#facc15}
+.pripad-progress{background:#0c0a09;border-color:rgba(212,175,55,.5)}
+.pripad-panel .pill{background:#0c0a09;border:1px solid rgba(212,175,55,.45);color:#e7dcc3}
+.pripad-panel .pill.active{background:linear-gradient(180deg,#dc2626,#991b1b);border-color:#7f1d1d;color:#fff}
+.pripad-panel .btn.ghost{background:rgba(212,175,55,.1);border:1px solid rgba(212,175,55,.55);color:#facc15}
+.pripad-wave{background:#000;border:1px solid rgba(212,175,55,.35);height:52px}
+.pripad-followup{background:rgba(180,83,9,.22);border-left-color:#d4af37;color:#faf3e0}
+.statement-head{display:flex;align-items:center;gap:12px}
+.statement-head .suspect-face{width:52px;height:52px}
+.pripad-board{background:radial-gradient(circle at 50% 0,rgba(255,220,150,.16),transparent 55%),repeating-linear-gradient(45deg,#5b3a17 0 3px,#4a2f12 3px 6px),linear-gradient(160deg,#6b4423,#3f2810);border:1px solid rgba(212,175,55,.4)}
+.pripad-board-suspect{background:#f5f0e6;align-items:center;text-align:center;box-shadow:0 10px 24px rgba(0,0,0,.55)}
+.pripad-board .pripad-card{background:#f5f0e6;color:#1c1917}
+.pripad-board .pripad-card header{color:#1c1917}
+.pripad-board textarea{background:rgba(0,0,0,.55)}
+.accuse-step{background:rgba(0,0,0,.35);border:1px solid rgba(212,175,55,.3);border-radius:16px;padding:12px 14px;margin:10px 0}
+.accuse-step .label{margin-top:0;color:#facc15;letter-spacing:.06em;text-transform:uppercase;font-size:.85rem}
+.accuse-progress span{background:#0c0a09;border-color:rgba(212,175,55,.45)}
+.pripad-result{background:radial-gradient(circle at 50% 0,rgba(212,175,55,.2),transparent 60%)}
+.lightbox-card{background:#1c1917;color:#f5f0e6;border-color:rgba(212,175,55,.6)}
+.pripad-timer{color:#facc15;font-variant-numeric:tabular-nums}
+.pripad-pause{background:rgba(180,83,9,.25);border-color:#d4af37;color:#faf3e0}
+.timeline-list strong{color:#f87171}
+.pripad-exhibit.timeline{background:linear-gradient(180deg,#fffdf4,#f7ecd2);color:#1c1917}
+.pripad-exhibit.map{background:#f5eeda}
+.pripad-panel button.btn.ghost{background:rgba(212,175,55,.12)!important;border:1px solid rgba(212,175,55,.6)!important;color:#facc15!important}
+.pripad-card header.statement-head{justify-content:flex-start}
+.pripad-exhibit.camera ~ .zoom-hint{display:none}
+.pripad-panel .pill{background:#0c0a09!important;border:1px solid rgba(212,175,55,.5)!important;color:#e7dcc3!important}
+.pripad-panel .pill.active{background:linear-gradient(180deg,#dc2626,#991b1b)!important;border-color:#fca5a5!important;color:#fff!important}

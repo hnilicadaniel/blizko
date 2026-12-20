@@ -954,7 +954,7 @@ export default function PripadPanel() {
           <p className="muted">Vypočúvanie podozrivých. Audiozáznam prečíta dabing; pýtajte sa doplňujúce otázky a rozhodnite, komu veriť. Jedna výpoveď klame.</p>
           {c.statements.map((s, i) => (
             <article key={s} className={`pripad-card${trust[i] === 'neverim' ? ' doubted' : ''}`}>
-              <header><span>🎙️ {c.suspects[i]}</span>{playing === i && <span className="pripad-rec">● PREHRÁVA</span>}</header>
+              <header className="statement-head"><SuspectFace name={c.suspects[i]} index={i} /><span>🎙️ {c.suspects[i]}</span>{playing === i && <span className="pripad-rec">● PREHRÁVA</span>}</header>
               <div className={`pripad-wave${playing === i ? ' playing' : ''}`} aria-hidden="true">
                 {[38,72,50,92,64,34,84,46,66,98,40,74,52,88,60,36,70,48,94,58,42,80,54,68].map((h, j) => <span key={j} style={{ height: `${h}%`, animationDelay: `${j * 0.07}s` }} />)}
               </div>
@@ -1056,7 +1056,7 @@ export default function PripadPanel() {
             ['place', 'Miesto', c.places],
             ['time', 'Čas', c.times],
           ] as const).map(([key, label, opts]) => (
-            <div key={key}>
+            <div key={key} className="accuse-step">
               <p className="label">{label}</p>
               <div className="pills">
                 {opts.map((o) => (

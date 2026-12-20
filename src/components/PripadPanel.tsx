@@ -58,7 +58,7 @@ export const PRIPAD_CASES: CaseDef[] = [
       'Fero: „O 23:10 som odišiel domov, to potvrdí aj taxikár.“',
       'Zuzka: „Celý večer som bola v kuchyni, kanceláriu som ani nevidela.“',
       'Peťo: „Po záverečnej som šiel hneď domov, v krčme som už nebol.“',
-      'Milan: „Seděl som pri bare do záverečnej a potom som šiel pešo domov.“',
+      'Milan: „Sedel som pri bare do záverečnej a potom som šiel pešo domov.“',
     ],
     reveal: 'Peťo si dal vybrúsiť náhradný kľúč, keď si ho požičal na kontrolu zámky. O 23:40 sa vrátil zadnými dverami, odomkol trezor a obálkou chcel splatiť dlh z hazardu.',
   },
@@ -182,7 +182,7 @@ export const PRIPAD_CASES: CaseDef[] = [
       'Hugo: „Kód poznám len ja… a možno ten, kto mi zámku nastavoval.“',
       'Bibi: „Ja som len prešla okolo s balíkom, bicyklov sa nedotýkam.“',
       'Cyro: „Večer som bol doma, dielňa bola zavretá.“',
-      'Ďuro: „Seděl som vnútri, von som vyšiel až po záverečnej.“',
+      'Ďuro: „Sedel som vnútri, von som vyšiel až po záverečnej.“',
     ],
     reveal: 'Cyro poznal kód z opravy, bicykel pokojne odomkol a chcel ho rozpredať po častiach.',
   },
@@ -346,22 +346,191 @@ export const PRIPAD_CASES: CaseDef[] = [
   },
 ]
 
+/** Doplnky ku každému prípadu: ktorá výpoveď klame, kľúčové dôkazy
+ *  (indexy) a doplňujúce otázky pri výsluchu pre každého podozrivého. */
+const CASE_EXTRA: { lie: number; key: number[]; followups: string[] }[] = [
+  {
+    lie: 2, key: [3, 4, 6],
+    followups: [
+      'Taxikár potvrdil, že Fero nastúpil o 23:12 pred krčmou a vystúpil doma.',
+      'Zuzka ukázala objednávky z kuchyne až do 00:05, kuchyňu neopustila.',
+      'Peťo nevie vysvetliť, prečo má na topánkach prach zo skladu sudov.',
+      'Milanov účet ukazuje posledné pivo o 22:25, potom odišiel.',
+    ],
+  },
+  {
+    lie: 1, key: [2, 4, 6],
+    followups: [
+      'Nina má fotky zo skúšky aj z cesty domov, vrátila sa až o 19:15.',
+      'Oto tvrdí, že štikacie kliešte stratil, ale v kufríku mu žiadne nechýbajú.',
+      'Rado ukázal potvrdenie z úradu s časom 18:02.',
+      'Ema si pamätá, že na pódium išiel muž so šiltovkou a kufríkom.',
+    ],
+  },
+  {
+    lie: 1, key: [0, 3, 4],
+    followups: [
+      'Igor žreboval pred plnou sálou, číslo videlo sto ľudí.',
+      'Lena nevie vysvetliť, prečo bola tlačiareň v stánku teplá.',
+      'Tomáš priznal, že lístok dostal od Leny „ako prekvapenie“.',
+      'Vera ukázala zoznam predaných čísel, výherné v ňom chýba.',
+    ],
+  },
+  {
+    lie: 3, key: [2, 3, 0],
+    followups: [
+      'Bruno má účtenky z trhu z celého dopoludnia.',
+      'Mia bola na kamere v kuchyni bez prestávky.',
+      'Denis nosil taniere, k zásuvke so zošitom sa nedostal.',
+      'Sara nevie vysvetliť popol v koši ani správu konkurencii.',
+    ],
+  },
+  {
+    lie: 2, key: [0, 2, 7],
+    followups: [
+      'Hugo priznal, že kód zámky pozná aj opravár, ktorý ju nastavoval.',
+      'Bibi má záznam o doručení balíka na druhej strane ulice.',
+      'Cyro nevie vysvetliť inzerát na kolesá z toho istého večera.',
+      'Ďuro bol na kamere vnútri krčmy celý večer.',
+    ],
+  },
+  {
+    lie: 3, key: [2, 4, 5],
+    followups: [
+      'Emil ukázal zamknutý sklad náradia, benzín v ňom nie je.',
+      'Fany zobudil až dym, jej izba je na opačnej strane penziónu.',
+      'Gustáv ukázal účtovníctvo – altánok mu zarábal viac než poistka.',
+      'Hana nevie vysvetliť kanister s kvetinovými rukavicami za plotom.',
+    ],
+  },
+  {
+    lie: 0, key: [1, 3, 2],
+    followups: [
+      'Kika tvrdí, že kabelku mala celý večer pri sebe a nikomu ju neukáže.',
+      'Leo fotil sálu, na chodbe pri toaletách ho kamera nezachytila.',
+      'Marta bola na prestávke v kuchyni, potvrdili to kuchári.',
+      'Nela bola pri neveste, vidieť ju na desiatkach fotiek.',
+    ],
+  },
+  {
+    lie: 0, key: [1, 3, 2],
+    followups: [
+      'Ondro nevie vysvetliť olej z premietačky na klávesnici alarmu.',
+      'Paula bola doma, susedka ju videla prísť o 22:35.',
+      'Robo prišiel až ráno, dochádzka to potvrdzuje.',
+      'Šimon odišiel s divákmi, lístok má odložený.',
+    ],
+  },
+  {
+    lie: 2, key: [3, 4, 2],
+    followups: [
+      'Táňa ukázala, že čaj sa varí v jednej kanvici pre celý stôl.',
+      'Uroš niesol šálky na tácke, lieky boli len v jednej.',
+      'Vanda nevie vysvetliť správu bratovi o podpise a dome.',
+      'Viktor bol v kuchyni, k stolom nechodí.',
+    ],
+  },
+  {
+    lie: 2, key: [2, 3, 4],
+    followups: [
+      'Xaver bol na sústredení, kľúč od vitríny má so sebou.',
+      'Yvona trofej sama vyhrala, jej meno je na nej vyryté.',
+      'Zdeno nevie vysvetliť správu zberateľovi ani skorý príchod.',
+      'Alma sa do haly nedostala, písala len z tlačovej miestnosti.',
+    ],
+  },
+]
+
 const HINTS = [
   'Porovnaj časovú os s výpoveďami – jedna výpoveď nesedí s časom.',
   'Pozri sa na dokument a mapu: kto mal prístup na miesto činu?',
   'Laboratórium a odtlačok ukazujú na konkrétnu osobu alebo jej prácu.',
 ]
 
-function speak(text: string) {
+function speak(text: string, pitch = 1, onEnd?: () => void) {
   try {
     const u = new SpeechSynthesisUtterance(text)
     u.lang = 'sk-SK'
     u.rate = 0.95
+    u.pitch = pitch
+    const voices = window.speechSynthesis.getVoices()
+    const sk = voices.find((v) => v.lang.toLowerCase().startsWith('sk'))
+      ?? voices.find((v) => v.lang.toLowerCase().startsWith('cs'))
+    if (sk) u.voice = sk
+    if (onEnd) { u.onend = onEnd; u.onerror = onEnd }
     window.speechSynthesis.cancel()
     window.speechSynthesis.speak(u)
   } catch {
-    /* dabing nie je dostupný */
+    onEnd?.()
   }
+}
+
+function stopSpeak() {
+  try { window.speechSynthesis.cancel() } catch { /* ignore */ }
+}
+
+/** Vizuálny exponát dôkazu podľa druhu – fotografia, odtlačok, správy… */
+function Exhibit({ kind, icon }: { kind: string; icon: string }) {
+  if (kind === 'Odtlačok') {
+    return (
+      <div className="pripad-exhibit fingerprint" aria-hidden="true">
+        <svg viewBox="0 0 100 100"><g fill="none" stroke="#1e3a5f" strokeWidth="2.4">
+          {[38, 30, 22, 14].map((r) => <ellipse key={r} cx="50" cy="52" rx={r * 0.78} ry={r} />)}
+          <path d="M50 84 L50 96 M34 78 L28 92 M66 78 L72 92" />
+        </g></svg>
+        <span className="pripad-exhibit-tag">odtlačok · zväčšené</span>
+      </div>
+    )
+  }
+  if (kind === 'Správy') {
+    return (
+      <div className="pripad-exhibit chat" aria-hidden="true">
+        <span className="bubble in">…</span><span className="bubble out">!</span><span className="bubble in">?</span>
+        <span className="pripad-exhibit-tag">správy z telefónu</span>
+      </div>
+    )
+  }
+  if (kind === 'Kamera') {
+    return (
+      <div className="pripad-exhibit camera" aria-hidden="true">
+        <span className="rec">● REC</span><span className="pripad-exhibit-icon">{icon}</span>
+        <span className="pripad-exhibit-tag">záznam z kamery</span>
+      </div>
+    )
+  }
+  if (kind === 'Mapa') {
+    return (
+      <div className="pripad-exhibit map" aria-hidden="true">
+        <svg viewBox="0 0 120 70"><g fill="none" stroke="#92400e" strokeWidth="2">
+          <path d="M5 55 H60 V20 H115 M60 55 V68 M30 55 V35 H85" strokeDasharray="5 4" />
+        </g><circle cx="60" cy="20" r="5" fill="#b91c1c" /><circle cx="5" cy="55" r="4" fill="#1e3a5f" /></svg>
+        <span className="pripad-exhibit-tag">plán miesta činu</span>
+      </div>
+    )
+  }
+  if (kind === 'Časová os') {
+    return (
+      <div className="pripad-exhibit timeline" aria-hidden="true">
+        <span /><span /><span /><span />
+        <span className="pripad-exhibit-tag">časová os udalostí</span>
+      </div>
+    )
+  }
+  if (kind === 'Laboratórium') {
+    return (
+      <div className="pripad-exhibit lab" aria-hidden="true">
+        <span className="pripad-exhibit-icon">{icon}</span>
+        <span className="lab-lines"><i /><i /><i /></span>
+        <span className="pripad-exhibit-tag">laboratórna správa</span>
+      </div>
+    )
+  }
+  return (
+    <div className="pripad-exhibit photo" aria-hidden="true">
+      <span className="pripad-exhibit-icon">{icon}</span>
+      <span className="pripad-exhibit-tag">{kind === 'Dokument' ? 'dokument zo spisu' : 'fotografia zo spisu'}</span>
+    </div>
+  )
 }
 
 export default function PripadPanel() {
@@ -379,7 +548,12 @@ export default function PripadPanel() {
   const [music, setMusic] = useState(false)
   const [choice, setChoice] = useState({ culprit: '', method: '', motive: '', place: '', time: '' })
   const [result, setResult] = useState<null | { score: number; parts: [string, boolean][] }>(null)
-  const audioRef = useRef<{ ctx: AudioContext; osc: OscillatorNode; gain: GainNode } | null>(null)
+  const [playing, setPlaying] = useState<number | null>(null)
+  const [showText, setShowText] = useState<Set<number>>(new Set())
+  const [asked, setAsked] = useState<Set<number>>(new Set())
+  const [trust, setTrust] = useState<Record<number, 'verim' | 'neverim'>>({})
+  const [evFilter, setEvFilter] = useState<'vsetky' | 'otvorene' | 'pripnute'>('vsetky')
+  const audioRef = useRef<{ ctx: AudioContext; oscs: OscillatorNode[]; gain: GainNode } | null>(null)
 
   const players = useMemo(
     () => names.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 10),
@@ -387,7 +561,14 @@ export default function PripadPanel() {
   )
   const weekCase = Math.floor(Date.now() / (7 * 24 * 3600 * 1000)) % PRIPAD_CASES.length
   const c = caseIdx !== null ? PRIPAD_CASES[caseIdx] : null
+  const extra = caseIdx !== null ? CASE_EXTRA[caseIdx] : null
   const hintCost = difficulty === 'ľahká' ? 3 : difficulty === 'ťažká' ? 8 : 5
+  const caseHints = c && extra ? [
+    HINTS[0],
+    `Kľúčové sú dôkazy: ${extra.key.map((i) => c.evidence[i].kind).join(', ')}. Otvorte ich a pripnite na nástenku.`,
+    `Jedna výpoveď klame – pri výsluchu sa pýtajte doplňujúce otázky a porovnajte odpovede s dôkazmi.`,
+  ] : HINTS
+  const keyFound = extra ? extra.key.filter((i) => opened.has(i)).length : 0
 
   useEffect(() => {
     if (!c || paused || result) return
@@ -418,17 +599,29 @@ export default function PripadPanel() {
     try {
       if (!audioRef.current) {
         const ctx = new AudioContext()
-        const osc = ctx.createOscillator()
         const gain = ctx.createGain()
-        osc.type = 'sine'
-        osc.frequency.value = 110
         gain.gain.value = 0
-        osc.connect(gain).connect(ctx.destination)
-        osc.start()
-        audioRef.current = { ctx, osc, gain }
+        gain.connect(ctx.destination)
+        // tichý mollový akord (A–C–E) ako napätá hudba na pozadí
+        const oscs = [110, 130.81, 164.81, 220].map((f, i) => {
+          const osc = ctx.createOscillator()
+          const g = ctx.createGain()
+          osc.type = i === 0 ? 'triangle' : 'sine'
+          osc.frequency.value = f
+          g.gain.value = i === 0 ? 0.5 : 0.22
+          const lfo = ctx.createOscillator()
+          const lfoGain = ctx.createGain()
+          lfo.frequency.value = 0.07 + i * 0.03
+          lfoGain.gain.value = 0.08
+          lfo.connect(lfoGain).connect(g.gain)
+          osc.connect(g).connect(gain)
+          osc.start(); lfo.start()
+          return osc
+        })
+        audioRef.current = { ctx, oscs, gain }
       }
       void audioRef.current.ctx.resume()
-      audioRef.current.gain.gain.setTargetAtTime(0.015, audioRef.current.ctx.currentTime, 0.4)
+      audioRef.current.gain.gain.setTargetAtTime(0.02, audioRef.current.ctx.currentTime, 0.4)
       setMusic(true)
     } catch {
       setMusic(false)
@@ -438,8 +631,13 @@ export default function PripadPanel() {
   const start = (i: number) => {
     setCaseIdx(i)
     setTab('spis')
-    setOpened(new Set())
+    setOpened(difficulty === 'ľahká' ? new Set([0, 7]) : new Set())
     setPinned(new Set())
+    setPlaying(null)
+    setShowText(new Set())
+    setAsked(new Set())
+    setTrust({})
+    setEvFilter('vsetky')
     setNotes('')
     setHintsUsed(0)
     setLeft(minutes * 60)
@@ -542,26 +740,53 @@ export default function PripadPanel() {
       {tab === 'spis' && (
         <div>
           <p>{c.intro}</p>
-          <p><strong>Podozriví:</strong> {c.suspects.join(' · ')}</p>
+          <div className="pripad-meta">
+            <span>👥 {players.length || 1} detektívov</span>
+            <span>🔎 dôkazy {opened.size}/8</span>
+            <span>🗝️ kľúčové {keyFound}/{extra?.key.length ?? 0}</span>
+            <span>📌 pripnuté {pinned.size}</span>
+          </div>
+          <p className="label">Podozriví</p>
+          <div className="pripad-suspects">
+            {c.suspects.map((s, i) => (
+              <article key={s} className={`pripad-suspect${trust[i] === 'neverim' ? ' doubted' : ''}${trust[i] === 'verim' ? ' trusted' : ''}`}>
+                <span className="pripad-suspect-face" aria-hidden="true">{['🕵️', '👩', '🧑', '👨'][i % 4]}</span>
+                <strong>{s}</strong>
+                <small>{trust[i] === 'neverim' ? '🚩 neveríte mu/jej' : trust[i] === 'verim' ? '✅ veríte mu/jej' : 'zatiaľ bez názoru'}</small>
+              </article>
+            ))}
+          </div>
           <p className="muted">Dôkazy sú rozdelené medzi hráčov ({players.join(', ') || 'detektív'}), ale každý môže nahliadnuť do všetkých. Rozhodnite, komu veriť – jedna výpoveď klame.</p>
           <button type="button" className="btn primary" onClick={() => setTab('dokazy')}>Otvoriť dôkazy</button>
           <div className="pripad-hint">
             <button
               type="button"
               className="btn ghost"
-              disabled={hintsUsed >= HINTS.length}
+              disabled={hintsUsed >= caseHints.length}
               onClick={() => setHintsUsed((h) => h + 1)}
             >
-              💡 Nápoveda za {hintCost} bodov ({hintsUsed}/{HINTS.length})
+              💡 Nápoveda za {hintCost} bodov ({hintsUsed}/{caseHints.length})
             </button>
-            {HINTS.slice(0, hintsUsed).map((h) => <p key={h}>💡 {h}</p>)}
+            {caseHints.slice(0, hintsUsed).map((h) => <p key={h}>💡 {h}</p>)}
           </div>
         </div>
       )}
 
       {tab === 'dokazy' && (
+        <div>
+          <div className="pripad-progress" role="progressbar" aria-valuenow={opened.size} aria-valuemax={8}>
+            <span style={{ width: `${(opened.size / 8) * 100}%` }} />
+          </div>
+          <p className="muted small">Otvorené dôkazy {opened.size}/8 · kľúčové nájdené {keyFound}/{extra?.key.length ?? 0}</p>
+          <div className="pills">
+            {([['vsetky', 'Všetky'], ['otvorene', 'Otvorené'], ['pripnute', '📌 Pripnuté']] as const).map(([f, label]) => (
+              <button key={f} type="button" className={`pill${evFilter === f ? ' active' : ''}`} onClick={() => setEvFilter(f)}>{label}</button>
+            ))}
+          </div>
         <div className="pripad-evidence">
           {c.evidence.map((e, i) => {
+            if (evFilter === 'otvorene' && !opened.has(i)) return null
+            if (evFilter === 'pripnute' && !pinned.has(i)) return null
             const labLocked = difficulty === 'ťažká' && e.kind === 'Laboratórium' && opened.size < 4 && !opened.has(i)
             const owner = players.length ? players[i % players.length] : 'detektív'
             return (
@@ -569,6 +794,7 @@ export default function PripadPanel() {
                 <header><span>{e.icon} D-{String(i + 1).padStart(2, '0')} · {e.kind}</span><small>u hráča: {owner}</small></header>
                 {opened.has(i) ? (
                   <>
+                    <Exhibit kind={e.kind} icon={e.icon} />
                     <p>{e.text}</p>
                     <button
                       type="button"
@@ -592,17 +818,67 @@ export default function PripadPanel() {
             )
           })}
         </div>
+        </div>
       )}
 
       {tab === 'vypovede' && (
         <div>
-          <p className="muted">Vypočúvanie podozrivých. Audiozáznam prečíta dabing; rozhodnite, komu veriť.</p>
+          <p className="muted">Vypočúvanie podozrivých. Audiozáznam prečíta dabing; pýtajte sa doplňujúce otázky a rozhodnite, komu veriť. Jedna výpoveď klame.</p>
           {c.statements.map((s, i) => (
-            <article key={s} className="pripad-card">
-              <header><span>🎙️ {c.suspects[i]}</span></header>
-              <div className="pripad-wave" aria-hidden="true">{'▂▅▃▇▅▂▆▃▅▇▂▅▃▆▅▂'.split('').map((ch, j) => <span key={j}>{ch}</span>)}</div>
-              <p>{s}</p>
-              <button type="button" className="btn ghost small" onClick={() => speak(s)}>▶️ Prehrať audiozáznam</button>
+            <article key={s} className={`pripad-card${trust[i] === 'neverim' ? ' doubted' : ''}`}>
+              <header><span>🎙️ {c.suspects[i]}</span>{playing === i && <span className="pripad-rec">● PREHRÁVA</span>}</header>
+              <div className={`pripad-wave${playing === i ? ' playing' : ''}`} aria-hidden="true">
+                {'▂▅▃▇▅▂▆▃▅▇▂▅▃▆▅▂▅▃▇▅▂▆▃▅'.split('').map((ch, j) => <span key={j} style={{ animationDelay: `${j * 0.07}s` }}>{ch}</span>)}
+              </div>
+              {(difficulty !== 'ťažká' || showText.has(i)) && <p>{s}</p>}
+              <div className="pripad-actions">
+                {playing === i ? (
+                  <button type="button" className="btn ghost small" onClick={() => { stopSpeak(); setPlaying(null) }}>⏹️ Zastaviť</button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn ghost small"
+                    onClick={() => { setPlaying(i); speak(s, [0.85, 1.15, 0.95, 1.05][i % 4], () => setPlaying(null)) }}
+                  >
+                    ▶️ Prehrať audiozáznam
+                  </button>
+                )}
+                {difficulty === 'ťažká' && (
+                  <button
+                    type="button"
+                    className="btn ghost small"
+                    onClick={() => setShowText((t) => { const n = new Set(t); if (n.has(i)) n.delete(i); else n.add(i); return n })}
+                  >
+                    {showText.has(i) ? 'Skryť prepis' : 'Zobraziť prepis'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn ghost small"
+                  disabled={asked.has(i)}
+                  onClick={() => setAsked((a) => new Set(a).add(i))}
+                >
+                  ❓ Doplňujúca otázka
+                </button>
+              </div>
+              {asked.has(i) && extra && <p className="pripad-followup">🔎 {extra.followups[i]}</p>}
+              <div className="pripad-actions">
+                <span className="muted small">Komu veriť?</span>
+                <button
+                  type="button"
+                  className={`pill${trust[i] === 'verim' ? ' active' : ''}`}
+                  onClick={() => setTrust((t) => ({ ...t, [i]: 'verim' }))}
+                >
+                  ✅ Verím
+                </button>
+                <button
+                  type="button"
+                  className={`pill${trust[i] === 'neverim' ? ' active' : ''}`}
+                  onClick={() => setTrust((t) => ({ ...t, [i]: 'neverim' }))}
+                >
+                  🚩 Neverím
+                </button>
+              </div>
             </article>
           ))}
         </div>
@@ -610,13 +886,24 @@ export default function PripadPanel() {
 
       {tab === 'nastenka' && (
         <div className="pripad-board">
-          <p><strong>📌 Nástenka</strong> – pripnuté dôkazy spojené červenou niťou.</p>
-          {pinned.size === 0 && <p className="muted">Zatiaľ nič. Dôkazy pripnete v záložke Dôkazy.</p>}
-          {[...pinned].map((i) => (
-            <article key={i} className="pripad-card pinned">
-              <header><span>{c.evidence[i].icon} {c.evidence[i].kind}</span><span className="pripad-stamp">DÔKAZ</span></header>
-              <p>{c.evidence[i].text}</p>
-            </article>
+          <p><strong>📌 Nástenka</strong> – pripnuté dôkazy spojené červenou niťou. Kľúčové nájdené {keyFound}/{extra?.key.length ?? 0}.</p>
+          <div className="pripad-board-suspects">
+            {c.suspects.map((s, i) => (
+              <article key={s} className="pripad-board-suspect">
+                <strong>{s}</strong>
+                <span>{trust[i] === 'neverim' ? '🚩 PODOZRIVÝ?' : trust[i] === 'verim' ? '✅ dôveryhodný' : '❔ bez názoru'}</span>
+              </article>
+            ))}
+          </div>
+          {pinned.size === 0 && <p>Zatiaľ žiadny pripnutý dôkaz. Dôkazy pripnete v záložke Dôkazy.</p>}
+          {[...pinned].map((i, pos) => (
+            <div key={i}>
+              {pos > 0 && <div className="pripad-string" aria-hidden="true" />}
+              <article className="pripad-card pinned">
+                <header><span>{c.evidence[i].icon} {c.evidence[i].kind}</span><span className="pripad-stamp">DÔKAZ</span></header>
+                <p>{c.evidence[i].text}</p>
+              </article>
+            </div>
           ))}
           <label>
             Poznámky detektívov
@@ -671,6 +958,13 @@ export default function PripadPanel() {
             {result.parts.map(([n, ok]) => <li key={n}>{ok ? '✅' : '❌'} {n}</li>)}
           </ul>
           <p><strong>Páchateľ:</strong> {c.suspects[c.culprit]} · {c.method} · {c.motive} · {c.place} · {c.time}</p>
+          {extra && (
+            <p>
+              🤥 Klamala výpoveď: <strong>{c.suspects[extra.lie]}</strong>
+              {trust[extra.lie] === 'neverim' ? ' – správne ste jej/mu neverili! 🚩' : trust[extra.lie] === 'verim' ? ' – a vy ste jej/mu verili…' : ''}
+              <br />🗝️ Kľúčové dôkazy: {extra.key.map((i) => c.evidence[i].kind).join(', ')} (našli ste {keyFound}/{extra.key.length})
+            </p>
+          )}
           <p>{c.reveal}</p>
           <button type="button" className="btn primary" onClick={() => setCaseIdx(null)}>Ďalší prípad</button>
         </div>

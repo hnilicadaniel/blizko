@@ -474,16 +474,86 @@ function stopSpeak() {
   try { window.speechSynthesis.cancel() } catch { /* ignore */ }
 }
 
-/** Vizuálny exponát dôkazu podľa druhu – fotografia, odtlačok, správy… */
-function Exhibit({ kind, icon }: { kind: string; icon: string }) {
+/** Fotografie dôkazov (public/pripad-dokazy/*.b64.txt) — skutočné
+ *  fotorealistické scény a makro odtlačky, nie ikonky na žltej ploche. */
+const exhibitCache = new Map<string, Promise<string>>()
+function exhibitUrl(name: string): Promise<string> {
+  let hit = exhibitCache.get(name)
+  if (!hit) {
+    hit = fetch(`/pripad-dokazy/${name}.b64.txt`)
+      .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.text() })
+      .then((t) => `data:image/webp;base64,${t.trim()}`)
+    exhibitCache.set(name, hit)
+  }
+  return hit
+}
+
+function ExhibitImage({ name, alt }: { name: string; alt: string }) {
+  const [src, setSrc] = useState('')
+  useEffect(() => {
+    let alive = true
+    exhibitUrl(name).then((u) => { if (alive) setSrc(u) }).catch(() => { /* zostane tmavé pozadie */ })
+    return () => { alive = false }
+  }, [name])
+  return src
+    ? <img className="pripad-exhibit-img" src={src} alt={alt} />
+    : <span className="pripad-exhibit-loading">📷 Vyvolávam fotografiu…</span>
+}
+
+/** Scéna fotografie podľa prostredia prípadu. */
+function sceneFor(hay: string): string {
+  const h = hay.toLowerCase()
+  const rules: [RegExp, string][] = [
+    [/orchide|skleník|botanick/, 'sklenik'],
+    [/vianočn|stromček/, 'trh-vianoce'],
+    [/hotel|kúpeľ|medailón|prsteň|svadb/, 'hotel'],
+    [/škol|vitrín|internát|klubovň|medaila|šatn/, 'skola'],
+    [/vlak|kupé|reštauračn.*voz|jedálensk/, 'vlak'],
+    [/múk|pekár|recept|kuchyn|čajovň/, 'pekaren'],
+    [/divadl|korun|cirkus|husle|koncert|film|kino|jukebox|vstupenk|tombol/, 'divadlo'],
+    [/múze|minc|meteorit|observat|galér|obraz|starožit|váza/, 'muzeum'],
+    [/bedň|prístav|loď|maják|breh/, 'pristav'],
+    [/rukopis|knižnic|knih/, 'kniznica'],
+    [/sneh|chata|lyžiar|jaskyň|vlek/, 'chata'],
+    [/fľaš|víno|pivnic|pivovar/, 'pivnica'],
+    [/pneumatik|servis|bicykel|hangár|tablet|garáž/, 'servis'],
+    [/úľ|farma|vajce|kapor|rybník|altánok|záhrad|zoo/, 'farma'],
+    [/zámok|zbrojnic|prilb|brnen|smaragd|hrad/, 'hrad'],
+    [/rádio|hlas v éteri|štúdi/, 'radio'],
+    [/kazeta|tržnic|trh/, 'trznica'],
+  ]
+  for (const [re, name] of rules) if (re.test(h)) return name
+  return 'krcma'
+}
+
+/** Makro odtlačok podľa toho, na čom sa našiel. */
+function fingerprintFor(text: string): string {
+  const h = text.toLowerCase()
+  if (/jazv/.test(h)) return 'odtlacok-jazva'
+  if (/lak|trbliet|šálk|tanier|pohár/.test(h)) return 'odtlacok-salka'
+  if (/atrament|pečiat|líst|obálk|papier/.test(h)) return 'odtlacok-obalka'
+  if (/rukavic/.test(h)) return 'odtlacok-rukavica'
+  if (/skl|vitrín/.test(h)) return 'odtlacok-sklo'
+  return 'odtlacok-trezor'
+}
+
+/** Vizuálny exponát dôkazu podľa druhu – skutočná fotografia miesta,
+ *  makro odtlačok, záznam z kamery ako fotka s REC… */
+function Exhibit({ kind, icon, text, scene, time }: { kind: string; icon: string; text: string; scene: string; time: string }) {
   if (kind === 'Odtlačok') {
     return (
-      <div className="pripad-exhibit fingerprint" aria-hidden="true">
-        <svg viewBox="0 0 100 100"><g fill="none" stroke="#1e3a5f" strokeWidth="2.4">
-          {[38, 30, 22, 14].map((r) => <ellipse key={r} cx="50" cy="52" rx={r * 0.78} ry={r} />)}
-          <path d="M50 84 L50 96 M34 78 L28 92 M66 78 L72 92" />
-        </g></svg>
+      <div className="pripad-exhibit fingerprint">
+        <ExhibitImage name={fingerprintFor(text)} alt="Makro fotografia odtlačku prsta" />
         <span className="pripad-exhibit-tag">odtlačok · zväčšené</span>
+      </div>
+    )
+  }
+  if (kind === 'Fotografia' || kind === 'Kamera' || kind === 'Dokument') {
+    return (
+      <div className={`pripad-exhibit photo${kind === 'Kamera' ? ' camera' : ''}`}>
+        <ExhibitImage name={scene} alt={kind === 'Kamera' ? 'Záznam z kamery z miesta činu' : 'Fotografia z miesta činu'} />
+        {kind === 'Kamera' && <span className="rec">● REC {time}</span>}
+        <span className="pripad-exhibit-tag">{kind === 'Kamera' ? 'záznam z kamery' : kind === 'Dokument' ? 'dokument zo spisu' : 'fotografia zo spisu'}</span>
       </div>
     )
   }
@@ -492,14 +562,6 @@ function Exhibit({ kind, icon }: { kind: string; icon: string }) {
       <div className="pripad-exhibit chat" aria-hidden="true">
         <span className="bubble in">…</span><span className="bubble out">!</span><span className="bubble in">?</span>
         <span className="pripad-exhibit-tag">správy z telefónu</span>
-      </div>
-    )
-  }
-  if (kind === 'Kamera') {
-    return (
-      <div className="pripad-exhibit camera" aria-hidden="true">
-        <span className="rec">● REC</span><span className="pripad-exhibit-icon">{icon}</span>
-        <span className="pripad-exhibit-tag">záznam z kamery</span>
       </div>
     )
   }
@@ -521,19 +583,11 @@ function Exhibit({ kind, icon }: { kind: string; icon: string }) {
       </div>
     )
   }
-  if (kind === 'Laboratórium') {
-    return (
-      <div className="pripad-exhibit lab" aria-hidden="true">
-        <span className="pripad-exhibit-icon">{icon}</span>
-        <span className="lab-lines"><i /><i /><i /></span>
-        <span className="pripad-exhibit-tag">laboratórna správa</span>
-      </div>
-    )
-  }
   return (
-    <div className="pripad-exhibit photo" aria-hidden="true">
+    <div className="pripad-exhibit lab" aria-hidden="true">
       <span className="pripad-exhibit-icon">{icon}</span>
-      <span className="pripad-exhibit-tag">{kind === 'Dokument' ? 'dokument zo spisu' : 'fotografia zo spisu'}</span>
+      <span className="lab-lines"><i /><i /><i /></span>
+      <span className="pripad-exhibit-tag">laboratórna správa</span>
     </div>
   )
 }
@@ -804,7 +858,7 @@ export default function PripadPanel() {
                 <header><span>{e.icon} D-{String(i + 1).padStart(2, '0')} · {e.kind}</span><small>u hráča: {owner}</small></header>
                 {opened.has(i) ? (
                   <>
-                    <Exhibit kind={e.kind} icon={e.icon} />
+                    <Exhibit kind={e.kind} icon={e.icon} text={e.text} scene={sceneFor(`${c.title} ${c.place} ${c.intro}`)} time={c.time} />
                     <p>{e.text}</p>
                     <button
                       type="button"
@@ -911,6 +965,7 @@ export default function PripadPanel() {
               {pos > 0 && <div className="pripad-string" aria-hidden="true" />}
               <article className="pripad-card pinned">
                 <header><span>{c.evidence[i].icon} {c.evidence[i].kind}</span><span className="pripad-stamp">DÔKAZ</span></header>
+                <Exhibit kind={c.evidence[i].kind} icon={c.evidence[i].icon} text={c.evidence[i].text} scene={sceneFor(`${c.title} ${c.place} ${c.intro}`)} time={c.time} />
                 <p>{c.evidence[i].text}</p>
               </article>
             </div>

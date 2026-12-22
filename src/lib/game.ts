@@ -747,6 +747,7 @@ export interface AsociacieView {
   kto: KtoView | null
   symbol: SymbolView | null
   blesk: BleskView | null
+  bingo: BingoView | null
 }
 export interface BleskView {
   phase: 'lobby' | 'writing' | 'reveal' | 'finished'
@@ -764,6 +765,47 @@ export interface BleskView {
   winnerNames: string[]
   mostUniqueName: string | null
   mostUniqueCount: number
+}
+export type BingoPattern = 'any' | 'row' | 'column' | 'diagonal' | 'corners' | 'x' | 'frame' | 'full'
+export interface BingoClaim {
+  playerId: string
+  name: string
+  place: number
+  pattern: Exclude<BingoPattern, 'any'>
+  patternLabel: string
+  cardIndex: number
+  cells: number[]
+  card: number[]
+  points: number
+  drawnCount: number
+  at: string
+}
+export interface BingoView {
+  phase: 'lobby' | 'ready' | 'drawing' | 'roundEnd' | 'finished'
+  round: number
+  totalRounds: number
+  lengthMode: 'rounds' | 'target'
+  targetScore: number
+  cardsPerPlayer: 1 | 2
+  tempoSeconds: number
+  pattern: BingoPattern
+  patternLabel: string
+  myCards: number[][]
+  myMarked: number[]
+  drawn: number[]
+  current: number | null
+  currentLabel: string | null
+  golden: number[]
+  paused: boolean
+  nextDrawAt: string | null
+  claims: BingoClaim[]
+  myPenaltyLeft: number
+  solo: boolean
+  appCard: number[] | null
+  appMarked: number[]
+  appScore: number
+  winnerNames: string[]
+  lastPoints: { name: string; points: number }[]
 }
 export interface KtoView {
   phase: 'lobby' | 'voting' | 'reveal' | 'finished'
@@ -1775,6 +1817,42 @@ export async function revealBleskRound(code: string, token: string): Promise<voi
 }
 export async function nextBleskRound(code: string, token: string): Promise<void> {
   await callGameApi('nextBleskRound', [code, token])
+}
+export async function initBingo(code: string, token: string): Promise<void> {
+  await callGameApi('initBingo', [code, token])
+}
+export async function updateBingoSettings(
+  code: string,
+  token: string,
+  opts: {
+    totalRounds?: number
+    lengthMode?: 'rounds' | 'target'
+    targetScore?: number
+    cardsPerPlayer?: 1 | 2
+    tempoSeconds?: number
+    pattern?: BingoPattern
+  },
+): Promise<void> {
+  await callGameApi('updateBingoSettings', [code, token, opts])
+}
+export async function bingoDrawControl(
+  code: string,
+  token: string,
+  action: 'start' | 'pause' | 'resume' | 'drawNow',
+): Promise<void> {
+  await callGameApi('bingoDrawControl', [code, token, action])
+}
+export async function markBingoNumber(code: string, token: string, n: number): Promise<void> {
+  await callGameApi('markBingoNumber', [code, token, n])
+}
+export async function claimBingo(
+  code: string,
+  token: string,
+): Promise<{ ok: boolean; message: string }> {
+  return (await callGameApi('claimBingo', [code, token])) as { ok: boolean; message: string }
+}
+export async function nextBingoRound(code: string, token: string): Promise<void> {
+  await callGameApi('nextBingoRound', [code, token])
 }
 export async function updateNeprezradSettings(code: string,
   token: string,

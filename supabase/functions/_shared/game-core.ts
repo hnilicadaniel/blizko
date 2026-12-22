@@ -44,6 +44,16 @@ import {
 } from './symbol-logic.ts'
 import { KRESLI_WORDS, kresliWordDifficulty, type KresliCategory } from './data/kresliWords.ts'
 import { bleskGroupKey, bleskRoundOptions, validateBleskWord } from './blesk-validation.ts'
+import {
+  BINGO_PATTERN_LABELS,
+  bingoLetter,
+  bingoPlacePoints,
+  bingoSpeedBonus,
+  bingoWin,
+  makeBingoCard,
+  type BingoPattern,
+} from './bingo-logic.ts'
+export type { BingoPattern }
 import { NEPREZRAD_CARDS } from './data/neprezradCards.ts'
 import { KVIZ_QUESTIONS } from './data/kvizQuestions.ts'
 import { KVIZ_FACT_IMAGES } from './data/kvizFactImages.ts'
@@ -694,6 +704,9 @@ export interface AsociacieState {
   /** 13. hra Bleskové slová (18. 12. 2026, dávka 5) — beží v asociacie_state,
    *  dlaždica zablokovaná ako Už čoskoro, kým Daniel neschváli. */
   blesk?: BleskState | null
+  /** Bingo (22. 12. 2026, brožúra brozura-bingo) — beží v asociacie_state,
+   *  dlaždica zablokovaná ako Už čoskoro, kým Daniel neschváli otvorenie. */
+  bingo?: BingoState | null
   /** Zmrazený časovač písania pri pozastavení pod minimom. */
   pausedRemainingMs?: number | null
 }
@@ -723,6 +736,7 @@ export interface AsociacieView {
   kto: KtoView | null
   symbol: SymbolView | null
   blesk: BleskView | null
+  bingo: BingoView | null
 }
 export interface BleskState {
   phase: 'lobby' | 'writing' | 'reveal' | 'finished'
@@ -753,6 +767,74 @@ export interface BleskView {
   winnerNames: string[]
   mostUniqueName: string | null
   mostUniqueCount: number
+}
+export interface BingoClaim {
+  playerId: string
+  name: string
+  place: number
+  pattern: Exclude<BingoPattern, 'any'>
+  patternLabel: string
+  cardIndex: number
+  cells: number[]
+  card: number[]
+  points: number
+  drawnCount: number
+  at: string
+}
+export interface BingoState {
+  phase: 'lobby' | 'ready' | 'drawing' | 'roundEnd' | 'finished'
+  round: number
+  totalRounds: number
+  lengthMode: 'rounds' | 'target'
+  targetScore: number
+  cardsPerPlayer: 1 | 2
+  tempoSeconds: number
+  pattern: BingoPattern
+  /** Karty hráčov: playerId -> karty (každá 25 čísel, stred 0). */
+  cards: Record<string, number[][]>
+  /** Označené čísla hráčov (ručne ťuknutím, len vylosované). */
+  marked: Record<string, number[]>
+  drawn: number[]
+  golden: number[]
+  paused: boolean
+  nextDrawAt: string | null
+  claims: BingoClaim[]
+  /** Trest za falošné BINGO: hráč nesmie označovať do tohto počtu losovaní. */
+  penaltyUntil: Record<string, number>
+  falseClaims: Record<string, number>
+  /** Sólo proti appke: karta appky, označuje sa sama. */
+  solo: boolean
+  appCard: number[] | null
+  appScore: number
+  winnerIds: string[]
+  lastPoints: Record<string, number>
+}
+export interface BingoView {
+  phase: BingoState['phase']
+  round: number
+  totalRounds: number
+  lengthMode: 'rounds' | 'target'
+  targetScore: number
+  cardsPerPlayer: 1 | 2
+  tempoSeconds: number
+  pattern: BingoPattern
+  patternLabel: string
+  myCards: number[][]
+  myMarked: number[]
+  drawn: number[]
+  current: number | null
+  currentLabel: string | null
+  golden: number[]
+  paused: boolean
+  nextDrawAt: string | null
+  claims: BingoClaim[]
+  myPenaltyLeft: number
+  solo: boolean
+  appCard: number[] | null
+  appMarked: number[]
+  appScore: number
+  winnerNames: string[]
+  lastPoints: { name: string; points: number }[]
 }
 export interface KtoState {
   phase: 'lobby' | 'voting' | 'reveal' | 'finished'
@@ -1319,10 +1401,10 @@ async function touchLastSeen(playerId: string): Promise<void> {
 
 /** Minimum aktívnych hráčov (vrátane bota) na hranie režimu.
  *  Kvíz, pesnička a Čo je to? sa hrajú aj sólo, Hádaj kto je duel dvoch. */
-function minPlayersFor(mode: GameMode, isKto = false): number {
-  // Kto z nás? beží v režime asociacie, ale hrá sa už od 2 hráčov
-  // (Daniel 13. 12. 2026); Horúci symbol ostáva 3–10.
-  if (isKto) return 2
+function minPlayersFor(mode: GameMode, subMin: number | null = null): number {
+  // Kto z nás? a Bleskové slová bežia v režime asociacie od 2 hráčov,
+  // Bingo aj sólo proti appke (1); Horúci symbol ostáva 3–10.
+  if (subMin != null) return subMin
   switch (mode) {
     case 'chameleon':
     case 'asociacie':
@@ -1343,9 +1425,9 @@ function belowMinimum(
   mode: GameMode,
   players: Player[],
   teamOf?: Record<string, number> | null,
-  isKto = false,
+  subMin: number | null = null,
 ): boolean {
-  if (players.length < minPlayersFor(mode, isKto)) return true
+  if (players.length < minPlayersFor(mode, subMin)) return true
   if (mode === 'neprezrad' && teamOf) {
     const sizes = [0, 1].map((t) => players.filter((p) => (teamOf[p.id] ?? 0) === t).length)
     if (sizes[0] < 2 || sizes[1] < 2) return true
@@ -1355,7 +1437,20 @@ function belowMinimum(
 
 function isKtoGame(game: Game): boolean {
   const st = parseModeState<AsociacieState>(game.asociacie_state)
-  return game.mode === 'asociacie' && !!(st?.kto || st?.blesk)
+  return game.mode === 'asociacie' && !!(st?.kto || st?.blesk || st?.bingo)
+}
+/** Minimum hráčov podhry v asociacie_state: Bingo 1 (sólo), inak 2. */
+function subGameMin(game: Game): number | null {
+  if (game.mode !== 'asociacie') return null
+  const st = parseModeState<AsociacieState>(game.asociacie_state)
+  if (st?.bingo) return 1
+  if (st?.kto || st?.blesk) return 2
+  return null
+}
+function isBingoGame(game: Game): boolean {
+  if (game.mode !== 'asociacie') return false
+  const st = parseModeState<AsociacieState>(game.asociacie_state)
+  return !!st?.bingo
 }
 
 const WAITING_MSG =
@@ -1364,7 +1459,7 @@ const WAITING_MSG =
 /** Akcia, ktorá posúva hru, sa pod minimom hráčov nevykoná. */
 async function assertEnoughPlayers(game: Game): Promise<Player[]> {
   const players = await fetchPlayers(game.id)
-  if (belowMinimum(game.mode, players, null, isKtoGame(game))) throw new Error(WAITING_MSG)
+  if (belowMinimum(game.mode, players, null, subGameMin(game))) throw new Error(WAITING_MSG)
   return players
 }
 
@@ -1467,7 +1562,7 @@ async function expireIfNeeded(g: Game): Promise<Game> {
   if (g.status === 'playing' && g.ends_at && Date.now() >= Date.parse(g.ends_at)) {
     // Pozastavená hra pod minimom hráčov časomierou neskončí.
     const activeNow = await fetchPlayers(g.id).catch(() => [] as Player[])
-    if (activeNow.length > 0 && belowMinimum(g.mode, activeNow, null, isKtoGame(g))) {
+    if (activeNow.length > 0 && belowMinimum(g.mode, activeNow, null, subGameMin(g))) {
       await freezeGameTimer(g)
       return { ...g, ends_at: null }
     }
@@ -2961,7 +3056,9 @@ export async function joinGame(
   const clean = validateName(name)
   const game = await fetchGame(code)
   if (isSubojGame(game)) throw new Error(SUBOJ_GUARD_MSG)
-  if (game.status !== 'lobby') {
+  // Bingo (brožúra d5): pripojiť sa dá aj počas rozohratej hry,
+  // nový hráč dostane vlastnú kartu.
+  if (game.status !== 'lobby' && !(game.status === 'playing' && isBingoGame(game))) {
     throw new Error('Táto hra už beží — pripojiť sa dá len pred štartom.')
   }
   const players = await fetchPlayers(game.id)
@@ -2988,6 +3085,9 @@ export async function joinGame(
     .single()
   if (error || !player) throw new Error('Hráča sa nepodarilo pridať.')
   await touchLastSeen((player as Player).id)
+  if (game.status === 'playing' && isBingoGame(game)) {
+    await ensureBingoCards(game.id, [(player as Player).id]).catch(() => null)
+  }
   // Stará zaseknutá hra, kde hostiteľom ostal bot: nový hráč (človek)
   // hostiteľstvo prevezme, aby mohol štartovať / bota odobrať.
   await ensureHumanHost(game.id, [...players, player as Player])
@@ -3089,6 +3189,10 @@ async function restoreReturnedPlayer(game: Game, player: Player): Promise<void> 
       }).catch(() => null)
       return
     }
+    if (game.mode === 'asociacie' && isBingoGame(game)) {
+      await ensureBingoCards(game.id, [player.id]).catch(() => null)
+      return
+    }
     // Asociácie a Krčmový kvíz: vrátený môže odpovedať na aktuálnu
     // otázku/slovo hneď (odpočet beží ďalej), ďalšie kolá ho berú
     // automaticky. Hádaj kto: odchod zápas ukončil, návrat je len
@@ -3108,7 +3212,7 @@ async function resumePausedTimers(game: Game): Promise<void> {
   if (game.mode === 'neprezrad') {
     const st = parseModeState<NeprezradState>(fresh.neprezrad_state)
     if (belowMinimum(game.mode, players, st?.teamOf)) return
-  } else if (belowMinimum(game.mode, players, null, isKtoGame(fresh))) {
+  } else if (belowMinimum(game.mode, players, null, subGameMin(fresh))) {
     return
   }
   await resumeGameTimer(fresh)
@@ -3637,11 +3741,11 @@ export async function getState(code: string, token: string): Promise<GameState> 
       if (needed > 0) {
         waitingForPlayers = { needed, current: players.length, min: 4 }
       }
-    } else if (players.length < minPlayersFor(game.mode, isKtoGame(game))) {
+    } else if (players.length < minPlayersFor(game.mode, subGameMin(game))) {
       waitingForPlayers = {
-        needed: minPlayersFor(game.mode, isKtoGame(game)) - players.length,
+        needed: minPlayersFor(game.mode, subGameMin(game)) - players.length,
         current: players.length,
-        min: minPlayersFor(game.mode, isKtoGame(game)),
+        min: minPlayersFor(game.mode, subGameMin(game)),
       }
     }
   }
@@ -3742,7 +3846,7 @@ export async function startGame(code: string, token: string): Promise<void> {
   const players = await fetchPlayers(game.id)
   const introDelayMs = INTRO_DELAY_MS[game.mode] ?? 9000
   // Krčmový kvíz, Hádaj pesničku a Čo je to? sa dajú hrať aj sám (1–10).
-  if (game.mode !== 'kviz' && game.mode !== 'pesnicka' && game.mode !== 'obrazok' && players.length < 2) throw new Error('Na hru treba aspoň 2 hráčov.')
+  if (game.mode !== 'kviz' && game.mode !== 'pesnicka' && game.mode !== 'obrazok' && !isBingoGame(game) && players.length < 2) throw new Error('Na hru treba aspoň 2 hráčov.')
   if (game.mode === 'chameleon') {
     if (players.length < 3) throw new Error('Na Chameleóna treba aspoň 3 hráčov.')
     const prev = parseChameleon(game.chameleon_state)
@@ -3768,8 +3872,9 @@ export async function startGame(code: string, token: string): Promise<void> {
   } else if (game.mode === 'asociacie') {
     const prev = parseModeState<AsociacieState>(game.asociacie_state)
     if (!prev) throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
-    if (!prev.kto && !prev.blesk && players.length < 3) throw new Error('Na Horúci symbol treba aspoň 3 hráčov.')
-    if (prev.blesk) await startBleskGame(game, players, prev)
+    if (!prev.kto && !prev.blesk && !prev.bingo && players.length < 3) throw new Error('Na Horúci symbol treba aspoň 3 hráčov.')
+    if (prev.bingo) await startBingoGame(game, players, prev)
+    else if (prev.blesk) await startBleskGame(game, players, prev)
     else if (prev.kto) await startKtoGame(game, players, prev)
     else await startSymbolGame(game, players, prev, introDelayMs)
   } else if (game.mode === 'neprezrad') {
@@ -3826,7 +3931,7 @@ export async function rematch(code: string, token: string): Promise<void> {
     throw new Error('Najprv dokončite rozstrel.')
   }
   const players = await fetchPlayers(game.id)
-  if (game.mode !== 'kviz' && game.mode !== 'pesnicka' && game.mode !== 'obrazok' && players.length < 2) throw new Error('Na hru treba aspoň 2 hráčov.')
+  if (game.mode !== 'kviz' && game.mode !== 'pesnicka' && game.mode !== 'obrazok' && !isBingoGame(game) && players.length < 2) throw new Error('Na hru treba aspoň 2 hráčov.')
   // Poistka denného rebríčka: zapíš výsledok, kým odveta vynuluje body
   // (zvyčajne už zapísaný z finále cez getState, vtedy je to no-op).
   await recordFinishedGame(game, players, await fetchMissions(game.id))
@@ -3944,11 +4049,22 @@ export async function rematch(code: string, token: string): Promise<void> {
     }
     if (game.mode === 'asociacie') {
       const prev = parseModeState<AsociacieState>(game.asociacie_state)
-      if (!prev?.kto && !prev?.blesk && players.length < 3) throw new Error('Na Horúci symbol treba aspoň 3 hráčov.')
+      if (!prev?.kto && !prev?.blesk && !prev?.bingo && players.length < 3) throw new Error('Na Horúci symbol treba aspoň 3 hráčov.')
       if (!prev) throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
       const fresh = emptyAsociacieState()
       fresh.version = prev.version
-      if (prev.blesk) {
+      if (prev.bingo) {
+        fresh.bingo = {
+          ...emptyBingoState(),
+          totalRounds: prev.bingo.totalRounds,
+          lengthMode: prev.bingo.lengthMode,
+          targetScore: prev.bingo.targetScore,
+          cardsPerPlayer: prev.bingo.cardsPerPlayer,
+          tempoSeconds: prev.bingo.tempoSeconds,
+          pattern: prev.bingo.pattern,
+        }
+        await startBingoGame(game, players, fresh)
+      } else if (prev.blesk) {
         fresh.blesk = { ...emptyBleskState(), totalRounds: prev.blesk.totalRounds }
         await startBleskGame(game, players, fresh)
       } else if (prev.kto) {
@@ -7162,7 +7278,7 @@ function symbolView(
   state: AsociacieState | null,
   players: Player[],
 ): SymbolView | null {
-  if (!state?.symbol || state.kto) return null
+  if (!state?.symbol || state.kto || state.blesk || state.bingo) return null
   const sym = state.symbol
   const names = nameMap(players)
   const nameOf = (id: string) => names.get(id) ?? '???'
@@ -7209,12 +7325,12 @@ function asociacieView(
   const nameOf = (id: string) => names.get(id) ?? '???'
   return {
     phase: state.phase,
-    round: state.symbol?.round ?? state.round,
+    round: state.bingo?.round ?? state.symbol?.round ?? state.round,
     word: '',
     endsAt: state.endsAt,
     lengthMode: state.lengthMode,
     targetScore: state.targetScore,
-    totalRounds: state.symbol?.totalRounds ?? state.totalRounds,
+    totalRounds: state.bingo?.totalRounds ?? state.symbol?.totalRounds ?? state.totalRounds,
     writeSeconds: state.writeSeconds,
     myAnswer: null,
     answeredCount: 0,
@@ -7228,10 +7344,11 @@ function asociacieView(
     mostOriginalName: null,
     mostOriginalCount: 0,
     biggestMatch: null,
-    winnerNames: (state.symbol?.winnerIds ?? state.winnerIds ?? []).map(nameOf),
+    winnerNames: (state.bingo?.winnerIds ?? state.symbol?.winnerIds ?? state.winnerIds ?? []).map(nameOf),
     kto: ktoView(state, me, players),
     symbol: symbolView(state, players),
     blesk: bleskView(state, me, players),
+    bingo: bingoView(state, me, players),
   }
 }
 
@@ -7268,7 +7385,7 @@ export async function updateSymbolSettings(
   if (game.mode !== 'asociacie') throw new Error('Toto nie je režim Horúci symbol.')
   const prev = parseModeState<AsociacieState>(game.asociacie_state)
   if (!prev) throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
-  if (prev.kto || prev.blesk) throw new Error('Toto nie je režim Horúci symbol.')
+  if (prev.kto || prev.blesk || prev.bingo) throw new Error('Toto nie je režim Horúci symbol.')
   const next = cloneModeState(prev)
   const sym = symbolOf(next)
   if (opts.preset) {
@@ -7774,7 +7891,10 @@ function bleskView(state: AsociacieState | null, me: Player, players: Player[]):
       points: b.lastPoints?.[id] ?? 0,
       unique: groups.get(bleskGroupKey(a.canonical ?? a.text)) === 1, fastest: id === fastestId, mine: id === me.id,
     })) : [],
-    winnerNames: (b.winnerIds ?? []).map(nameOf),
+    winnerNames:
+      b.phase === 'finished' && b.solo && b.appScore > Math.max(0, ...players.map((p) => p.total_points))
+        ? ['Appka']
+        : (b.winnerIds ?? []).map(nameOf),
     mostUniqueName: uniqueEntries[0] ? nameOf(uniqueEntries[0][0]) : null,
     mostUniqueCount: uniqueEntries[0]?.[1] ?? 0,
   }
@@ -7863,6 +7983,382 @@ export async function nextBleskRound(code: string, token: string): Promise<void>
   })
   if (!changed) throw new Error('Kolo ešte neskončilo.')
   if (finished) await supabase.from('games').update({ status: 'finished' }).eq('id', game.id)
+}
+
+
+// --- 🎱 Bingo (22. 12. 2026, brožúra brozura-bingo) -----------------------
+// 1–10 hráčov (sólo proti appke), karta 5×5, čísla 1–75 (B/I/N/G/O),
+// stred zadarmo. Hostiteľ spúšťa hru aj losovanie, tempo nastaví on,
+// losovanie sa dá pozastaviť. Číslo sa ukáže veľké, NEČÍTA sa nahlas
+// (poznámka Daniela). Hráč označuje sám ťuknutím, len vylosované čísla,
+// chybné označenie vie zrušiť; appka číslo na karte NEzvýrazňuje (nie).
+// Výhry: rad/stĺpec 10 b, diagonála 15 b, rohy 15 b, X 30 b, rámik 40 b,
+// celá karta 50 b + rýchlostný bonus. Tlačidlo BINGO! appka skontroluje;
+// falošné BINGO = vynechá ďalšie 3 losovania. Hrá sa o 1.–3. miesto,
+// rovnaký počet losovaní = rovnaké miesto (obaja vyhrajú). Kolá 1/3/5
+// alebo cieľové skóre. Zlaté číslo občas dá +5 tomu, kto ho má na karte.
+// Bez tímov, bez výmeny karty, bez žolíka, bez dennej výzvy (nie);
+// TV a moderátorská obrazovka neskôr; tematické bingo neskôr.
+
+function emptyBingoState(): BingoState {
+  return {
+    phase: 'lobby', round: 0, totalRounds: 3, lengthMode: 'rounds', targetScore: 100,
+    cardsPerPlayer: 1, tempoSeconds: 5, pattern: 'any',
+    cards: {}, marked: {}, drawn: [], golden: [], paused: false, nextDrawAt: null,
+    claims: [], penaltyUntil: {}, falseClaims: {},
+    solo: false, appCard: null, appScore: 0, winnerIds: [], lastPoints: {},
+  }
+}
+
+function bingoPlacesNeeded(b: BingoState, playerCount: number): number {
+  if (b.solo) return 1
+  return Math.min(3, Math.max(1, playerCount))
+}
+
+function setupBingoRound(b: BingoState, players: Player[]): void {
+  b.cards = {}
+  b.marked = {}
+  for (const pl of players) {
+    b.cards[pl.id] = Array.from({ length: b.cardsPerPlayer }, () => makeBingoCard())
+    b.marked[pl.id] = []
+  }
+  b.solo = players.length === 1
+  b.appCard = b.solo ? makeBingoCard() : null
+  b.drawn = []
+  b.golden = []
+  b.claims = []
+  b.penaltyUntil = {}
+  b.falseClaims = {}
+  b.lastPoints = {}
+  b.paused = false
+  b.nextDrawAt = null
+  b.phase = 'ready'
+}
+
+async function startBingoGame(game: Game, players: Player[], prev: AsociacieState): Promise<void> {
+  const state = cloneModeState(prev)
+  const keep = prev.bingo ?? emptyBingoState()
+  state.bingo = { ...emptyBingoState(), ...keep, round: 1, appScore: 0, winnerIds: [] }
+  state.symbol = null
+  setupBingoRound(state.bingo, players)
+  state.phase = 'writing'
+  state.round = 1
+  state.winnerIds = []
+  state.version = prev.version + 1
+  await writeModeState(game.id, 'asociacie_state', state)
+}
+
+/** Nový/vrátený hráč počas hry dostane kartu (brožúra d5). */
+async function ensureBingoCards(gameId: string, playerIds: string[]): Promise<void> {
+  await updateModeState<AsociacieState>(gameId, 'asociacie_state', (s) => {
+    if (!s.bingo || s.bingo.phase === 'lobby' || s.bingo.phase === 'finished') return null
+    let changed = false
+    for (const id of playerIds) {
+      if (!s.bingo.cards[id]) {
+        s.bingo.cards[id] = Array.from({ length: s.bingo.cardsPerPlayer }, () => makeBingoCard())
+        s.bingo.marked[id] = s.bingo.marked[id] ?? []
+        changed = true
+      }
+    }
+    return changed ? s : null
+  })
+}
+
+function bingoView(state: AsociacieState | null, me: Player, players: Player[]): BingoView | null {
+  const b = state?.bingo
+  if (!b) return null
+  const names = nameMap(players)
+  const nameOf = (id: string) => names.get(id) ?? '???'
+  const current = b.drawn.length ? b.drawn[b.drawn.length - 1] : null
+  return {
+    phase: b.phase, round: b.round, totalRounds: b.totalRounds,
+    lengthMode: b.lengthMode, targetScore: b.targetScore,
+    cardsPerPlayer: b.cardsPerPlayer, tempoSeconds: b.tempoSeconds,
+    pattern: b.pattern, patternLabel: BINGO_PATTERN_LABELS[b.pattern],
+    myCards: b.cards[me.id] ?? [], myMarked: b.marked[me.id] ?? [],
+    drawn: b.drawn, current,
+    currentLabel: current != null ? `${bingoLetter(current)} ${current}` : null,
+    golden: b.golden, paused: b.paused, nextDrawAt: b.nextDrawAt,
+    claims: b.claims,
+    myPenaltyLeft: Math.max(0, (b.penaltyUntil[me.id] ?? 0) - b.drawn.length),
+    solo: b.solo, appCard: b.appCard,
+    appMarked: b.solo ? b.drawn.filter((n) => b.appCard?.includes(n)) : [],
+    appScore: b.appScore,
+    winnerNames: (b.winnerIds ?? []).map(nameOf),
+    lastPoints: Object.entries(b.lastPoints ?? {}).map(([id, points]) => ({ name: nameOf(id), points })),
+  }
+}
+
+export async function initBingo(code: string, token: string): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (!me.is_host) throw new Error('Hru zakladá hostiteľ.')
+  if (game.mode !== 'asociacie' || game.status !== 'lobby') throw new Error('Bingo sa zakladá pred štartom.')
+  await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
+    s.bingo = emptyBingoState()
+    s.symbol = null
+    return s
+  })
+}
+
+export async function updateBingoSettings(
+  code: string,
+  token: string,
+  opts: {
+    totalRounds?: number
+    lengthMode?: 'rounds' | 'target'
+    targetScore?: number
+    cardsPerPlayer?: 1 | 2
+    tempoSeconds?: number
+    pattern?: BingoPattern
+  },
+): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (!me.is_host) throw new Error('Nastavenia mení len hostiteľ.')
+  if (game.status !== 'lobby') throw new Error('Nastavenia sa dajú meniť len pred štartom.')
+  await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
+    if (!s.bingo) return null
+    if (opts.totalRounds !== undefined) {
+      if (![1, 3, 5].includes(opts.totalRounds)) throw new Error('Počet kôl je 1, 3 alebo 5.')
+      s.bingo.totalRounds = opts.totalRounds
+    }
+    if (opts.lengthMode !== undefined) {
+      if (!['rounds', 'target'].includes(opts.lengthMode)) throw new Error('Neznámy režim dĺžky hry.')
+      s.bingo.lengthMode = opts.lengthMode
+    }
+    if (opts.targetScore !== undefined) {
+      if (![50, 100, 150].includes(opts.targetScore)) throw new Error('Cieľové skóre je 50, 100 alebo 150.')
+      s.bingo.targetScore = opts.targetScore
+    }
+    if (opts.cardsPerPlayer !== undefined) {
+      if (![1, 2].includes(opts.cardsPerPlayer)) throw new Error('Počet kariet je 1 alebo 2.')
+      s.bingo.cardsPerPlayer = opts.cardsPerPlayer
+    }
+    if (opts.tempoSeconds !== undefined) {
+      if (![3, 5, 8, 12].includes(opts.tempoSeconds)) throw new Error('Tempo je 3, 5, 8 alebo 12 sekúnd.')
+      s.bingo.tempoSeconds = opts.tempoSeconds
+    }
+    if (opts.pattern !== undefined) {
+      if (!(opts.pattern in BINGO_PATTERN_LABELS)) throw new Error('Neznámy vzor.')
+      s.bingo.pattern = opts.pattern
+    }
+    return s
+  })
+}
+
+/** Hostiteľ spustí/pozastaví/obnoví losovanie, alebo vylosuje hneď. */
+export async function bingoDrawControl(
+  code: string,
+  token: string,
+  action: 'start' | 'pause' | 'resume' | 'drawNow',
+): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (!me.is_host) throw new Error('Losovanie ovláda hostiteľ.')
+  if (game.status !== 'playing' || game.mode !== 'asociacie') throw new Error('Hra práve nebeží.')
+  const players = await fetchPlayers(game.id)
+  let points: Record<string, number> = {}
+  const { changed } = await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
+    const b = s.bingo
+    if (!b) return null
+    if (action === 'start') {
+      if (b.phase !== 'ready') return null
+      b.phase = 'drawing'
+      b.paused = false
+      points = drawBingoNumber(b, players)
+      return s
+    }
+    if (b.phase !== 'drawing') return null
+    if (action === 'pause') {
+      if (b.paused) return null
+      b.paused = true
+      b.nextDrawAt = null
+      return s
+    }
+    if (action === 'resume') {
+      if (!b.paused) return null
+      b.paused = false
+      b.nextDrawAt = new Date(Date.now() + b.tempoSeconds * 1000).toISOString()
+      return s
+    }
+    // drawNow — automatické losovanie z telefónu hostiteľa po tempe,
+    // alebo ručné „ďalšie číslo hneď“. Predčasné volania server odmietne,
+    // okrem prvého čísla po štarte (nextDrawAt je nastavené vždy).
+    if (b.paused) return null
+    points = drawBingoNumber(b, players)
+    return s
+  })
+  if (!changed) throw new Error('Losovanie teraz nejde posunúť.')
+  await applyPoints(points)
+}
+
+/** Vylosuje jedno číslo; vráti body za zlaté číslo. Môže ukončiť kolo. */
+function drawBingoNumber(b: BingoState, players: Player[]): Record<string, number> {
+  const points: Record<string, number> = {}
+  if (b.drawn.length >= 75) {
+    b.phase = 'roundEnd'
+    b.nextDrawAt = null
+    return points
+  }
+  const remaining: number[] = []
+  for (let n = 1; n <= 75; n++) if (!b.drawn.includes(n)) remaining.push(n)
+  const n = remaining[Math.floor(Math.random() * remaining.length)]
+  b.drawn = [...b.drawn, n]
+  // Zlaté číslo občas (asi každé 12. losovanie): +5 tomu, kto ho má na karte.
+  if (b.drawn.length % 12 === 0) {
+    b.golden = [...b.golden, n]
+    for (const pl of players) {
+      if ((b.cards[pl.id] ?? []).some((card) => card.includes(n))) {
+        points[pl.id] = (points[pl.id] ?? 0) + 5
+        b.lastPoints[pl.id] = (b.lastPoints[pl.id] ?? 0) + 5
+      }
+    }
+    if (b.solo && b.appCard?.includes(n)) b.appScore += 5
+  }
+  // Sólo: appka si označuje sama a BINGO zakričí hneď, keď vzor má.
+  if (b.solo && b.appCard && b.claims.length === 0) {
+    const win = bingoWin(b.appCard, new Set(b.drawn), b.pattern)
+    if (win) {
+      const pts = bingoPlacePoints(win.points + bingoSpeedBonus(b.drawn.length), 1)
+      b.appScore += pts
+      b.claims = [{
+        playerId: 'app', name: 'Appka', place: 1, pattern: win.pattern,
+        patternLabel: BINGO_PATTERN_LABELS[win.pattern], cardIndex: 0,
+        cells: win.cells, card: b.appCard, points: pts,
+        drawnCount: b.drawn.length, at: new Date().toISOString(),
+      }]
+      b.phase = 'roundEnd'
+      b.nextDrawAt = null
+      return points
+    }
+  }
+  if (b.drawn.length >= 75) {
+    b.phase = 'roundEnd'
+    b.nextDrawAt = null
+  } else {
+    b.nextDrawAt = new Date(Date.now() + b.tempoSeconds * 1000).toISOString()
+  }
+  return points
+}
+
+/** Hráč si sám označí/zruší vylosované číslo na svojej karte. */
+export async function markBingoNumber(code: string, token: string, n: number): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (game.status !== 'playing' || game.mode !== 'asociacie') throw new Error('Hra práve nebeží.')
+  if (!Number.isInteger(n) || n < 1 || n > 75) throw new Error('Zlé číslo.')
+  const { changed } = await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
+    const b = s.bingo
+    if (!b || (b.phase !== 'drawing' && b.phase !== 'ready')) return null
+    if (!b.cards[me.id]) {
+      b.cards[me.id] = Array.from({ length: b.cardsPerPlayer }, () => makeBingoCard())
+      b.marked[me.id] = []
+    }
+    if (!b.cards[me.id].some((card) => card.includes(n))) return null
+    if (!b.drawn.includes(n)) return null
+    if ((b.penaltyUntil[me.id] ?? 0) > b.drawn.length) return null
+    const marked = new Set(b.marked[me.id] ?? [])
+    if (marked.has(n)) marked.delete(n)
+    else marked.add(n)
+    b.marked[me.id] = [...marked]
+    return s
+  })
+  if (!changed) {
+    throw new Error('Toto číslo sa teraz nedá označiť — buď ešte nepadlo, nie je na tvojej karte, alebo vynechávaš losovania po falošnom BINGU.')
+  }
+}
+
+/** Veľké tlačidlo BINGO! — appka výhru skontroluje. */
+export async function claimBingo(code: string, token: string): Promise<{ ok: boolean; message: string }> {
+  const { game, me } = await loadGame(code, token)
+  if (game.status !== 'playing' || game.mode !== 'asociacie') throw new Error('Hra práve nebeží.')
+  const players = await fetchPlayers(game.id)
+  let result = { ok: false, message: 'BINGO neplatí.' }
+  let points: Record<string, number> = {}
+  const { changed } = await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
+    const b = s.bingo
+    if (!b || b.phase !== 'drawing') return null
+    if (b.claims.some((c) => c.playerId === me.id)) {
+      result = { ok: true, message: 'Tvoje BINGO už platí.' }
+      return null
+    }
+    if ((b.penaltyUntil[me.id] ?? 0) > b.drawn.length) {
+      result = { ok: false, message: `Po falošnom BINGU vynechávaš ešte ${(b.penaltyUntil[me.id] ?? 0) - b.drawn.length} losovaní.` }
+      return null
+    }
+    const marked = new Set(b.marked[me.id] ?? [])
+    let best: { win: NonNullable<ReturnType<typeof bingoWin>>; cardIndex: number } | null = null
+    ;(b.cards[me.id] ?? []).forEach((card, cardIndex) => {
+      const win = bingoWin(card, marked, b.pattern)
+      if (win && (!best || win.points > best.win.points)) best = { win, cardIndex }
+    })
+    if (!best) {
+      // Falošné BINGO: trest — vynechá ďalšie 3 losovania.
+      b.penaltyUntil[me.id] = b.drawn.length + 3
+      b.falseClaims[me.id] = (b.falseClaims[me.id] ?? 0) + 1
+      result = { ok: false, message: 'Falošné BINGO! Vynechávaš ďalšie 3 losovania.' }
+      return s
+    }
+    const found = best as { win: NonNullable<ReturnType<typeof bingoWin>>; cardIndex: number }
+    // Rovnaký počet losovaní ako predchádzajúce BINGO = rovnaké miesto.
+    const sameDraw = b.claims.filter((c) => c.drawnCount === b.drawn.length)
+    const place = sameDraw.length ? sameDraw[0].place : new Set(b.claims.map((c) => c.place)).size + 1
+    const pts = bingoPlacePoints(found.win.points + bingoSpeedBonus(b.drawn.length), place)
+    b.claims = [...b.claims, {
+      playerId: me.id, name: me.name, place, pattern: found.win.pattern,
+      patternLabel: BINGO_PATTERN_LABELS[found.win.pattern], cardIndex: found.cardIndex,
+      cells: found.win.cells, card: b.cards[me.id][found.cardIndex], points: pts,
+      drawnCount: b.drawn.length, at: new Date().toISOString(),
+    }]
+    b.lastPoints[me.id] = (b.lastPoints[me.id] ?? 0) + pts
+    points = { [me.id]: pts }
+    result = { ok: true, message: `BINGO! ${BINGO_PATTERN_LABELS[found.win.pattern]} za ${pts} bodov.` }
+    const places = new Set(b.claims.map((c) => c.place)).size
+    if (places >= bingoPlacesNeeded(b, players.length)) {
+      b.phase = 'roundEnd'
+      b.nextDrawAt = null
+    }
+    return s
+  })
+  if (!changed && !result.ok && result.message === 'BINGO neplatí.') {
+    throw new Error('BINGO sa teraz nedá zakričať.')
+  }
+  await applyPoints(points)
+  return result
+}
+
+/** Hostiteľ posunie hru po konci kola: ďalšie kolo alebo finále. */
+export async function nextBingoRound(code: string, token: string): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (!me.is_host) throw new Error('Ďalšie kolo spúšťa hostiteľ.')
+  if (game.status !== 'playing' || game.mode !== 'asociacie') throw new Error('Hra práve nebeží.')
+  const players = await fetchPlayers(game.id)
+  let finished = false
+  const { changed } = await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
+    const b = s.bingo
+    if (!b || b.phase !== 'roundEnd') return null
+    const maxScore = Math.max(0, ...players.map((p) => p.total_points))
+    const targetReached = b.lengthMode === 'target' && maxScore >= b.targetScore
+    const roundsDone = b.lengthMode === 'rounds' && b.round >= b.totalRounds
+    if (targetReached || roundsDone) {
+      b.phase = 'finished'
+      b.winnerIds = leadersOf(players)
+      s.phase = 'finished'
+      s.winnerIds = b.winnerIds
+      finished = true
+    } else {
+      b.round += 1
+      s.round = b.round
+      setupBingoRound(b, players)
+    }
+    return s
+  })
+  if (!changed) throw new Error('Kolo ešte neskončilo.')
+  if (finished) {
+    // Remíza na konci → rozstrel ako v ostatných hrách (brožúra d65).
+    const freshPlayers = await fetchPlayers(game.id)
+    const scores = new Map(freshPlayers.map((p) => [p.id, p.total_points]))
+    if (!(await tryStartTiebreak(game, freshPlayers, [], scores))) {
+      await supabase.from('games').update({ status: 'finished' }).eq('id', game.id)
+    }
+  }
 }
 
 // --- 🤐 Neprezraď! ---------------------------------------------------------
@@ -11523,9 +12019,10 @@ async function tryStartTiebreak(
   game: Game,
   players: Player[],
   missions: Mission[],
+  scoreOverride?: Map<string, number>,
 ): Promise<boolean> {
   try {
-    const scores = new Map(players.map((p) => [p.id, computeStats(p.id, missions, game.round).score]))
+    const scores = scoreOverride ?? new Map(players.map((p) => [p.id, computeStats(p.id, missions, game.round).score]))
     const max = players.length > 0 ? Math.max(...players.map((p) => scores.get(p.id) ?? 0)) : 0
     if (max <= 0) return false
     const tied = players.filter((p) => (scores.get(p.id) ?? 0) === max)

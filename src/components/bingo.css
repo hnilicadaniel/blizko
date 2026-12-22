@@ -1,0 +1,53 @@
+/* 🎱 Bingo (22. 12. 2026) — ružovo-červená téma, neónové doodles. */
+.app.theme-bingo,.app.mode-bingo{background:radial-gradient(circle at 50% -10%,rgba(244,63,94,.55),transparent 55%),linear-gradient(165deg,#4c0519 0%,#831843 45%,#1c0510 100%);--m-accent:#fb7185}
+.theme-bingo .tagline,.theme-bingo .mode-note,.theme-bingo .mode-players,.theme-bingo .more-screen h2,.theme-bingo .carousel-hint{color:#fff1f2}
+.theme-bingo .home-cta.primary,.mode-bingo .btn.primary{background:#e11d48;border-color:#881337;color:#fff}
+.theme-bingo .pill.active,.mode-bingo .pill.active{background:#e11d48;border-color:#881337;color:#fff}
+.theme-bingo .rule-top{background:#fff1f2;border-color:#e11d48}
+.theme-bingo .rule-num{background:#e11d48;border-color:#881337;color:#fff}
+.game-tile-bingo{background:linear-gradient(160deg,#fb7185 0%,#e11d48 55%,#4c0519 100%);border-color:rgba(253,224,71,.9);box-shadow:0 8px 22px rgba(136,19,55,.55),0 0 18px rgba(244,63,94,.5);color:#fff}
+.game-tile-bingo .game-tile-badge{position:absolute;top:8px;right:8px;margin-top:0;background:rgba(76,5,25,.85)}
+.bingo-logo{color:#fff;text-shadow:0 3px 0 #881337,0 0 22px rgba(244,63,94,.8)}
+
+.bingo-panel{position:relative;overflow:hidden}
+.bingo-ball-wrap{display:flex;flex-direction:column;align-items:center;gap:6px;margin:8px 0}
+.bingo-ball{width:132px;height:132px;border-radius:50%;background:radial-gradient(circle at 32% 28%,#fda4af 0%,#f43f5e 45%,#be123c 100%);border:4px solid #881337;box-shadow:0 10px 24px rgba(0,0,0,.45),inset 0 -12px 24px rgba(0,0,0,.25);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;animation:bingo-ball-pop .55s cubic-bezier(.2,1.6,.4,1)}
+.bingo-ball-letter{font-size:20px;font-weight:900;letter-spacing:2px;line-height:1}
+.bingo-ball-number{font-size:56px;font-weight:900;line-height:1;text-shadow:0 3px 0 rgba(0,0,0,.3)}
+.bingo-ball-golden{font-size:13px;font-weight:800;color:#fde047}
+.bingo-ball-waiting{background:radial-gradient(circle at 32% 28%,#e7e5e4 0%,#a8a29e 55%,#57534e 100%);border-color:#44403c}
+@keyframes bingo-ball-pop{0%{transform:translateY(46px) scale(.6) rotate(-14deg);opacity:0}60%{transform:translateY(-10px) scale(1.06) rotate(4deg);opacity:1}100%{transform:translateY(0) scale(1) rotate(0)}}
+.bingo-history{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin:8px 0}
+.bingo-history-chip{min-width:30px;padding:3px 6px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);color:#fff;font-weight:700;font-size:13px;text-align:center}
+.bingo-history-current{background:#e11d48;border-color:#fda4af}
+.bingo-history-golden{border-color:#fde047;color:#fde047}
+.bingo-host-controls{flex-wrap:wrap;gap:8px}
+.bingo-my-card{margin:12px auto;max-width:380px}
+.bingo-app-card,.bingo-winner-card{margin:12px auto;max-width:260px}
+.bingo-card{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.bingo-card-letter{text-align:center;font-weight:900;font-size:20px;color:#fda4af;text-shadow:0 2px 0 rgba(0,0,0,.4)}
+.bingo-cell{aspect-ratio:1;border-radius:12px;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.92);color:#4c0519;font-size:20px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;transition:transform .12s,background .12s}
+.bingo-cell:disabled{cursor:default;opacity:.92}
+.bingo-cell:not(:disabled):active{transform:scale(.92)}
+.bingo-cell-marked{background:radial-gradient(circle at 35% 30%,#fda4af,#e11d48 70%);color:#fff;border-color:#881337;box-shadow:inset 0 -4px 8px rgba(0,0,0,.3)}
+.bingo-cell-free{background:#fef9c3;font-size:24px}
+.bingo-cell-golden{border-color:#facc15;box-shadow:0 0 0 2px #facc15,0 0 14px rgba(250,204,21,.8)}
+.bingo-cell-win{animation:bingo-win-glow .7s ease-in-out infinite alternate;border-color:#fde047}
+@keyframes bingo-win-glow{from{box-shadow:0 0 4px rgba(253,224,71,.6)}to{box-shadow:0 0 20px rgba(253,224,71,1);transform:scale(1.07)}}
+.bingo-card-small .bingo-cell{font-size:14px;border-radius:8px}
+.bingo-card-small .bingo-card-letter{font-size:14px}
+.bingo-claim-btn{display:block;width:100%;margin:14px 0 8px;padding:18px;font-size:30px;font-weight:900;letter-spacing:2px;color:#fff;background:linear-gradient(160deg,#fb7185,#e11d48 55%,#9f1239);border:3px solid #fde047;border-radius:18px;box-shadow:0 8px 0 #881337,0 14px 28px rgba(0,0,0,.45);animation:bingo-claim-pulse 1.6s ease-in-out infinite}
+.bingo-claim-btn:active{transform:translateY(4px);box-shadow:0 4px 0 #881337}
+@keyframes bingo-claim-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.025)}}
+.bingo-penalty{color:#fda4af;font-weight:800;text-align:center}
+.bingo-claim{align-items:center}
+.bingo-podium{display:flex;align-items:flex-end;justify-content:center;gap:10px;margin:14px 0}
+.bingo-podium-step{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 12px;border-radius:14px 14px 0 0;background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.35);color:#fff;min-width:84px}
+.bingo-podium-1{padding-top:26px;background:rgba(250,204,21,.25);border-color:#fde047}
+.bingo-podium-2{padding-top:16px}
+.bingo-podium-medal{font-size:30px}
+.bingo-podium-name{font-weight:800;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bingo-confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.bingo-confetti span{position:absolute;top:-14px;width:8px;height:14px;border-radius:2px;animation:bingo-confetti-fall 2.6s ease-in infinite;opacity:.9}
+@keyframes bingo-confetti-fall{0%{transform:translateY(0) rotate(0)}100%{transform:translateY(560px) rotate(560deg);opacity:0}}
+@media (max-width:520px){.game-tile-bingo .game-tile-badge{top:5px;right:5px}.bingo-ball{width:116px;height:116px}.bingo-ball-number{font-size:48px}.bingo-cell{font-size:17px}}

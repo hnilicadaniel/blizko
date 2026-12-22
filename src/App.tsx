@@ -4,6 +4,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type
 const SUPPORT_QR_PAYLOAD =
   '0804400068PGVIQ09C97P8IB3OO91L09H9VE7VT5E8J0JKR4U9VLUTGCK9MV5JBLF912OASGTJ7GDQCCDTFHMD1S6ML0U8G726HHT5T78Q27ANVU75O00'
 import * as game from './lib/game'
+import './components/bingo.css'
 import { loadSubojSession, readSubojStats, subojApi } from './lib/suboj'
 import { verifyPripadPin } from './lib/pripad'
 import type {
@@ -127,6 +128,9 @@ const SymbolPanel = lazy(() =>
 const BleskPanel = lazy(() =>
   import('./components/BleskPanel').then((m) => ({ default: m.BleskPanel })),
 )
+const BingoPanel = lazy(() =>
+  import('./components/BingoPanel').then((m) => ({ default: m.BingoPanel })),
+)
 const Rebricek = lazy(() =>
   import('./components/Rebricek').then((m) => ({ default: m.Rebricek })),
 )
@@ -183,6 +187,7 @@ function prefetchGameChunks(): void {
     void import('./components/KtoPanel').catch(() => undefined)
     void import('./components/SymbolPanel').catch(() => undefined)
     void import('./components/BleskPanel').catch(() => undefined)
+    void import('./components/BingoPanel').catch(() => undefined)
     void import('qrcode.react').catch(() => undefined)
   }
   const ric = (window as unknown as {
@@ -266,6 +271,7 @@ const OBRAZOK_DOODLE_CHARS = [
 ]
 const KTO_DOODLE_CHARS = ['👉', '🔦', '⭐', '✨', '👀', '❓', '🎭', '👑', '💡', '🎯', '😂', '🍺']
 const BLESK_DOODLE_CHARS = ['⚡', '🦊', '✨', '🔤', '💡', '⭐', '🍺', '🎯', '💬', '🏆']
+const BINGO_DOODLE_CHARS = ['🎱', '⭐', '✨', '🍀', '🏆', '🎲', '💗', '🔴', '🟡', '🍺']
 
 // Krčmový kvíz (KD2 + poznámky Daniela 11. 12. 2026): pozadie ako pivo
 // v pohári — hrubá pena hore, husté stúpajúce bublinky, žiadne doodles.
@@ -363,6 +369,7 @@ export type HomeMode =
   | 'ktoznas'
   | 'blesk'
   | 'pripad'
+  | 'bingo'
 
 const HOME_MODE_KEY = 'blizko-home-mode'
 
@@ -378,6 +385,11 @@ const BLESK_BLOCKED = true
  *  podľa zaklikanej brožúry. Daniel ju odblokoval, ale vstup je len
  *  s PIN-om overovaným na serveri (ako moderátor/TV v Súboji mozgov). */
 const PRIPAD_BLOCKED = false
+
+/** 15. hra Bingo (22. 12. 2026, brožúra brozura-bingo) — postavená podľa
+ *  zaklikanej brožúry, ale verejne zablokovaná ako Už čoskoro, kým ju
+ *  Daniel neotvorí. V test režime (?test=1) sa dá otestovať. */
+const BINGO_BLOCKED = true
 
 function readHomeMode(): HomeMode {
   try {
@@ -395,7 +407,8 @@ function readHomeMode(): HomeMode {
       v === 'obrazok' ||
       (v === 'ktoznas' && !KTOZNAS_BLOCKED) ||
       (v === 'blesk' && (!BLESK_BLOCKED || game.isTestMode())) ||
-      (v === 'pripad' && (!PRIPAD_BLOCKED || game.isTestMode()))
+      (v === 'pripad' && (!PRIPAD_BLOCKED || game.isTestMode())) ||
+      (v === 'bingo' && (!BINGO_BLOCKED || game.isTestMode()))
     )
       return v
   } catch {
@@ -682,6 +695,8 @@ function Doodles({ variant = 'blizko' }: { variant?: HomeMode }) {
                         ? KTO_DOODLE_CHARS
                         : variant === 'blesk'
                           ? BLESK_DOODLE_CHARS
+                          : variant === 'bingo'
+                            ? BINGO_DOODLE_CHARS
                       : DOODLE_CHARS
   const items = useMemo(
     () =>
@@ -753,6 +768,7 @@ const MASCOT_FILES: Partial<Record<HomeMode, string>> = {
   obrazok: 'robot-objektiv',
   ktoznas: 'reflektor',
   blesk: 'liska',
+  bingo: 'bingo-lopticka',
 }
 const mascotUrlCache = new Map<string, Promise<string>>()
 function loadMascotUrl(name: string): Promise<string> {
@@ -1498,6 +1514,13 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
     { title: '5, 8 alebo 12 kôl', text: 'Hostiteľ v lobby zvolí počet kôl. Kategórie sa neopakujú.' },
     { title: 'Appka slovo skontroluje', text: 'Slovo musí dávať zmysel pre kategóriu aj písmeno. Neuznané slovo ti appka ukáže a môžeš ho opraviť, kým beží čas. Preklep appka opraví na uznané slovo, takže sa neráta ako jedinečné.' },
   ],
+  bingo: [
+    { title: 'Tvoja karta 5×5', text: 'Každý hráč dostane vlastnú kartu s číslami 1–75 (B 1–15, I 16–30, N 31–45, G 46–60, O 61–75). Stred so ⭐ je zadarmo. Dá sa hrať aj sólo proti appke.' },
+    { title: 'Čísla padajú samé', text: 'Hostiteľ spustí losovanie a čísla padajú automaticky v nastavenom tempe. Ukážu sa veľké ako loptička z osudia — bez čítania nahlas. História všetkých čísel je vidieť a žiadne číslo nepadne dvakrát.' },
+    { title: 'Označuj si sám', text: 'Vylosované číslo si na karte označíš ťuknutím. Označiť sa dá len číslo, ktoré už padlo; chybné označenie zrušíš ďalším ťuknutím. Appka ti číslo na karte nezvýrazňuje — pozeraj sa poriadne!' },
+    { title: 'Zakrič BINGO!', text: 'Keď máš celý rad, stĺpec, diagonálu, štyri rohy, X, rámik alebo celú kartu, ťukni na veľké tlačidlo BINGO! Appka výhru skontroluje. Falošné BINGO znamená, že vynecháš ďalšie 3 losovania.' },
+    { title: 'Body a miesta', text: 'Rad a stĺpec 10 b, diagonála a rohy 15 b, X 30 b, rámik 40 b, celá karta 50 b — plus bonus za rýchlosť. Hrá sa o 1.–3. miesto, občas padne zlaté číslo za +5. Kolá 1/3/5 alebo cieľové skóre; pri remíze rozhodne rozstrel.' },
+  ],
   pripad: [
     { title: 'Spolupracujte na prípade', text: '1–10 hráčov pri jednom telefóne, dá sa hrať aj sólo. Dôkazy sú rozdelené medzi hráčov, ale každý môže nahliadnuť do všetkých.' },
     { title: 'Dôkazy a výpovede', text: 'Fotografie, odtlačky, správy, kamera, laboratórium, mapa, dokumenty a časová os. Výpovede si môžete prehrať ako audiozáznamy – jedna z nich klame.' },
@@ -1561,6 +1584,7 @@ const RULES_META: Record<HomeMode, { title: string; players: string; icon: strin
   ktoznas: { title: 'Kto z nás?', players: '2–10 hráčov', icon: '👉' },
   blesk: { title: 'Bleskové slová', players: '2–10 hráčov', icon: '⚡' },
   pripad: { title: 'Prípad večera', players: '1–10 hráčov', icon: '🗂️' },
+  bingo: { title: 'Bingo', players: '1–10 hráčov', icon: '🎱' },
 }
 
 /** Pravidlá jednej hry — 5 pravidiel, prvé 3 zakrúžkované navrchu;
@@ -5240,7 +5264,7 @@ const MODE_LABELS: Record<string, string> = {
   chameleon: '🦎 Chameleón',
   kresli: '🎨 Čmáranica',
   hadajkto: '🕵️ Hádaj kto',
-  asociacie: '🔥 Horúci symbol / Kto z nás? / Bleskové slová',
+  asociacie: '🔥 Horúci symbol / Kto z nás? / Bleskové slová / Bingo',
   neprezrad: '🤐 Neprezraď!',
   kviz: '🧠 Krčmový kvíz',
   pesnicka: '🎵 Hádaj pesničku',
@@ -6932,7 +6956,7 @@ export default function App() {
       homeMode === 'neprezrad' ||
       homeMode === 'kviz' ||
       homeMode === 'pesnicka' ||
-      homeMode === 'obrazok' || homeMode === 'ktoznas' || homeMode === 'blesk'
+      homeMode === 'obrazok' || homeMode === 'ktoznas' || homeMode === 'blesk' || homeMode === 'bingo'
         ? null
         : duration === 'none'
           ? null
@@ -6954,7 +6978,7 @@ export default function App() {
                     ? 'kviz'
                     : homeMode === 'pesnicka'
                       ? 'pesnicka'
-                      : homeMode === 'obrazok' || homeMode === 'ktoznas' || homeMode === 'blesk'
+                      : homeMode === 'obrazok' || homeMode === 'ktoznas' || homeMode === 'blesk' || homeMode === 'bingo'
                         ? homeMode === 'obrazok' ? 'obrazok' : 'asociacie'
                         : 'classic'
     void runAction(async () => {
@@ -6990,6 +7014,9 @@ export default function App() {
       }
       if (homeMode === 'blesk') {
         await game.initBlesk(res.code, res.token)
+      }
+      if (homeMode === 'bingo') {
+        await game.initBingo(res.code, res.token)
       }
       if (mode === 'obrazok' && obrazokDailyCreate) {
         await game
@@ -7594,6 +7621,34 @@ export default function App() {
     if (!session) return
     void runAction(async () => { await game.updateBleskSettings(session.code, session.token, opts) })
   }
+  const updateBingoSettings = (opts: Parameters<typeof game.updateBingoSettings>[2]) => {
+    if (!session) return
+    void runAction(async () => { await game.updateBingoSettings(session.code, session.token, opts) })
+  }
+  const bingoDrawControl = (action: 'start' | 'pause' | 'resume' | 'drawNow') => {
+    if (!session) return
+    void runAction(async () => { await game.bingoDrawControl(session.code, session.token, action) })
+  }
+  const markBingoNumber = (n: number) => {
+    if (!session) return
+    void runAction(async () => { await game.markBingoNumber(session.code, session.token, n) })
+  }
+  const claimBingo = async (): Promise<string | null> => {
+    if (!session) return 'Hra práve nebeží.'
+    let message: string | null = null
+    const err = await runAction(
+      async () => {
+        const res = await game.claimBingo(session.code, session.token)
+        message = res.message
+      },
+      { silentError: true },
+    )
+    return err ?? message
+  }
+  const nextBingoRound = () => {
+    if (!session) return
+    void runAction(async () => { await game.nextBingoRound(session.code, session.token) })
+  }
   const neprezradCardResult = (result: 'guessed' | 'forbidden' | 'skipped') => {
     if (!session) return
     void runAction(async () => {
@@ -8132,6 +8187,20 @@ export default function App() {
       badge: PRIPAD_BLOCKED ? 'Už čoskoro' : 'Nová hra',
       blocked: PRIPAD_BLOCKED && !game.isTestMode(),
     },
+    {
+      key: 'bingo',
+      icon: (
+        <span className="game-tile-mascot">
+          <MascotImg mode="bingo" size={56} />
+        </span>
+      ),
+      name: 'Bingo',
+      players: '1–10 hráčov',
+      cls: 'game-tile-bingo',
+      mode: 'bingo',
+      badge: BINGO_BLOCKED ? 'Už čoskoro' : 'Nová hra',
+      blocked: BINGO_BLOCKED && !game.isTestMode(),
+    },
   ]
   const gameGrid = (
     <div className="game-grid" role="group" aria-label="Hry">
@@ -8167,7 +8236,7 @@ export default function App() {
           className={`game-tile ${t.cls}`}
           onClick={() => {
             if (t.blocked) {
-              showToast(t.key === 'blesk' ? '⚡ Bleskové slová — už čoskoro!' : t.key === 'pripad' ? '🗂️ Prípad večera — už čoskoro!' : '👉 Kto z nás? — už čoskoro!')
+              showToast(t.key === 'blesk' ? '⚡ Bleskové slová — už čoskoro!' : t.key === 'pripad' ? '🗂️ Prípad večera — už čoskoro!' : t.key === 'bingo' ? '🎱 Bingo — už čoskoro!' : '👉 Kto z nás? — už čoskoro!')
               return
             }
             if (t.mode) {
@@ -8222,6 +8291,8 @@ export default function App() {
                             ? 'Kategória a písmeno — kto napíše jedinečné slovo najrýchlejšie?'
                             : homeMode === 'pripad'
                               ? 'Detektívny prípad pre celú partiu — dôkazy, výpovede a jedno obvinenie.'
+                              : homeMode === 'bingo'
+                                ? 'Čísla padajú samé — označuj si kartu a zakrič BINGO! skôr ako ostatní.'
                         : 'Jeden z vás je chameleón — nájdite ho skôr, ako uhádne slovo.'
 
   const rulesTitle = RULES_META[rulesMode].title
@@ -8383,6 +8454,8 @@ export default function App() {
                             ? 'app theme-blesk'
                             : effMode === 'pripad'
                               ? 'app theme-pripad'
+                              : effMode === 'bingo'
+                                ? 'app theme-bingo'
                           : 'app'
     // D2: pripojenie kódom priamo na stránke režimu aj na domove.
     const joinForm = (
@@ -8540,6 +8613,8 @@ export default function App() {
                   <h1 className="blesk-logo">⚡ Bleskové slová</h1>
                 ) : effMode === 'pripad' ? (
                   <h1 className="pripad-logo">🗂️ Prípad večera</h1>
+                ) : effMode === 'bingo' ? (
+                  <h1 className="bingo-logo">🎱 Bingo</h1>
                 ) : (
                   <h1>
                     <span className="q-mark">?</span>BLIZKO<span className="q-excl">!</span>
@@ -8572,6 +8647,8 @@ export default function App() {
                                           ? 'Rýchla slovná hra pre partiu pri stole.'
                                           : effMode === 'pripad'
                                             ? 'Detektívna hra pre partiu pri stole.'
+                                            : effMode === 'bingo'
+                                              ? 'Číselná klasika pre partiu pri stole.'
                                       : 'Tajná párty hra pre partiu pri stole v krčme.'}
                 </p>
               </header>
@@ -8694,6 +8771,11 @@ export default function App() {
               {homeView === 'game' && homeMode === 'blesk' && (
                 <div className="newgame-mascot mascot-bounce" aria-hidden="true">
                   <MascotImg mode="blesk" size={110} />
+                </div>
+              )}
+              {homeView === 'game' && homeMode === 'bingo' && (
+                <div className="newgame-mascot mascot-bounce" aria-hidden="true">
+                  <MascotImg mode="bingo" size={110} />
                 </div>
               )}
               {homeView === 'game' && homeMode === 'blizko' && (
@@ -9880,7 +9962,9 @@ export default function App() {
       state.tiebreak.phase === 'quiz')
   // Režim hry ako HomeMode (pre pravidlá v lobby).
   const lobbyHomeMode: HomeMode =
-    state?.asociacie?.blesk
+    state?.asociacie?.bingo
+      ? 'bingo'
+      : state?.asociacie?.blesk
       ? 'blesk'
       : state?.asociacie?.kto
       ? 'ktoznas'
@@ -9922,6 +10006,8 @@ export default function App() {
               ? 'app mode-cmaranica'
               : state?.mode === 'hadajkto'
             ? 'app mode-hadajkto'
+            : state?.asociacie?.bingo
+              ? 'app mode-bingo'
             : state?.asociacie?.blesk
               ? 'app mode-blesk'
             : state?.asociacie?.kto
@@ -9952,6 +10038,8 @@ export default function App() {
                 ? 'cmaranica'
                 : state?.mode === 'hadajkto'
                   ? 'hadajkto'
+                  : state?.asociacie?.bingo
+                    ? 'bingo'
                   : state?.asociacie?.blesk
                     ? 'blesk'
                   : state?.asociacie?.kto
@@ -10099,7 +10187,9 @@ export default function App() {
                       : state.mode === 'hadajkto'
                         ? '🕵️ Režim: Hádaj kto'
                         : state.mode === 'asociacie'
-                          ? state.asociacie?.blesk
+                          ? state.asociacie?.bingo
+                            ? '🎱 Režim: Bingo'
+                            : state.asociacie?.blesk
                             ? '⚡ Režim: Bleskové slová'
                             : state.asociacie?.kto
                               ? '👉 Režim: Kto z nás?'
@@ -10636,7 +10726,80 @@ export default function App() {
                 </div>
               </section>
             )}
-            {state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && (
+            {state.mode === 'asociacie' && state.asociacie?.bingo && (
+              <section className="card">
+                <p className="muted">🎱 Karta 5×5, čísla 1–75 padajú samé. Označuj si ich a zakrič BINGO! — falošné BINGO = vynecháš 3 losovania. Dá sa hrať aj sólo proti appke.</p>
+                <div className="chameleon-settings">
+                  <p className="label">Dĺžka hry</p>
+                  <div className="pills">
+                    <button type="button" className={`pill ${state.asociacie.bingo.lengthMode === 'rounds' ? 'active' : ''}`}
+                      aria-pressed={state.asociacie.bingo.lengthMode === 'rounds'} disabled={!state.me.isHost || acting}
+                      onClick={() => updateBingoSettings({ lengthMode: 'rounds' })}>Na kolá</button>
+                    <button type="button" className={`pill ${state.asociacie.bingo.lengthMode === 'target' ? 'active' : ''}`}
+                      aria-pressed={state.asociacie.bingo.lengthMode === 'target'} disabled={!state.me.isHost || acting}
+                      onClick={() => updateBingoSettings({ lengthMode: 'target' })}>Na cieľové skóre</button>
+                  </div>
+                  {state.asociacie.bingo.lengthMode === 'rounds' ? (
+                    <>
+                      <p className="label">Počet kôl</p>
+                      <div className="pills">
+                        {[1, 3, 5].map((v) => (
+                          <button key={v} type="button" className={`pill ${state.asociacie?.bingo?.totalRounds === v ? 'active' : ''}`}
+                            aria-pressed={state.asociacie?.bingo?.totalRounds === v} disabled={!state.me.isHost || acting}
+                            onClick={() => updateBingoSettings({ totalRounds: v })}>{v} {v === 1 ? 'kolo' : 'kolá'}</button>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <p className="label">Cieľové skóre</p>
+                      <div className="pills">
+                        {[50, 100, 150].map((v) => (
+                          <button key={v} type="button" className={`pill ${state.asociacie?.bingo?.targetScore === v ? 'active' : ''}`}
+                            aria-pressed={state.asociacie?.bingo?.targetScore === v} disabled={!state.me.isHost || acting}
+                            onClick={() => updateBingoSettings({ targetScore: v })}>Prvý na {v} b</button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                  <p className="label">Karty na hráča</p>
+                  <div className="pills">
+                    {([1, 2] as const).map((v) => (
+                      <button key={v} type="button" className={`pill ${state.asociacie?.bingo?.cardsPerPlayer === v ? 'active' : ''}`}
+                        aria-pressed={state.asociacie?.bingo?.cardsPerPlayer === v} disabled={!state.me.isHost || acting}
+                        onClick={() => updateBingoSettings({ cardsPerPlayer: v })}>{v} {v === 1 ? 'karta' : 'karty'}</button>
+                    ))}
+                  </div>
+                  <p className="label">Tempo losovania</p>
+                  <div className="pills">
+                    {[3, 5, 8, 12].map((v) => (
+                      <button key={v} type="button" className={`pill ${state.asociacie?.bingo?.tempoSeconds === v ? 'active' : ''}`}
+                        aria-pressed={state.asociacie?.bingo?.tempoSeconds === v} disabled={!state.me.isHost || acting}
+                        onClick={() => updateBingoSettings({ tempoSeconds: v })}>každých {v} s</button>
+                    ))}
+                  </div>
+                  <p className="label">Víťazný vzor</p>
+                  <div className="pills">
+                    {([
+                      ['any', 'Čokoľvek'],
+                      ['row', 'Rad'],
+                      ['column', 'Stĺpec'],
+                      ['diagonal', 'Diagonála'],
+                      ['corners', 'Štyri rohy'],
+                      ['x', 'X'],
+                      ['frame', 'Rámik'],
+                      ['full', 'Celá karta'],
+                    ] as const).map(([v, label]) => (
+                      <button key={v} type="button" className={`pill ${state.asociacie?.bingo?.pattern === v ? 'active' : ''}`}
+                        aria-pressed={state.asociacie?.bingo?.pattern === v} disabled={!state.me.isHost || acting}
+                        onClick={() => updateBingoSettings({ pattern: v })}>{label}</button>
+                    ))}
+                  </div>
+                  {!state.me.isHost && <p className="muted small">Nastavenia mení hostiteľ.</p>}
+                </div>
+              </section>
+            )}
+            {state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && !state.asociacie?.bingo && (
               <section className="card">
                 <p className="muted">
                   📱 Položte telefóny na stôl obrazovkou hore. Symboly budú blikať
@@ -11382,7 +11545,7 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
               <button
                 type="button"
                 className="btn primary big"
-                disabled={(state.mode === 'kviz' || state.mode === 'pesnicka' || state.mode === 'obrazok' ? false : state.mode === 'chameleon' || (state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk) ? state.players.length < 3 : state.mode === 'neprezrad' ? state.players.length < 4 : state.mode === 'hadajkto' ? state.players.length !== 2 : state.players.length < 2) || acting}
+                disabled={(state.mode === 'kviz' || state.mode === 'pesnicka' || state.mode === 'obrazok' || (state.mode === 'asociacie' && state.asociacie?.bingo) ? false : state.mode === 'chameleon' || (state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && !state.asociacie?.bingo) ? state.players.length < 3 : state.mode === 'neprezrad' ? state.players.length < 4 : state.mode === 'hadajkto' ? state.players.length !== 2 : state.players.length < 2) || acting}
                 onClick={() => {
                   if (!session) return
                   const s = session
@@ -11404,13 +11567,13 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
                 Hádaj kto hrajú presne dvaja — počkaj na súpera s kódom hry.
               </p>
             )}
-            {state.me.isHost && state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && state.players.length < 3 && (
+            {state.me.isHost && state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && !state.asociacie?.bingo && state.players.length < 3 && (
               <p className="center muted small">Na Horúci symbol treba aspoň 3 hráčov.</p>
             )}
             {state.me.isHost && state.mode === 'neprezrad' && state.players.length < 4 && (
               <p className="center muted small">Na Neprezraď! treba aspoň 4 hráčov (dva tímy).</p>
             )}
-            {state.me.isHost && state.mode !== 'chameleon' && state.mode !== 'hadajkto' && !(state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk) && state.mode !== 'neprezrad' && state.mode !== 'kviz' && state.mode !== 'pesnicka' && state.mode !== 'obrazok' && state.players.length < 2 && (
+            {state.me.isHost && state.mode !== 'chameleon' && state.mode !== 'hadajkto' && !(state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && !state.asociacie?.bingo) && !(state.mode === 'asociacie' && state.asociacie?.bingo) && state.mode !== 'neprezrad' && state.mode !== 'kviz' && state.mode !== 'pesnicka' && state.mode !== 'obrazok' && state.players.length < 2 && (
               <p className="center muted small">Na hru treba aspoň 2 hráčov.</p>
             )}
             </div>
@@ -11573,7 +11736,11 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
               <Suspense fallback={panelFallback}><BleskPanel view={state.asociacie.blesk} players={state.players} acting={acting}
                 isHost={state.me.isHost} onSubmit={submitBleskWord} onReveal={revealBleskRound} onNext={nextBleskRound} onRematch={rematchGame} /></Suspense>
             )}
-            {state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk &&
+            {state.mode === 'asociacie' && state.asociacie?.bingo && (
+              <Suspense fallback={panelFallback}><BingoPanel view={state.asociacie.bingo} players={state.players} myId={state.me.id} gameId={state.gameId} acting={acting}
+                isHost={state.me.isHost} onDrawControl={bingoDrawControl} onMark={markBingoNumber} onClaim={claimBingo} onNext={nextBingoRound} onRematch={rematchGame} /></Suspense>
+            )}
+            {state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && !state.asociacie?.bingo &&
               (state.asociacie?.symbol ? (
                 <Suspense fallback={panelFallback}><SymbolPanel
                   view={state.asociacie.symbol}
@@ -12076,7 +12243,11 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
               <Suspense fallback={panelFallback}><BleskPanel view={state.asociacie.blesk} players={state.players} acting={acting}
                 isHost={state.me.isHost} onSubmit={submitBleskWord} onReveal={revealBleskRound} onNext={nextBleskRound} onRematch={rematchGame} /></Suspense>
             )}
-            {state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && state.asociacie?.symbol?.phase === 'finished' && (
+            {state.mode === 'asociacie' && state.asociacie?.bingo?.phase === 'finished' && (
+              <Suspense fallback={panelFallback}><BingoPanel view={state.asociacie.bingo} players={state.players} myId={state.me.id} gameId={state.gameId} acting={acting}
+                isHost={state.me.isHost} onDrawControl={bingoDrawControl} onMark={markBingoNumber} onClaim={claimBingo} onNext={nextBingoRound} onRematch={rematchGame} /></Suspense>
+            )}
+            {state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && !state.asociacie?.bingo && state.asociacie?.symbol?.phase === 'finished' && (
               <Suspense fallback={panelFallback}><SymbolPanel
                 view={state.asociacie.symbol}
                 players={state.players}

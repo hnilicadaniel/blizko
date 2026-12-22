@@ -5296,7 +5296,9 @@ html[data-theme] .app .home-grid-hint, html[data-theme] .app .grid-hint { color:
    bieleho textu — svetlé konce gradientov stmavené (predtým ~2:1,
    teraz najhorší koniec ~3,6:1, väčšina nad 4,5:1). */
 .game-grid {
-  grid-auto-rows: 134px;
+  /* Riadok smie narásť, keď sa text dlaždice zalomí na viac riadkov
+     (Súboj mozgov s odznakom NAŽIVO, Daniel 22. 12. 2026). */
+  grid-auto-rows: minmax(134px, auto);
 }
 .game-tile {
   height: 100%;
@@ -6249,6 +6251,16 @@ body{touch-action:manipulation}
 @media (min-width:900px){
   .game-tile-suboj-mascot img,.game-tile-suboj-mascot svg{width:84px;height:84px}
   .game-tile-suboj-sub{font-size:15px}
+}
+/* Mobil: odznak NAŽIVO nesmie stlačiť text tak, že sa odreže
+   (Daniel 22. 12. 2026). Dlaždica si výšku prispôsobí obsahu. */
+.app .game-tile-suboj{height:auto;min-height:134px}
+@media (max-width:899px){
+  .app .game-tile-suboj{gap:10px;padding:12px}
+  .game-tile-suboj-mascot img,.game-tile-suboj-mascot svg{width:52px;height:52px}
+  .game-tile-suboj-name{font-size:19px}
+  .game-tile-suboj-sub{font-size:12px}
+  .game-tile-suboj-live{font-size:11px;padding:3px 8px}
 }
 
 /* =====================================================================

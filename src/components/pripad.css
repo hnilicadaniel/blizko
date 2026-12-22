@@ -218,3 +218,99 @@
 .pripad-exhibit.camera ~ .zoom-hint{display:none}
 .pripad-panel .pill{background:#0c0a09!important;border:1px solid rgba(212,175,55,.5)!important;color:#e7dcc3!important}
 .pripad-panel .pill.active{background:linear-gradient(180deg,#dc2626,#991b1b)!important;border-color:#fca5a5!important;color:#fff!important}
+
+/* === Prípad večera 4.0 — fyzický spis (22. 12. 2026) ===
+   Kraftový obal, papierové dokumenty, písací stroj, červené pečiatky,
+   karty podozrivých, odborná správa, časová os a obálky s pečaťou.
+   Inšpirácia formátom fyzických detektívnych spisov, obsah vlastný. */
+.app.theme-pripad{background:radial-gradient(ellipse 90% 50% at 50% -5%,rgba(180,120,60,.35),transparent 60%),linear-gradient(170deg,#241a10 0%,#140e08 55%,#000 100%)}
+.pripad-panel{background:linear-gradient(180deg,#d9b380,#c9a061 60%,#b98d4f);color:#2b2118;border:1px solid #8a6a35;border-radius:10px 18px 18px 10px;box-shadow:0 30px 70px rgba(0,0,0,.75),inset 6px 0 0 rgba(120,84,40,.55),inset 0 1px 0 rgba(255,255,255,.35);font-family:ui-monospace,'Courier New',monospace}
+.pripad-panel h2{color:#2b2118;text-transform:uppercase;letter-spacing:.04em}
+.pripad-panel .muted,.pripad-panel .small{color:#5d4a2f}
+.pripad-panel .label{color:#4a3a22;text-transform:uppercase;letter-spacing:.08em;font-size:.8rem}
+.pripad-panel input,.pripad-panel textarea{background:#fdf6e3;border:1px solid #a5824f;color:#2b2118;font-family:inherit}
+.pripad-tape{background:#fdf6e3;color:#7f1d1d;border:2px solid #b91c1c;transform:rotate(-1deg)}
+.pripad-tabs{background:rgba(60,42,20,.92);border:1px solid #8a6a35}
+.pripad-tabs button{color:#f3e2c2;font-family:inherit;font-size:.8rem}
+.pripad-tabs button.active{background:#b91c1c;color:#fff;box-shadow:0 4px 14px rgba(185,28,28,.5)}
+.pripad-panel .pill{background:#fdf6e3!important;border:1px solid #a5824f!important;color:#4a3a22!important;font-family:inherit}
+.pripad-panel .pill.active{background:#b91c1c!important;border-color:#7f1d1d!important;color:#fff!important}
+.pripad-panel button.btn.ghost{background:rgba(253,246,227,.85)!important;border:1px solid #8a6a35!important;color:#5d3a12!important;font-family:inherit}
+.pripad-timer{color:#7f1d1d}
+.pripad-pause{background:#fdf6e3;border-color:#b91c1c;color:#7f1d1d}
+.pripad-meta span{background:#3c2a14;border:1px solid #8a6a35;color:#f3e2c2}
+.pripad-progress{background:#fdf6e3;border-color:#8a6a35}
+/* obaly spisov v zozname */
+.pripad-cases{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+.pripad-case{background:linear-gradient(180deg,#e3c08a,#d0a967);border:1px solid #8a6a35;border-left:6px solid #8a6a35;color:#2b2118;border-radius:6px 12px 12px 6px;box-shadow:0 10px 22px rgba(0,0,0,.4);font-family:inherit}
+.pripad-case:hover,.pripad-case:active{transform:translateY(-3px) rotate(-.4deg)}
+.pripad-case strong{text-transform:uppercase;letter-spacing:.03em;font-size:1.02rem}
+.pripad-case small{color:#5d4a2f}
+.case-cover-top{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:.68rem;font-weight:900;letter-spacing:.06em;color:#5d3a12}
+.case-stamp{border:2px solid #b91c1c;color:#b91c1c;border-radius:4px;padding:1px 7px;transform:rotate(-3deg);font-weight:900;letter-spacing:.12em;font-size:.68rem;background:rgba(253,246,227,.5);white-space:nowrap}
+.case-photo{position:relative;display:block;aspect-ratio:16/9;overflow:hidden;border:4px solid #fdf6e3;box-shadow:0 4px 12px rgba(0,0,0,.35);transform:rotate(-.6deg);background:#1c1917}
+.case-photo .pripad-exhibit-img{filter:grayscale(1) contrast(1.12)}
+.case-meta{display:flex;flex-wrap:wrap;gap:4px 10px;border-top:1px dashed #8a6a35;padding-top:6px;font-size:.72rem;font-weight:800;color:#5d3a12}
+.pripad-case.weekly{border-color:#b91c1c;box-shadow:0 0 0 2px rgba(185,28,28,.55),0 12px 26px rgba(0,0,0,.45)}
+/* papierové dokumenty */
+.pripad-doc{background:linear-gradient(180deg,#fffdf4,#f7ecd2);color:#292524;border:1px solid #cbb27f;border-radius:4px;padding:14px;margin:12px 0;box-shadow:0 10px 24px rgba(60,42,20,.35);transform:rotate(-.25deg)}
+.pripad-doc.report{transform:rotate(.3deg)}
+.doc-head{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:3px double #57534e;padding-bottom:8px;margin-bottom:10px;font-weight:900;letter-spacing:.08em;font-size:.85rem}
+.doc-table{width:100%;border-collapse:collapse;font-size:.9rem}
+.doc-table th,.doc-table td{border:1px solid #b8a888;padding:7px 9px;text-align:left;vertical-align:top}
+.doc-table th{background:#efe3c2;letter-spacing:.06em;font-size:.75rem;white-space:nowrap}
+.doc-intro{line-height:1.65;margin:10px 0 2px}
+.doc-sealed{font-weight:800;color:#7f1d1d}
+.doc-sign{text-align:right;color:#57534e;font-size:.82rem;margin:10px 0 0}
+.timeline-table td strong{color:#b91c1c}
+.own-row td{background:#fff7d6}
+.own-row-form{display:grid;grid-template-columns:110px 1fr auto;gap:8px;margin-top:12px}
+.own-row-form input{margin:0}
+@media (max-width:560px){.own-row-form{grid-template-columns:1fr}.pripad-cases{grid-template-columns:1fr 1fr}}
+/* karty podozrivých ako osobné listy */
+.pripad-suspects{grid-template-columns:1fr}
+.pripad-suspect{background:linear-gradient(180deg,#fffdf4,#f7ecd2);border:1px solid #cbb27f;color:#292524;border-radius:4px;align-items:stretch;text-align:left;padding:0;overflow:hidden;box-shadow:0 8px 20px rgba(60,42,20,.3)}
+.suspect-no{display:block;background:#3c2a14;color:#f3e2c2;font-size:.72rem;font-weight:900;letter-spacing:.14em;padding:5px 12px}
+.suspect-main{display:flex;gap:14px;padding:12px;align-items:center}
+.suspect-main .suspect-face{width:76px;height:92px;border-radius:4px;border:3px solid #fdf6e3;box-shadow:0 4px 12px rgba(0,0,0,.3);filter:grayscale(.35)}
+.suspect-fields{margin:0;flex:1;display:grid;gap:6px}
+.suspect-fields div{display:grid;grid-template-columns:64px 1fr;gap:8px;border-bottom:1px dashed #b8a888;padding-bottom:4px}
+.suspect-fields dt{font-size:.7rem;font-weight:900;letter-spacing:.1em;color:#78716c}
+.suspect-fields dd{margin:0;font-weight:800}
+.pripad-suspect.doubted{border-color:#b91c1c;box-shadow:0 0 0 2px rgba(185,28,28,.5)}
+.pripad-suspect.trusted{border-color:#16a34a}
+/* dôkazné dokumenty a zapečatené obálky dôkazov */
+.pripad-card{background:linear-gradient(180deg,#fffdf4,#f7ecd2);border:1px solid #cbb27f;color:#292524;border-radius:4px;box-shadow:0 10px 24px rgba(60,42,20,.3)}
+.pripad-card header{color:#292524;letter-spacing:.04em}
+.pripad-card header small{color:#78716c}
+.pripad-card.doubted{border-color:#b91c1c}
+.sealed-evidence{background:linear-gradient(180deg,#e3c08a,#cfa55f);border:1px solid #8a6a35;color:#4a3a22;border-radius:6px;position:relative;overflow:hidden}
+.sealed-evidence::before{content:'';position:absolute;inset:0;background:linear-gradient(160deg,transparent 49.6%,rgba(120,84,40,.55) 50%,transparent 50.4%),linear-gradient(-160deg,transparent 49.6%,rgba(120,84,40,.55) 50%,transparent 50.4%);pointer-events:none}
+.sealed-stamp{position:relative;z-index:1;background:rgba(253,246,227,.75)}
+.sealed-evidence small{color:#5d3a12;position:relative;z-index:1}
+.pripad-exhibit{border:1px solid #8a6a35;border-radius:4px}
+.pripad-exhibit.photo,.pripad-exhibit.fingerprint{box-shadow:inset 0 0 0 5px #fdf6e3,0 8px 20px rgba(60,42,20,.4)}
+.pripad-exhibit-tag{background:#fdf6e3;color:#7f1d1d;border:1px solid #b91c1c}
+/* zápisnice výpovedí */
+.statement-head .suspect-face{border-radius:4px;filter:grayscale(.35)}
+.pripad-wave{background:#292524;border:1px solid #8a6a35}
+.pripad-followup{background:#fff7d6;border-left-color:#b91c1c;color:#292524}
+/* obálky nápoveda / riešenie s voskovou pečaťou */
+.pripad-envelope{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;padding:34px 16px 18px;background:linear-gradient(180deg,#e3c08a,#cfa55f);border:1px solid #8a6a35;border-radius:8px;cursor:pointer;font:inherit;color:#4a3a22;box-shadow:0 14px 30px rgba(60,42,20,.45);overflow:hidden}
+.pripad-envelope:disabled{opacity:.55;cursor:not-allowed}
+.envelope-flap{position:absolute;top:0;left:0;right:0;height:52%;background:linear-gradient(180deg,#d9b380,#c9a061);clip-path:polygon(0 0,100% 0,50% 100%);border-bottom:1px solid rgba(120,84,40,.6)}
+.envelope-seal{position:relative;z-index:1;width:52px;height:52px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#e05252,#991b1b 70%);color:#fecaca;display:flex;align-items:center;justify-content:center;font-size:1.5rem;font-weight:900;box-shadow:0 4px 12px rgba(0,0,0,.45),inset 0 0 0 3px rgba(254,202,202,.35);margin-top:-8px}
+.envelope-label{position:relative;z-index:1;font-size:1.35rem;font-weight:900;letter-spacing:.3em;color:#7f1d1d;margin-top:6px}
+.pripad-envelope small{position:relative;z-index:1;font-weight:800;color:#5d3a12}
+.hint-letter{background:#fffdf4;border:1px solid #cbb27f;border-left:6px solid #b91c1c;border-radius:4px;padding:10px 12px;color:#292524;box-shadow:0 6px 16px rgba(60,42,20,.25)}
+.solution-letter{text-align:left;transform:rotate(-.4deg)}
+.solution-letter p{line-height:1.65}
+/* nástenka a obvinenie v spisovom štýle */
+.pripad-board{background:radial-gradient(circle at 50% 0,rgba(255,220,150,.18),transparent 55%),repeating-linear-gradient(45deg,#8a5a2b 0 3px,#74491f 3px 6px),linear-gradient(160deg,#96642f,#5d3a12);border:1px solid #8a6a35;color:#fdf6e3}
+.pripad-board .pripad-card{background:linear-gradient(180deg,#fffdf4,#f7ecd2);color:#292524}
+.pripad-board-suspect{background:#fdf6e3}
+.pripad-board textarea{background:#fdf6e3;color:#292524}
+.accuse-step{background:rgba(253,246,227,.9);border:1px solid #cbb27f;border-radius:4px}
+.accuse-step .label{color:#7f1d1d}
+.accuse-progress span{background:#fdf6e3;border-color:#a5824f}
+.lightbox-card{background:#f7ecd2;color:#292524;border-color:#8a6a35;font-family:ui-monospace,'Courier New',monospace}

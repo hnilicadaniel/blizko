@@ -650,12 +650,42 @@ function SuspectFace({ name, index }: { name: string; index: number }) {
   )
 }
 
+/** Obálka s voskovou pečaťou – nápoveda a riešenie ako vo fyzickom spise. */
+function Envelope({ label, sub, onClick, disabled }: { label: string; sub: string; onClick?: () => void; disabled?: boolean }) {
+  return (
+    <button type="button" className="pripad-envelope" onClick={onClick} disabled={disabled}>
+      <span className="envelope-flap" aria-hidden="true" />
+      <span className="envelope-seal" aria-hidden="true">?</span>
+      <span className="envelope-label">{label}</span>
+      <small>{sub}</small>
+    </button>
+  )
+}
+
+/** Karta podozrivého ako osobný list zo spisu: meno, rola, poznámka. */
+function SuspectCard({ name, index, trust }: { name: string; index: number; trust?: string }) {
+  const [person, role] = name.split('–').map((x) => x.trim())
+  return (
+    <article className={`pripad-suspect${trust === 'neverim' ? ' doubted' : ''}${trust === 'verim' ? ' trusted' : ''}`}>
+      <span className="suspect-no">OSOBA č. {index + 1}</span>
+      <div className="suspect-main">
+        <SuspectFace name={name} index={index} />
+        <dl className="suspect-fields">
+          <div><dt>MENO</dt><dd>{person}</dd></div>
+          <div><dt>ROLA</dt><dd>{role ?? '—'}</dd></div>
+          <div><dt>POZN.</dt><dd>{trust === 'neverim' ? '🚩 neveríte mu/jej' : trust === 'verim' ? '✅ veríte mu/jej' : 'alibi v záložke Výpovede'}</dd></div>
+        </dl>
+      </div>
+    </article>
+  )
+}
+
 export default function PripadPanel() {
   const [names, setNames] = useState('ZzDetektív')
   const [minutes, setMinutes] = useState(60)
   const [difficulty, setDifficulty] = useState<'ľahká' | 'stredná' | 'ťažká'>('stredná')
   const [caseIdx, setCaseIdx] = useState<number | null>(null)
-  const [tab, setTab] = useState<'spis' | 'dokazy' | 'vypovede' | 'nastenka' | 'obvinit'>('spis')
+  const [tab, setTab] = useState<'spis' | 'dokazy' | 'vypovede' | 'os' | 'nastenka' | 'obvinit'>('spis')
   const [opened, setOpened] = useState<Set<number>>(new Set())
   const [pinned, setPinned] = useState<Set<number>>(new Set())
   const [notes, setNotes] = useState('')
@@ -672,6 +702,9 @@ export default function PripadPanel() {
   const [evFilter, setEvFilter] = useState<'vsetky' | 'otvorene' | 'pripnute'>('vsetky')
   const [caseQuery, setCaseQuery] = useState('')
   const [zoom, setZoom] = useState<number | null>(null)
+  const [ownRows, setOwnRows] = useState<{ time: string; what: string }[]>([])
+  const [ownTime, setOwnTime] = useState('')
+  const [ownWhat, setOwnWhat] = useState('')
   const audioRef = useRef<{ ctx: AudioContext; oscs: OscillatorNode[]; gain: GainNode } | null>(null)
 
   const players = useMemo(
@@ -757,6 +790,7 @@ export default function PripadPanel() {
     setAsked(new Set())
     setTrust({})
     setEvFilter('vsetky')
+    setOwnRows([]); setOwnTime(''); setOwnWhat('')
     setNotes('')
     setHintsUsed(0)
     setLeft(minutes * 60)
@@ -820,9 +854,11 @@ export default function PripadPanel() {
         <div className="pripad-cases">
           {PRIPAD_CASES.map((k, i) => ({ k, i })).filter(({ k }) => !caseQuery.trim() || `${k.title} ${k.intro}`.toLocaleLowerCase('sk').includes(caseQuery.trim().toLocaleLowerCase('sk'))).map(({ k, i }) => (
             <button key={k.title} type="button" className={`pripad-case${i === weekCase ? ' weekly' : ''}`} onClick={() => start(i)}>
-              <span>Prípad č. {String(i + 1).padStart(2, '0')}{i === weekCase ? ' · 📅 týždenný' : ''}{k.premium ? ' · ⭐ prémiový' : ''}</span>
+              <span className="case-cover-top"><span>SPIS · PRÍPAD {String(i + 1).padStart(2, '0')}{i === weekCase ? ' · 📅 TÝŽDENNÝ' : ''}{k.premium ? ' · ⭐ PRÉMIOVÝ' : ''}</span><span className="case-stamp">PRÍSNE TAJNÉ</span></span>
               <strong>{k.title}</strong>
+              <span className="case-photo"><ExhibitImage name={sceneFor(`${k.title} ${k.place} ${k.intro}`)} alt="" /></span>
               <small>{k.intro}</small>
+              <span className="case-meta"><span>👥 1–10</span><span>⏱️ 30–90 min</span><span>🔎 8 dôkazov</span><span>🎙️ 4 výpovede</span></span>
             </button>
           ))}
         </div>
@@ -853,6 +889,7 @@ export default function PripadPanel() {
           ['spis', '🗂️ Spis'],
           ['dokazy', '🔎 Dôkazy'],
           ['vypovede', '🎙️ Výpovede'],
+          ['os', '🕐 Časová os'],
           ['nastenka', '📌 Nástenka'],
           ['obvinit', '⚖️ Obviniť'],
         ] as const).map(([t, label]) => (
@@ -862,7 +899,16 @@ export default function PripadPanel() {
 
       {tab === 'spis' && (
         <div>
-          <p>{c.intro}</p>
+          <article className="pripad-doc">
+            <header className="doc-head"><span>VYŠETROVACÍ SPIS</span><span className="case-stamp">PRÍSNE TAJNÉ</span></header>
+            <table className="doc-table"><tbody>
+              <tr><th>PRÍPAD</th><td>{c.title}</td></tr>
+              <tr><th>SPIS č.</th><td>{String((caseIdx ?? 0) + 1).padStart(2, '0')} / Prípad večera</td></tr>
+              <tr><th>PODOZRIVÍ</th><td>{c.suspects.map((x) => x.split('–')[0].trim()).join(', ')}</td></tr>
+              <tr><th>OBSAH</th><td>8 dôkazov · 4 výpovede · odborná správa · časová os · obálka s riešením</td></tr>
+            </tbody></table>
+            <p className="doc-intro">{c.intro}</p>
+          </article>
           <div className="pripad-meta">
             <span>👥 {players.length || 1} detektívov</span>
             <span>🔎 dôkazy {opened.size}/8</span>
@@ -871,26 +917,39 @@ export default function PripadPanel() {
           </div>
           <p className="label">Podozriví</p>
           <div className="pripad-suspects">
-            {c.suspects.map((s, i) => (
-              <article key={s} className={`pripad-suspect${trust[i] === 'neverim' ? ' doubted' : ''}${trust[i] === 'verim' ? ' trusted' : ''}`}>
-                <SuspectFace name={s} index={i} />
-                <strong>{s}</strong>
-                <small>{trust[i] === 'neverim' ? '🚩 neveríte mu/jej' : trust[i] === 'verim' ? '✅ veríte mu/jej' : 'zatiaľ bez názoru'}</small>
-              </article>
-            ))}
+            {c.suspects.map((s, i) => <SuspectCard key={s} name={s} index={i} trust={trust[i]} />)}
           </div>
+          {(() => {
+            const labIdx = c.evidence.findIndex((e) => e.kind === 'Laboratórium')
+            const lab = labIdx >= 0 ? c.evidence[labIdx] : null
+            return (
+              <article className="pripad-doc report">
+                <header className="doc-head"><span>ODBORNÁ SPRÁVA PRE VYŠETROVATEĽA</span><span>D-{String(labIdx + 1).padStart(2, '0')}</span></header>
+                {lab && opened.has(labIdx) ? (
+                  <>
+                    <table className="doc-table"><tbody>
+                      <tr><th>PREDMET</th><td>laboratórny rozbor zaisteného dôkazu</td></tr>
+                      <tr><th>NÁLEZ</th><td>{lab.text}</td></tr>
+                      <tr><th>ZÁVER</th><td>Nález porovnajte s výpoveďami a časovou osou. Jedna výpoveď s ním nebude sedieť.</td></tr>
+                    </tbody></table>
+                    <p className="doc-sign">vypracoval: laboratórium · podpis: <em>nečitateľný</em></p>
+                  </>
+                ) : (
+                  <p className="doc-sealed">🔒 Správa je zapečatená. Sprístupní sa po otvorení laboratórneho dôkazu v záložke Dôkazy.</p>
+                )}
+              </article>
+            )
+          })()}
           <p className="muted">Dôkazy sú rozdelené medzi hráčov ({players.join(', ') || 'detektív'}), ale každý môže nahliadnuť do všetkých. Rozhodnite, komu veriť – jedna výpoveď klame.</p>
           <button type="button" className="btn primary" onClick={() => setTab('dokazy')}>Otvoriť dôkazy</button>
           <div className="pripad-hint">
-            <button
-              type="button"
-              className="btn ghost"
+            <Envelope
+              label="NÁPOVEDA"
+              sub={hintsUsed >= caseHints.length ? 'obálka je prázdna' : `otvoriť za ${hintCost} bodov (${hintsUsed}/${caseHints.length})`}
               disabled={hintsUsed >= caseHints.length}
               onClick={() => setHintsUsed((h) => h + 1)}
-            >
-              💡 Nápoveda za {hintCost} bodov ({hintsUsed}/{caseHints.length})
-            </button>
-            {caseHints.slice(0, hintsUsed).map((h) => <p key={h}>💡 {h}</p>)}
+            />
+            {caseHints.slice(0, hintsUsed).map((h) => <p key={h} className="hint-letter">✉️ {h}</p>)}
           </div>
         </div>
       )}
@@ -954,7 +1013,7 @@ export default function PripadPanel() {
           <p className="muted">Vypočúvanie podozrivých. Audiozáznam prečíta dabing; pýtajte sa doplňujúce otázky a rozhodnite, komu veriť. Jedna výpoveď klame.</p>
           {c.statements.map((s, i) => (
             <article key={s} className={`pripad-card${trust[i] === 'neverim' ? ' doubted' : ''}`}>
-              <header className="statement-head"><SuspectFace name={c.suspects[i]} index={i} /><span>🎙️ {c.suspects[i]}</span>{playing === i && <span className="pripad-rec">● PREHRÁVA</span>}</header>
+              <header className="statement-head"><SuspectFace name={c.suspects[i]} index={i} /><span>ZÁPISNICA V-{i + 1} · {c.suspects[i]}</span>{playing === i && <span className="pripad-rec">● PREHRÁVA</span>}</header>
               <div className={`pripad-wave${playing === i ? ' playing' : ''}`} aria-hidden="true">
                 {[38,72,50,92,64,34,84,46,66,98,40,74,52,88,60,36,70,48,94,58,42,80,54,68].map((h, j) => <span key={j} style={{ height: `${h}%`, animationDelay: `${j * 0.07}s` }} />)}
               </div>
@@ -990,6 +1049,7 @@ export default function PripadPanel() {
                 </button>
               </div>
               {asked.has(i) && extra && <p className="pripad-followup">🔎 {extra.followups[i]}</p>}
+              <p className="doc-sign">vypovedal/a vlastnými slovami · podpis: <em>{c.suspects[i].split('–')[0].trim()}</em></p>
               <div className="pripad-actions">
                 <span className="muted small">Komu veriť?</span>
                 <button
@@ -1011,6 +1071,31 @@ export default function PripadPanel() {
           ))}
         </div>
       )}
+
+      {tab === 'os' && (() => {
+        const tlIdx = c.evidence.findIndex((e) => e.kind === 'Časová os')
+        const tl = tlIdx >= 0 ? c.evidence[tlIdx] : null
+        const events = tl ? [...tl.text.matchAll(/(\d{1,2}:\d{2})\s*([^·;.]+)/g)].map((m) => [m[1], m[2].trim()] as const) : []
+        return (
+          <article className="pripad-doc">
+            <header className="doc-head"><span>ČASOVÁ OS · DOPLŇ SÁM</span><span>D-{String(tlIdx + 1).padStart(2, '0')}</span></header>
+            <p className="muted small">Pri každom čase si zapíš zdroj – a hlavne to, či sa mu dá veriť.</p>
+            {tl && opened.has(tlIdx) ? (
+              <table className="doc-table timeline-table"><thead><tr><th>ČAS</th><th>ČO SA STALO</th><th>ZDROJ</th></tr></thead><tbody>
+                {events.map(([t, what]) => <tr key={t + what}><td><strong>{t}</strong></td><td>{what}</td><td>D-{String(tlIdx + 1).padStart(2, '0')}</td></tr>)}
+                {ownRows.map((r, i) => <tr key={i} className="own-row"><td><strong>{r.time}</strong></td><td>{r.what}</td><td>vlastná poznámka</td></tr>)}
+              </tbody></table>
+            ) : (
+              <p className="doc-sealed">🔒 Časová os je zapečatená. Sprístupní sa po otvorení dôkazu Časová os v záložke Dôkazy.</p>
+            )}
+            <div className="own-row-form">
+              <input value={ownTime} onChange={(e) => setOwnTime(e.target.value)} placeholder="čas, napr. 23:40" maxLength={12} aria-label="Čas vlastného záznamu" />
+              <input value={ownWhat} onChange={(e) => setOwnWhat(e.target.value)} placeholder="čo sa stalo podľa vás…" maxLength={120} aria-label="Vlastný záznam do časovej osi" />
+              <button type="button" className="btn ghost small" disabled={!ownTime.trim() || !ownWhat.trim()} onClick={() => { setOwnRows((r) => [...r, { time: ownTime.trim(), what: ownWhat.trim() }]); setOwnTime(''); setOwnWhat('') }}>✏️ Doplniť</button>
+            </div>
+          </article>
+        )
+      })()}
 
       {tab === 'nastenka' && (
         <div className="pripad-board">
@@ -1072,14 +1157,12 @@ export default function PripadPanel() {
               </div>
             </div>
           ))}
-          <button
-            type="button"
-            className="btn primary big"
+          <Envelope
+            label="RIEŠENIE"
+            sub={!choice.culprit || !choice.method || !choice.motive || !choice.place || !choice.time ? 'vyplňte všetkých 5 častí a obálka sa otvorí' : 'podať obvinenie a otvoriť obálku'}
             disabled={!choice.culprit || !choice.method || !choice.motive || !choice.place || !choice.time}
             onClick={accuse}
-          >
-            ⚖️ Podať obvinenie
-          </button>
+          />
         </div>
       )}
 
@@ -1100,7 +1183,7 @@ export default function PripadPanel() {
               <br />🗝️ Kľúčové dôkazy: {extra.key.map((i) => c.evidence[i].kind).join(', ')} (našli ste {keyFound}/{extra.key.length})
             </p>
           )}
-          <p>{c.reveal}</p>
+          <article className="pripad-doc solution-letter"><header className="doc-head"><span>OBÁLKA S RIEŠENÍM · OTVORENÁ</span></header><p>{c.reveal}</p></article>
           <button type="button" className="btn primary" onClick={() => setCaseIdx(null)}>Ďalší prípad</button>
         </div>
       )}

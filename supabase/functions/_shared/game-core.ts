@@ -5974,9 +5974,12 @@ async function generateKresliChoices(
   return choices
 }
 
-/** Výber kresliaceho: spravodlivá rotácia (R9 A), v tímoch striedanie
- *  tímov (F8), v rozhodujúcom kole len remizujúci (F9 C). */
-function pickKresliDrawer(
+/** Výber kresliaceho: postupné striedanie všetkých hráčov v poradí
+ *  pripojenia (Daniel 23. 12. 2026) — bez ohľadu na body aj na to,
+ *  koľkokrát už kto kreslil. V tímoch sa striedajú tímy (F8) a v rámci
+ *  tímu hráči postupne; v rozhodujúcom kole len remizujúci (F9 C),
+ *  tiež postupne. players prichádzajú zoradení podľa created_at. */
+export function pickKresliDrawer(
   players: Player[],
   state: KresliState,
   decisive: boolean,
@@ -5992,7 +5995,24 @@ function pickKresliDrawer(
     const tied = players.filter((p) => tiedIds.includes(p.id))
     if (tied.length > 0) pool = tied
   }
-  return pickDescriber(pool, state.drawerCounts, state.prevDrawerId)
+  // Kotva = posledný kresliaci z tohto okruhu (pri tímoch z tohto tímu,
+  // pri remíze z remizujúcich); ďalší v poradí kreslí teraz. Pri
+  // anulovanom kole / odchode kresliaceho je kotvou on, takže poradie
+  // pokračuje hráčom za ním a nikto sa nepreskočí ani neopakuje.
+  const poolIds = new Set(pool.map((p) => p.id))
+  let anchorId: string | null =
+    state.prevDrawerId && poolIds.has(state.prevDrawerId) ? state.prevDrawerId : null
+  if (!anchorId) {
+    for (let i = state.gallery.length - 1; i >= 0; i--) {
+      if (poolIds.has(state.gallery[i].drawerId)) {
+        anchorId = state.gallery[i].drawerId
+        break
+      }
+    }
+  }
+  if (!anchorId) return pool[0]
+  const idx = pool.findIndex((p) => p.id === anchorId)
+  return pool[(idx + 1) % pool.length]
 }
 
 /** Rozdá nové kolo Čmáranice: kresliaci rotáciou + ponuka troch slov.

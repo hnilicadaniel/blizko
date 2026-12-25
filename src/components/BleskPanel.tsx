@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { shareGameResult } from '../lib/shareResult'
 import type { BleskView, PlayerView } from '../lib/game'
 import { playFinale, playKtoReveal } from '../lib/sounds'
+import { useAutoAdvance } from '../lib/autoAdvance'
 
 /** ⚡ Bleskové slová (13. hra, dávka 5) — kategória + písmeno, 30 s na slovo. */
 export function BleskPanel({ view, players, acting, isHost, onSubmit, onReveal, onNext, onRematch }: {
@@ -10,7 +11,7 @@ export function BleskPanel({ view, players, acting, isHost, onSubmit, onReveal, 
   acting: boolean
   isHost: boolean
   onSubmit: (text: string) => Promise<string | null>
-  onReveal: () => void
+  onReveal: () => Promise<string | null>
   onNext: () => void
   onRematch: () => void
 }) {
@@ -19,7 +20,6 @@ export function BleskPanel({ view, players, acting, isHost, onSubmit, onReveal, 
   const [checking, setChecking] = useState(false)
   const [now, setNow] = useState(Date.now())
   const phaseRef = useRef(view.phase)
-  const revealSentRef = useRef<string>('')
   useEffect(() => {
     if (phaseRef.current !== view.phase) {
       if (view.phase === 'reveal') playKtoReveal()
@@ -34,15 +34,17 @@ export function BleskPanel({ view, players, acting, isHost, onSubmit, onReveal, 
     return () => window.clearInterval(t)
   }, [view.phase, view.endsAt])
   const remaining = view.endsAt ? Math.max(0, Math.ceil((Date.parse(view.endsAt) - now) / 1000)) : 0
-  useEffect(() => {
-    if (view.phase === 'writing' && view.endsAt && remaining <= 0) {
-      const key = `${view.round}:${view.endsAt}`
-      if (revealSentRef.current !== key) {
-        revealSentRef.current = key
-        onReveal()
-      }
-    }
-  }, [view.phase, view.endsAt, view.round, remaining, onReveal])
+  // Po uplynutí 30 s odhalenie opakujeme, kým sa nepodarí.
+  const revealDelayMs = useMemo(
+    () => (view.endsAt ? Math.max(0, Date.parse(view.endsAt) - Date.now()) : 0),
+    [view.endsAt, view.round],
+  )
+  useAutoAdvance({
+    active: view.phase === 'writing' && !!view.endsAt,
+    key: `blesk-writing:${view.round}:${view.endsAt}`,
+    delayMs: revealDelayMs,
+    action: () => onReveal(),
+  })
   const sorted = [...players].sort((a, b) => b.score - a.score)
   const [shareNote, setShareNote] = useState<string | null>(null)
   const shareResult = async () => {

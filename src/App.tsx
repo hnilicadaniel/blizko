@@ -8,6 +8,8 @@ import './components/bingo.css'
 import './components/faraon.css'
 import { loadSubojSession, readSubojStats, subojApi } from './lib/suboj'
 import { verifyPripadPin } from './lib/pripad'
+import { useAutoAdvance } from './lib/autoAdvance'
+import { bodWord, minutaWord, sekundaWord, skPlural, timWord } from './lib/sk'
 import type {
   ArchiveEntry,
   ChameleonDifficulty,
@@ -1212,11 +1214,7 @@ function buzzClaim(): void {
   }
 }
 
-function pointsLabel(n: number): string {
-  if (n === 1) return 'bod'
-  if (n >= 2 && n <= 4) return 'body'
-  return 'bodov'
-}
+const pointsLabel = bodWord
 
 /** Text na zdieľanie výsledkov večera (poradie + tituly + blizko.win). */
 function buildResultsText(s: GameState): string {
@@ -1274,7 +1272,8 @@ function difficultyLabel(d: 'lahka' | 'stredna' | 'tazka' | null): string | null
 
 function durationLabel(seconds: number | null): string {
   if (seconds == null) return 'Bez časového limitu — hru ukončí hostiteľ.'
-  return `${Math.round(seconds / 60)} minút`
+  const minutes = Math.round(seconds / 60)
+  return `${minutes} ${minutaWord(minutes)}`
 }
 
 const FAQ: { q: string; a: string }[] = [
@@ -1641,7 +1640,24 @@ const RULES_ORDER: HomeMode[] = [
   'pesnicka',
   'obrazok',
   'ktoznas',
+  'blesk',
+  'pripad',
+  'bingo',
+  'faraon',
 ]
+
+/** Poradie karuselu stránok hier na domove — ako RULES_ORDER, ale bez
+ * verejne zablokovaných hier (Bleskové slová, Bingo): swipe/bodky ich
+ * nesmú otvoriť, kým ich Daniel neuvoľní. V test režime sú dostupné. */
+function homeCarouselOrder(): HomeMode[] {
+  return RULES_ORDER.filter(
+    (m) =>
+      !(
+        (m === 'blesk' && BLESK_BLOCKED) ||
+        (m === 'bingo' && BINGO_BLOCKED)
+      ) || game.isTestMode(),
+  )
+}
 
 const RULES_META: Record<HomeMode, { title: string; players: string; icon: string }> = {
   blizko: { title: '?BLIZKO!', players: '2–10 hráčov', icon: '🎯' },
@@ -1740,6 +1756,20 @@ const ARCHIVE_MODE_LABELS: Record<string, string> = {
   kviz: 'Krčmový kvíz',
   pesnicka: 'Hádaj pesničku',
   obrazok: 'Čo je to?',
+  ktoznas: 'Kto z nás?',
+  blesk: 'Bleskové slová',
+  bingo: 'Bingo',
+  faraon: 'Faraón',
+}
+
+/** Režim do archívu/štatistík: nové hry bežia vnútri režimu asociacie,
+ * bez rozlíšenia by sa všetky zapisovali ako Horúci symbol. */
+function archiveModeOf(state: GameState): string {
+  if (state.asociacie?.faraon) return 'faraon'
+  if (state.asociacie?.bingo) return 'bingo'
+  if (state.asociacie?.blesk) return 'blesk'
+  if (state.asociacie?.kto) return 'ktoznas'
+  return state.mode
 }
 
 function archiveModeLabel(mode: string): string {
@@ -1758,6 +1788,10 @@ const STATS_MODE_ORDER = [
   'kviz',
   'pesnicka',
   'obrazok',
+  'ktoznas',
+  'blesk',
+  'bingo',
+  'faraon',
 ]
 
 /**
@@ -2020,7 +2054,7 @@ function Scoreboard({
               )}
             </span>
             <span className="sb-points">
-              {points(p)} {points(p) === 1 ? 'bod' : points(p) >= 2 && points(p) <= 4 ? 'body' : 'bodov'}
+              {points(p)} {bodWord(points(p))}
             </span>
           </li>
         ))}
@@ -2080,11 +2114,11 @@ function Feed({
             <p className="feed-head">
               {item.kind === 'catch' ? (
                 <>
-                  <strong>{item.hunterName}</strong> nachytal hráča <strong>{item.targetName}</strong>
+                  <strong>{item.hunterName}</strong> nachytal/a hráča <strong>{item.targetName}</strong>
                 </>
               ) : (
                 <>
-                  <strong>{item.hunterName}</strong> sa vzdal úlohy na hráča{' '}
+                  <strong>{item.hunterName}</strong> sa vzdal/a úlohy na hráča{' '}
                   <strong>{item.targetName}</strong>
                 </>
               )}
@@ -2430,7 +2464,7 @@ function TiebreakPanel({
         <h2>🏆 Remíza na vrchole!</h2>
         <p>
           {tiedLabel} majú zhodne {tb.tiedScore}{' '}
-          {tb.tiedScore === 1 ? 'bod' : tb.tiedScore >= 2 && tb.tiedScore <= 4 ? 'body' : 'bodov'}.
+          {bodWord(tb.tiedScore)}.
         </p>
         <p>Rozstrel rozhodne o víťazovi večera. Vyber, ako sa bude hrať:</p>
         {state.me.isHost ? (
@@ -2594,7 +2628,7 @@ function TiebreakPanel({
           </p>
         )}
         {q.closed && q.winnerId && (
-          <p className="center">🎉 Správne! {nameOf(q.winnerId)} odpovedal prvý.</p>
+          <p className="center">🎉 Správne! {nameOf(q.winnerId)} odpovedal/a prvý/á.</p>
         )}
         {q.closed && !q.winnerId && (
           <p className="center">Nikto neodpovedal správne — ďalšia otázka.</p>
@@ -2625,9 +2659,9 @@ function GuessModePanel({
   onBuzz: () => void
   onCancelBuzz: () => void
   onJudge: (correct: boolean) => void
-  onNextWord: () => void
+  onNextWord: (auto?: boolean) => Promise<string | null>
   onSwap: () => void
-  onNextQuestion: () => void
+  onNextQuestion: (auto?: boolean) => Promise<string | null>
   onNeviem: () => void
   onHint: (kind: 'second' | 'category') => void
 }) {
@@ -2646,25 +2680,16 @@ function GuessModePanel({
   // Odpočítavanie vidia všetci; zavolať ho smie opisujúci alebo hostiteľ
   // (B9 — keď opisujúcemu zamkne telefón, hra nestojí).
   const canAdvance = guess.isDescriber || isHost
-  const [countdown, setCountdown] = useState(5)
-  const autoFiredRef = useRef(false)
-  useEffect(() => {
-    if (guess.status !== 'done') {
-      autoFiredRef.current = false
-      setCountdown(5)
-      return
-    }
-    setCountdown(5)
-    autoFiredRef.current = false
-    const id = window.setInterval(() => setCountdown((c) => Math.max(0, c - 1)), 1000)
-    return () => window.clearInterval(id)
-  }, [guess.status, guess.wordNo])
-  useEffect(() => {
-    if (guess.status === 'done' && countdown === 0 && canAdvance && !autoFiredRef.current) {
-      autoFiredRef.current = true
-      onNextWord()
-    }
-  }, [countdown, guess.status, canAdvance, onNextWord])
+  const { msLeft: nextWordMsLeft } = useAutoAdvance({
+    active: guess.status === 'done' && canAdvance,
+    key: `guess-done:${guess.wordNo}`,
+    delayMs: 5000,
+    action: () => onNextWord(true),
+  })
+  const countdown =
+    guess.status === 'done'
+      ? Math.max(0, Math.ceil((nextWordMsLeft ?? 0) / 1000))
+      : 5
   // Tlačidlo „Ďalšia otázka" (návrh č. 3) — pre všetkých hráčov, s potvrdením
   // proti náhodným kliknutiam. Bez poradia otázok (2 hráči) sa nezobrazuje.
   const [qLeft, setQLeft] = useState<number | null>(null)
@@ -2675,10 +2700,27 @@ function GuessModePanel({
     const id = window.setInterval(tick, 500)
     return () => window.clearInterval(id)
   }, [guess.questionDeadline, guess.status, guess.questionsAsked])
-  useEffect(() => {
-    if (qLeft === 0 && guess.status === 'guessing' && guess.questionTurnName) onNextQuestion()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [qLeft])
+  // Po uplynutí času na otázku posun opakujeme, kým sa nepodarí —
+  // jeden zlyhaný pokus (slabý signál) nesmie hru zaseknúť.
+  const questionDelayMs = useMemo(
+    () =>
+      guess.questionDeadline
+        ? Math.max(0, Date.parse(guess.questionDeadline) - Date.now())
+        : 0,
+    [guess.questionDeadline, guess.questionsAsked],
+  )
+  useAutoAdvance({
+    // Len opisujúci/hostiteľ ako pri ďalšom slove — inak by posun
+    // skúšali všetky telefóny naraz a retry mohol preskočiť otázku.
+    active:
+      guess.status === 'guessing' &&
+      canAdvance &&
+      !!guess.questionDeadline &&
+      !!guess.questionTurnName,
+    key: `guess-question:${guess.wordNo}:${guess.questionsAsked}:${guess.questionDeadline}`,
+    delayMs: questionDelayMs,
+    action: () => onNextQuestion(true),
+  })
   const nextQuestionBtn = guess.questionTurnName ? (
     confirmNextQ ? (
       <div className="judge-box">
@@ -2692,7 +2734,7 @@ function GuessModePanel({
             disabled={acting}
             onClick={() => {
               setConfirmNextQ(false)
-              onNextQuestion()
+              void onNextQuestion()
             }}
           >
             Áno, ďalšia otázka
@@ -2711,7 +2753,7 @@ function GuessModePanel({
         type="button"
         className="btn small"
         disabled={acting}
-        onClick={onNextQuestion}
+        onClick={() => setConfirmNextQ(true)}
       >
         Ďalšia otázka ➡️
       </button>
@@ -2764,7 +2806,7 @@ function GuessModePanel({
         </div>
       )}
       {qLeft !== null && guess.status === 'guessing' && (
-        <p className="muted small">⏱️ Na otázku zostáva {qLeft} s{guess.settings?.questionLimit ? ` · limit ${guess.settings.questionLimit} otázok` : ''}</p>
+        <p className="muted small">⏱️ Na otázku zostáva {qLeft} s{guess.settings?.questionLimit ? ` · limit ${guess.settings.questionLimit} ${skPlural(guess.settings.questionLimit, 'otázka', 'otázky', 'otázok')}` : ''}</p>
       )}
       {guess.status === 'done' ? (
         <div className="reveal-box">
@@ -2776,7 +2818,7 @@ function GuessModePanel({
                   <span key={i} style={{ animationDelay: `${i * 0.12}s` }}>{ch === ' ' ? '\u00a0' : ch}</span>
                 ))}
               </strong>{' '}
-              — uhádol ho {guess.buzzedByName}! +{guess.lastPoints ?? 1} pre {guess.buzzedByName}
+              — uhádol/a ho {guess.buzzedByName}! +{guess.lastPoints ?? 1} pre {guess.buzzedByName}
               {(guess.lastDescriberPoints ?? 0) > 0 && <> a +{guess.lastDescriberPoints} pre opisujúceho</>}
             </p>
           ) : (
@@ -2798,7 +2840,7 @@ function GuessModePanel({
           )}
           <p className="muted">⏳ Nové slovo o {countdown} s…</p>
           {canAdvance ? (
-            <button type="button" className="btn primary big" disabled={acting} onClick={onNextWord}>
+            <button type="button" className="btn primary big" disabled={acting} onClick={() => void onNextWord()}>
               ➡️ Ďalšie slovo
             </button>
           ) : (
@@ -3056,7 +3098,7 @@ function KresliPanel({
   isHost: boolean
   onPick: (index: number) => void
   onGuess: (text: string) => Promise<'correct' | 'wrong'>
-  onNext: (auto: boolean) => void
+  onNext: (auto: boolean) => Promise<string | null>
   onCancel: () => void
   onSaveStrokes: (round: number, strokes: game.KresliStroke[]) => void
 }) {
@@ -3228,6 +3270,7 @@ function KresliPanel({
 
   // Automatický posun na ďalšie kolo po 10 s od odhalenia
   // (kresliaci alebo hostiteľ; tichý — druhý z nich už len uvidí nové kolo).
+  // Pri zlyhaní sa opakuje, kým fáza ostáva reveal.
   const revealAtRef = useRef<number | null>(null)
   useEffect(() => {
     if (kresli.phase !== 'reveal') {
@@ -3235,11 +3278,13 @@ function KresliPanel({
       return
     }
     if (revealAtRef.current === null) revealAtRef.current = Date.now()
-    if (!kresli.isDrawer && !isHost) return
-    const t = window.setTimeout(() => onNext(true), 10000)
-    return () => window.clearTimeout(t)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kresli.phase, kresli.roundSeq, kresli.isDrawer, isHost])
+  }, [kresli.phase, kresli.roundSeq])
+  useAutoAdvance({
+    active: kresli.phase === 'reveal' && (kresli.isDrawer || isHost),
+    key: `kresli-reveal:${kresli.roundSeq}`,
+    delayMs: 10000,
+    action: () => onNext(true),
+  })
 
   const pickLeft =
     kresli.phase === 'picking' && kresli.pickEndsAt
@@ -3594,7 +3639,7 @@ function KresliPanel({
                       {CHAMELEON_CATEGORY_LABELS[c.category as keyof typeof CHAMELEON_CATEGORY_LABELS] ?? c.category}
                     </span>
                     <span className="badge">
-                      {c.points} {c.points === 1 ? 'bod' : 'body'}
+                      {c.points} {bodWord(c.points)}
                     </span>
                   </button>
                 ))}
@@ -3618,9 +3663,9 @@ function KresliPanel({
       {kresli.phase === 'drawing' && (
         <>
           <div className={`kresli-timer ${drawLeft != null && drawLeft <= 10 ? 'pulse' : ''}`}>
-          {drawLeft != null && <span className="timer-bar" style={{ width: `${Math.min(100, (drawLeft / 90) * 100)}%` }} />}
+          {drawLeft != null && <span className="timer-bar" style={{ width: `${Math.min(100, (drawLeft / Math.max(1, kresli.roundSeconds)) * 100)}%` }} />}
             ⏱️ {drawLeft ?? kresli.roundSeconds} s · za {kresli.points}{' '}
-            {kresli.points === 1 ? 'bod' : 'body'}
+            {bodWord(kresli.points)}
           </div>
           {kresli.isDrawer ? (
             <>
@@ -3801,7 +3846,7 @@ function KresliPanel({
               type="button"
               className="btn primary big"
               disabled={acting}
-              onClick={() => onNext(false)}
+              onClick={() => void onNext(false)}
             >
               Ďalšie kolo{revealLeft != null ? ` (${revealLeft} s)` : ''}
             </button>
@@ -4115,7 +4160,7 @@ function HadajKtoPanel({
   onPick: (characterId: string) => void
   onAnswer: (answer: boolean) => void
   onGuess: (characterId: string) => void
-  onNextRound: () => void
+  onNextRound: (auto?: boolean) => Promise<string | null>
   onReact: (emoji: string) => void
   onRematch: () => void
 }) {
@@ -4126,7 +4171,6 @@ function HadajKtoPanel({
   const [myHeld, setMyHeld] = useState(false)
   const [sharing, setSharing] = useState(false)
   const [reactionShown, setReactionShown] = useState(false)
-  const [autoNext, setAutoNext] = useState(5)
   const longPressTimer = useRef<number | null>(null)
   const longPressedRef = useRef(false)
 
@@ -4226,15 +4270,14 @@ function HadajKtoPanel({
   }, [reactionSeq])
 
   // Brožúra 14. 12. 2026 bod 14: ďalšie kolo samo za 5 s (spustí hostiteľ,
-  // ťuknutie na tlačidlo ho preskočí hneď).
-  useEffect(() => {
-    if (view.phase !== 'reveal' || !isHost) return
-    setAutoNext(5)
-    const iv = setInterval(() => setAutoNext((x) => Math.max(0, x - 1)), 1000)
-    const to = setTimeout(() => onNextRound(), 5000)
-    return () => { clearInterval(iv); clearTimeout(to) }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view.phase, view.roundSeq, isHost])
+  // ťuknutie na tlačidlo ho preskočí hneď). Pri zlyhaní sa posun opakuje.
+  const { msLeft: autoNextMs } = useAutoAdvance({
+    active: view.phase === 'reveal' && isHost,
+    key: `hadajkto-reveal:${view.roundSeq}`,
+    delayMs: 5000,
+    action: () => onNextRound(true),
+  })
+  const autoNext = Math.max(0, Math.ceil((autoNextMs ?? 0) / 1000))
 
   const myChar = view.roster.find((c) => c.id === view.myPickId) ?? null
   const oppChar = view.roster.find((c) => c.id === view.opponentPickId) ?? null
@@ -4366,7 +4409,7 @@ function HadajKtoPanel({
         )
         if (view.stats.fastestRound) {
           ctx.fillText(
-            `Najrýchlejšie kolo: ${view.stats.fastestRound.winnerName} (${view.stats.fastestRound.questions} otázok)`,
+            `Najrýchlejšie kolo: ${view.stats.fastestRound.winnerName} (${view.stats.fastestRound.questions} ${skPlural(view.stats.fastestRound.questions, 'otázka', 'otázky', 'otázok')})`,
             400,
             480,
           )
@@ -4411,7 +4454,7 @@ function HadajKtoPanel({
         </h2>
         {view.endedByLeave && (
           <p className="muted">
-            {view.leftName ?? 'Súper'} odišiel — {view.roundWinnerName ?? 'zostávajúci'} vyhral
+            {view.leftName ?? 'Súper'} odišiel/a — {view.roundWinnerName ?? 'zostávajúci'} vyhral/a
             len aktuálne kolo, celkový víťaz zápasu nie je.
           </p>
         )}
@@ -4449,12 +4492,7 @@ function HadajKtoPanel({
               <p>
                 ⚡ Najrýchlejšie kolo: <strong>{view.stats.fastestRound.winnerName}</strong> —
                 kolo {view.stats.fastestRound.round} len {view.stats.fastestRound.questions}{' '}
-                {view.stats.fastestRound.questions === 1
-                  ? 'otázka'
-                  : view.stats.fastestRound.questions >= 2 &&
-                      view.stats.fastestRound.questions <= 4
-                    ? 'otázky'
-                    : 'otázok'}
+                {skPlural(view.stats.fastestRound.questions, 'otázka', 'otázky', 'otázok')}
                 .
               </p>
             )}
@@ -4467,14 +4505,14 @@ function HadajKtoPanel({
             {view.stats.winStreak && (
               <p>
                 🔥 Najdlhšia séria výhier: <strong>{view.stats.winStreak.name}</strong> —{' '}
-                {view.stats.winStreak.count} kôl v rade.
+                {view.stats.winStreak.count} {skPlural(view.stats.winStreak.count, 'kolo', 'kolá', 'kôl')} v rade.
               </p>
             )}
             {view.stats.fewestQuestions && (
               <p>
                 🎯 Najmenej otázok na uhádnutie: <strong>{view.stats.fewestQuestions.name}</strong>{' '}
                 — len {view.stats.fewestQuestions.questions}{' '}
-                {view.stats.fewestQuestions.questions === 1 ? 'otázka' : 'otázok'}.
+                {skPlural(view.stats.fewestQuestions.questions, 'otázka', 'otázky', 'otázok')}.
               </p>
             )}
             <p className="muted small">Odohraných kôl: {view.stats.rounds}</p>
@@ -4749,7 +4787,7 @@ function HadajKtoPanel({
           <p className="muted">
             Skóre: {sorted.map((p) => `${p.name} ${p.totalPoints}`).join(' · ')}
           </p>
-          <button type="button" className="btn primary big" disabled={acting} onClick={onNextRound}>
+          <button type="button" className="btn primary big" disabled={acting} onClick={() => void onNextRound()}>
             Ďalšie kolo{isHost ? ` (samo za ${autoNext} s)` : ''}
           </button>
           <p className="muted small">Ďalšie kolo začína porazený, s novou zostavou postáv.</p>
@@ -4809,12 +4847,12 @@ function ChameleonPanel({
   players: PlayerView[]
   acting: boolean
   isHost: boolean
-  onNextClue: () => void
+  onNextClue: (auto?: boolean) => Promise<string | null>
   onStartVoting: () => void
   onVote: (playerId: string) => void
   onGuess: (word: string) => void
   onContinue: () => void
-  onNextRound: () => void
+  onNextRound: (auto?: boolean) => Promise<string | null>
   onCancelRound: () => void
 }) {
   // Karta je od začiatku kola rozmazaná pre všetkých a odkryje sa len
@@ -4832,7 +4870,6 @@ function ChameleonPanel({
   const [guessInput, setGuessInput] = useState('')
   const [sharing, setSharing] = useState(false)
   const [flippedVote, setFlippedVote] = useState<string | null>(null)
-  const [autoNext, setAutoNext] = useState(5)
   const [timerLeft, setTimerLeft] = useState<number | null>(null)
   useEffect(() => {
     setWordHeld(false)
@@ -4847,14 +4884,14 @@ function ChameleonPanel({
     setWordHeld(false)
   }, [chameleon.word])
   // Brožúra 14. 12. 2026: ďalšie kolo samo za 5 s (hostiteľ), časovače.
-  useEffect(() => {
-    if (chameleon.phase !== 'reveal' || !isHost) return
-    setAutoNext(5)
-    const iv = setInterval(() => setAutoNext((s) => Math.max(0, s - 1)), 1000)
-    const to = setTimeout(() => onNextRound(), 5000)
-    return () => { clearInterval(iv); clearTimeout(to) }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chameleon.phase, chameleon.round, isHost])
+  // Pri zlyhaní sa posun opakuje, kým fáza ostáva reveal.
+  const { msLeft: autoNextMs } = useAutoAdvance({
+    active: chameleon.phase === 'reveal' && isHost,
+    key: `chameleon-reveal:${chameleon.round}`,
+    delayMs: 5000,
+    action: () => onNextRound(true),
+  })
+  const autoNext = Math.max(0, Math.ceil((autoNextMs ?? 0) / 1000))
   const timerTotal = chameleon.phase === 'clues' ? chameleon.clueSeconds : chameleon.phase === 'voting' ? chameleon.voteSeconds : 0
   useEffect(() => {
     if (!timerTotal) { setTimerLeft(null); return }
@@ -4862,10 +4899,17 @@ function ChameleonPanel({
     const iv = setInterval(() => setTimerLeft((s) => (s == null ? s : Math.max(0, s - 1))), 1000)
     return () => clearInterval(iv)
   }, [timerTotal, chameleon.phase, chameleon.clueIdx, chameleon.clueRound, chameleon.round])
-  useEffect(() => {
-    if (timerLeft === 0 && chameleon.phase === 'clues' && isHost && chameleon.clueIdx < chameleon.clueOrderNames.length) onNextClue()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [timerLeft])
+  // Po uplynutí času nápovedy posun opakujeme, kým sa nepodarí.
+  useAutoAdvance({
+    active:
+      chameleon.phase === 'clues' &&
+      isHost &&
+      chameleon.clueSeconds > 0 &&
+      chameleon.clueIdx < chameleon.clueOrderNames.length,
+    key: `chameleon-clue:${chameleon.round}:${chameleon.clueRound}:${chameleon.clueIdx}`,
+    delayMs: chameleon.clueSeconds * 1000,
+    action: () => onNextClue(true),
+  })
 
   // Anulovanie kola hostiteľom vo všetkých fázach vrátane hlasovania (K1).
   const cancelRoundUi = isHost ? (
@@ -4934,7 +4978,7 @@ function ChameleonPanel({
       )
       ctx.font = '32px sans-serif'
       sorted.forEach((p, i) => {
-        ctx.fillText(`${i + 1}. ${p.name} — ${p.totalPoints} ${p.totalPoints === 1 ? 'bod' : p.totalPoints >= 2 && p.totalPoints <= 4 ? 'body' : 'bodov'}`, 400, 280 + i * 52)
+        ctx.fillText(`${i + 1}. ${p.name} — ${p.totalPoints} ${bodWord(p.totalPoints)}`, 400, 280 + i * 52)
       })
       if (chameleon.bestSurvivorName) {
         ctx.fillText(`Najlepší chameleón večera: ${chameleon.bestSurvivorName}`, 400, 320 + sorted.length * 52)
@@ -5020,7 +5064,7 @@ function ChameleonPanel({
             </div>
           ))}
         </div>
-        {chameleon.detectiveName && <p className="muted">🕵️ Detektív večera: <strong>{chameleon.detectiveName}</strong> — {chameleon.detectiveCount}× správne označil chameleóna.</p>}
+        {chameleon.detectiveName && <p className="muted">🕵️ Detektív večera: <strong>{chameleon.detectiveName}</strong> — {chameleon.detectiveCount}× správne označil/a chameleóna.</p>}
         <button type="button" className="btn primary big" disabled={sharing} onClick={() => void shareAsImage()}>
           {sharing ? 'Pripravujem…' : '📤 Zdieľať výsledok ako obrázok'}
         </button>
@@ -5035,7 +5079,7 @@ function ChameleonPanel({
         {chameleon.chameleonCount > 1 ? ' · 2 chameleóni' : ''}
       </h2>
       {timerLeft != null && timerTotal > 0 && (
-        <p className={`cham-timer${timerLeft <= 5 ? ' low' : ''}`}>⏱️ {timerLeft} s</p>
+        <p className={`cham-timer${timerLeft <= 5 ? ' low' : ''}`} aria-label={`Zostáva ${timerLeft} ${sekundaWord(timerLeft)}`}>⏱️ {timerLeft} s</p>
       )}
 
       {chameleon.phase === 'clues' && (
@@ -5091,7 +5135,7 @@ function ChameleonPanel({
             <p className="muted">
               {chameleon.botClues.map((c, i) => (
                 <span key={i}>
-                  🤖 {c.name} povedal: <strong>{c.word}</strong>
+                  🤖 {c.name} povedal/a: <strong>{c.word}</strong>
                   {i < chameleon.botClues.length - 1 ? ' · ' : ''}
                 </span>
               ))}
@@ -5100,7 +5144,7 @@ function ChameleonPanel({
           <div className="row">
             {chameleon.clueTurnName != null &&
             players.find((p) => p.isMe)?.name === chameleon.clueTurnName ? (
-              <button type="button" className="btn small" disabled={acting} onClick={onNextClue}>
+              <button type="button" className="btn small" disabled={acting} onClick={() => void onNextClue()}>
                 Povedal som — ďalšia nápoveda ➡️
               </button>
             ) : confirmNext ? (
@@ -5111,7 +5155,7 @@ function ChameleonPanel({
                   disabled={acting}
                   onClick={() => {
                     setConfirmNext(false)
-                    onNextClue()
+                    void onNextClue()
                   }}
                 >
                   Áno, ďalšia nápoveda
@@ -5121,7 +5165,7 @@ function ChameleonPanel({
                 </button>
               </>
             ) : (
-              <button type="button" className="btn small" disabled={acting} onClick={onNextClue}>
+              <button type="button" className="btn small" disabled={acting} onClick={() => setConfirmNext(true)}>
                 Ďalšia nápoveda ➡️
               </button>
             )}
@@ -5143,7 +5187,7 @@ function ChameleonPanel({
                 </button>
               </>
             ) : (
-              <button type="button" className="btn small" disabled={acting} onClick={onStartVoting}>
+              <button type="button" className="btn small" disabled={acting} onClick={() => setConfirmVote(true)}>
                 🗳️ Hlasovať
               </button>
             )}
@@ -5319,7 +5363,7 @@ function ChameleonPanel({
             )}
           </div>
           {isHost ? (
-            <button type="button" className="btn primary big" disabled={acting} onClick={onNextRound}>
+            <button type="button" className="btn primary big" disabled={acting} onClick={() => void onNextRound()}>
               ➡️ Ďalšie kolo ({autoNext} s)
             </button>
           ) : (
@@ -5684,9 +5728,21 @@ export default function App() {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [acting, setActing] = useState(false)
-  const actingRef = useRef(false)
-  const actingFnRef = useRef<string | null>(null)
-  const pendingActionRef = useRef<(() => Promise<void>) | null>(null)
+  // Fronta akcií (audit 26. 12. 2026): kliky počas bežiacej akcie sa
+  // zaradia FIFO a vykonajú sa v poradí; žiadna sa neprepíše ani
+  // nezahodí len preto, že má rovnaký zdrojový text ako bežiaca
+  // (napr. označenie iného čísla v Bingu). Akcie s kľúčom (automatické
+  // posuny) sa deduplikujú — druhý pokus o ten istý posun počká na
+  // výsledok prvého namiesto zaradenia duplicitného posunu.
+  const actionQueueRef = useRef<
+    {
+      fn: () => Promise<void>
+      opts?: { silentError?: boolean; key?: string }
+      resolve: (error: string | null) => void
+      promise: Promise<string | null>
+    }[]
+  >([])
+  const actionRunningRef = useRef<(typeof actionQueueRef.current)[number] | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   // Slabý signál (dávka 4): banner + samoobnova po návrate spojenia.
   const [connection, setConnection] = useState<game.ConnectionStatus>(() =>
@@ -5919,6 +5975,7 @@ export default function App() {
   const [supportOpen, setSupportOpen] = useState(false)
   const [faqOpen, setFaqOpen] = useState<number | null>(null)
   const rulesOrder: HomeMode[] = RULES_ORDER
+  const carouselOrder: HomeMode[] = homeCarouselOrder()
   const [homeMode, setHomeModeState] = useState<HomeMode>(readHomeMode)
   // Odznak NAŽIVO na dlaždici Súboj mozgov (domovská obrazovka úplne hore).
   useEffect(() => {
@@ -6705,7 +6762,7 @@ export default function App() {
       for (const pl of state.players) {
         const before = prev.stamps.get(pl.id)
         if (before !== undefined && before !== pl.returnStamp && !pl.isMe) {
-          showToast(`${pl.name} sa vrátil do hry`)
+          showToast(`${pl.name} sa vrátil/a do hry`)
         }
       }
     }
@@ -6764,7 +6821,7 @@ export default function App() {
       round: state.round,
       winners,
       players: state.players.map((p) => ({ name: p.name, score: p.score, totalPoints: p.totalPoints })),
-      mode: state.mode,
+      mode: archiveModeOf(state),
       gallery,
     }
     setArchive(game.saveArchiveEntry(entry))
@@ -6790,7 +6847,7 @@ export default function App() {
       round: state.round,
       winners: [winner.name],
       players: state.players.map((p) => ({ name: p.name, score: p.score, totalPoints: p.totalPoints })),
-      mode: state.mode,
+      mode: archiveModeOf(state),
     }
     setArchive(game.saveArchiveEntry(entry))
   }, [state])
@@ -6808,7 +6865,7 @@ export default function App() {
       id: `${state.code}:${state.round}:${state.players
         .map((p) => `${p.id}.${p.score}.${p.totalPoints}`)
         .join(',')}`,
-      mode: state.mode,
+      mode: archiveModeOf(state),
       won: myGameResult(state, me),
       points: me.score,
       catches: me.catches,
@@ -6979,38 +7036,50 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  async function runAction(fn: () => Promise<void>, opts?: { silentError?: boolean }): Promise<string | null> {
-    // Klik počas bežiacej akcie sa nezahadzuje (13. 12. 2026: „Ďalšie
-    // kolo“ reagovalo až na druhý klik, lebo prvý padol do refreshu
-    // predošlej akcie). Iná akcia sa zaradí a vykoná hneď po nej;
-    // dvojklik tej istej akcie sa ignoruje.
-    if (actingRef.current) {
-      if (actingFnRef.current !== fn.toString()) pendingActionRef.current = fn
-      return 'Počkaj chvíľu a skús to znova, čas beží.'
+  function runAction(
+    fn: () => Promise<void>,
+    opts?: { silentError?: boolean; key?: string },
+  ): Promise<string | null> {
+    if (opts?.key) {
+      const existing =
+        actionRunningRef.current?.opts?.key === opts.key
+          ? actionRunningRef.current
+          : actionQueueRef.current.find((item) => item.opts?.key === opts.key)
+      if (existing) return existing.promise
     }
-    actingRef.current = true
-    actingFnRef.current = fn.toString()
-    setActing(true)
-    try {
-      await fn()
-      // Okamžitá aktualizácia po vlastnej akcii + ping ostatným
-      // telefónom; refresh neblokuje ďalšie kliknutie.
-      if (state?.gameId) game.sendChangedPing(state.gameId)
-      void refresh()
-      return null
-    } catch (e) {
-      const message = errMsg(e)
-      if (!opts?.silentError) showToast(message)
-      void refresh()
-      return message
-    } finally {
-      actingRef.current = false
-      actingFnRef.current = null
-      setActing(false)
-      const pending = pendingActionRef.current
-      pendingActionRef.current = null
-      if (pending) void runAction(pending)
+    let resolve!: (error: string | null) => void
+    const promise = new Promise<string | null>((res) => {
+      resolve = res
+    })
+    actionQueueRef.current.push({ fn, opts, resolve, promise })
+    void pumpActions()
+    return promise
+  }
+
+  async function pumpActions(): Promise<void> {
+    if (actionRunningRef.current) return
+    let item = actionQueueRef.current.shift()
+    while (item) {
+      actionRunningRef.current = item
+      setActing(true)
+      try {
+        await item.fn()
+        // Okamžitá aktualizácia po vlastnej akcii + ping ostatným
+        // telefónom; refresh neblokuje ďalšie kliknutie.
+        if (state?.gameId) game.sendChangedPing(state.gameId)
+        void refresh()
+        item.resolve(null)
+      } catch (e) {
+        const message = errMsg(e)
+        if (!item.opts?.silentError) showToast(message)
+        void refresh()
+        item.resolve(message)
+      } finally {
+        actionRunningRef.current = null
+      }
+      item = actionQueueRef.current.shift()
     }
+    setActing(false)
   }
 
   const handleCreate = () => {
@@ -7476,11 +7545,14 @@ export default function App() {
     }
   }
 
-  const nextChameleonClue = () => {
-    if (!session) return
-    void runAction(async () => {
-      await game.nextChameleonClue(session.code, session.token)
-    })
+  const nextChameleonClue = (auto = false): Promise<string | null> => {
+    if (!session) return Promise.resolve('Hra práve nebeží.')
+    return runAction(
+      async () => {
+        await game.nextChameleonClue(session.code, session.token)
+      },
+      { silentError: auto, key: 'nextChameleonClue' },
+    )
   }
 
   const startChameleonVoting = () => {
@@ -7511,11 +7583,14 @@ export default function App() {
     })
   }
 
-  const nextChameleonRound = () => {
-    if (!session) return
-    void runAction(async () => {
-      await game.nextChameleonRound(session.code, session.token)
-    })
+  const nextChameleonRound = (auto = false): Promise<string | null> => {
+    if (!session) return Promise.resolve('Hra práve nebeží.')
+    return runAction(
+      async () => {
+        await game.nextChameleonRound(session.code, session.token)
+      },
+      { silentError: auto, key: 'nextChameleonRound' },
+    )
   }
 
   const cancelChameleonRound = () => {
@@ -7548,25 +7623,28 @@ export default function App() {
 
   const submitKresliGuess = async (text: string): Promise<'correct' | 'wrong'> => {
     if (!session) throw new Error('Nie si v hre.')
-    const result = await game.submitKresliGuess(session.code, session.token, text)
-    await refresh()
+    let result: 'correct' | 'wrong' | null = null
+    const error = await runAction(
+      async () => {
+        result = await game.submitKresliGuess(session.code, session.token, text)
+      },
+      { silentError: true },
+    )
+    if (error || !result) throw new Error(error ?? 'Tip sa nepodarilo odoslať.')
     return result
   }
 
-  const nextKresliRound = (auto: boolean) => {
-    if (!session) return
-    if (auto) {
-      // Automatický posun: tichý — keď kolo medzitým posunul druhý
-      // (kresliaci/hostiteľ), chyba sa neukazuje.
-      void game
-        .nextKresliRound(session.code, session.token)
-        .then(() => refresh())
-        .catch(() => undefined)
-      return
-    }
-    void runAction(async () => {
-      await game.nextKresliRound(session.code, session.token)
-    })
+  const nextKresliRound = (auto: boolean): Promise<string | null> => {
+    if (!session) return Promise.resolve('Hra práve nebeží.')
+    // Automatický posun: tichý — keď kolo medzitým posunul druhý
+    // (kresliaci/hostiteľ), chyba sa neukazuje; hook posun zopakuje,
+    // kým fáza ostáva reveal (retry automatických posunov).
+    return runAction(
+      async () => {
+        await game.nextKresliRound(session.code, session.token)
+      },
+      { silentError: auto, key: 'nextKresliRound' },
+    )
   }
 
   const cancelKresliRound = () => {
@@ -7619,11 +7697,14 @@ export default function App() {
     })
   }
 
-  const nextHadajKtoRound = () => {
-    if (!session) return
-    void runAction(async () => {
-      await game.nextHadajKtoRound(session.code, session.token)
-    })
+  const nextHadajKtoRound = (auto = false): Promise<string | null> => {
+    if (!session) return Promise.resolve('Hra práve nebeží.')
+    return runAction(
+      async () => {
+        await game.nextHadajKtoRound(session.code, session.token)
+      },
+      { silentError: auto, key: 'nextHadajKtoRound' },
+    )
   }
 
   const reactHadajKto = (emoji: string) => {
@@ -7650,11 +7731,16 @@ export default function App() {
     })
   }
 
-  const advanceSymbol = (intent: 'timeout' | 'next' | 'skipPractice') => {
-    if (!session) return
-    void runAction(async () => {
-      await game.advanceSymbol(session.code, session.token, intent)
-    })
+  const advanceSymbol = (
+    intent: 'timeout' | 'next' | 'skipPractice',
+  ): Promise<string | null> => {
+    if (!session) return Promise.resolve('Hra práve nebeží.')
+    return runAction(
+      async () => {
+        await game.advanceSymbol(session.code, session.token, intent)
+      },
+      { silentError: intent === 'timeout', key: `advanceSymbol:${intent}` },
+    )
   }
 
   const updateSymbolSettings = (opts: Parameters<typeof game.updateSymbolSettings>[2]) => {
@@ -7683,9 +7769,12 @@ export default function App() {
       { silentError: true },
     )
   }
-  const revealBleskRound = () => {
-    if (!session) return
-    void runAction(async () => { await game.revealBleskRound(session.code, session.token) })
+  const revealBleskRound = (): Promise<string | null> => {
+    if (!session) return Promise.resolve('Hra práve nebeží.')
+    return runAction(
+      async () => { await game.revealBleskRound(session.code, session.token) },
+      { silentError: true, key: 'revealBleskRound' },
+    )
   }
   const nextBleskRound = () => {
     if (!session) return
@@ -7699,9 +7788,15 @@ export default function App() {
     if (!session) return
     void runAction(async () => { await game.updateBingoSettings(session.code, session.token, opts) })
   }
-  const bingoDrawControl = (action: 'start' | 'pause' | 'resume' | 'drawNow') => {
-    if (!session) return
-    void runAction(async () => { await game.bingoDrawControl(session.code, session.token, action) })
+  const bingoDrawControl = (
+    action: 'start' | 'pause' | 'resume' | 'drawNow',
+    auto = false,
+  ): Promise<string | null> => {
+    if (!session) return Promise.resolve('Hra práve nebeží.')
+    return runAction(
+      async () => { await game.bingoDrawControl(session.code, session.token, action) },
+      { silentError: auto, key: action === 'drawNow' ? 'bingoDrawNow' : undefined },
+    )
   }
   const markBingoNumber = (n: number) => {
     if (!session) return
@@ -7801,11 +7896,14 @@ export default function App() {
     })
   }
 
-  const nextKvizQuestion = () => {
-    if (!session) return
-    void runAction(async () => {
-      await game.nextKvizQuestion(session.code, session.token)
-    })
+  const nextKvizQuestion = (auto = false): Promise<string | null> => {
+    if (!session) return Promise.resolve('Hra práve nebeží.')
+    return runAction(
+      async () => {
+        await game.nextKvizQuestion(session.code, session.token)
+      },
+      { silentError: auto, key: 'nextKvizQuestion' },
+    )
   }
 
   const updateKvizSettings = (opts: Parameters<typeof game.updateKvizSettings>[2]) => {
@@ -7851,17 +7949,18 @@ export default function App() {
   const guessPesnicka = async (track: game.PesnickaSearchResult) => {
     if (!session) return null
     const s = session
-    setActing(true)
-    try {
-      const res = await game.guessPesnicka(s.code, s.token, track.trackId, track.title, track.artist)
-      await refresh()
-      return res
-    } catch (e) {
-      showToast(errMsg(e))
+    let res: 'correct' | 'wrong' | null = null
+    const error = await runAction(
+      async () => {
+        res = await game.guessPesnicka(s.code, s.token, track.trackId, track.title, track.artist)
+      },
+      { silentError: true },
+    )
+    if (error) {
+      showToast(error)
       return null
-    } finally {
-      setActing(false)
     }
+    return res
   }
 
   const nextPesnickaRound = () => {
@@ -7888,18 +7987,18 @@ export default function App() {
   const guessObrazok = async (text: string) => {
     if (!session) return null
     const s = session
-    setActing(true)
-    try {
-      const res = await game.guessObrazok(s.code, s.token, text)
-      await refresh()
-      return res
-    } catch (e) {
-      showToast(errMsg(e))
-      void refresh()
+    let res: Awaited<ReturnType<typeof game.guessObrazok>> | null = null
+    const error = await runAction(
+      async () => {
+        res = await game.guessObrazok(s.code, s.token, text)
+      },
+      { silentError: true },
+    )
+    if (error) {
+      showToast(error)
       return null
-    } finally {
-      setActing(false)
     }
+    return res
   }
 
   const nextObrazokRound = () => {
@@ -7971,11 +8070,14 @@ export default function App() {
     })
   }
 
-  const nextGuessWord = () => {
-    if (!session) return
-    void runAction(async () => {
-      await game.nextGuessWord(session.code, session.token)
-    })
+  const nextGuessWord = (auto = false): Promise<string | null> => {
+    if (!session) return Promise.resolve('Hra práve nebeží.')
+    return runAction(
+      async () => {
+        await game.nextGuessWord(session.code, session.token)
+      },
+      { silentError: auto, key: 'nextGuessWord' },
+    )
   }
 
   const swapGuessWord = () => {
@@ -7985,11 +8087,14 @@ export default function App() {
     })
   }
 
-  const nextQuestion = () => {
-    if (!session) return
-    void runAction(async () => {
-      await game.nextQuestion(session.code, session.token)
-    })
+  const nextQuestion = (auto = false): Promise<string | null> => {
+    if (!session) return Promise.resolve('Hra práve nebeží.')
+    return runAction(
+      async () => {
+        await game.nextQuestion(session.code, session.token)
+      },
+      { silentError: auto, key: 'nextQuestion' },
+    )
   }
 
   const guessNeviem = () => {
@@ -8033,7 +8138,6 @@ export default function App() {
     return `Remíza na vrchole: ${winners.map((w) => w.name).join(' a ')}`
   }
 
-  const bodWord = (n: number) => (n === 1 ? 'bod' : n >= 2 && n <= 4 ? 'body' : 'bodov')
 
   /** Víťazi režimu Hádaj slovo (body = total_points, v PlayerView.score). */
   const guessWinners = (s: GameState): { names: string; points: number } | null => {
@@ -8344,7 +8448,7 @@ export default function App() {
         </span>
         {subojLive?.live ? (
           <span className="game-tile-suboj-live">
-            ● NAŽIVO{subojLive.teams > 0 ? ` · ${subojLive.teams} tímov` : ''}
+            ● NAŽIVO{subojLive.teams > 0 ? ` · ${subojLive.teams} ${timWord(subojLive.teams)}` : ''}
           </span>
         ) : (
           <span className="game-tile-suboj-arrow" aria-hidden="true">›</span>
@@ -8437,8 +8541,11 @@ export default function App() {
   // ďalšiu/predchádzajúcu hru v slučke (téma, názov aj pravidlá),
   // vybraná hra sa zapamätá ako pri ťuknutí na dlaždicu.
   const stepHomeMode = (dir: 1 | -1) => {
-    const i = rulesOrder.indexOf(homeMode)
-    const next = rulesOrder[(i + dir + rulesOrder.length) % rulesOrder.length]
+    const i = carouselOrder.indexOf(homeMode)
+    const next =
+      carouselOrder[
+        ((i < 0 ? 0 : i) + dir + carouselOrder.length) % carouselOrder.length
+      ]
     setHomeDir(dir)
     setHomeMode(next)
     setFaqOpen(null)
@@ -8794,7 +8901,7 @@ export default function App() {
                   <p className="mode-note">{modeNote}</p>
                   <p className="mode-players">👥 {RULES_META[homeMode].players}</p>
                   <div className="carousel-dots" role="group" aria-label="Hry">
-                    {rulesOrder.map((m) => (
+                    {carouselOrder.map((m) => (
                       <button
                         key={m}
                         type="button"
@@ -8804,7 +8911,7 @@ export default function App() {
                         onClick={() => {
                           if (m === homeMode) return
                           setHomeDir(
-                            rulesOrder.indexOf(m) >= rulesOrder.indexOf(homeMode) ? 1 : -1,
+                            carouselOrder.indexOf(m) >= carouselOrder.indexOf(homeMode) ? 1 : -1,
                           )
                           setHomeMode(m)
                           setFaqOpen(null)
@@ -8881,7 +8988,7 @@ export default function App() {
                   <p className="pesnicka-daily-note">
                     📅 Denná výzva: jedna pesnička denne, rovnaká pre všetkých.
                     {daily && daily.day === today
-                      ? ` Dnes si získal ${daily.points} ${daily.points === 1 ? 'bod' : daily.points >= 2 && daily.points <= 4 ? 'body' : 'bodov'} (${daily.title}).`
+                      ? ` Dnes si získal ${daily.points} ${bodWord(daily.points)} (${daily.title}).`
                       : ' Zapni si ju pri vytvorení hry a hraj sám.'}
                   </p>
                 )
@@ -8929,7 +9036,7 @@ export default function App() {
                   <p className="obrazok-daily-note">
                     📅 Denná výzva: rovnakých 5 obrázkov denne pre všetkých.
                     {daily && daily.day === today
-                      ? ` Dnes si získal ${daily.points} ${daily.points === 1 ? 'bod' : daily.points >= 2 && daily.points <= 4 ? 'body' : 'bodov'} (${daily.correct}/5 uhádnuté).`
+                      ? ` Dnes si získal ${daily.points} ${bodWord(daily.points)} (${daily.correct}/5 uhádnuté).`
                       : ' Zapni si ju pri vytvorení hry a hraj sám.'}
                   </p>
                 )
@@ -9410,6 +9517,18 @@ export default function App() {
                     )}
                     {rulesMode === 'ktoznas' && (
                       <span className="ktoznas-logo rules-logo-new">👉 Kto z nás?</span>
+                    )}
+                    {rulesMode === 'blesk' && (
+                      <span className="blesk-logo rules-logo-new">⚡ Bleskové slová</span>
+                    )}
+                    {rulesMode === 'pripad' && (
+                      <span className="pripad-logo rules-logo-new">🗂️ Prípad večera</span>
+                    )}
+                    {rulesMode === 'bingo' && (
+                      <span className="bingo-logo rules-logo-new">🎱 Bingo</span>
+                    )}
+                    {rulesMode === 'faraon' && (
+                      <span className="faraon-logo rules-logo-new">👑 Faraón</span>
                     )}
                   </h2>
                   <p className="rules-players">{RULES_META[rulesMode].players}</p>
@@ -10477,7 +10596,7 @@ export default function App() {
                       })
                     }}
                   />
-                  {state.targetScore != null && <p className="muted small">Cieľ večera: {state.targetScore} bodov. Ťažká misia = 2 body, špeciálne kolo každých 30 minút.</p>}
+                  {state.targetScore != null && <p className="muted small">Cieľ večera: {state.targetScore} {bodWord(state.targetScore)}. Ťažká misia = 2 body, špeciálne kolo každých 30 minút.</p>}
                 </div>
               )}
               {state.mode === 'guess' && (
@@ -10486,7 +10605,7 @@ export default function App() {
                     Režim Hádaj slovo: jeden z vás dostane slovo a ostatní ho budú hádať
                     za pomoci ústnych nápovedí.
                     {state.targetScore != null &&
-                      ` Cieľ: ${state.targetScore} bodov — kto prvý dosiahne cieľ, vyhráva večer.`}
+                      ` Cieľ: ${state.targetScore} {bodWord(state.targetScore)} — kto prvý dosiahne cieľ, vyhráva večer.`}
                   </p>
                   <p className="muted small">
                     <strong>Domáce pravidlá:</strong> opisujúci začne každé slovo tým,
@@ -10541,7 +10660,7 @@ export default function App() {
                     Jeden z vás je chameleón a ako jediný nevie tajné slovo. Ostatní ho musia
                     odhaliť skôr, ako slovo uhádne.
                     {state.targetScore != null &&
-                      ` Cieľ: ${state.targetScore} bodov — kto prvý dosiahne cieľ, vyhráva večer.`}
+                      ` Cieľ: ${state.targetScore} {bodWord(state.targetScore)} — kto prvý dosiahne cieľ, vyhráva večer.`}
                   </p>
                   {state.chameleon ? (
                     <div className="chameleon-settings">
@@ -10642,7 +10761,7 @@ export default function App() {
                   Jeden kreslí tajné slovo prstom na telefóne, kresba sa naživo ukazuje
                   ostatným a tí hádajú písaním v appke.
                   {state.targetScore != null &&
-                    ` Cieľ: ${state.targetScore} bodov — kto prvý dosiahne cieľ, vyhráva večer.`}
+                    ` Cieľ: ${state.targetScore} {bodWord(state.targetScore)} — kto prvý dosiahne cieľ, vyhráva večer.`}
                 </p>
                 {state.kresli ? (
                   <div className="chameleon-settings">
@@ -10771,7 +10890,7 @@ export default function App() {
                   Duel pre dvoch: každý si tajne vyberie postavu a ústnymi áno/nie otázkami
                   háda postavu súpera. Nesprávne hádanie = prehra kola.
                   {state.targetScore != null &&
-                    ` Cieľ: ${state.targetScore} bodov — kto prvý dosiahne cieľ, vyhráva zápas.`}
+                    ` Cieľ: ${state.targetScore} {bodWord(state.targetScore)} — kto prvý dosiahne cieľ, vyhráva zápas.`}
                 </p>
                 {state.hadajkto ? (
                   <div className="chameleon-settings">
@@ -12528,7 +12647,7 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
                   {bodWord(finishedGuessWinners.points)}!
                 </h2>
                 {state.targetScore != null && (
-                  <p className="muted">Cieľ bol {state.targetScore} bodov.</p>
+                  <p className="muted">Cieľ bol {state.targetScore} {bodWord(state.targetScore)}.</p>
                 )}
                 {state.guess?.bestGuesserName && (
                   <p className="muted">🏅 Najlepší hádač: {state.guess.bestGuesserName} ({state.guess.bestGuesserCount}×)
@@ -12558,7 +12677,7 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
                   {state.unfinished.map((u) => (
                     <li key={u.id} className="feed-item">
                       <p className="feed-head">
-                        <strong>{u.hunterName}</strong> lovil hráča <strong>{u.targetName}</strong>
+                        <strong>{u.hunterName}</strong> lovil/a hráča <strong>{u.targetName}</strong>
                         {u.status === 'pending' && <span className="badge">čakalo na potvrdenie</span>}
                       </p>
                       <p className="feed-text">{u.text}</p>
@@ -12574,7 +12693,7 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
                 <ul className="feed">
                   {[...state.feed].reverse().map((f) => (
                     <li key={f.id} className="feed-item">
-                      <p className="feed-head"><strong>{f.hunterName}</strong> {f.kind === 'catch' ? 'nachytal' : 'lovil'} hráča <strong>{f.targetName}</strong></p>
+                      <p className="feed-head"><strong>{f.hunterName}</strong> {f.kind === 'catch' ? 'nachytal/a' : 'lovil/a'} hráča <strong>{f.targetName}</strong></p>
                     </li>
                   ))}
                 </ul>

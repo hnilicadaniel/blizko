@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import './pripad.css'
 import { PRIPAD_CASES_11_50, PRIPAD_EXTRA_11_50 } from './pripadCasesExtra'
+import { bodWord, skPlural } from '../lib/sk'
 
 /** Prípad večera (20. 12. 2026) — detektívna kooperatívna hra podľa
  *  zaklikanej brožúry brozura-pripad-vecera (50 rozhodnutí).
@@ -483,6 +484,8 @@ function exhibitUrl(name: string): Promise<string> {
     hit = fetch(`/pripad-dokazy/${name}.b64.txt`)
       .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.text() })
       .then((t) => `data:image/webp;base64,${t.trim()}`)
+    // Chyba sa necachuje — ďalšie otvorenie dôkazu fetch zopakuje.
+    hit.catch(() => exhibitCache.delete(name))
     exhibitCache.set(name, hit)
   }
   return hit
@@ -680,8 +683,20 @@ function SuspectCard({ name, index, trust }: { name: string; index: number; trus
   )
 }
 
+function defaultDetectiveName(): string {
+  // Predvyplní sa meno z profilu/poslednej hry ako v ostatných hrách;
+  // testovacie „ZzDetektív" patrilo len do testov, nie hráčom.
+  try {
+    const raw = localStorage.getItem('blizko-profile')
+    const name = raw ? (JSON.parse(raw) as { name?: string }).name : null
+    return (name ?? '').trim() || (localStorage.getItem('blizko-last-name') ?? '').trim() || 'Detektív'
+  } catch {
+    return 'Detektív'
+  }
+}
+
 export default function PripadPanel() {
-  const [names, setNames] = useState('ZzDetektív')
+  const [names, setNames] = useState(defaultDetectiveName)
   const [minutes, setMinutes] = useState(60)
   const [difficulty, setDifficulty] = useState<'ľahká' | 'stredná' | 'ťažká'>('stredná')
   const [caseIdx, setCaseIdx] = useState<number | null>(null)
@@ -910,7 +925,7 @@ export default function PripadPanel() {
             <p className="doc-intro">{c.intro}</p>
           </article>
           <div className="pripad-meta">
-            <span>👥 {players.length || 1} detektívov</span>
+            <span>👥 {players.length || 1} {skPlural(players.length || 1, 'detektív', 'detektívi', 'detektívov')}</span>
             <span>🔎 dôkazy {opened.size}/8</span>
             <span>🗝️ kľúčové {keyFound}/{extra?.key.length ?? 0}</span>
             <span>📌 pripnuté {pinned.size}</span>
@@ -945,7 +960,7 @@ export default function PripadPanel() {
           <div className="pripad-hint">
             <Envelope
               label="NÁPOVEDA"
-              sub={hintsUsed >= caseHints.length ? 'obálka je prázdna' : `otvoriť za ${hintCost} bodov (${hintsUsed}/${caseHints.length})`}
+              sub={hintsUsed >= caseHints.length ? 'obálka je prázdna' : `otvoriť za ${hintCost} ${bodWord(hintCost)} (${hintsUsed}/${caseHints.length})`}
               disabled={hintsUsed >= caseHints.length}
               onClick={() => setHintsUsed((h) => h + 1)}
             />
@@ -1171,7 +1186,7 @@ export default function PripadPanel() {
           <p className={`result-stamp ${result.score >= 80 ? 'solved' : 'unsolved'}`}>{result.score >= 80 ? 'VYRIEŠENÉ' : 'ODHALENIE'}</p>
           <h3>{result.score >= 80 ? '🎉 Prípad vyriešený!' : '🗂️ Odhalenie prípadu'}</h3>
           <p className="pripad-stars" aria-label={`Hodnotenie ${stars} z 5`}>{'⭐'.repeat(stars)}{'☆'.repeat(5 - stars)}</p>
-          <p><strong>{result.score} bodov</strong> (vrátane bonusu za rýchlosť a odpočtu nápovedí)</p>
+          <p><strong>{result.score} {bodWord(result.score)}</strong> (vrátane bonusu za rýchlosť a odpočtu nápovedí)</p>
           <ul>
             {result.parts.map(([n, ok]) => <li key={n}>{ok ? '✅' : '❌'} {n}</li>)}
           </ul>

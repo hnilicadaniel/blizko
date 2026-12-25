@@ -12,6 +12,8 @@ import {
   stopTicking,
 } from '../lib/sounds'
 import { LockEyesSvg, OwlBeerSvg } from './gameIcons'
+import { useAutoAdvance } from '../lib/autoAdvance'
+import { bodWord, skPlural } from '../lib/sk'
 
 function useCountdown(endsAt: string | null): number | null {
   const [now, setNow] = useState(Date.now())
@@ -22,10 +24,6 @@ function useCountdown(endsAt: string | null): number | null {
   }, [endsAt])
   if (!endsAt) return null
   return Math.max(0, Math.ceil((Date.parse(endsAt) - now) / 1000))
-}
-
-function bodWord(n: number): string {
-  return n === 1 ? 'bod' : n >= 2 && n <= 4 ? 'body' : 'bodov'
 }
 
 /** Zdieľanie výsledku ako obrázok (canvas) — vzor ostatných režimov. */
@@ -183,13 +181,13 @@ export function NeprezradPanel({
         {view.bestDescriberName && view.bestDescriberCount > 0 && (
           <p className="muted">
             🗣️ Najlepší opisovač: <strong>{view.bestDescriberName}</strong> (
-            {view.bestDescriberCount} uhádnutých slov)
+            {view.bestDescriberCount} {skPlural(view.bestDescriberCount, 'uhádnuté slovo', 'uhádnuté slová', 'uhádnutých slov')})
           </p>
         )}
         {view.strictestGuardName && view.strictestGuardCount > 0 && (
           <p className="muted">
             🛡️ Najprísnejší strážca: <strong>{view.strictestGuardName}</strong> (
-            {view.strictestGuardCount}× chytil zakázané slovo)
+            {view.strictestGuardCount}× chytil/a zakázané slovo)
           </p>
         )}
         {view.longestWord && (
@@ -234,7 +232,7 @@ export function NeprezradPanel({
       className={`card center newgame-panel${forbiddenFlash ? ' neprezrad-forbidden-flash' : ''}`}
     >
       <h2>🤐 Neprezraď!</h2>
-      <p className="muted small">Cieľ: {view.targetScore} bodov · ťah {view.turnSeconds} s</p>
+      <p className="muted small">Cieľ: {view.targetScore} {bodWord(view.targetScore)} · ťah {view.turnSeconds} s</p>
       {scoreLine}
       {view.decisive && (
         <p className="newgame-decisive">⚔️ Rozhodujúci ťah — každý tím má 30 sekúnd.</p>
@@ -260,7 +258,7 @@ export function NeprezradPanel({
             )}
           </p>
           {left !== null && (
-            <p className={`newgame-timer${left <= 10 ? ' pulse' : ''}`}>⏱️ {left} s<span className="timer-bar" style={{ width: `${Math.min(100, (left / 90) * 100)}%` }} /></p>
+            <p className={`newgame-timer${left <= 10 ? ' pulse' : ''}`}>⏱️ {left} s<span className="timer-bar" style={{ width: `${Math.min(100, (left / Math.max(1, view.decisive ? 30 : view.turnSeconds)) * 100)}%` }} /></p>
           )}
           <p className="muted small">
             Body z tohto ťahu: {view.turnScore > 0 ? `+${view.turnScore}` : view.turnScore}
@@ -415,7 +413,7 @@ export function KvizPanel({
   isHost: boolean
   onAnswer: (choice: number) => void
   onFifty: () => void
-  onNext: () => void
+  onNext: (auto?: boolean) => Promise<string | null>
   onRematch: () => void
 }) {
   const [sharing, setSharing] = useState(false)
@@ -447,42 +445,18 @@ export function KvizPanel({
     return () => stopTicking()
   }, [view.phase, left, view.myChoice])
 
-  const [autoLeft, setAutoLeft] = useState<number | null>(null)
   const [factClosedFor, setFactClosedFor] = useState<number | null>(null)
-  // onNext je nová funkcia pri každom renderi App (polling každé 2 s).
-  // Keby bola v závislostiach efektu, odpočet by sa reštartoval skôr,
-  // než dobehne 2,5 s, a ďalšia otázka by sa nikdy nespustila
-  // (Danielovo video 14. 12. 2026). Preto ide cez ref.
-  const onNextRef = useRef(onNext)
-  onNextRef.current = onNext
-  useEffect(() => {
-    if (view.phase !== 'reveal' || !isHost) {
-      setAutoLeft(null)
-      return
-    }
-    setAutoLeft(6)
-    const started = Date.now()
-    let attempts = 0
-    let nextFireAt = started + 6000
-    const id = window.setInterval(() => {
-      const now = Date.now()
-      if (attempts === 0) setAutoLeft(Math.max(0, (nextFireAt - now) / 1000))
-      if (now >= nextFireAt) {
-        attempts += 1
-        if (attempts >= 4) {
-          window.clearInterval(id)
-          setAutoLeft(null)
-          return
-        }
-        // Ak server akciu odmietne a fáza ostane reveal, skús znova
-        // o 3 s (max 3 pokusy), nech hra neostane visieť.
-        nextFireAt = now + 3000
-        setAutoLeft(null)
-        onNextRef.current()
-      }
-    }, 100)
-    return () => window.clearInterval(id)
-  }, [view.phase, view.qNumber, isHost])
+  // Ďalšia otázka sama o 6 s (hostiteľ); pri zlyhaní sa posun opakuje,
+  // kým fáza ostáva reveal — jeden výpadok nesmie kvíz zaseknúť.
+  // (onNext je nová funkcia pri každom renderi App; hook ju drží v refe,
+  // inak by sa odpočet reštartoval pollingom — Danielovo video 14. 12. 2026.)
+  const { msLeft: autoMsLeft } = useAutoAdvance({
+    active: view.phase === 'reveal' && isHost,
+    key: `kviz-reveal:${view.qNumber}`,
+    delayMs: 6000,
+    action: () => onNext(true),
+  })
+  const autoLeft = autoMsLeft != null ? autoMsLeft / 1000 : null
   const sorted = [...players].sort((a, b) => b.totalPoints - a.totalPoints)
   const streakOf = (name: string) => view.streaks.find((s) => s.name === name)?.streak ?? 0
 
@@ -531,7 +505,7 @@ export function KvizPanel({
         {view.bestCategory && view.bestCategory.count > 0 && (
           <p className="muted">
             📚 Najlepšia kategória: <strong>{view.bestCategory.name}</strong> —{' '}
-            {view.bestCategory.category} ({view.bestCategory.count} správnych)
+            {view.bestCategory.category} ({view.bestCategory.count} {skPlural(view.bestCategory.count, 'správna', 'správne', 'správnych')})
           </p>
         )}
         {view.fastest && (
@@ -599,7 +573,7 @@ export function KvizPanel({
       )}
       <p className="kviz-question">{view.question}</p>
       {view.phase === 'question' && left !== null && (
-        <p className={`newgame-timer${left <= 5 ? ' pulse' : ''}`}>⏱️ {left} s<span className="timer-bar" style={{ width: `${Math.min(100, (left / 30) * 100)}%` }} /></p>
+        <p className={`newgame-timer${left <= 5 ? ' pulse' : ''}`}>⏱️ {left} s<span className="timer-bar" style={{ width: `${Math.min(100, (left / Math.max(1, view.questionSeconds)) * 100)}%` }} /></p>
       )}
 
       <div className="kviz-options">
@@ -629,7 +603,7 @@ export function KvizPanel({
         <>
           {view.myChoice !== null ? (
             <p className="muted">
-              Odpoveď odoslaná ✓ Čaká sa na ostatných ({view.answeredCount} odpovedí)…
+              Odpoveď odoslaná ✓ Čaká sa na ostatných ({view.answeredCount} {skPlural(view.answeredCount, 'odpoveď', 'odpovede', 'odpovedí')})…
             </p>
           ) : view.canAnswer ? (
             !view.fiftyUsed && (
@@ -655,7 +629,7 @@ export function KvizPanel({
               ))}
             </ul>
           )}
-          <button type="button" className="btn primary big" disabled={acting} onClick={onNext}>
+          <button type="button" className="btn primary big" disabled={acting} onClick={() => void onNext()}>
             {autoLeft!=null?`Ďalšia otázka o ${autoLeft.toFixed(1)} s →`:'Ďalšia otázka →'}
           </button>
         </>
@@ -679,7 +653,7 @@ export function KvizPanel({
               </p>
             )}
             {isHost ? (
-              <button type="button" className="btn primary big" disabled={acting} onClick={onNext}>
+              <button type="button" className="btn primary big" disabled={acting} onClick={() => void onNext()}>
                 {autoLeft != null ? `Ďalšia otázka o ${autoLeft.toFixed(1)} s →` : 'Ďalšia otázka →'}
               </button>
             ) : (

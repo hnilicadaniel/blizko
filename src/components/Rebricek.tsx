@@ -8,6 +8,7 @@ import {
   type DailyChallengeKind,
   type DailyLeaderboard,
 } from '../lib/game'
+import { skPlural } from '../lib/sk'
 
 type Tab = 'celkovo' | DailyChallengeKind
 
@@ -165,7 +166,7 @@ export function Rebricek({ myName }: { myName: string }) {
                 <span className="rebricek-rank">{MEDALS[e.rank - 1] ?? `${e.rank}.`}</span>
                 <span className="rebricek-name">
                   {e.name}
-                  {e.streak >= 2 && <span className="rebricek-fire" title={`Séria ${e.streak} dní po sebe`}> 🔥{e.streak}</span>}
+                  {e.streak >= 2 && <span className="rebricek-fire" title={`Séria ${e.streak} ${skPlural(e.streak, 'deň', 'dni', 'dní')} po sebe`}> 🔥{e.streak}</span>}
                 </span>
                 <span className="rebricek-meta muted small">
                   {e.wins > 0 && <>🏆 {e.wins}× · </>}
@@ -190,7 +191,7 @@ export function Rebricek({ myName }: { myName: string }) {
                 <span className="rebricek-rank">{MEDALS[e.rank - 1] ?? `${e.rank}.`}</span>
                 <span className="rebricek-name">
                   {e.name}
-                  {e.streak >= 2 && <span className="rebricek-fire" title={`Séria ${e.streak} dní po sebe`}> 🔥{e.streak}</span>}
+                  {e.streak >= 2 && <span className="rebricek-fire" title={`Séria ${e.streak} ${skPlural(e.streak, 'deň', 'dni', 'dní')} po sebe`}> 🔥{e.streak}</span>}
                 </span>
                 <span className="rebricek-meta muted small">
                   {e.detail ?? ''}

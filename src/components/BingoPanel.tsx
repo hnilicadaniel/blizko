@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { shareGameResult } from '../lib/shareResult'
 import type { BingoClaim, BingoView, PlayerView } from '../lib/game'
 import { playFinale } from '../lib/sounds'
+import { useAutoAdvance } from '../lib/autoAdvance'
+import { skPlural } from '../lib/sk'
 import './bingo.css'
 
 /**
@@ -126,7 +128,10 @@ export function BingoPanel({
   gameId: string
   acting: boolean
   isHost: boolean
-  onDrawControl: (action: 'start' | 'pause' | 'resume' | 'drawNow') => void
+  onDrawControl: (
+    action: 'start' | 'pause' | 'resume' | 'drawNow',
+    auto?: boolean,
+  ) => Promise<string | null>
   onMark: (n: number) => void
   onClaim: () => Promise<string | null>
   onNext: () => void
@@ -136,7 +141,6 @@ export function BingoPanel({
   const [shareNote, setShareNote] = useState<string | null>(null)
   const [stats, setStats] = useState<BingoStats>(() => readStats())
   const claimsRef = useRef(view.claims.length)
-  const drawSentRef = useRef<string>('')
   const drawnSet = new Set(view.drawn)
   const markedSet = new Set(view.myMarked)
   const goldenSet = new Set(view.golden)
@@ -171,18 +175,18 @@ export function BingoPanel({
   }, [myClaim, gameId, view.round])
 
   // Automatické losovanie: telefón hostiteľa po tempe posunie ďalšie číslo.
-  useEffect(() => {
-    if (!isHost || view.phase !== 'drawing' || view.paused || !view.nextDrawAt) return
-    const tick = () => {
-      if (Date.now() >= Date.parse(view.nextDrawAt!) && drawSentRef.current !== view.nextDrawAt) {
-        drawSentRef.current = view.nextDrawAt!
-        onDrawControl('drawNow')
-      }
-    }
-    const t = window.setInterval(tick, 300)
-    tick()
-    return () => window.clearInterval(t)
-  }, [isHost, view.phase, view.paused, view.nextDrawAt, onDrawControl])
+  // Pri zlyhaní sa losovanie opakuje, kým nextDrawAt ostáva rovnaké.
+  const drawDelayMs = useMemo(
+    () => (view.nextDrawAt ? Math.max(0, Date.parse(view.nextDrawAt) - Date.now()) : 0),
+    [view.nextDrawAt],
+  )
+  useAutoAdvance({
+    active: isHost && view.phase === 'drawing' && !view.paused && !!view.nextDrawAt,
+    key: `bingo-draw:${view.round}:${view.nextDrawAt}`,
+    delayMs: drawDelayMs,
+    retryMs: 1500,
+    action: () => onDrawControl('drawNow', true),
+  })
 
   const shareResult = async () => {
     const medals = ['🥇', '🥈', '🥉']
@@ -479,7 +483,7 @@ export function BingoPanel({
           </ul>
           <p className="muted small">
             📊 Tvoje štatistiky: výhier {stats.wins}
-            {stats.fastest != null ? ` · najrýchlejšie bingo po ${stats.fastest} číslach` : ''}
+            {stats.fastest != null ? ` · najrýchlejšie bingo po ${stats.fastest} ${skPlural(stats.fastest, 'čísle', 'číslach', 'číslach')}` : ''}
           </p>
           <button type="button" className="btn big" onClick={() => void shareResult()}>
             📤 Zdieľať výsledok

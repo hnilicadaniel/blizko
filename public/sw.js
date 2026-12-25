@@ -22,7 +22,11 @@ const CLAIM_TAG = 'blizko-claim'
 // (SPA fallback) uložené namiesto chýbajúceho JS assetu; appka potom
 // vôbec nenaštartovala. Nová verzia keše staré záznamy zmaže a HTML
 // sa už ako JS/CSS asset nikdy neuloží.
-const SHELL_CACHE = 'blizko-shell-v5'
+// v6 (26. 12. 2026, audit): rovnaká ochrana typu aj pre .b64.txt
+// (HTML SPA fallback sa nesmie uložiť ani vrátiť ako base64 text),
+// ikony/manifest sa obnovujú na pozadí namiesto večného cache-first
+// a push URL sa validuje na vlastný origin.
+const SHELL_CACHE = 'blizko-shell-v6'
 const SHELL_URLS = [
   '/',
   '/manifest.webmanifest',
@@ -31,6 +35,42 @@ const SHELL_URLS = [
   '/apple-touch-icon.png',
   '/favicon-32.png',
 ]
+
+// Typ odpovede musí sedieť s tým, čo súbor tvrdí, že je. Inak ide
+// takmer isto o HTML SPA fallback za chýbajúci súbor (alebo o chybu
+// servera) a taká odpoveď sa nesmie kešovať ani odovzdať appke ako
+// JS/CSS/base64 — otrávila by keš až do ďalšej verzie workera.
+function expectedTypeFor(pathname) {
+  if (pathname.endsWith('.b64.txt')) return /^(?:text\/plain|application\/octet-stream)\b/
+  if (pathname.endsWith('.js')) return /(?:java|ecma)script/
+  if (pathname.endsWith('.css')) return /text\/css/
+  if (pathname.endsWith('.webmanifest')) return /(?:manifest\+json|application\/json)/
+  if (/\.(?:png|jpg|jpeg|svg)$/.test(pathname)) return /^image\//
+  return null
+}
+function isUsableResponse(pathname, response) {
+  if (!response || !response.ok) return false
+  const expected = expectedTypeFor(pathname)
+  if (!expected) return true
+  return expected.test(response.headers.get('content-type') || '')
+}
+
+// Push payload nie je dôveryhodný vstup: URL z neho smie viesť len
+// na vlastný origin (inak by upozornenie vedelo otvoriť cudziu
+// phishing stránku). Cudzia/neplatná URL padá na domovskú stránku.
+function safeSameOriginUrl(value) {
+  try {
+    const url = new URL(typeof value === 'string' && value ? value : '/', self.location.origin)
+    if (url.origin !== self.location.origin) return new URL('/', self.location.origin)
+    return url
+  } catch {
+    return new URL('/', self.location.origin)
+  }
+}
+function safeText(value, fallback, maxLength) {
+  const text = typeof value === 'string' ? value.trim() : ''
+  return (text || fallback).slice(0, maxLength)
+}
 
 const OFFLINE_HTML = `<!doctype html>
 <html lang="sk">
@@ -51,7 +91,9 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(SHELL_CACHE)
-      .then((cache) => cache.addAll(SHELL_URLS))
+      // Jednotlivo, nie addAll: jeden chýbajúci súbor (napr. ikona po
+      // rýchlom nasadení) nesmie zhodiť uloženie celej škrupiny.
+      .then((cache) => Promise.allSettled(SHELL_URLS.map((u) => cache.add(u))))
       .catch(() => undefined)
       .then(() => self.skipWaiting()),
   )
@@ -62,7 +104,12 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((k) => k !== SHELL_CACHE).map((k) => caches.delete(k))),
+        // Maž len vlastné staré keše, nie cudzie keše na tom istom origine.
+        Promise.all(
+          keys
+            .filter((k) => k.startsWith('blizko-') && k !== SHELL_CACHE)
+            .map((k) => caches.delete(k)),
+        ),
       )
       .then(() => self.clients.claim()),
   )
@@ -104,65 +151,93 @@ self.addEventListener('fetch', (event) => {
 
   // Maskoti, intrá a avatary (.b64.txt): stale-while-revalidate —
   // z keše hneď, čerstvá verzia sa dotiahne na pozadí pre nabudúce.
+  // Bez ignoreSearch: ?v=2 v adrese je zámerné obídenie starej verzie
+  // a musí dostať vlastný záznam, nie starý súbor z keše.
   if (url.pathname.endsWith('.b64.txt')) {
     event.respondWith(
       caches.open(SHELL_CACHE).then(async (cache) => {
-        const cached = await cache.match(request, { ignoreSearch: true })
+        let cached = await cache.match(request)
+        if (cached && !isUsableResponse(url.pathname, cached)) {
+          // Otrávený záznam (HTML namiesto base64 textu) — zahoď ho.
+          await cache.delete(request).catch(() => undefined)
+          cached = undefined
+        }
         const network = fetch(request)
           .then((response) => {
-            if (response.ok) cache.put(request, response.clone()).catch(() => undefined)
-            return response
+            if (isUsableResponse(url.pathname, response)) {
+              cache.put(request, response.clone()).catch(() => undefined)
+              return response
+            }
+            // HTML fallback/chyba sa appke ako base64 neodovzdáva —
+            // radšej poctivá 503, ktorú appka ošetrí ako chybu načítania.
+            return (
+              cached ||
+              new Response('Súbor sa ešte nenačítal.', {
+                status: 503,
+                headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+              })
+            )
           })
-          .catch(() => cached)
+          .catch(
+            () =>
+              cached ||
+              new Response('Bez spojenia.', {
+                status: 503,
+                headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+              }),
+          )
+        // Obnova na pozadí musí prežiť vrátenie keše — inak ju
+        // prehliadač po odpovedi môže ukončiť pred dokončením.
+        if (cached) event.waitUntil(network.catch(() => undefined))
         return cached || network
       }),
     )
     return
   }
 
-  // Statické súbory appky: cache-first (názvy /assets/ majú hash),
-  // chýbajúce sa stiahnu a uložia pre offline.
+  // Statické súbory appky. Len /assets/ majú hash v názve, takže len
+  // tie smú byť cache-first navždy; ikony a manifest (bez hashu) idú
+  // stale-while-revalidate, inak by sa ich nová verzia nikdy neprejavila.
+  const isHashedAsset = url.pathname.startsWith('/assets/')
   const isShellAsset =
-    url.pathname.startsWith('/assets/') ||
+    isHashedAsset ||
     SHELL_URLS.includes(url.pathname) ||
     /\.(?:js|css|png|jpg|jpeg|svg|webmanifest|woff2?)$/.test(url.pathname)
-  if (!isShellAsset) return
-  const expectedType = url.pathname.endsWith('.js')
-    ? /(?:java|ecma)script/
-    : url.pathname.endsWith('.css')
-      ? /text\/css/
-      : null
-  const isUsable = (response) => {
-    if (!response || !response.ok) return false
-    if (!expectedType) return true
-    return expectedType.test(response.headers.get('content-type') || '')
-  }
+  // Vlastný script workera sa nekešuje — aktualizácie rieši prehliadač.
+  if (!isShellAsset || url.pathname === '/sw.js') return
+  const isUsable = (response) => isUsableResponse(url.pathname, response)
   event.respondWith(
-    caches.match(request, { ignoreSearch: true }).then(async (cached) => {
-      if (isUsable(cached)) return cached
-      if (cached) {
-        // Otrávený záznam (HTML namiesto JS/CSS) — zahoď ho.
-        const cache = await caches.open(SHELL_CACHE).catch(() => null)
-        if (cache) await cache.delete(request, { ignoreSearch: true }).catch(() => undefined)
+    caches.open(SHELL_CACHE).then(async (cache) => {
+      let cached = await cache.match(request)
+      if (cached && !isUsable(cached)) {
+        // Otrávený záznam (HTML namiesto JS/CSS/obrázka) — zahoď ho.
+        await cache.delete(request).catch(() => undefined)
+        cached = undefined
       }
-      let response = await fetch(request)
-      if (!isUsable(response)) {
-        // Asset z nového nasadenia sa ešte nemusí šíriť; skús raz znova
-        // s obídením HTTP keše. HTML SPA fallback nikdy nekešuj ako asset.
-        response = await fetch(request, { cache: 'reload' }).catch(() => response)
-      }
-      if (isUsable(response)) {
-        const copy = response.clone()
-        caches
-          .open(SHELL_CACHE)
-          .then((cache) => cache.put(request, copy))
-          .catch(() => undefined)
-        return response
-      }
-      return new Response('Asset sa ešte nenačítal.', {
-        status: 503,
-        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-      })
+      if (cached && isHashedAsset) return cached
+      const network = (async () => {
+        let response = await fetch(request).catch(() => null)
+        if (!isUsable(response)) {
+          // Asset z nového nasadenia sa ešte nemusí šíriť; skús raz znova
+          // s obídením HTTP keše. HTML SPA fallback nikdy nekešuj ako asset.
+          response = await fetch(request, { cache: 'reload' }).catch(() => response)
+        }
+        if (isUsable(response)) {
+          cache.put(request, response.clone()).catch(() => undefined)
+          return response
+        }
+        return (
+          cached ||
+          new Response('Asset sa ešte nenačítal.', {
+            status: 503,
+            headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+          })
+        )
+      })()
+      // Nehashované súbory: z keše hneď, obnova beží na pozadí
+      // (waitUntil, inak ju prehliadač môže po odpovedi ukončiť).
+      if (cached) event.waitUntil(network.catch(() => undefined))
+      return cached || network
     }),
   )
 })
@@ -174,8 +249,9 @@ self.addEventListener('push', (event) => {
   } catch {
     data = {}
   }
-  const title = data.title || '?BLIZKO! — Nachytal ťa?'
-  const body = data.body || 'Niekto tvrdí, že sa mu podarilo nachytať ťa.'
+  if (!data || typeof data !== 'object') data = {}
+  const title = safeText(data.title, '?BLIZKO! — Nachytal ťa?', 120)
+  const body = safeText(data.body, 'Niekto tvrdí, že sa mu podarilo nachytať ťa.', 300)
   const options = {
     body,
     icon: '/icon-192.png',
@@ -188,7 +264,7 @@ self.addEventListener('push', (event) => {
       { action: 'confirm', title: '✅ Nachytal ma' },
       { action: 'deny', title: '❌ Nie' },
     ],
-    data: { url: (data && data.url) || '/' },
+    data: { url: safeSameOriginUrl(data.url).href },
   }
   event.waitUntil(self.registration.showNotification(title, options))
 })
@@ -197,8 +273,11 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   // Brožúra bod 15: tlačidlá v upozornení odpovedia rovno po otvorení appky.
   const action = event.action === 'confirm' || event.action === 'deny' ? event.action : null
-  const base = (event.notification.data && event.notification.data.url) || '/'
-  const url = action ? base + (base.includes('?') ? '&' : '?') + 'claimAction=' + action : base
+  // URL znova validuj (staré upozornenie mohlo vzniknúť pred validáciou)
+  // a parameter pridaj cez URL API, nie lepením reťazca za prípadný #hash.
+  const target = safeSameOriginUrl(event.notification.data && event.notification.data.url)
+  if (action) target.searchParams.set('claimAction', action)
+  const url = target.href
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {

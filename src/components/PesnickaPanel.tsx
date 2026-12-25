@@ -16,6 +16,7 @@ import {
   startTicking,
   stopTicking,
 } from '../lib/sounds'
+import { bodWord, sekundaWord } from '../lib/sk'
 
 const DAILY_KEY = 'blizko.pesnicka.daily.v1'
 
@@ -49,10 +50,6 @@ function useCountdown(endsAt: string | null): number | null {
   }, [endsAt])
   if (!endsAt) return null
   return Math.max(0, Math.ceil((Date.parse(endsAt) - now) / 1000))
-}
-
-function bodWord(n: number): string {
-  return n === 1 ? 'bod' : n >= 2 && n <= 4 ? 'body' : 'bodov'
 }
 
 function segLabel(sec: number): string {
@@ -267,31 +264,43 @@ export function PesnickaPanel({
     return () => stopTicking()
   }, [view.buzzedByMe, buzzLeft])
 
-  // Vyhľadávanie tipu (debounce) — len keď tipujem ja.
+  // Vyhľadávanie tipu (debounce) — len keď tipujem ja. Každý dotaz má
+  // poradové číslo: pomalšia staršia odpoveď nesmie prepísať výsledky
+  // novšieho dotazu (search race), ani po zmazaní textu / strate tipu.
+  const searchSeqRef = useRef(0)
   useEffect(() => {
-    if (!view.buzzedByMe || view.phase !== 'round') return
+    const seq = ++searchSeqRef.current
+    if (!view.buzzedByMe || view.phase !== 'round') {
+      setSearching(false)
+      return
+    }
     const q = query.trim()
     if (q.length < 2) {
       setResults([])
       setSearchError('')
+      setSearching(false)
       return
     }
     setSearching(true)
     const t = window.setTimeout(() => {
       onSearch(q)
         .then((r) => {
+          if (searchSeqRef.current !== seq) return
           setResults(r)
           setSearchError(r.length === 0 ? 'Nič sa nenašlo — skús iný názov alebo interpreta.' : '')
         })
         .catch((e: unknown) => {
+          if (searchSeqRef.current !== seq) return
           setResults([])
           setSearchError(e instanceof Error ? e.message : 'Vyhľadávanie zlyhalo.')
         })
-        .finally(() => setSearching(false))
+        .finally(() => {
+          if (searchSeqRef.current === seq) setSearching(false)
+        })
     }, 350)
     return () => window.clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, view.buzzedByMe, view.phase])
+  }, [query, view.buzzedByMe, view.phase, view.round])
 
   const playSegment = () => {
     const audio = audioRef.current
@@ -397,7 +406,7 @@ export function PesnickaPanel({
         {scoreboard}
         {view.best && (
           <p className="muted">
-            ⚡ Najrýchlejšie ucho: <strong>{view.best.name}</strong> uhádol „{view.best.title}"
+            ⚡ Najrýchlejšie ucho: <strong>{view.best.name}</strong> uhádol/a „{view.best.title}"
             už po {segLabel(view.best.segmentSeconds)} za {view.best.points}{' '}
             {bodWord(view.best.points)}.
           </p>
@@ -457,7 +466,7 @@ export function PesnickaPanel({
               : (view.categories ?? [view.category]).join(', ')}
         </span>
         {view.lengthMode === 'target' && !view.dailyActive && (
-          <span>Cieľ {view.targetScore} bodov</span>
+          <span>Cieľ {view.targetScore} {bodWord(view.targetScore)}</span>
         )}
       </p>
 
@@ -557,7 +566,7 @@ export function PesnickaPanel({
             <div
               className={`pesnicka-buzz-timer${buzzLeft <= 5 ? ' low' : ''}`}
               role="timer"
-              aria-label={`Na tip zostáva ${buzzLeft} sekúnd`}
+              aria-label={`Na tip zostáva ${buzzLeft} ${sekundaWord(buzzLeft)}`}
             >
               <span className="pesnicka-buzz-timer-text">
                 ⏱ {buzzLeft} s{view.buzzedByMe ? ' na tvoj tip' : ' na tip'}
@@ -655,7 +664,7 @@ export function PesnickaPanel({
                 🙋 Viem!
               </button>
               <p className="muted small pesnicka-viem-note">
-                Po ťuknutí máš {game.PESNICKA_BUZZ_SECONDS} sekúnd na tip.
+                Po ťuknutí máš {game.PESNICKA_BUZZ_SECONDS} {sekundaWord(game.PESNICKA_BUZZ_SECONDS)} na tip.
                 {(view.buzzTimedOutNames ?? []).length > 0 &&
                   ` Už nemôžu tipovať: ${(view.buzzTimedOutNames ?? []).join(', ')}.`}
               </p>
@@ -702,7 +711,7 @@ export function PesnickaPanel({
           </p>
           <p className="newgame-winner">
             {view.revealed.byName
-              ? `🎉 ${view.revealed.byName} uhádol za ${view.revealed.points} ${bodWord(
+              ? `🎉 ${view.revealed.byName} uhádol/a za ${view.revealed.points} ${bodWord(
                   view.revealed.points,
                 )}!`
               : 'Nikto neuhádol — pesnička je odhalená.'}

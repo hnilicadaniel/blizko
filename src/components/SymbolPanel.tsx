@@ -17,6 +17,8 @@ import {
   playWinJingle,
 } from '../lib/sounds'
 import { shareGameResult } from '../lib/shareResult'
+import { useAutoAdvance } from '../lib/autoAdvance'
+import { sekundaWord } from '../lib/sk'
 import './symbol.css'
 
 export const SYMBOL_HEX = ['#ef4444', '#3b82f6', '#eab308', '#22c55e', '#ec4899', '#6b7280']
@@ -108,7 +110,7 @@ export function SymbolPanel({
   serverNow?: string
   soundOn: boolean
   onTap: (tick: number) => void
-  onAdvance: (intent: 'timeout' | 'next' | 'skipPractice') => void
+  onAdvance: (intent: 'timeout' | 'next' | 'skipPractice') => Promise<string | null>
   onRematch: () => void
 }) {
   const [nowMs, setNowMs] = useState(() => Date.now())
@@ -165,22 +167,17 @@ export function SymbolPanel({
     return () => window.clearTimeout(t)
   }, [view.lastEvent, soundOn])
 
-  const advancedRef = useRef('')
-  useEffect(() => {
-    const key = `${view.phase}:${view.round}:${view.endsAt}`
-    if (
-      (view.phase === 'practice' || view.phase === 'playing') &&
-      nowMs >= view.endsAt &&
-      advancedRef.current !== key
-    ) {
-      advancedRef.current = key
-      onAdvance('timeout')
-    }
-    if (view.phase === 'countdown' && nowMs >= view.startedAt && advancedRef.current !== key) {
-      advancedRef.current = key
-      onAdvance('timeout')
-    }
-  }, [view.phase, view.round, view.endsAt, view.startedAt, nowMs, onAdvance])
+  // Timeout posun sa pri zlyhaní opakuje, kým fáza/kolo ostávajú rovnaké.
+  const timeoutDue =
+    ((view.phase === 'practice' || view.phase === 'playing') && nowMs >= view.endsAt) ||
+    (view.phase === 'countdown' && nowMs >= view.startedAt)
+  useAutoAdvance({
+    active: timeoutDue,
+    key: `symbol-timeout:${view.phase}:${view.round}:${view.endsAt}:${view.startedAt}`,
+    delayMs: 0,
+    retryMs: 1500,
+    action: () => onAdvance('timeout'),
+  })
 
   const me = players.find((p) => p.id === myId)
   const myIdx = view.playerIds.indexOf(myId)
@@ -333,7 +330,7 @@ export function SymbolPanel({
           </span>
         </div>
       </div>
-      <div className="symbol-timer" aria-label={`Ostáva ${leftSec} sekúnd`}>
+      <div className="symbol-timer" aria-label={`Ostáva ${leftSec} ${sekundaWord(leftSec)}`}>
         <div
           className="symbol-timer-bar"
           style={{ width: `${Math.max(0, Math.min(100, (leftSec / totalSec) * 100))}%` }}

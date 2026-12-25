@@ -18,6 +18,7 @@ import {
   startTicking,
   stopTicking,
 } from '../lib/sounds'
+import { bodWord, sekundaWord } from '../lib/sk'
 
 const DAILY_KEY = 'blizko.obrazok.daily.v1'
 
@@ -37,10 +38,6 @@ export function readObrazokDaily(): ObrazokDailyRecord | null {
   } catch {
     return null
   }
-}
-
-function bodWord(n: number): string {
-  return n === 1 ? 'bod' : n >= 2 && n <= 4 ? 'body' : 'bodov'
 }
 
 /** Zdieľanie výsledku ako obrázok (canvas) — vzor Hádaj pesničku (R8). */
@@ -374,7 +371,7 @@ export function ObrazokPanel({
         {scoreboard}
         {view.best && (
           <p className="muted">
-            ⚡ Najrýchlejšie oko: <strong>{view.best.name}</strong> uhádol „
+            ⚡ Najrýchlejšie oko: <strong>{view.best.name}</strong> uhádol/a „
             {view.best.title}" už pri {view.best.revealedPct} % odkrytia za{' '}
             {view.best.points} {bodWord(view.best.points)}.
           </p>
@@ -461,7 +458,7 @@ export function ObrazokPanel({
         )}
         <span className="obrazok-chip">{view.difficultyLabel}</span>
         {view.lengthMode === 'target' && !view.dailyActive && (
-          <span className="obrazok-chip">Cieľ {view.targetScore} bodov</span>
+          <span className="obrazok-chip">Cieľ {view.targetScore} {bodWord(view.targetScore)}</span>
         )}
       </p>
 
@@ -498,7 +495,7 @@ export function ObrazokPanel({
             <div
               className={`obrazok-buzz-timer${buzzLeft <= 3 ? ' low' : ''}`}
               role="timer"
-              aria-label={`Na tip zostáva ${buzzLeft} sekúnd`}
+              aria-label={`Na tip zostáva ${buzzLeft} ${sekundaWord(buzzLeft)}`}
             >
               <span className="obrazok-buzz-timer-text">
                 ⏱ {buzzLeft} s{view.buzzedByMe ? ' na tvoj tip' : ' na tip'}
@@ -517,7 +514,7 @@ export function ObrazokPanel({
             <div
               className={`obrazok-buzz-timer${lastLeft <= 3 ? ' low' : ''}`}
               role="timer"
-              aria-label={`Posledná šanca, zostáva ${lastLeft} sekúnd`}
+              aria-label={`Posledná šanca, zostáva ${lastLeft} ${sekundaWord(lastLeft)}`}
             >
               <span className="obrazok-buzz-timer-text">
                 ⏰ Posledná šanca: {lastLeft} s — tipujú všetci!
@@ -603,7 +600,7 @@ export function ObrazokPanel({
                 🙋 Viem!
               </button>
               <p className="muted small">
-                Odkrývanie sa zastaví a máš {game.OBRAZOK_BUZZ_SECONDS} sekúnd na
+                Odkrývanie sa zastaví a máš {game.OBRAZOK_BUZZ_SECONDS} {sekundaWord(game.OBRAZOK_BUZZ_SECONDS)} na
 písaný tip. Nesprávny tip je bez bodu a v tomto kole už tipovať nemôžeš.
               </p>
             </div>
@@ -617,7 +614,7 @@ písaný tip. Nesprávny tip je bez bodu a v tomto kole už tipovať nemôžeš.
           <p className="obrazok-revealed-meta">{view.revealed.categoryLabel}</p>
           <p className="newgame-winner">
             {view.revealed.byName
-              ? `🎉 ${view.revealed.byName} uhádol pri ${view.revealed.revealedPct} % odkrytia za ${view.revealed.points} ${bodWord(view.revealed.points)}!`
+              ? `🎉 ${view.revealed.byName} uhádol/a pri ${view.revealed.revealedPct} % odkrytia za ${view.revealed.points} ${bodWord(view.revealed.points)}!`
               : 'Nikto neuhádol — obrázok je odhalený.'}
           </p>
           <button type="button" className="btn primary big" disabled={acting} onClick={onNext}>

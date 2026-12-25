@@ -166,6 +166,9 @@ export interface SubojQuestionView {
 export interface SubojView {
   code: string
   version: number
+  /** Serverový čas pri vzniku pohľadu (ISO) — korekcia hodín telefónu,
+   * ako serverNow v Čo je to?. Starší server ho nemusí posielať. */
+  serverNow?: string
   phase: SubojPhase
   venue: string
   theme: string

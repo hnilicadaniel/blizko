@@ -5,6 +5,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import './slovne-schody.css'
+import { skPlural } from '../lib/sk'
 import {
   addHistoryEntry,
   canonicalWord,
@@ -381,7 +382,7 @@ export default function SlovneSchody({
     }
     if (word.length !== len) {
       playBuzzer()
-      setError(`Slovo musí mať ${len} písmená.`)
+      setError(`Slovo musí mať ${len} ${skPlural(len, 'písmeno', 'písmená', 'písmen')}.`)
       return
     }
     if (word === prev) {
@@ -451,7 +452,7 @@ export default function SlovneSchody({
       return
     }
     if (start.length !== freeLength || goal.length !== freeLength) {
-      setFreeError(`Obidve slová musia mať ${freeLength} písmená.`)
+      setFreeError(`Obidve slová musia mať ${freeLength} ${skPlural(freeLength, 'písmeno', 'písmená', 'písmen')}.`)
       return
     }
     if (start === goal) {
@@ -745,9 +746,9 @@ export default function SlovneSchody({
                   {lastResult.start} → {lastResult.goal}
                 </p>
                 <p>
-                  Zvládol si to za <strong>{lastResult.stepsUsed} krokov</strong>
+                  Zvládol/a si to za <strong>{lastResult.stepsUsed} {skPlural(lastResult.stepsUsed, 'krok', 'kroky', 'krokov')}</strong>
                   {lastResult.hintsUsed > 0 &&
-                    ` s ${lastResult.hintsUsed} nápovedou${lastResult.hintsUsed > 1 ? 'ami' : ''}`}
+                    ` s ${lastResult.hintsUsed} ${skPlural(lastResult.hintsUsed, 'nápovedou', 'nápovedami', 'nápovedami')}`}
                   . Čas: {fmtTime(lastResult.seconds)}.
                 </p>
               </>
@@ -796,7 +797,7 @@ export default function SlovneSchody({
             {sessionResults.map((r) => (
               <p key={r.id} className="sc-summary-row">
                 {r.completed ? '✓' : '✗'} {r.start} → {r.goal} ·{' '}
-                {r.stepsUsed} krokov · {fmtTime(r.seconds)}
+                {r.stepsUsed} {skPlural(r.stepsUsed, 'krok', 'kroky', 'krokov')} · {fmtTime(r.seconds)}
               </p>
             ))}
             <div className="sc-buttons">
@@ -1114,7 +1115,7 @@ function drawShareImage(results: TaskResult[]): HTMLCanvasElement {
     ctx.font = '400 34px system-ui, sans-serif'
     ctx.fillStyle = '#c7c2e8'
     ctx.fillText(
-      `${r.stepsUsed} krokov · ${fmtTime(r.seconds)}${r.hintsUsed > 0 ? ` · ${r.hintsUsed} nápoveda` : ''}`,
+      `${r.stepsUsed} ${skPlural(r.stepsUsed, 'krok', 'kroky', 'krokov')} · ${fmtTime(r.seconds)}${r.hintsUsed > 0 ? ` · ${r.hintsUsed} ${skPlural(r.hintsUsed, 'nápoveda', 'nápovedy', 'nápovedí')}` : ''}`,
       90,
       y + 52,
     )

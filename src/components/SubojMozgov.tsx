@@ -27,6 +27,7 @@ import {
 } from '../lib/suboj'
 import { isTestMode } from '../lib/game'
 import { soundEnabled } from '../lib/sounds'
+import { bodWord, clovekWord, skPlural, timWord } from '../lib/sk'
 
 export interface SubojProfile {
   name: string
@@ -224,6 +225,8 @@ function loadAvatarUrl(file: string): Promise<string> {
     pr = fetch(file)
       .then((r) => (r.ok ? r.text() : Promise.reject(new Error(file))))
       .then((t) => `data:image/webp;base64,${t.replace(/\s/g, '')}`)
+    // Chyba sa necachuje — ďalšie vykreslenie avatara fetch zopakuje.
+    pr.catch(() => avatarUrlCache.delete(file))
     avatarUrlCache.set(file, pr)
   }
   return pr
@@ -338,10 +341,13 @@ function IntroVideo({
   onEnded,
   onClose,
   paused = false,
+  serverNowMs,
 }: {
   endsAt?: string | null
   onEnded: () => void
   onClose?: () => void
+  /** Aktuálny čas v serverových hodinách (korekcia hodín telefónu). */
+  serverNowMs?: number
   /** Pozastavený večer: video stojí spolu s časomierou. */
   paused?: boolean
 }) {
@@ -362,7 +368,7 @@ function IntroVideo({
     // TV, ktorá sa pripojila neskôr, skočí približne na miesto,
     // kde video práve je (serverové okno je 65 s, video má 60 s).
     if (endsAt) {
-      const elapsed = (Date.now() - (Date.parse(endsAt) - 65_000)) / 1000 - 1
+      const elapsed = ((serverNowMs ?? Date.now()) - (Date.parse(endsAt) - 65_000)) / 1000 - 1
       if (elapsed > 2 && elapsed < 55) {
         try { v.currentTime = elapsed } catch { /* seek je doplnok */ }
       }
@@ -471,6 +477,20 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
   const celebrationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const sadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const now = useNow(250)
+  // Korekcia hodín telefónu voči serveru (serverNow z pohľadu, ako
+  // v Čo je to?): časomiera/odpočet/prestávka sa počítajú v serverovom
+  // čase, takže telefón s posunutými hodinami neukazuje iný čas než TV.
+  // Bez serverNow od servera ostáva offset 0 (doterajšie správanie).
+  const [clockOffsetMs, setClockOffsetMs] = useState(0)
+  const viewServerNow = view?.serverNow
+  useEffect(() => {
+    if (!viewServerNow) return
+    const parsed = Date.parse(viewServerNow)
+    if (!Number.isFinite(parsed)) return
+    const offset = parsed - Date.now()
+    setClockOffsetMs((prev) => (Math.abs(offset - prev) > 250 ? offset : prev))
+  }, [viewServerNow])
+  const serverNowMs = now + clockOffsetMs
   const sessionRef = useRef(session)
   sessionRef.current = session
   const prevPhaseRef = useRef<string>('')
@@ -491,10 +511,10 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
   // všetky časovače posunie o dĺžku pauzy.
   const pausedAtMs = view?.pausedAt ? Date.parse(view.pausedAt) : null
   const isPaused = !!view?.paused && pausedAtMs != null && Number.isFinite(pausedAtMs)
-  const effectiveNow = isPaused ? (pausedAtMs as number) : now
+  const effectiveNow = isPaused ? (pausedAtMs as number) : serverNowMs
   const countdownDisplayEndsAt =
     isPaused && countdownEndsAt
-      ? new Date(Date.parse(countdownEndsAt) + (now - (pausedAtMs as number))).toISOString()
+      ? new Date(Date.parse(countdownEndsAt) + (serverNowMs - (pausedAtMs as number))).toISOString()
       : countdownEndsAt
 
   const showToast = useCallback((msg: string) => {
@@ -811,7 +831,7 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
     if (isPaused) return
     const endsAt = countdownDisplayEndsAt
     if (!endsAt || (session?.role !== 'tv' && session?.role !== 'team' && session?.role !== 'host')) return
-    const remain = Date.parse(endsAt) - Date.now()
+    const remain = Date.parse(endsAt) - (Date.now() + clockOffsetMs)
     if (!Number.isFinite(remain) || remain <= 0) return
     const step = remain > 1000 ? String(Math.min(60, Math.ceil((remain - 1000) / 1000))) : 'ŠTART!'
     const key = `${endsAt}:${step}`
@@ -823,7 +843,7 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
       beep(660 + (10 - Number(step)) * 44, 180)
       navigator.vibrate?.(60)
     }
-  }, [countdownDisplayEndsAt, now, session?.role, isPaused])
+  }, [countdownDisplayEndsAt, now, clockOffsetMs, session?.role, isPaused])
 
   // Zvukový signál na TV v posledných 5 sekundách časomiery
   // (dávka 1): pípnutie každú sekundu, čoraz vyššie, na konci
@@ -833,14 +853,14 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
     if (session?.role !== 'tv' || isPaused) return
     const q = view?.question
     if (!q || !q.startedAt || !q.endsAt || q.revealed) return
-    const remainSec = Math.ceil((Date.parse(q.endsAt) - now) / 1000)
+    const remainSec = Math.ceil((Date.parse(q.endsAt) - serverNowMs) / 1000)
     if (remainSec < 0 || remainSec > 5) return
     const key = `${view.code}:${q.practice ? 'p' : 'q'}${q.index}:${q.startedAt}:${remainSec}`
     if (lastTickRef.current === key) return
     lastTickRef.current = key
     if (remainSec === 0) beep(440, 420, 0, 'square')
     else beep(880 + (5 - remainSec) * 110, 140)
-  }, [view, now, session?.role, isPaused])
+  }, [view, now, serverNowMs, session?.role, isPaused])
 
   // TV si inštruktážne video v lobby prednačíta, aby po stlačení
   // tlačidla moderátorom začalo hrať hneď. Tímy video nesťahujú.
@@ -1084,11 +1104,12 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
       {session?.role === 'tv' &&
         view?.phase === 'lobby' &&
         view.introVideoEndsAt &&
-        (isPaused || Date.parse(view.introVideoEndsAt) > now) &&
+        (isPaused || Date.parse(view.introVideoEndsAt) > serverNowMs) &&
         view.introVideoEndsAt !== dismissedIntroEndsAt && (
           <IntroVideo
             endsAt={view.introVideoEndsAt}
             paused={isPaused}
+            serverNowMs={serverNowMs}
             onEnded={() => setDismissedIntroEndsAt(view.introVideoEndsAt ?? null)}
           />
         )}
@@ -1101,11 +1122,11 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
       {countdownDisplayEndsAt && (
         <StartCountdown
           endsAt={countdownDisplayEndsAt}
-          now={now}
+          now={serverNowMs}
           onSkip={
             session?.role === 'host' && !isPaused
               ? () => {
-                  setCountdownOverride(new Date(Date.now() + 1000).toISOString())
+                  setCountdownOverride(new Date(serverNowMs + 1000).toISOString())
                   void subojApi
                     .stopCountdown(session.code, session.token)
                     .then(() => refresh(true))
@@ -1157,8 +1178,8 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
         </div>
       )}
       {view?.lastSkippedAt &&
-        now - Date.parse(view.lastSkippedAt) >= 0 &&
-        now - Date.parse(view.lastSkippedAt) < 7000 &&
+        serverNowMs - Date.parse(view.lastSkippedAt) >= 0 &&
+        serverNowMs - Date.parse(view.lastSkippedAt) < 7000 &&
         !view.tvEnded && (
           <div className="suboj-skipped-banner" role="status">
             ⏭️ Moderátor preskočil otázku — bez bodov, ideme na ďalšiu.
@@ -1494,7 +1515,7 @@ function EntryScreen({
                   className={`suboj-pill ${members === n ? 'active' : ''}`}
                   onClick={() => setMembers(n)}
                 >
-                  {n} ľudia
+                  {n} {clovekWord(n)}
                 </button>
               ))}
             </div>
@@ -1726,7 +1747,7 @@ function Standings({ view, title }: { view: SubojView; title?: string }) {
               <strong>{t.name}</strong>
               {t.id === view.myTeamId ? ' (vy)' : ''}
               {/* Mená kapitánov sa v tabuľke tímov neukazujú (Daniel 16. 12. 2026). */}
-              <span className="muted small"> · {t.members} ľudia</span>
+              <span className="muted small"> · {t.members} {clovekWord(t.members)}</span>
             </span>
             <span className="score">{fmtPts(t.score)} b</span>
           </div>
@@ -1803,7 +1824,7 @@ function HistoryList({ archive }: { archive: SubojArchive }) {
         <details key={h.id} className="suboj-history-entry">
           <summary>
             📅 {fmtDateSk(h.date)} · {h.venue || 'bez podniku'} · 📦 {h.pack} ·{' '}
-            {h.teams.length} {h.teams.length === 1 ? 'tím' : h.teams.length >= 2 && h.teams.length <= 4 ? 'tímy' : 'tímov'}
+            {h.teams.length} {timWord(h.teams.length)}
             {h.winners.length > 0 ? ` · 🏆 ${h.winners.join(' + ')}` : ''}
           </summary>
           <div className="suboj-teams" style={{ marginTop: 8 }}>
@@ -1815,7 +1836,7 @@ function HistoryList({ archive }: { archive: SubojArchive }) {
                 <span>
                   <strong>{t.name}</strong>
                   <span className="muted small">
-                    {' '}· {t.members} ľudia · {t.correct} správnych
+                    {' '}· {t.members} {clovekWord(t.members)} · {t.correct} {skPlural(t.correct, 'správna', 'správne', 'správnych')}
                     {t.roundScores.length > 0 ? ` · kolá ${t.roundScores.map((n) => fmtPts(n)).join(' + ')}` : ''}
                   </span>
                 </span>
@@ -2457,7 +2478,7 @@ function QuestionCard({
         <>
           {isTeam && q.myPoints != null && (
             <p style={{ textAlign: 'center', fontSize: 26, fontWeight: 900, color: q.myPoints > 0 ? '#37e08b' : '#ff8fa3' }}>
-              {q.practice ? 'Cvičná otázka — bez bodov.' : q.myPoints > 0 ? `+${fmtPts(q.myPoints)} bodov! 🎉` : 'Bez bodov.'}
+              {q.practice ? 'Cvičná otázka — bez bodov.' : q.myPoints > 0 ? `+${fmtPts(q.myPoints)} ${bodWord(q.myPoints)}! 🎉` : 'Bez bodov.'}
             </p>
           )}
           {isTeam && q.type !== 'zoradovacka' && typeof q.myAnswer === 'number' && q.correct != null && (
@@ -2827,7 +2848,7 @@ function EveningScreen({
               </div>
               <p className="muted small">
                 {BREAK_CHOICES.map((c) => `${c.label}: ${view.breakVote.counts[c.id] ?? 0}`).join(' · ')}
-                {' '}· hlasovalo {view.breakVote.votedCount}/{view.teams.length} tímov.
+                {' '}· hlasovalo {view.breakVote.votedCount}/{view.teams.length} {timWord(view.teams.length)}.
                 Moderátor môže výsledok zmeniť.
               </p>
             </div>
@@ -3211,7 +3232,7 @@ function Finale({
       const blob = await makeResultImage()
       if (!blob) throw new Error('canvas')
       const file = new File([blob], `suboj-mozgov-vysledok-${view.code}.png`, { type: 'image/png' })
-      const text = `🧠 Súboj mozgov${view.venue ? ` (${view.venue})` : ''}: vyhral tím ${winners.map((t) => t.name).join(' + ')} s ${fmtPts(winners[0]?.score ?? 0)} bodmi! 🏆 blizko.win`
+      const text = `🧠 Súboj mozgov${view.venue ? ` (${view.venue})` : ''}: vyhral tím ${winners.map((t) => t.name).join(' + ')} s ${fmtPts(winners[0]?.score ?? 0)} ${skPlural(winners[0]?.score ?? 0, 'bodom', 'bodmi', 'bodmi')}! 🏆 blizko.win`
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], title: 'Súboj mozgov — výsledok večera', text })
       } else if (navigator.share) {
@@ -3263,7 +3284,7 @@ function Finale({
       ctx.fillText(winners.map((t) => t.name).join(' + ') || 'Víťazi', 540, 1225)
       ctx.fillStyle = '#9be7ff'
       ctx.font = '700 36px sans-serif'
-      ctx.fillText(`${fmtPts(winners[0]?.score ?? 0)} bodov · blizko.win`, 540, 1285)
+      ctx.fillText(`${fmtPts(winners[0]?.score ?? 0)} ${bodWord(winners[0]?.score ?? 0)} · blizko.win`, 540, 1285)
       const a = document.createElement('a')
       a.href = canvas.toDataURL('image/png')
       a.download = 'suboj-mozgov-vitazi.png'
@@ -3333,7 +3354,7 @@ function Finale({
             type="button"
             className="suboj-btn ghost"
             onClick={() => {
-              const text = `🧠 Súboj mozgov${view.venue ? ` (${view.venue})` : ''}: vyhral tím ${winners.map((t) => t.name).join(' + ')} s ${fmtPts(winners[0]?.score ?? 0)} bodmi! 🏆 blizko.win`
+              const text = `🧠 Súboj mozgov${view.venue ? ` (${view.venue})` : ''}: vyhral tím ${winners.map((t) => t.name).join(' + ')} s ${fmtPts(winners[0]?.score ?? 0)} ${skPlural(winners[0]?.score ?? 0, 'bodom', 'bodmi', 'bodmi')}! 🏆 blizko.win`
               void navigator.clipboard?.writeText(text).then(
                 () => showToast('Text výsledku skopírovaný.'),
                 () => showToast(text),
@@ -4169,7 +4190,7 @@ Pripojte sa na blizko.win → dlaždica Súboj mozgov na domovskej obrazovke.`
             onClick={() =>
               void navigator.clipboard
                 ?.writeText(
-                  `Dobrý deň, v ${poster.place || 'podniku'} sme odohrali Súboj mozgov (${view.teams.length} tímov). Víťaz: ${view.teams[0]?.name ?? '—'} (${fmtPts(view.teams[0]?.score ?? 0)} b). Ďakujeme za priestor — ďalší termín radi dohodneme. Tím BLIZKO, blizko.win`,
+                  `Dobrý deň, v ${poster.place || 'podniku'} sme odohrali Súboj mozgov (${view.teams.length} ${timWord(view.teams.length)}). Víťaz: ${view.teams[0]?.name ?? '—'} (${fmtPts(view.teams[0]?.score ?? 0)} b). Ďakujeme za priestor — ďalší termín radi dohodneme. Tím BLIZKO, blizko.win`,
                 )
                 .then(
                   () => showToast('Správa podniku skopírovaná.'),

@@ -131,9 +131,18 @@ const PIP_LAYOUTS: Record<string, [number, number][]> = {
 /** Ľudová postava dolníka, horníka a kráľa zo schváleného návrhu 3. */
 const faceArtCache: Record<string, Promise<string>> = {}
 function faceArtUrl(rank: string): Promise<string> {
+  // Chyba sa necachuje: odmietnutý promise (aj HTTP chyba, ktorej telo
+  // by sa inak uložilo ako „obrázok") sa z cache vyhodí a ďalšie
+  // vykreslenie karty skúsi fetch znova.
   faceArtCache[rank] ??= fetch(`/karty/${rank}.b64.txt`)
-    .then((r) => r.text())
+    .then((r) => {
+      if (!r.ok) throw new Error(rank)
+      return r.text()
+    })
     .then((b64) => `data:image/webp;base64,${b64.trim()}`)
+  faceArtCache[rank].catch(() => {
+    delete faceArtCache[rank]
+  })
   return faceArtCache[rank]
 }
 

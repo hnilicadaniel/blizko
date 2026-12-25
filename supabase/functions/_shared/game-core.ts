@@ -888,7 +888,8 @@ export interface FaraonSeatView {
   /** Skončil (bez kariet), červená sedma ho ešte môže vrátiť. */
   isFinished: boolean
 }
-export interface FaraonMoveView extends Omit<FaraonMove, 'playerId' | 'returnedId'> {
+export interface FaraonMoveView extends Omit<FaraonMove, 'playerId' | 'returnedId' | 'skippedIds'> {
+  skippedNames?: string[]
   name: string
   isBot: boolean
   mine: boolean
@@ -8713,6 +8714,7 @@ function faraonView(
       drew: m.drew,
       chosenSuit: m.chosenSuit ?? null,
       pendingCount: m.pendingCount,
+      skippedNames: (m.skippedIds ?? []).map(nameOf),
       at: m.at,
       name: nameOf(m.playerId),
       isBot: isBot(m.playerId),

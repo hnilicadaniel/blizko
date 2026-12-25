@@ -93,3 +93,48 @@ button.faraon-card:active{transform:scale(.95)}
   .faraon-hand{gap:5px;min-height:116px}
   .faraon-seat{min-width:72px;padding:6px 8px}
 }
+
+/* Krajšie karty: zlatý dvojitý rám, znaky ako na skutočných kartách,
+   portréty figúr a veľké eso so slnečnými lúčmi. */
+.faraon-card{border-radius:13px;border:2px solid #8a5a12;background:radial-gradient(circle at 50% 28%,rgba(255,255,255,.98),rgba(255,248,220,.96) 55%,rgba(245,222,168,.98));box-shadow:0 7px 16px rgba(0,0,0,.42),inset 0 0 0 2px rgba(255,255,255,.85),inset 0 0 18px rgba(180,120,30,.18);overflow:hidden}
+.faraon-card::before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.55),transparent 34%,transparent 68%,rgba(245,197,66,.18));pointer-events:none;z-index:3}
+.faraon-card-frame{position:absolute;inset:4px;border:1.5px solid rgba(180,120,30,.72);border-radius:9px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.75);pointer-events:none;z-index:1}
+.faraon-card-suit-srdce{--faraon-card-accent:#c9182b}.faraon-card-suit-gula{--faraon-card-accent:#d95d06}.faraon-card-suit-zalud{--faraon-card-accent:#7c4517}.faraon-card-suit-zelen{--faraon-card-accent:#178a43}
+.faraon-card-corner{z-index:4;color:var(--faraon-card-accent);text-shadow:0 1px 0 #fff;font-family:Georgia,'Times New Roman',serif}
+.faraon-card-corner strong{font-size:18px;line-height:.95}
+.faraon-card-big .faraon-card-corner strong{font-size:22px}
+.faraon-card-pips{position:absolute;inset:17px 13px;z-index:2}
+.faraon-card-pip{position:absolute;transform:translate(-50%,-50%);filter:drop-shadow(0 2px 2px rgba(0,0,0,.2))}
+.faraon-card-center{z-index:2}
+.faraon-card-face{justify-content:center;padding-top:2px}
+.faraon-face-art{filter:drop-shadow(0 4px 5px rgba(60,35,0,.28))}
+.faraon-card-rank{color:#5b3410;font-family:Georgia,'Times New Roman',serif;text-shadow:0 1px 0 #fff}
+.faraon-card-hornik{background:radial-gradient(circle at 50% 22%,#fffbe6,#fde68a 48%,#f0b93f 100%);border-color:#92400e}
+.faraon-hornik-suits{display:flex;gap:2px;align-items:center;justify-content:center;margin-top:1px;padding:2px 5px;border-radius:999px;background:rgba(255,255,255,.72);box-shadow:inset 0 0 0 1px rgba(146,64,14,.35)}
+.faraon-card-eso-art{gap:3px}
+.faraon-eso-rays{position:absolute;width:86px;height:86px;border-radius:50%;background:repeating-conic-gradient(from 0deg,rgba(245,197,66,.5) 0 7deg,transparent 7deg 16deg);-webkit-mask:radial-gradient(circle,transparent 0 34%,#000 35% 72%,transparent 73%);mask:radial-gradient(circle,transparent 0 34%,#000 35% 72%,transparent 73%);animation:faraon-eso-spin 14s linear infinite}
+.faraon-card-big .faraon-eso-rays{width:112px;height:112px}
+@keyframes faraon-eso-spin{to{transform:rotate(360deg)}}
+.faraon-card-back{background:radial-gradient(circle at 50% 42%,rgba(245,197,66,.95) 0 12%,transparent 13%),repeating-linear-gradient(45deg,#1e40af 0 7px,#172554 7px 14px);border-radius:13px;box-shadow:3px 3px 0 rgba(0,0,0,.35),6px 6px 0 rgba(245,197,66,.35),inset 0 0 0 3px rgba(245,197,66,.75),inset 0 0 22px rgba(0,0,0,.45)}
+.faraon-suit-picker{padding:14px;border-radius:18px;background:linear-gradient(160deg,#fffbeb,#fef3c7);border:3px solid #f5c542;box-shadow:0 10px 26px rgba(0,0,0,.28)}
+.faraon-suit-picker-title{margin:0 0 4px;font-size:20px;font-weight:900;color:#92400e}
+.faraon-suit-btn{background:#fff;border:2px solid #d97706;box-shadow:0 4px 0 #92400e}
+.faraon-suit-btn:active{transform:translateY(3px);box-shadow:0 1px 0 #92400e}
+@media (max-width:520px){.faraon-card-pips{inset:15px 11px}.faraon-eso-rays{width:72px;height:72px}}
+.faraon-card-selected{animation:none;transform:translateY(-16px)}
+.faraon-card-pips{inset:21px 16px}
+.faraon-card-pip svg{width:16px;height:16px}
+.faraon-card-big .faraon-card-pip svg{width:21px;height:21px}
+.faraon-face-art{width:48px;height:58px}
+.faraon-card-big .faraon-face-art{width:64px;height:76px}
+.faraon-card-face .faraon-card-rank{font-size:10px;margin-top:-3px}
+.faraon-card-big .faraon-card-face .faraon-card-rank{font-size:12px}
+.faraon-hornik-suits{transform:scale(.88);margin-top:-2px}
+.faraon-card-eso-art svg{width:44px;height:44px}
+.faraon-card-big .faraon-card-eso-art svg{width:60px;height:60px}
+.faraon-card-eso-art .faraon-card-rank{margin-top:1px}
+button.faraon-card.faraon-card-selected{animation:none!important;transform:translateY(-16px)!important;border-color:#1d4ed8;box-shadow:0 16px 24px rgba(0,0,0,.48),0 0 0 3px #f5c542,0 0 20px rgba(245,197,66,.9)}
+.faraon-card-pip svg{width:13px;height:13px}
+.faraon-card-big .faraon-card-pip svg{width:18px;height:18px}
+.faraon-face-art{width:44px;height:52px}
+.faraon-card-big .faraon-face-art{width:60px;height:70px}

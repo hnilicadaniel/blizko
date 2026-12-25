@@ -116,6 +116,25 @@ check('po horníkovi stará farba neplatí', !faraonPlayable(C('zelen', '8'), C(
   check('dve deviny naraz prejdú, vrchná je posledná', s.hands.ZzAnna.length === 1 && s.activeSuit === 'gula')
 }
 {
+  // Daniel 25. 12.: dve deviatky (srdcová + žaluďová) na žaluďového
+  // kráľa — stačí, že jedna sedí farbou, druhá sa prikladá hodnotou.
+  const s = state({
+    hands: { ZzAnna: [C('srdce', '9'), C('zalud', '9'), C('gula', '8')], ZzBoris: [C('gula', '10')], ZzCyril: [C('zelen', '10')] },
+    pile: [C('zalud', 'kral')],
+    activeSuit: 'zalud',
+  })
+  playFaraonCards(s, 'ZzAnna', [C('srdce', '9'), C('zalud', '9')])
+  check('dve deviatky na žaluďového kráľa prejdú, hoci prvá farbou nesedí', s.hands.ZzAnna.length === 1 && s.turnId === 'ZzBoris')
+  const s2 = state({
+    hands: { ZzAnna: [C('srdce', '9'), C('gula', '9'), C('gula', '8')], ZzBoris: [C('gula', '10')], ZzCyril: [C('zelen', '10')] },
+    pile: [C('zalud', 'kral')],
+    activeSuit: 'zalud',
+  })
+  throws('keď ani jedna karta nesedí farbou ani hodnotou, nejde to', () =>
+    playFaraonCards(s2, 'ZzAnna', [C('srdce', '9'), C('gula', '9')]),
+  )
+}
+{
   // Horník: voľba farby povinná, okrem poslednej karty.
   const s = state({ hands: { ZzAnna: [C('zelen', 'hornik'), C('gula', '8')], ZzBoris: [C('gula', '10')], ZzCyril: [C('zelen', '10')] } })
   throws('horník bez voľby farby sa odmietne', () => playFaraonCards(s, 'ZzAnna', [C('zelen', 'hornik')]))
@@ -187,7 +206,7 @@ console.log('Sedma, reťaz a zelený dolník')
   throws('srdcový dolník nie je obrana', () => playFaraonCards(s2, 'ZzBoris', [C('srdce', 'dolnik')]))
 }
 
-console.log('Eso a reťaz')
+console.log('Eso — každé zastaví iného hráča')
 {
   const s = state({
     hands: {
@@ -197,38 +216,60 @@ console.log('Eso a reťaz')
     },
   })
   playFaraonCards(s, 'ZzAnna', [C('srdce', 'eso')])
-  check('eso: ďalší stojí', s.pending?.kind === 'eso' && s.pending.count === 1 && s.turnId === 'ZzBoris')
-  throws('obrana esom na sedmu / bežná karta na eso nejde', () => playFaraonCards(s, 'ZzBoris', [C('zelen', '9')]))
-  acceptFaraonPending(s, 'ZzBoris')
-  check('po státí hrá ďalší v poradí', s.turnId === 'ZzCyril' && s.pending === null)
+  check('1 eso: stojí len ďalší hráč a hrá ten po ňom', s.pending === null && s.turnId === 'ZzCyril')
+  check('1 eso: v logu stojí ZzBoris', s.moves.at(-1)?.skippedIds?.join(',') === 'ZzBoris')
 }
 {
-  // Reťaz esami vráti státie ďalej; 2 esá naraz preskočia 2 ťahy.
+  // Daniel: 2 esá = stoja dvaja hráči po mne, 3 esá = traja.
   const s = state({
-    order: ['ZzAnna', 'ZzBoris', 'ZzCyril', 'ZzDana'],
+    order: ['ZzAnna', 'ZzBoris', 'ZzCyril', 'ZzDana', 'ZzEmil'],
     hands: {
       ZzAnna: [C('srdce', 'eso'), C('gula', 'eso'), C('gula', '8')],
       ZzBoris: [C('zelen', 'eso'), C('zalud', '10')],
       ZzCyril: [C('zelen', '9')],
       ZzDana: [C('zelen', '10')],
+      ZzEmil: [C('zalud', '9')],
     },
   })
   playFaraonCards(s, 'ZzAnna', [C('srdce', 'eso'), C('gula', 'eso')])
-  check('2 esá naraz = státie 2 ťahy', s.pending?.count === 2)
-  playFaraonCards(s, 'ZzBoris', [C('zelen', 'eso')])
-  check('reťazenie esom zvýši státie na 3', s.pending?.count === 3 && s.turnId === 'ZzCyril')
-  acceptFaraonPending(s, 'ZzCyril')
-  check('státie 3 ťahy preskočí 3 miesta v poradí', s.turnId === 'ZzBoris')
+  check('2 esá naraz: stoja dvaja hráči po hráčovi', s.moves.at(-1)?.skippedIds?.join(',') === 'ZzBoris,ZzCyril')
+  check('2 esá naraz: hrá až štvrtý v poradí', s.turnId === 'ZzDana' && s.pending === null)
 }
 {
-  // Vo dvojici: 1 eso = súper stojí a hrá znova ten istý.
+  const s = state({
+    order: ['ZzAnna', 'ZzBoris', 'ZzCyril', 'ZzDana', 'ZzEmil'],
+    hands: {
+      ZzAnna: [C('srdce', 'eso'), C('gula', 'eso'), C('zelen', 'eso'), C('gula', '8')],
+      ZzBoris: [C('zalud', '10')],
+      ZzCyril: [C('zelen', '9')],
+      ZzDana: [C('zelen', '10')],
+      ZzEmil: [C('zalud', '9')],
+    },
+  })
+  playFaraonCards(s, 'ZzAnna', [C('srdce', 'eso'), C('gula', 'eso'), C('zelen', 'eso')])
+  check('3 esá naraz: stoja traja hráči po hráčovi', s.moves.at(-1)?.skippedIds?.join(',') === 'ZzBoris,ZzCyril,ZzDana')
+  check('3 esá naraz: hrá až piaty v poradí', s.turnId === 'ZzEmil')
+}
+{
+  // Nikto nestojí viackrát: vo dvojici 2 esá zastavia súpera len raz.
   const s = state({
     order: ['ZzAnna', 'ZzBoris'],
-    hands: { ZzAnna: [C('srdce', 'eso'), C('gula', '8')], ZzBoris: [C('zelen', '9')] },
+    hands: { ZzAnna: [C('srdce', 'eso'), C('gula', 'eso'), C('gula', '8')], ZzBoris: [C('zelen', '9')] },
   })
-  playFaraonCards(s, 'ZzAnna', [C('srdce', 'eso')])
-  acceptFaraonPending(s, 'ZzBoris')
-  check('vo dvojici po ese hrá znova hráč, čo ho položil', s.turnId === 'ZzAnna')
+  playFaraonCards(s, 'ZzAnna', [C('srdce', 'eso'), C('gula', 'eso')])
+  check('vo dvojici 2 esá: súper stojí len raz a hrá znova hráč s esami', s.moves.at(-1)?.skippedIds?.join(',') === 'ZzBoris' && s.turnId === 'ZzAnna')
+}
+{
+  // V trojici 3 esá zastavia oboch ostatných len raz.
+  const s = state({
+    hands: {
+      ZzAnna: [C('srdce', 'eso'), C('gula', 'eso'), C('zelen', 'eso'), C('gula', '8')],
+      ZzBoris: [C('zalud', '10')],
+      ZzCyril: [C('zelen', '9')],
+    },
+  })
+  playFaraonCards(s, 'ZzAnna', [C('srdce', 'eso'), C('gula', 'eso'), C('zelen', 'eso')])
+  check('v trojici 3 esá: nikto nestojí viackrát', s.moves.at(-1)?.skippedIds?.join(',') === 'ZzBoris,ZzCyril' && s.turnId === 'ZzAnna')
 }
 
 console.log('Ťahanie a premiešanie')

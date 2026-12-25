@@ -4,8 +4,10 @@
 // 7, 8, 9, 10, dolník, horník, kráľ, eso. Bez žolíka. 5 kariet na ruku,
 // prikladá sa rovnaká farba alebo hodnota, viac kariet rovnakej hodnoty
 // naraz áno (účinky sa sčítajú). Špeciálne len: sedma (ďalší berie 3
-// a nehrá, reťazí sa), eso (ďalší stojí, reťazí sa), horník divoký
-// (volí sa nová farba) a zelený dolník ako obrana proti sedmovému
+// a nehrá, reťazí sa), eso (každé eso zastaví iného hráča po hráčovi,
+// ktorý ho položil — 2 esá = stoja dvaja, 3 esá = traja; nikto nestojí
+// viackrát), horník divoký (mení farbu — volí sa nová farba)
+// a zelený dolník ako obrana proti sedmovému
 // trestu (poznámka Daniela: trest celý padá). Červená (srdcová) sedma
 // vracia do hry hráča, ktorý skončil v poslednom kole (zbavil sa kariet
 // a ostatní ešte nemali všetci svoj ťah) — vrátený si berie 3 karty
@@ -100,7 +102,8 @@ export function faraonPlayable(
 /**
  * Dá sa karta položiť ako odpoveď na čakajúci účinok?
  * Sedmový trest: ďalšia sedma (reťaz) alebo zelený dolník (obrana).
- * Eso státie: len ďalšie eso (reťaz; obrana esom nie je).
+ * Staršie rozbehnuté eso státie: len ďalšie eso. Nové esá státie
+ * uplatnia hneď na nasledujúcich hráčov, bez čakajúceho účinku.
  */
 export function faraonPlayableVsPending(
   card: FaraonCard,
@@ -137,8 +140,10 @@ export interface FaraonMove {
   returnedId?: string
   /** Zvolená farba po horníkovi. */
   chosenSuit?: FaraonSuit | null
-  /** Trest po ťahu (sedma: koľko berie ďalší; eso: koľko ťahov stojí). */
+  /** Trest po ťahu (sedma: koľko berie ďalší; eso: koľko hráčov stojí). */
   pendingCount?: number
+  /** Hráči, ktorí kvôli esám stoja (každý najviac raz). */
+  skippedIds?: string[]
   at: string
 }
 
@@ -266,6 +271,24 @@ function nextTurnId(s: FaraonRoundState, fromId: string): string {
 }
 
 /**
+ * Hráči po hráčovi, ktorí kvôli esám stoja: každé eso zastaví iného
+ * nasledujúceho hráča (2 esá = dvaja, 3 esá = traja). Nikto nestojí
+ * viackrát — pri menšom počte hráčov sa zastavia len všetci ostatní.
+ * Skončený hráč čakajúci na návrat sa do státia nepočíta.
+ */
+function standingPlayersAfter(s: FaraonRoundState, fromId: string, count: number): string[] {
+  const out: string[] = []
+  let cursor = fromId
+  while (out.length < count) {
+    const cand = nextTurnId(s, cursor)
+    if (cand === fromId || out.includes(cand)) break
+    out.push(cand)
+    cursor = cand
+  }
+  return out
+}
+
+/**
  * Hráč sa zbavil kariet: kolo ešte nekončí — ostatní majú po jednom
  * ťahu a červená sedma ho môže vrátiť do hry s 3 kartami. Bez ďalších
  * hráčov (alebo keď už niekto skončený čaká) sa rozhodne hneď.
@@ -352,9 +375,12 @@ export function playFaraonCards(
       )
     }
     defense = s.pending.kind === 'seven' && isGreenDolnik(cards[0])
-  } else if (!faraonPlayable(cards[0], top, s.activeSuit)) {
+  } else if (!cards.some((c) => faraonPlayable(c, top, s.activeSuit))) {
+    // Pri viacerých kartách rovnakej hodnoty stačí, aby jedna z nich
+    // sedela farbou alebo hodnotou (napr. srdcová + žaluďová deviatka
+    // na žaluďového kráľa) — ostatné sa prikladajú k nej.
     throw new Error(
-      `Na ${faraonCardLabel(top)} (platí ${FARAON_SUIT_LABELS[s.activeSuit]}) sa táto karta položiť nedá — treba rovnakú farbu alebo hodnotu, horník ide na čokoľvek.`,
+      `Na ${faraonCardLabel(top)} (platí ${FARAON_SUIT_LABELS[s.activeSuit]}) sa tieto karty položiť nedajú — aspoň jedna musí mať rovnakú farbu alebo hodnotu, horník ide na čokoľvek.`,
     )
   }
   const isLast = hand.length === cards.length
@@ -407,28 +433,43 @@ export function playFaraonCards(
     return { sevens, horniks, defense, returnedId: null }
   }
 
-  // Účinky: sedmy a esá sa sčítajú s čakajúcim trestom (reťaz),
-  // zelený dolník trest ruší celý a ďalší hrá normálne naň. Účinok
-  // platí aj vtedy, keď hráč práve skončil (posledná sedma/eso).
+  // Účinky: sedmy sa sčítajú s čakajúcim trestom (reťaz), zelený
+  // dolník trest ruší celý a ďalší hrá normálne naň. Esá sa neuplatnia
+  // ako viacnásobné státie jedného hráča: každé eso hneď zastaví iného
+  // nasledujúceho hráča (2 esá = stoja dvaja po hráčovi, 3 esá = traja).
+  // Účinok platí aj vtedy, keď hráč práve skončil (posledná sedma/eso).
+  if (emptied) markFinished(s, playerId)
+  let skippedIds: string[] = []
   if (defense) {
     s.pending = null
   } else if (rank === '7') {
     const before = s.pending?.kind === 'seven' ? s.pending.count : 0
     s.pending = { kind: 'seven', count: before + FARAON_SEVEN_PENALTY * cards.length }
   } else if (rank === 'eso') {
-    const before = s.pending?.kind === 'eso' ? s.pending.count : 0
-    s.pending = { kind: 'eso', count: before + cards.length }
+    s.pending = null
+    skippedIds = standingPlayersAfter(s, playerId, cards.length)
   } else {
     s.pending = null
   }
   logMove(s, playerId, defense ? 'defense' : 'play', cards, {
     chosenSuit: rank === 'hornik' ? (chosenSuit ?? null) : null,
-    pendingCount: s.pending?.count ?? 0,
+    pendingCount: rank === 'eso' ? skippedIds.length : (s.pending?.count ?? 0),
+    skippedIds: rank === 'eso' ? skippedIds : undefined,
   })
-  if (emptied) {
-    // Skončil: ostatní majú ešte po ťahu na návrat červenou sedmou.
-    markFinished(s, playerId)
-    s.turnId = s.winnerId ?? nextTurnId(s, playerId)
+  if (s.winnerId) {
+    s.turnId = s.winnerId
+  } else if (rank === 'eso') {
+    // Ťah dostane prvý hráč po všetkých stojacich; ak stoja všetci
+    // ostatní, hrá znova ten, čo esá položil (alebo skončený vyhráva).
+    const lastSkipped = skippedIds[skippedIds.length - 1]
+    s.turnId = lastSkipped ? nextTurnId(s, lastSkipped) : nextTurnId(s, playerId)
+    if (emptied) {
+      consumeReturnWindow(s, skippedIds)
+    } else {
+      consumeReturnWindow(s, [playerId, ...skippedIds])
+    }
+  } else if (emptied) {
+    s.turnId = nextTurnId(s, playerId)
   } else {
     s.turnId = nextTurnId(s, playerId)
     consumeReturnWindow(s, [playerId])
@@ -479,19 +520,12 @@ export function acceptFaraonPending(s: FaraonRoundState, playerId: string): numb
     consumeReturnWindow(s, [playerId])
     return drawn.length
   }
-  // Eso: státie sa uplatní naraz v poradí okolo stola — preskočí sa
-  // toľko ťahov, koľko es padlo (1 eso = stojí hráč na ťahu a hrá
-  // ďalší; 2 esá = preskočia sa 2 ťahy; vo dvojici sa státie strieda,
-  // takže po párnom počte es hrá znova stojaci).
-  logMove(s, playerId, 'stand', [], { pendingCount: pending.count })
-  // Preskočené ťahy v návratovom okne prepadajú (hráči stáli).
-  const skipped = [playerId]
-  let next = playerId
-  for (let i = 0; i < pending.count; i++) {
-    next = nextTurnId(s, next)
-    if (i < pending.count - 1) skipped.push(next)
-  }
-  s.turnId = next
+  // Staršie rozbehnuté eso státie: hráč na ťahu stojí a každé ďalšie
+  // eso zastaví iného nasledujúceho hráča — nikto nestojí viackrát.
+  const skipped = [playerId, ...standingPlayersAfter(s, playerId, pending.count - 1)]
+  logMove(s, playerId, 'stand', [], { pendingCount: skipped.length, skippedIds: skipped })
+  const lastSkipped = skipped[skipped.length - 1]
+  s.turnId = nextTurnId(s, lastSkipped)
   consumeReturnWindow(s, skipped)
   return 0
 }

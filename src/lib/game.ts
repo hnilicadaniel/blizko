@@ -831,6 +831,7 @@ export interface FaraonMoveView {
   drew?: number
   chosenSuit?: FaraonSuit | null
   pendingCount?: number
+  skippedNames?: string[]
   at: string
   name: string
   isBot: boolean

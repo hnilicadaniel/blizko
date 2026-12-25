@@ -66,41 +66,143 @@ export function FaraonSuitSvg({ suit, size = 44 }: { suit: FaraonSuit; size?: nu
   if (suit === 'srdce') {
     return (
       <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
+        <defs>
+          <radialGradient id="faraon-srdce-g" cx="35%" cy="25%" r="80%">
+            <stop offset="0%" stopColor="#ff8a7a" />
+            <stop offset="45%" stopColor="#e11d2e" />
+            <stop offset="100%" stopColor="#8f1020" />
+          </radialGradient>
+        </defs>
         <path
-          d="M50 88 C20 62 8 44 8 28 C8 14 19 6 31 6 C41 6 48 12 50 20 C52 12 59 6 69 6 C81 6 92 14 92 28 C92 44 80 62 50 88 Z"
-          fill="#d92323"
-          stroke="#7f1d1d"
+          d="M50 90 C18 64 7 46 7 29 C7 14 19 5 32 5 C42 5 48 11 50 20 C52 11 58 5 68 5 C81 5 93 14 93 29 C93 46 82 64 50 90 Z"
+          fill="url(#faraon-srdce-g)"
+          stroke="#6d0d18"
           strokeWidth="4"
+          strokeLinejoin="round"
         />
+        <ellipse cx="31" cy="24" rx="11" ry="7" fill="#fff" opacity=".45" transform="rotate(-24 31 24)" />
       </svg>
     )
   }
   if (suit === 'gula') {
     return (
       <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
-        <circle cx="50" cy="50" r="40" fill="#e8590c" stroke="#7c2d12" strokeWidth="4" />
-        <circle cx="36" cy="34" r="11" fill="#ffd8a8" opacity="0.85" />
+        <defs>
+          <radialGradient id="faraon-gula-g" cx="32%" cy="26%" r="82%">
+            <stop offset="0%" stopColor="#ffe1a8" />
+            <stop offset="38%" stopColor="#f59e0b" />
+            <stop offset="78%" stopColor="#d94f04" />
+            <stop offset="100%" stopColor="#8a2d08" />
+          </radialGradient>
+        </defs>
+        <circle cx="50" cy="50" r="42" fill="url(#faraon-gula-g)" stroke="#6d2406" strokeWidth="4" />
+        <path d="M18 67 Q50 48 82 67" fill="none" stroke="#fff7ed" strokeWidth="4" opacity=".55" />
+        <path d="M50 9 Q34 50 50 91 M50 9 Q66 50 50 91" fill="none" stroke="#7c2d12" strokeWidth="3" opacity=".38" />
+        <circle cx="34" cy="30" r="10" fill="#fff" opacity=".72" />
       </svg>
     )
   }
   if (suit === 'zalud') {
     return (
       <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
-        <path d="M50 6 q4 10 -4 14" stroke="#5b3a1a" strokeWidth="6" fill="none" strokeLinecap="round" />
-        <path d="M22 34 Q50 16 78 34 Q76 50 64 52 L36 52 Q24 50 22 34 Z" fill="#8a5a2b" stroke="#5b3a1a" strokeWidth="4" />
-        <path d="M34 52 L66 52 Q64 82 50 94 Q36 82 34 52 Z" fill="#c98f4e" stroke="#5b3a1a" strokeWidth="4" />
+        <defs>
+          <linearGradient id="faraon-zalud-g" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#e7b873" />
+            <stop offset="55%" stopColor="#b97832" />
+            <stop offset="100%" stopColor="#7c4517" />
+          </linearGradient>
+        </defs>
+        <path d="M52 4 q7 9 -2 17" stroke="#4a2b10" strokeWidth="7" fill="none" strokeLinecap="round" />
+        <path d="M17 35 Q50 12 83 35 Q80 55 64 56 L36 56 Q20 55 17 35 Z" fill="#6b3f18" stroke="#3f240d" strokeWidth="4" strokeLinejoin="round" />
+        <path d="M25 36 Q50 24 75 36 M29 47 Q50 38 71 47" stroke="#d6a65c" strokeWidth="3" fill="none" opacity=".8" />
+        <path d="M33 56 L67 56 Q66 84 50 96 Q34 84 33 56 Z" fill="url(#faraon-zalud-g)" stroke="#4a2b10" strokeWidth="4" strokeLinejoin="round" />
+        <ellipse cx="42" cy="70" rx="6" ry="12" fill="#fff" opacity=".28" transform="rotate(12 42 70)" />
       </svg>
     )
   }
   return (
     <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
+      <defs>
+        <linearGradient id="faraon-zelen-g" x1="0" y1="1" x2="1" y2="0">
+          <stop offset="0%" stopColor="#166534" />
+          <stop offset="55%" stopColor="#22a447" />
+          <stop offset="100%" stopColor="#86efac" />
+        </linearGradient>
+      </defs>
       <path
-        d="M84 14 C50 18 24 38 18 74 C16 84 20 88 28 86 C62 78 84 52 84 14 Z"
-        fill="#2f9e44"
-        stroke="#14532d"
+        d="M88 8 C48 12 20 36 14 76 C12 89 18 94 29 91 C65 81 88 54 88 8 Z"
+        fill="url(#faraon-zelen-g)"
+        stroke="#0f3d22"
         strokeWidth="4"
+        strokeLinejoin="round"
       />
-      <path d="M24 82 C40 58 58 38 80 20" stroke="#14532d" strokeWidth="4" fill="none" strokeLinecap="round" />
+      <path d="M20 88 C38 58 58 34 84 14" stroke="#0f3d22" strokeWidth="4" fill="none" strokeLinecap="round" />
+      <path d="M38 62 Q52 60 63 48 M31 74 Q47 73 59 61 M50 45 Q63 42 72 31" stroke="#dcfce7" strokeWidth="3" fill="none" opacity=".65" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+const SUIT_ACCENT: Record<FaraonSuit, string> = {
+  srdce: '#c9182b',
+  gula: '#d95d06',
+  zalud: '#7c4517',
+  zelen: '#178a43',
+}
+
+/** Rozloženie znakov na číselných kartách 7–10 ako na skutočných kartách. */
+const PIP_LAYOUTS: Record<string, [number, number][]> = {
+  '7': [[28, 18], [72, 18], [50, 34], [28, 50], [72, 50], [28, 82], [72, 82]],
+  '8': [[28, 16], [72, 16], [28, 39], [72, 39], [28, 61], [72, 61], [28, 84], [72, 84]],
+  '9': [[28, 15], [72, 15], [28, 38], [72, 38], [50, 50], [28, 62], [72, 62], [28, 85], [72, 85]],
+  '10': [[28, 14], [72, 14], [50, 27], [28, 40], [72, 40], [28, 60], [72, 60], [50, 73], [28, 86], [72, 86]],
+}
+
+/** Portrét dolníka, horníka a kráľa v egyptskom zlatom ráme. */
+function FaraonFaceArt({ card, big }: { card: FaraonCard; big?: boolean }) {
+  const accent = SUIT_ACCENT[card.suit]
+  const isKing = card.rank === 'kral'
+  const isHornik = card.rank === 'hornik'
+  return (
+    <svg
+      className="faraon-face-art"
+      width={big ? 72 : 54}
+      height={big ? 86 : 64}
+      viewBox="0 0 100 118"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={`faraon-robe-${card.suit}-${card.rank}`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor={accent} />
+          <stop offset="100%" stopColor="#172554" />
+        </linearGradient>
+      </defs>
+      <path d="M18 116 Q22 78 50 72 Q78 78 82 116 Z" fill={`url(#faraon-robe-${card.suit}-${card.rank})`} stroke="#7c4a03" strokeWidth="3" />
+      <path d="M35 82 L50 104 L65 82 L58 76 L50 88 L42 76 Z" fill="#f5c542" opacity=".92" />
+      <circle cx="50" cy="49" r="24" fill="#f2c79b" stroke="#8a5a2b" strokeWidth="3" />
+      <path d="M34 43 Q50 30 66 43 Q64 60 50 68 Q36 60 34 43Z" fill="#f7d7b5" opacity=".65" />
+      <circle cx="41" cy="49" r="3" fill="#1f2937" />
+      <circle cx="59" cy="49" r="3" fill="#1f2937" />
+      <path d="M42 62 Q50 67 58 62" fill="none" stroke="#8a3b12" strokeWidth="3" strokeLinecap="round" />
+      {isKing ? (
+        <>
+          <path d="M25 34 L32 12 L43 28 L50 8 L57 28 L68 12 L75 34 Q50 42 25 34Z" fill="#f5c542" stroke="#92400e" strokeWidth="3" strokeLinejoin="round" />
+          <circle cx="50" cy="29" r="5" fill={accent} stroke="#fff7ed" strokeWidth="2" />
+          <path d="M34 68 Q50 78 66 68 L62 82 Q50 88 38 82Z" fill="#e5e7eb" opacity=".9" />
+        </>
+      ) : isHornik ? (
+        <>
+          <path d="M25 38 Q28 12 50 10 Q72 12 75 38 Q50 29 25 38Z" fill="#1d4ed8" stroke="#f5c542" strokeWidth="4" strokeLinejoin="round" />
+          <path d="M50 10 Q62 -4 78 3 Q67 14 55 17Z" fill="#e11d48" stroke="#881337" strokeWidth="2" />
+          <path d="M50 10 Q39 -5 23 2 Q34 14 46 17Z" fill="#22a447" stroke="#14532d" strokeWidth="2" />
+          <circle cx="50" cy="27" r="6" fill="#f5c542" stroke="#92400e" strokeWidth="2" />
+        </>
+      ) : (
+        <>
+          <path d="M26 38 Q31 15 50 14 Q69 15 74 38 Q50 30 26 38Z" fill={accent} stroke="#7c4a03" strokeWidth="3" strokeLinejoin="round" />
+          <path d="M28 36 Q50 28 72 36" fill="none" stroke="#f5c542" strokeWidth="5" strokeLinecap="round" />
+          <circle cx="50" cy="24" r="5" fill="#f5c542" stroke="#92400e" strokeWidth="2" />
+        </>
+      )}
     </svg>
   )
 }
@@ -120,6 +222,8 @@ function PlayingCard({
 }) {
   const cls = [
     'faraon-card',
+    `faraon-card-suit-${card.suit}`,
+    `faraon-card-rank-${card.rank}`,
     big ? 'faraon-card-big' : '',
     selected ? 'faraon-card-selected' : '',
     card.rank === 'hornik' ? 'faraon-card-hornik' : '',
@@ -127,20 +231,48 @@ function PlayingCard({
   ]
     .filter(Boolean)
     .join(' ')
+  const pips = PIP_LAYOUTS[card.rank]
   const inner = (
     <>
+      <span className="faraon-card-frame" aria-hidden="true" />
       <span className="faraon-card-corner">
         <strong>{RANK_SHORT[card.rank]}</strong>
         <FaraonSuitSvg suit={card.suit} size={big ? 20 : 15} />
       </span>
-      <span className="faraon-card-center">
-        <FaraonSuitSvg suit={card.suit} size={big ? 62 : 42} />
-        <span className="faraon-card-rank">{FARAON_RANK_LABELS[card.rank]}</span>
-        {card.suit === 'zelen' && card.rank === 'dolnik' && (
-          <span className="faraon-card-shield" aria-hidden="true">🛡️</span>
-        )}
-        {card.rank === 'kral' && <span className="faraon-card-crown" aria-hidden="true">👑</span>}
-      </span>
+      {pips ? (
+        <span className="faraon-card-pips" aria-hidden="true">
+          {pips.map(([x, y], i) => (
+            <span
+              key={i}
+              className="faraon-card-pip"
+              style={{ left: `${x}%`, top: `${y}%` }}
+            >
+              <FaraonSuitSvg suit={card.suit} size={big ? 25 : 19} />
+            </span>
+          ))}
+        </span>
+      ) : card.rank === 'eso' ? (
+        <span className="faraon-card-center faraon-card-eso-art">
+          <span className="faraon-eso-rays" aria-hidden="true" />
+          <FaraonSuitSvg suit={card.suit} size={big ? 68 : 50} />
+          <span className="faraon-card-rank">eso</span>
+        </span>
+      ) : (
+        <span className="faraon-card-center faraon-card-face">
+          <FaraonFaceArt card={card} big={big} />
+          <span className="faraon-card-rank">{FARAON_RANK_LABELS[card.rank]}</span>
+          {card.rank === 'hornik' && (
+            <span className="faraon-hornik-suits" aria-hidden="true">
+              {SUITS.map((suit) => (
+                <FaraonSuitSvg key={suit} suit={suit} size={big ? 15 : 12} />
+              ))}
+            </span>
+          )}
+          {card.suit === 'zelen' && card.rank === 'dolnik' && (
+            <span className="faraon-card-shield" aria-hidden="true">🛡️</span>
+          )}
+        </span>
+      )}
       <span className="faraon-card-corner faraon-card-corner-br">
         <strong>{RANK_SHORT[card.rank]}</strong>
         <FaraonSuitSvg suit={card.suit} size={big ? 20 : 15} />
@@ -175,12 +307,14 @@ function moveText(m: FaraonMoveView): string {
   switch (m.kind) {
     case 'play': {
       const cards = m.cards.map(faraonCardName).join(' + ')
-      const suit = m.chosenSuit ? ` → platí ${FARAON_SUIT_LABELS[m.chosenSuit]}` : ''
+      const suit = m.chosenSuit
+        ? ` a určil farbu pre ďalšieho hráča: ${FARAON_SUIT_LABELS[m.chosenSuit]}`
+        : ''
       const pending =
         m.pendingCount && m.cards[0]?.rank === '7'
           ? ` — ďalší berie ${m.pendingCount}!`
-          : m.pendingCount && m.cards[0]?.rank === 'eso'
-            ? ` — ďalší stojí (${m.pendingCount}×)!`
+          : m.cards[0]?.rank === 'eso' && m.skippedNames?.length
+            ? ` — ❄️ stoja: ${m.skippedNames.join(', ')}!`
             : ''
       return `${who} ${m.mine ? 'si položil' : 'položil'} ${cards}${suit}${pending}`
     }
@@ -193,7 +327,7 @@ function moveText(m: FaraonMoveView): string {
     case 'penalty':
       return `${who} ${m.mine ? 'berieš' : 'berie'} ${m.drew ?? m.pendingCount ?? 0} kariet za sedmu`
     case 'stand':
-      return `❄️ ${who} ${m.mine ? 'stojíš' : 'stojí'} (${m.pendingCount ?? 1}× eso)`
+      return `❄️ Stoja: ${(m.skippedNames?.length ? m.skippedNames : [who]).join(', ')}`
     case 'leave':
       return `${who} odišiel z hry`
   }
@@ -499,7 +633,7 @@ export function FaraonPanel({
             <PlayingCard card={view.topCard} big />
             {view.activeSuit && view.activeSuit !== view.topCard.suit && (
               <span className="faraon-active-suit">
-                platí <FaraonSuitSvg suit={view.activeSuit} size={18} />{' '}
+                ďalší hráč hrá farbu <FaraonSuitSvg suit={view.activeSuit} size={18} />{' '}
                 {FARAON_SUIT_LABELS[view.activeSuit]}
               </span>
             )}
@@ -528,7 +662,7 @@ export function FaraonPanel({
                 : `❄️ Eso — ${
                     view.pendingForMe
                       ? 'polož ďalšie eso, alebo stojíš!'
-                      : `${turnSeat?.name ?? ''} stojí (${view.pending.count}×)`
+                      : `${turnSeat?.name ?? ''} stojí`
                   }`}
             </p>
           )}
@@ -559,7 +693,7 @@ export function FaraonPanel({
 
               {pickingSuit ? (
                 <div className="faraon-suit-picker" role="group" aria-label="Vyber novú farbu">
-                  <p className="muted">Horník mení farbu — vyber novú:</p>
+                  <p className="faraon-suit-picker-title">🎭 Ty určuješ farbu pre ďalšieho hráča</p><p className="muted">Horník mení farbu — vyber, aká farba bude platiť:</p>
                   <div className="row center-row">
                     {SUITS.map((suit) => (
                       <button
@@ -738,8 +872,8 @@ export function FaraonPanel({
           <li>Keď nemáš hrateľnú kartu, potiahneš 1 a ťah končí.</li>
           <li><strong>Sedma</strong> — ďalší berie 3 karty a nehrá. Sedmy sa reťazia (3/6/9…). Obrana: <strong>zelený dolník</strong> 🛡️ trest celý zruší.</li>
           <li><strong>Červená (srdcová) sedma</strong> ❤️ vracia do hry hráča, ktorý skončil v poslednom kole — kým ostatní nemali všetci svoj ťah. Ide vtedy na čokoľvek a vrátený hráč si berie 3 karty.</li>
-          <li><strong>Eso</strong> — ďalší stojí. Esá sa reťazia.</li>
-          <li><strong>Horník</strong> je divoký — položí sa na čokoľvek a volíš novú farbu.</li>
+          <li><strong>Eso</strong> — každé eso zastaví iného hráča po tebe: 1 eso = stojí ďalší, 2 esá = stoja dvaja, 3 esá = traja. Nikto nestojí viackrát.</li>
+          <li><strong>Horník</strong> je divoký — položí sa na čokoľvek a ten, čo ho položí, určuje farbu pre ďalšieho hráča.</li>
           <li>Kolo vyhráva prvý bez kariet. Po zvolenom počte kôl vyhráva najviac víťazstiev kôl; pri remíze rozhodujúce kolo.</li>
         </ul>
       </details>

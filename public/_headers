@@ -1,6 +1,12 @@
 /:
   Cache-Control: no-store
 
+/index.html
+  Cache-Control: no-store
+
+/sw.js
+  Cache-Control: no-store
+
 # Rýchlejšie načítanie (dávka 4): súbory v /assets/ majú hash v názve,
 # nikdy sa nemenia — prehliadač ich môže držať rok a pri návrate
 # ich vôbec nesťahovať.

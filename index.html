@@ -56,14 +56,57 @@
       </div>
     </div>
     <script>
-      setTimeout(function () {
-        if (!document.querySelector('#root .app')) {
-          var f = document.getElementById('boot-fallback');
-          if (f) {
-            f.innerHTML = '<p style="font-size:24px;font-weight:800;margin:0">?BLIZKO! sa nenačítalo.</p><p style="margin:0;opacity:.85">Tento prehliadač stránku nezobrazil. Skús ju obnoviť, alebo ju otvor v Safari alebo Chrome.</p><button onclick="location.reload()" style="padding:12px 20px;border:0;border-radius:12px;background:#facc15;color:#422006;font-weight:800;font-size:16px;cursor:pointer">Obnoviť stránku</button>';
+      // Zotavenie, keď sa hlavný JS balíček vôbec nespustí (napr. po rýchlom
+      // nasadení drží prehliadač/service worker starý index alebo si do keše
+      // uložil HTML namiesto chýbajúceho JS súboru). Vtedy sa nespustí ani
+      // recovery v main.tsx, preto musí byť aj tu v inline scripte.
+      (function () {
+        var KEY = 'blizko-boot-recovery-at';
+        function recentlyTried() {
+          try {
+            var at = Number(sessionStorage.getItem(KEY) || 0);
+            return at > 0 && Date.now() - at < 60000;
+          } catch (e) {
+            return false;
           }
         }
-      }, 8000);
+        window.__blizkoRecover = function (force) {
+          if (!force && recentlyTried()) return false;
+          try { sessionStorage.setItem(KEY, String(Date.now())); } catch (e) {}
+          var done = function () {
+            var url = new URL(window.location.href);
+            url.searchParams.set('obnova', String(Date.now()));
+            window.location.replace(url.toString());
+          };
+          if ('caches' in window) {
+            caches.keys()
+              .then(function (keys) {
+                return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+              })
+              .then(done, done);
+          } else {
+            done();
+          }
+          return true;
+        };
+        // Chyba načítania hlavného scriptu/štýlu = takmer isto stará keš.
+        window.addEventListener('error', function (event) {
+          var t = event && event.target;
+          if (t && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) {
+            setTimeout(function () {
+              if (!document.querySelector('#root .app')) window.__blizkoRecover(false);
+            }, 300);
+          }
+        }, true);
+        setTimeout(function () {
+          if (document.querySelector('#root .app')) return;
+          if (window.__blizkoRecover(false)) return;
+          var f = document.getElementById('boot-fallback');
+          if (f) {
+            f.innerHTML = '<p style="font-size:24px;font-weight:800;margin:0">?BLIZKO! sa nenačítalo.</p><p style="margin:0;opacity:.85">Tento prehliadač stránku nezobrazil. Skús ju obnoviť, alebo ju otvor v Safari alebo Chrome.</p><button onclick="window.__blizkoRecover(true)" style="padding:12px 20px;border:0;border-radius:12px;background:#facc15;color:#422006;font-weight:800;font-size:16px;cursor:pointer">Obnoviť stránku</button>';
+          }
+        }, 8000);
+      })();
     </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>

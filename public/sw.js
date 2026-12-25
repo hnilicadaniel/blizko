@@ -18,7 +18,11 @@ const CLAIM_TAG = 'blizko-claim'
 // ktorá po nasadení ťahala už zmazaný chunk a padala na chybovú obrazovku.
 // v3 (dávka 4, 18. 12. 2026): maskoti/intrá (.b64.txt) sa kešujú
 // s tichou obnovou na pozadí — návrat do appky je okamžitý aj offline.
-const SHELL_CACHE = 'blizko-shell-v3'
+// v4 (25. 12. 2026): po rýchlych nasadeniach mohla keš obsahovať HTML
+// (SPA fallback) uložené namiesto chýbajúceho JS assetu; appka potom
+// vôbec nenaštartovala. Nová verzia keše staré záznamy zmaže a HTML
+// sa už ako JS/CSS asset nikdy neuloží.
+const SHELL_CACHE = 'blizko-shell-v4'
 const SHELL_URLS = [
   '/',
   '/manifest.webmanifest',
@@ -75,13 +79,16 @@ self.addEventListener('fetch', (event) => {
     // Stránka: najprv sieť (čerstvá verzia), bez siete uložená škrupina,
     // inak slovenská offline hláška.
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: 'no-store' })
         .then((response) => {
-          const copy = response.clone()
-          caches
-            .open(SHELL_CACHE)
-            .then((cache) => cache.put('/', copy))
-            .catch(() => undefined)
+          const type = response.headers.get('content-type') || ''
+          if (response.ok && type.includes('text/html')) {
+            const copy = response.clone()
+            caches
+              .open(SHELL_CACHE)
+              .then((cache) => cache.put('/', copy))
+              .catch(() => undefined)
+          }
           return response
         })
         .catch(async () => {
@@ -120,18 +127,41 @@ self.addEventListener('fetch', (event) => {
     SHELL_URLS.includes(url.pathname) ||
     /\.(?:js|css|png|jpg|jpeg|svg|webmanifest|woff2?)$/.test(url.pathname)
   if (!isShellAsset) return
+  const expectedType = url.pathname.endsWith('.js')
+    ? /(?:java|ecma)script/
+    : url.pathname.endsWith('.css')
+      ? /text\/css/
+      : null
+  const isUsable = (response) => {
+    if (!response || !response.ok) return false
+    if (!expectedType) return true
+    return expectedType.test(response.headers.get('content-type') || '')
+  }
   event.respondWith(
-    caches.match(request, { ignoreSearch: true }).then((cached) => {
-      if (cached) return cached
-      return fetch(request).then((response) => {
-        if (response.ok) {
-          const copy = response.clone()
-          caches
-            .open(SHELL_CACHE)
-            .then((cache) => cache.put(request, copy))
-            .catch(() => undefined)
-        }
+    caches.match(request, { ignoreSearch: true }).then(async (cached) => {
+      if (isUsable(cached)) return cached
+      if (cached) {
+        // Otrávený záznam (HTML namiesto JS/CSS) — zahoď ho.
+        const cache = await caches.open(SHELL_CACHE).catch(() => null)
+        if (cache) await cache.delete(request, { ignoreSearch: true }).catch(() => undefined)
+      }
+      let response = await fetch(request)
+      if (!isUsable(response)) {
+        // Asset z nového nasadenia sa ešte nemusí šíriť; skús raz znova
+        // s obídením HTTP keše. HTML SPA fallback nikdy nekešuj ako asset.
+        response = await fetch(request, { cache: 'reload' }).catch(() => response)
+      }
+      if (isUsable(response)) {
+        const copy = response.clone()
+        caches
+          .open(SHELL_CACHE)
+          .then((cache) => cache.put(request, copy))
+          .catch(() => undefined)
         return response
+      }
+      return new Response('Asset sa ešte nenačítal.', {
+        status: 503,
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
       })
     }),
   )

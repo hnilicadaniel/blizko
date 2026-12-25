@@ -22,7 +22,7 @@ const CLAIM_TAG = 'blizko-claim'
 // (SPA fallback) uložené namiesto chýbajúceho JS assetu; appka potom
 // vôbec nenaštartovala. Nová verzia keše staré záznamy zmaže a HTML
 // sa už ako JS/CSS asset nikdy neuloží.
-const SHELL_CACHE = 'blizko-shell-v4'
+const SHELL_CACHE = 'blizko-shell-v5'
 const SHELL_URLS = [
   '/',
   '/manifest.webmanifest',

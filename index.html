@@ -78,15 +78,21 @@
             url.searchParams.set('obnova', String(Date.now()));
             window.location.replace(url.toString());
           };
+          // Zaseknutý starý service worker vie otrávenú keš vracať donekonečna;
+          // pri zotavení ho odregistruj, čerstvý sa zaregistruje po načítaní.
+          var jobs = [];
           if ('caches' in window) {
-            caches.keys()
-              .then(function (keys) {
-                return Promise.all(keys.map(function (k) { return caches.delete(k); }));
-              })
-              .then(done, done);
-          } else {
-            done();
+            jobs.push(caches.keys().then(function (keys) {
+              return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+            }));
           }
+          if ('serviceWorker' in navigator) {
+            jobs.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
+              return Promise.all(regs.map(function (r) { return r.unregister(); }));
+            }));
+          }
+          if (jobs.length) Promise.all(jobs).then(done, done);
+          else done();
           return true;
         };
         // Chyba načítania hlavného scriptu/štýlu = takmer isto stará keš.

@@ -160,7 +160,7 @@ createRoot(document.getElementById('root') as HTMLElement).render(
 // Chyba registrácie nesmie rozbiť appku — hra funguje ďalej bez push.
 if ('serviceWorker' in navigator && window.isSecureContext) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {
+    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then((reg) => reg.update()).catch(() => {
       /* push upozornenia nebudú — hra funguje ďalej bez nich */
     })
   })

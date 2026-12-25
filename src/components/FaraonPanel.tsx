@@ -74,16 +74,18 @@ export function FaraonSuitSvg({ suit, size = 44 }: { suit: FaraonSuit; size?: nu
     )
   }
   if (suit === 'gula') {
-    // Guľa ako tradičný zvonček: žlto-červená kupola na zelenej šiškovej báze.
+    // Guľa ako jasný zvonček: zlaté telo, červený pás, srdce zvona
+    // dole a očko hore — bez zelenej bázy, aby sa nemýlila so žaluďom.
     return (
       <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
-        <path d="M50 3 q6 8 1 15" stroke="#4a2b10" strokeWidth="6" fill="none" strokeLinecap="round" />
-        <path d="M27 58 C27 32 36 14 50 14 C64 14 73 32 73 58 Z" fill="#f7c948" stroke="#5f3b08" strokeWidth="4" strokeLinejoin="round" />
-        <path d="M50 14 C64 14 73 32 73 58 L50 58 Z" fill="#d92323" opacity=".88" />
-        <path d="M36 24 C31 34 29 45 30 56 M64 24 C69 34 71 45 70 56" stroke="#fff3c4" strokeWidth="3" fill="none" opacity=".65" />
-        <path d="M14 58 Q50 44 86 58 Q84 82 67 88 Q50 94 33 88 Q16 82 14 58 Z" fill="#177245" stroke="#0b3d24" strokeWidth="4" strokeLinejoin="round" />
-        <path d="M22 64 Q50 54 78 64 M27 76 Q50 67 73 76 M38 58 L34 84 M50 56 L50 90 M62 58 L66 84" stroke="#0b3d24" strokeWidth="3" fill="none" opacity=".55" />
-        <circle cx="34" cy="68" r="3" fill="#a7f3c9" opacity=".8" /><circle cx="50" cy="72" r="3" fill="#a7f3c9" opacity=".8" /><circle cx="66" cy="68" r="3" fill="#a7f3c9" opacity=".8" />
+        <circle cx="50" cy="10" r="7" fill="none" stroke="#5f3b08" strokeWidth="5" />
+        <path d="M50 15 C34 15 27 30 27 48 C27 60 22 68 14 74 L86 74 C78 68 73 60 73 48 C73 30 66 15 50 15 Z" fill="#f7c948" stroke="#5f3b08" strokeWidth="4" strokeLinejoin="round" />
+        <path d="M50 15 C66 15 73 30 73 48 C73 60 78 68 86 74 L50 74 Z" fill="#e8a317" opacity=".75" />
+        <path d="M28 52 Q50 60 72 52 L76 64 Q50 72 24 64 Z" fill="#d92323" stroke="#7a1010" strokeWidth="3" strokeLinejoin="round" />
+        <path d="M14 74 L86 74 L90 84 Q50 92 10 84 Z" fill="#f2b705" stroke="#5f3b08" strokeWidth="4" strokeLinejoin="round" />
+        <path d="M38 24 C33 33 32 43 33 52" stroke="#fff7d6" strokeWidth="5" fill="none" strokeLinecap="round" opacity=".9" />
+        <line x1="50" y1="84" x2="50" y2="90" stroke="#5f3b08" strokeWidth="4" strokeLinecap="round" />
+        <circle cx="50" cy="94" r="6" fill="#d92323" stroke="#7a1010" strokeWidth="3" />
       </svg>
     )
   }

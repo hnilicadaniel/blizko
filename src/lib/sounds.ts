@@ -527,3 +527,60 @@ export function playFanfare(): void {
   tone(1318.5, t + 0.85, 1.2, 'sine', 0.18)
   tone(1568, t + 1.15, 1.0, 'sine', 0.14)
 }
+
+/** 👑 Faraón: položenie karty — krátke šuchnutie a ťuknutie. */
+export function playFaraonCard(): void {
+  const c = ensureCtx()
+  if (!c || !soundEnabled()) return
+  const t = c.currentTime + 0.02
+  tone(340, t, 0.07, 'triangle', 0.16)
+  tone(510, t + 0.05, 0.09, 'triangle', 0.14)
+  tone(180, t + 0.1, 0.08, 'sine', 0.2)
+}
+
+/** 👑 Faraón: potiahnutie karty z balíčka. */
+export function playFaraonDraw(): void {
+  const c = ensureCtx()
+  if (!c || !soundEnabled()) return
+  const t = c.currentTime + 0.02
+  tone(620, t, 0.06, 'triangle', 0.1)
+  tone(440, t + 0.06, 0.09, 'triangle', 0.1)
+}
+
+/** 👑 Faraón: sedma — hlboký úder trestu. */
+export function playFaraonSeven(): void {
+  const c = ensureCtx()
+  if (!c || !soundEnabled()) return
+  const t = c.currentTime + 0.02
+  tone(98, t, 0.35, 'sine', 0.5)
+  tone(147, t, 0.25, 'triangle', 0.3)
+  tone(73.4, t + 0.16, 0.4, 'sine', 0.45)
+}
+
+/** 👑 Faraón: eso — mrazivé cinknutie státia. */
+export function playFaraonEso(): void {
+  const c = ensureCtx()
+  if (!c || !soundEnabled()) return
+  const t = c.currentTime + 0.02
+  tone(1568, t, 0.3, 'sine', 0.2)
+  tone(2093, t + 0.1, 0.35, 'sine', 0.16)
+  tone(2637, t + 0.22, 0.45, 'sine', 0.12)
+}
+
+/** 👑 Faraón: horník — egyptské arpeggio zmeny farby. */
+export function playFaraonHornik(): void {
+  const c = ensureCtx()
+  if (!c || !soundEnabled()) return
+  const t = c.currentTime + 0.02
+  ;[440, 523.25, 659.25, 880].forEach((f, i) => tone(f, t + i * 0.09, 0.28, 'triangle', 0.22))
+}
+
+/** 👑 Faraón: zelený dolník — obrana, štít zazvoní. */
+export function playFaraonDefense(): void {
+  const c = ensureCtx()
+  if (!c || !soundEnabled()) return
+  const t = c.currentTime + 0.02
+  tone(784, t, 0.18, 'triangle', 0.26)
+  tone(1175, t + 0.08, 0.3, 'sine', 0.22)
+  tone(1568, t + 0.18, 0.4, 'sine', 0.14)
+}

@@ -748,6 +748,7 @@ export interface AsociacieView {
   symbol: SymbolView | null
   blesk: BleskView | null
   bingo: BingoView | null
+  faraon: FaraonView | null
 }
 export interface BleskView {
   phase: 'lobby' | 'writing' | 'reveal' | 'finished'
@@ -806,6 +807,62 @@ export interface BingoView {
   appScore: number
   winnerNames: string[]
   lastPoints: { name: string; points: number }[]
+}
+export type FaraonSuit = 'srdce' | 'gula' | 'zalud' | 'zelen'
+export type FaraonRank = '7' | '8' | '9' | '10' | 'dolnik' | 'hornik' | 'kral' | 'eso'
+export interface FaraonCard {
+  suit: FaraonSuit
+  rank: FaraonRank
+}
+export interface FaraonSeatView {
+  id: string
+  name: string
+  isBot: boolean
+  cardCount: number
+  isTurn: boolean
+  isDealer: boolean
+  roundWins: number
+}
+export interface FaraonMoveView {
+  seq: number
+  kind: 'play' | 'draw' | 'penalty' | 'stand' | 'defense' | 'leave'
+  cards: FaraonCard[]
+  drew?: number
+  chosenSuit?: FaraonSuit | null
+  pendingCount?: number
+  at: string
+  name: string
+  isBot: boolean
+  mine: boolean
+}
+export interface FaraonView {
+  phase: 'lobby' | 'playing' | 'roundEnd' | 'finished'
+  round: number
+  totalRounds: number
+  decisive: boolean
+  solo: boolean
+  myHand: FaraonCard[]
+  seats: FaraonSeatView[]
+  topCard: FaraonCard | null
+  activeSuit: FaraonSuit | null
+  deckCount: number
+  pileCount: number
+  myTurn: boolean
+  inRound: boolean
+  pending: { kind: 'seven' | 'eso'; count: number } | null
+  pendingForMe: boolean
+  lastMoves: FaraonMoveView[]
+  roundWinnerName: string | null
+  winnerNames: string[]
+  eveningStats: {
+    name: string
+    isBot: boolean
+    roundWins: number
+    sevens: number
+    biggestPenalty: number
+    horniks: number
+  }[]
+  fastestRound: { name: string; seconds: number } | null
 }
 export interface KtoView {
   phase: 'lobby' | 'voting' | 'reveal' | 'finished'
@@ -1853,6 +1910,33 @@ export async function claimBingo(
 }
 export async function nextBingoRound(code: string, token: string): Promise<void> {
   await callGameApi('nextBingoRound', [code, token])
+}
+export async function initFaraon(code: string, token: string): Promise<void> {
+  await callGameApi('initFaraon', [code, token])
+}
+export async function updateFaraonSettings(
+  code: string,
+  token: string,
+  opts: { totalRounds?: number },
+): Promise<void> {
+  await callGameApi('updateFaraonSettings', [code, token, opts])
+}
+export async function faraonPlay(
+  code: string,
+  token: string,
+  cards: FaraonCard[],
+  chosenSuit?: FaraonSuit | null,
+): Promise<void> {
+  await callGameApi('faraonPlay', [code, token, cards, chosenSuit ?? null])
+}
+export async function faraonDraw(code: string, token: string): Promise<void> {
+  await callGameApi('faraonDraw', [code, token])
+}
+export async function faraonAccept(code: string, token: string): Promise<void> {
+  await callGameApi('faraonAccept', [code, token])
+}
+export async function nextFaraonRound(code: string, token: string): Promise<void> {
+  await callGameApi('nextFaraonRound', [code, token])
 }
 export async function updateNeprezradSettings(code: string,
   token: string,

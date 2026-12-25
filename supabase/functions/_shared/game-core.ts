@@ -54,6 +54,22 @@ import {
   type BingoPattern,
 } from './bingo-logic.ts'
 export type { BingoPattern }
+import {
+  acceptFaraonPending,
+  dealFaraonRound,
+  drawFaraonTurn,
+  emptyFaraonStats,
+  faraonBotTurn,
+  playFaraonCards,
+  removeFaraonPlayer,
+  FARAON_SUITS,
+  type FaraonCard,
+  type FaraonMove,
+  type FaraonPlayerStats,
+  type FaraonRoundState,
+  type FaraonSuit,
+} from './faraon-logic.ts'
+export type { FaraonCard, FaraonSuit }
 import { NEPREZRAD_CARDS } from './data/neprezradCards.ts'
 import { KVIZ_QUESTIONS } from './data/kvizQuestions.ts'
 import { KVIZ_FACT_IMAGES } from './data/kvizFactImages.ts'
@@ -707,6 +723,9 @@ export interface AsociacieState {
   /** Bingo (22. 12. 2026, brožúra brozura-bingo) — beží v asociacie_state,
    *  dlaždica zablokovaná ako Už čoskoro, kým Daniel neschváli otvorenie. */
   bingo?: BingoState | null
+  /** Faraón (25. 12. 2026, brožúra brozura-faraon) — kartová hra
+   *  v asociacie_state, dlaždica zablokovaná ako Už čoskoro. */
+  faraon?: FaraonState | null
   /** Zmrazený časovač písania pri pozastavení pod minimom. */
   pausedRemainingMs?: number | null
 }
@@ -737,6 +756,7 @@ export interface AsociacieView {
   symbol: SymbolView | null
   blesk: BleskView | null
   bingo: BingoView | null
+  faraon: FaraonView | null
 }
 export interface BleskState {
   phase: 'lobby' | 'writing' | 'reveal' | 'finished'
@@ -835,6 +855,73 @@ export interface BingoView {
   appScore: number
   winnerNames: string[]
   lastPoints: { name: string; points: number }[]
+}
+export interface FaraonState {
+  phase: 'lobby' | 'playing' | 'roundEnd' | 'finished'
+  round: number
+  /** Počet kôl z lobby: 1/3/5 (predvolene 3). */
+  totalRounds: number
+  /** Rozhodujúce kolo po remíze na víťazstvá kôl. */
+  decisive: boolean
+  /** Sólo: 1 človek proti 3 botom appky (boti žijú len v tomto stave). */
+  solo: boolean
+  bots: { id: string; name: string }[]
+  dealerId: string | null
+  /** Rozbehnuté kolo (ruky, balíček, kôpka) — len na serveri. */
+  table: FaraonRoundState | null
+  /** Víťazstvá kôl podľa hráča (žiadne body). */
+  roundWins: Record<string, number>
+  roundWinnerId: string | null
+  winnerIds: string[]
+  /** Štatistiky večera (sedmy, najväčší trest, horníci). */
+  stats: Record<string, FaraonPlayerStats>
+  fastestRound: { playerId: string; seconds: number } | null
+}
+export interface FaraonSeatView {
+  id: string
+  name: string
+  isBot: boolean
+  cardCount: number
+  isTurn: boolean
+  isDealer: boolean
+  roundWins: number
+}
+export interface FaraonMoveView extends Omit<FaraonMove, 'playerId'> {
+  name: string
+  isBot: boolean
+  mine: boolean
+}
+export interface FaraonView {
+  phase: FaraonState['phase']
+  round: number
+  totalRounds: number
+  decisive: boolean
+  solo: boolean
+  /** Len vlastná ruka — cudzie ruky sa telefónom neposielajú. */
+  myHand: FaraonCard[]
+  seats: FaraonSeatView[]
+  topCard: FaraonCard | null
+  activeSuit: FaraonSuit | null
+  deckCount: number
+  pileCount: number
+  myTurn: boolean
+  /** Som v rozbehnutom kole (nie len čakám na ďalšie). */
+  inRound: boolean
+  pending: { kind: 'seven' | 'eso'; count: number } | null
+  pendingForMe: boolean
+  lastMoves: FaraonMoveView[]
+  roundWinnerName: string | null
+  winnerNames: string[]
+  /** Štatistiky večera pre finále. */
+  eveningStats: {
+    name: string
+    isBot: boolean
+    roundWins: number
+    sevens: number
+    biggestPenalty: number
+    horniks: number
+  }[]
+  fastestRound: { name: string; seconds: number } | null
 }
 export interface KtoState {
   phase: 'lobby' | 'voting' | 'reveal' | 'finished'
@@ -1437,13 +1524,19 @@ function belowMinimum(
 
 function isKtoGame(game: Game): boolean {
   const st = parseModeState<AsociacieState>(game.asociacie_state)
-  return game.mode === 'asociacie' && !!(st?.kto || st?.blesk || st?.bingo)
+  return game.mode === 'asociacie' && !!(st?.kto || st?.blesk || st?.bingo || st?.faraon)
 }
-/** Minimum hráčov podhry v asociacie_state: Bingo 1 (sólo), inak 2. */
+/** Minimum hráčov podhry v asociacie_state: Bingo 1 (sólo), Faraón
+ *  sólo 1 / partia 2, inak 2. Po konci kola Faraóna stačí 1 (hostiteľ
+ *  posunie ďalšie kolo, prípadne sólo proti botom). */
 function subGameMin(game: Game): number | null {
   if (game.mode !== 'asociacie') return null
   const st = parseModeState<AsociacieState>(game.asociacie_state)
   if (st?.bingo) return 1
+  if (st?.faraon) {
+    if (st.faraon.solo || st.faraon.phase !== 'playing') return 1
+    return 2
+  }
   if (st?.kto || st?.blesk) return 2
   return null
 }
@@ -1451,6 +1544,11 @@ function isBingoGame(game: Game): boolean {
   if (game.mode !== 'asociacie') return false
   const st = parseModeState<AsociacieState>(game.asociacie_state)
   return !!st?.bingo
+}
+function isFaraonGame(game: Game): boolean {
+  if (game.mode !== 'asociacie') return false
+  const st = parseModeState<AsociacieState>(game.asociacie_state)
+  return !!st?.faraon
 }
 
 const WAITING_MSG =
@@ -2564,6 +2662,12 @@ async function recordFinishedGame(
     if ((dailyRecordRetryAt.get(cacheKey) ?? 0) > Date.now()) return
     const tb = parseTiebreak(game.tiebreak_state)
     if (tb && tb.phase !== 'done' && tb.phase !== 'cancelled') return
+    // Faraón nemá denný rebríček (brožúra brozura-faraon: nie) a hrá
+    // sa bez bodov — do denných výsledkov sa nezapisuje.
+    if (isFaraonGame(game)) {
+      recordedDailyGames.add(cacheKey)
+      return
+    }
 
     const humans = players.filter((p) => !p.is_bot && !/^zz/i.test(p.name.trim()))
     if (humans.length === 0) {
@@ -3065,6 +3169,10 @@ export async function joinGame(
   // Hádaj kto je duel presne pre dvoch — tretí hráč sa nepripojí.
   if (game.mode === 'hadajkto' && players.length >= 2) {
     throw new Error('Hádaj kto je už plná — hrajú len dvaja hráči.')
+  }
+  // Faraón je pre 2–5 hráčov (sólo proti botom) — šiesty sa nepripojí.
+  if (isFaraonGame(game) && players.filter((p) => !p.is_bot).length >= 5) {
+    throw new Error('Faraón je už plný — hrajú najviac 5 hráči.')
   }
   if (players.filter((p) => !p.is_bot).length >= MAX_PLAYERS) throw new Error('Hra je plná (najviac 10 hráčov).')
   if (players.some((p) => p.name.toLowerCase() === clean.toLowerCase())) {
@@ -3846,7 +3954,7 @@ export async function startGame(code: string, token: string): Promise<void> {
   const players = await fetchPlayers(game.id)
   const introDelayMs = INTRO_DELAY_MS[game.mode] ?? 9000
   // Krčmový kvíz, Hádaj pesničku a Čo je to? sa dajú hrať aj sám (1–10).
-  if (game.mode !== 'kviz' && game.mode !== 'pesnicka' && game.mode !== 'obrazok' && !isBingoGame(game) && players.length < 2) throw new Error('Na hru treba aspoň 2 hráčov.')
+  if (game.mode !== 'kviz' && game.mode !== 'pesnicka' && game.mode !== 'obrazok' && !isBingoGame(game) && !isFaraonGame(game) && players.length < 2) throw new Error('Na hru treba aspoň 2 hráčov.')
   if (game.mode === 'chameleon') {
     if (players.length < 3) throw new Error('Na Chameleóna treba aspoň 3 hráčov.')
     const prev = parseChameleon(game.chameleon_state)
@@ -3872,8 +3980,10 @@ export async function startGame(code: string, token: string): Promise<void> {
   } else if (game.mode === 'asociacie') {
     const prev = parseModeState<AsociacieState>(game.asociacie_state)
     if (!prev) throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
-    if (!prev.kto && !prev.blesk && !prev.bingo && players.length < 3) throw new Error('Na Horúci symbol treba aspoň 3 hráčov.')
-    if (prev.bingo) await startBingoGame(game, players, prev)
+    if (!prev.kto && !prev.blesk && !prev.bingo && !prev.faraon && players.length < 3) throw new Error('Na Horúci symbol treba aspoň 3 hráčov.')
+    if (prev.faraon && players.length > 5) throw new Error('Faraón je pre najviac 5 hráčov.')
+    if (prev.faraon) await startFaraonGame(game, players, prev)
+    else if (prev.bingo) await startBingoGame(game, players, prev)
     else if (prev.blesk) await startBleskGame(game, players, prev)
     else if (prev.kto) await startKtoGame(game, players, prev)
     else await startSymbolGame(game, players, prev, introDelayMs)
@@ -3931,7 +4041,7 @@ export async function rematch(code: string, token: string): Promise<void> {
     throw new Error('Najprv dokončite rozstrel.')
   }
   const players = await fetchPlayers(game.id)
-  if (game.mode !== 'kviz' && game.mode !== 'pesnicka' && game.mode !== 'obrazok' && !isBingoGame(game) && players.length < 2) throw new Error('Na hru treba aspoň 2 hráčov.')
+  if (game.mode !== 'kviz' && game.mode !== 'pesnicka' && game.mode !== 'obrazok' && !isBingoGame(game) && !isFaraonGame(game) && players.length < 2) throw new Error('Na hru treba aspoň 2 hráčov.')
   // Poistka denného rebríčka: zapíš výsledok, kým odveta vynuluje body
   // (zvyčajne už zapísaný z finále cez getState, vtedy je to no-op).
   await recordFinishedGame(game, players, await fetchMissions(game.id))
@@ -4049,11 +4159,15 @@ export async function rematch(code: string, token: string): Promise<void> {
     }
     if (game.mode === 'asociacie') {
       const prev = parseModeState<AsociacieState>(game.asociacie_state)
-      if (!prev?.kto && !prev?.blesk && !prev?.bingo && players.length < 3) throw new Error('Na Horúci symbol treba aspoň 3 hráčov.')
+      if (!prev?.kto && !prev?.blesk && !prev?.bingo && !prev?.faraon && players.length < 3) throw new Error('Na Horúci symbol treba aspoň 3 hráčov.')
       if (!prev) throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
+      if (prev.faraon && players.length > 5) throw new Error('Faraón je pre najviac 5 hráčov.')
       const fresh = emptyAsociacieState()
       fresh.version = prev.version
-      if (prev.bingo) {
+      if (prev.faraon) {
+        fresh.faraon = { ...emptyFaraonState(), totalRounds: prev.faraon.totalRounds }
+        await startFaraonGame(game, players, fresh)
+      } else if (prev.bingo) {
         fresh.bingo = {
           ...emptyBingoState(),
           totalRounds: prev.bingo.totalRounds,
@@ -7298,7 +7412,7 @@ function symbolView(
   state: AsociacieState | null,
   players: Player[],
 ): SymbolView | null {
-  if (!state?.symbol || state.kto || state.blesk || state.bingo) return null
+  if (!state?.symbol || state.kto || state.blesk || state.bingo || state.faraon) return null
   const sym = state.symbol
   const names = nameMap(players)
   const nameOf = (id: string) => names.get(id) ?? '???'
@@ -7345,12 +7459,12 @@ function asociacieView(
   const nameOf = (id: string) => names.get(id) ?? '???'
   return {
     phase: state.phase,
-    round: state.bingo?.round ?? state.symbol?.round ?? state.round,
+    round: state.faraon?.round ?? state.bingo?.round ?? state.symbol?.round ?? state.round,
     word: '',
     endsAt: state.endsAt,
     lengthMode: state.lengthMode,
     targetScore: state.targetScore,
-    totalRounds: state.bingo?.totalRounds ?? state.symbol?.totalRounds ?? state.totalRounds,
+    totalRounds: state.faraon?.totalRounds ?? state.bingo?.totalRounds ?? state.symbol?.totalRounds ?? state.totalRounds,
     writeSeconds: state.writeSeconds,
     myAnswer: null,
     answeredCount: 0,
@@ -7364,11 +7478,12 @@ function asociacieView(
     mostOriginalName: null,
     mostOriginalCount: 0,
     biggestMatch: null,
-    winnerNames: (state.bingo?.winnerIds ?? state.symbol?.winnerIds ?? state.winnerIds ?? []).map(nameOf),
+    winnerNames: (state.faraon?.winnerIds ?? state.bingo?.winnerIds ?? state.symbol?.winnerIds ?? state.winnerIds ?? []).map((id) => (state.faraon ? faraonNameOf(state, players, id) : nameOf(id))),
     kto: ktoView(state, me, players),
     symbol: symbolView(state, players),
     blesk: bleskView(state, me, players),
     bingo: bingoView(state, me, players),
+    faraon: faraonView(state, me, players),
   }
 }
 
@@ -7405,7 +7520,7 @@ export async function updateSymbolSettings(
   if (game.mode !== 'asociacie') throw new Error('Toto nie je režim Horúci symbol.')
   const prev = parseModeState<AsociacieState>(game.asociacie_state)
   if (!prev) throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
-  if (prev.kto || prev.blesk || prev.bingo) throw new Error('Toto nie je režim Horúci symbol.')
+  if (prev.kto || prev.blesk || prev.bingo || prev.faraon) throw new Error('Toto nie je režim Horúci symbol.')
   const next = cloneModeState(prev)
   const sym = symbolOf(next)
   if (opts.preset) {
@@ -7440,7 +7555,7 @@ export async function tapSymbol(
   let result = { kind: 'wrong', points: 0 }
   const pointsByPlayer: Record<string, number> = {}
   const { changed } = await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
-    if (s.kto) return null
+    if (s.kto || s.blesk || s.bingo || s.faraon) return null
     const sym = symbolOf(s)
     const now = Date.now()
     // Odpočet pred cvičením sa po uplynutí sám prepne na cvičenie.
@@ -7553,7 +7668,7 @@ export async function advanceSymbol(
   const players = await fetchPlayers(game.id)
   let finished = false
   const { changed } = await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
-    if (s.kto) return null
+    if (s.kto || s.blesk || s.bingo || s.faraon) return null
     const sym = symbolOf(s)
     const now = Date.now()
     if (sym.phase === 'countdown' && now >= sym.startedAt) {
@@ -8378,6 +8493,385 @@ export async function nextBingoRound(code: string, token: string): Promise<void>
     if (!(await tryStartTiebreak(game, freshPlayers, [], scores))) {
       await supabase.from('games').update({ status: 'finished' }).eq('id', game.id)
     }
+  }
+}
+
+
+// --- 👑 Faraón (25. 12. 2026, brožúra brozura-faraon) -------------------
+// Kartová hra so slovenským balíčkom (32 kariet) v asociacie_state,
+// dlaždica zablokovaná ako Už čoskoro, kým Daniel neschváli otvorenie.
+// 2–5 hráčov, sólo 1 človek proti 3 botom appky (boti do partie nie).
+// 5 kariet na ruku, rovnaká farba/hodnota, viac kariet rovnakej hodnoty
+// naraz (účinky sa sčítajú). Špeciálne len sedma (+3 a nehrá, reťaz),
+// eso (stojí, reťaz), horník divoký (volí farbu) a zelený dolník ako
+// obrana proti sedmovému trestu. Žiadne body: víťaz kola je prvý bez
+// kariet, po 1/3/5 kolách vyhráva najviac víťazstiev kôl, pri remíze
+// rozhodujúce kolo. Bez denného rebríčka, TV, tímov a chaosu (nie).
+// Cudzie ruky sa telefónom neposielajú — len vlastná + počty kariet.
+
+const FARAON_BOTS = [
+  { id: 'bot1', name: '🤖 Imhotep' },
+  { id: 'bot2', name: '🤖 Kleopatra' },
+  { id: 'bot3', name: '🤖 Tutanchamón' },
+]
+
+function emptyFaraonState(): FaraonState {
+  return {
+    phase: 'lobby',
+    round: 0,
+    totalRounds: 3,
+    decisive: false,
+    solo: false,
+    bots: [],
+    dealerId: null,
+    table: null,
+    roundWins: {},
+    roundWinnerId: null,
+    winnerIds: [],
+    stats: {},
+    fastestRound: null,
+  }
+}
+
+/** Meno hráča Faraóna vrátane botov appky. */
+function faraonNameOf(state: AsociacieState, players: Player[], id: string): string {
+  return (
+    players.find((p) => p.id === id)?.name ??
+    state.faraon?.bots.find((b) => b.id === id)?.name ??
+    '???'
+  )
+}
+
+function faraonStatsOf(f: FaraonState, playerId: string) {
+  if (!f.stats[playerId]) f.stats[playerId] = emptyFaraonStats()
+  return f.stats[playerId]
+}
+
+function applyFaraonMoveStats(
+  f: FaraonState,
+  playerId: string,
+  r: { sevens: number; horniks: number },
+  drewPenalty = 0,
+): void {
+  const st = faraonStatsOf(f, playerId)
+  st.sevens += r.sevens
+  st.horniks += r.horniks
+  if (drewPenalty > st.biggestPenalty) st.biggestPenalty = drewPenalty
+}
+
+/**
+ * Uzavrie kolo, ak už má víťaza: zapíše víťazstvo kola a najrýchlejšie
+ * kolo, po zvolenom počte kôl určí víťaza večera (pri remíze na
+ * víťazstvá kôl nasleduje rozhodujúce kolo, nie spoločná výhra).
+ * Vráti true, ak sa skončila celá hra.
+ */
+function finishFaraonRoundIfWon(s: AsociacieState): boolean {
+  const f = s.faraon
+  if (!f || f.phase !== 'playing' || !f.table?.winnerId) return false
+  const winnerId = f.table.winnerId
+  f.roundWinnerId = winnerId
+  f.roundWins[winnerId] = (f.roundWins[winnerId] ?? 0) + 1
+  const seconds = Math.max(
+    1,
+    Math.round((Date.now() - Date.parse(f.table.startedAt)) / 1000),
+  )
+  if (!f.fastestRound || seconds < f.fastestRound.seconds) {
+    f.fastestRound = { playerId: winnerId, seconds }
+  }
+  if (f.round >= f.totalRounds) {
+    const max = Math.max(0, ...Object.values(f.roundWins))
+    const leaders = Object.entries(f.roundWins)
+      .filter(([, wins]) => wins === max)
+      .map(([id]) => id)
+    if (leaders.length === 1) {
+      f.phase = 'finished'
+      f.winnerIds = leaders
+      s.phase = 'finished'
+      s.winnerIds = leaders
+      return true
+    }
+    // Remíza na víťazstvá kôl: ďalšie rozhodujúce kolo.
+    f.decisive = true
+  }
+  f.phase = 'roundEnd'
+  s.phase = 'reveal'
+  return false
+}
+
+/** Boti appky dohrajú svoje ťahy, kým nie je na ťahu človek / koniec kola. */
+function runFaraonBots(s: AsociacieState): boolean {
+  const f = s.faraon
+  if (!f?.solo || f.phase !== 'playing' || !f.table) return false
+  let guard = 0
+  while (
+    f.table &&
+    !f.table.winnerId &&
+    f.bots.some((b) => b.id === f.table!.turnId) &&
+    guard < 300
+  ) {
+    guard++
+    const botId = f.table.turnId
+    const r = faraonBotTurn(f.table, botId)
+    applyFaraonMoveStats(f, botId, r, r.drewPenalty)
+  }
+  return finishFaraonRoundIfWon(s)
+}
+
+/** Rozdá kolo Faraóna pre aktuálnu partiu (sólo = človek + 3 boti). */
+function setupFaraonRound(f: FaraonState, players: Player[]): void {
+  f.solo = players.length === 1
+  f.bots = f.solo ? FARAON_BOTS.map((b) => ({ ...b })) : []
+  const participants = [...players.map((p) => p.id), ...f.bots.map((b) => b.id)]
+  if (!f.dealerId || !participants.includes(f.dealerId)) {
+    // Prvé kolo: v sólo rozdáva posledný bot (začína človek),
+    // v partii rozdáva hostiteľ (začína hráč po ňom).
+    f.dealerId = f.solo ? f.bots[f.bots.length - 1].id : players[0].id
+  }
+  f.table = dealFaraonRound(participants, f.dealerId)
+  f.roundWinnerId = null
+  f.phase = 'playing'
+}
+
+async function startFaraonGame(
+  game: Game,
+  players: Player[],
+  prev: AsociacieState,
+): Promise<void> {
+  const state = cloneModeState(prev)
+  const keep = prev.faraon ?? emptyFaraonState()
+  state.faraon = { ...emptyFaraonState(), totalRounds: keep.totalRounds, round: 1 }
+  state.symbol = null
+  state.kto = null
+  state.blesk = null
+  state.bingo = null
+  setupFaraonRound(state.faraon, players)
+  runFaraonBots(state)
+  state.phase = state.faraon.phase === 'finished' ? 'finished' : 'writing'
+  state.round = 1
+  state.winnerIds = []
+  state.version = prev.version + 1
+  await writeModeState(game.id, 'asociacie_state', state)
+}
+
+function faraonView(
+  state: AsociacieState | null,
+  me: Player,
+  players: Player[],
+): FaraonView | null {
+  const f = state?.faraon
+  if (!state || !f) return null
+  const nameOf = (id: string) => faraonNameOf(state, players, id)
+  const isBot = (id: string) => f.bots.some((b) => b.id === id)
+  const table = f.table
+  const seatIds = table ? table.order : [...players.map((p) => p.id), ...f.bots.map((b) => b.id)]
+  const statsIds = [
+    ...new Set([
+      ...seatIds,
+      ...Object.keys(f.roundWins),
+      ...Object.keys(f.stats),
+    ]),
+  ]
+  return {
+    phase: f.phase,
+    round: f.round,
+    totalRounds: f.totalRounds,
+    decisive: f.decisive,
+    solo: f.solo,
+    myHand: table?.hands[me.id] ? [...table.hands[me.id]] : [],
+    seats: seatIds.map((id) => ({
+      id,
+      name: nameOf(id),
+      isBot: isBot(id),
+      cardCount: table?.hands[id]?.length ?? 0,
+      isTurn: !!table && table.turnId === id && f.phase === 'playing',
+      isDealer: f.dealerId === id,
+      roundWins: f.roundWins[id] ?? 0,
+    })),
+    topCard: table && table.pile.length ? table.pile[table.pile.length - 1] : null,
+    activeSuit: table?.activeSuit ?? null,
+    deckCount: table?.deck.length ?? 0,
+    pileCount: table?.pile.length ?? 0,
+    myTurn: !!table && table.turnId === me.id && f.phase === 'playing',
+    inRound: !!table && table.order.includes(me.id),
+    pending: table?.pending ?? null,
+    pendingForMe: !!table?.pending && table.turnId === me.id,
+    lastMoves: (table?.moves ?? []).map((m) => ({
+      seq: m.seq,
+      kind: m.kind,
+      cards: m.cards,
+      drew: m.drew,
+      chosenSuit: m.chosenSuit ?? null,
+      pendingCount: m.pendingCount,
+      at: m.at,
+      name: nameOf(m.playerId),
+      isBot: isBot(m.playerId),
+      mine: m.playerId === me.id,
+    })),
+    roundWinnerName: f.roundWinnerId ? nameOf(f.roundWinnerId) : null,
+    winnerNames: f.winnerIds.map(nameOf),
+    eveningStats: statsIds
+      .map((id) => ({
+        name: nameOf(id),
+        isBot: isBot(id),
+        roundWins: f.roundWins[id] ?? 0,
+        sevens: f.stats[id]?.sevens ?? 0,
+        biggestPenalty: f.stats[id]?.biggestPenalty ?? 0,
+        horniks: f.stats[id]?.horniks ?? 0,
+      }))
+      .sort((a, b) => b.roundWins - a.roundWins),
+    fastestRound: f.fastestRound
+      ? { name: nameOf(f.fastestRound.playerId), seconds: f.fastestRound.seconds }
+      : null,
+  }
+}
+
+export async function initFaraon(code: string, token: string): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (!me.is_host) throw new Error('Hru zakladá hostiteľ.')
+  if (game.mode !== 'asociacie' || game.status !== 'lobby') {
+    throw new Error('Faraón sa zakladá pred štartom.')
+  }
+  await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
+    s.faraon = emptyFaraonState()
+    s.symbol = null
+    s.kto = null
+    s.blesk = null
+    s.bingo = null
+    return s
+  })
+}
+
+export async function updateFaraonSettings(
+  code: string,
+  token: string,
+  opts: { totalRounds?: number },
+): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (!me.is_host) throw new Error('Nastavenia mení len hostiteľ.')
+  if (game.status !== 'lobby') throw new Error('Nastavenia sa dajú meniť len pred štartom.')
+  await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
+    if (!s.faraon) return null
+    if (opts.totalRounds !== undefined) {
+      if (![1, 3, 5].includes(opts.totalRounds)) throw new Error('Počet kôl je 1, 3 alebo 5.')
+      s.faraon.totalRounds = opts.totalRounds
+    }
+    return s
+  })
+}
+
+/** Spoločný rámec akcií Faraóna: po ťahu človeka dohrájú boti (sólo). */
+async function faraonAction(
+  code: string,
+  token: string,
+  act: (s: AsociacieState, me: Player) => void,
+): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (game.status !== 'playing' || game.mode !== 'asociacie') {
+    throw new Error('Hra práve nebeží.')
+  }
+  let finished = false
+  const { changed } = await updateModeState<AsociacieState>(
+    game.id,
+    'asociacie_state',
+    (s) => {
+      if (!s.faraon || s.faraon.phase !== 'playing' || !s.faraon.table) return null
+      act(s, me)
+      finished = finishFaraonRoundIfWon(s) || runFaraonBots(s)
+      return s
+    },
+  )
+  if (!changed) throw new Error('Teraz sa hrať nedá — kolo už skončilo.')
+  if (finished) {
+    await supabase.from('games').update({ status: 'finished' }).eq('id', game.id)
+  }
+}
+
+/** Položí karty (jednu alebo viac rovnakej hodnoty); po horníkovi farba. */
+export async function faraonPlay(
+  code: string,
+  token: string,
+  cards: FaraonCard[],
+  chosenSuit?: FaraonSuit | null,
+): Promise<void> {
+  if (!Array.isArray(cards) || cards.length === 0 || cards.length > 4) {
+    throw new Error('Vyber karty, ktoré chceš položiť.')
+  }
+  for (const c of cards) {
+    if (
+      !c ||
+      !FARAON_SUITS.includes(c.suit) ||
+      !['7', '8', '9', '10', 'dolnik', 'hornik', 'kral', 'eso'].includes(c.rank)
+    ) {
+      throw new Error('Neznáma karta.')
+    }
+  }
+  if (chosenSuit != null && !FARAON_SUITS.includes(chosenSuit)) {
+    throw new Error('Neznáma farba.')
+  }
+  await faraonAction(code, token, (s, me) => {
+    const r = playFaraonCards(s.faraon!.table!, me.id, cards, chosenSuit ?? null)
+    applyFaraonMoveStats(s.faraon!, me.id, r)
+  })
+}
+
+/** Potiahne 1 kartu a ťah končí (potiahnutú hneď položiť nesmie). */
+export async function faraonDraw(code: string, token: string): Promise<void> {
+  await faraonAction(code, token, (s, me) => {
+    drawFaraonTurn(s.faraon!.table!, me.id)
+  })
+}
+
+/** Prijme čakajúci účinok: berie trestné karty alebo stojí. */
+export async function faraonAccept(code: string, token: string): Promise<void> {
+  await faraonAction(code, token, (s, me) => {
+    const drew = acceptFaraonPending(s.faraon!.table!, me.id)
+    applyFaraonMoveStats(s.faraon!, me.id, { sevens: 0, horniks: 0 }, drew)
+  })
+}
+
+/** Hostiteľ posunie hru po konci kola: ďalšie (rozhodujúce) kolo. */
+export async function nextFaraonRound(code: string, token: string): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (!me.is_host) throw new Error('Ďalšie kolo spúšťa hostiteľ.')
+  if (game.status !== 'playing' || game.mode !== 'asociacie') {
+    throw new Error('Hra práve nebeží.')
+  }
+  const players = await fetchPlayers(game.id)
+  if (players.length > 5) throw new Error('Faraón je pre najviac 5 hráčov.')
+  let finished = false
+  const { changed } = await updateModeState<AsociacieState>(
+    game.id,
+    'asociacie_state',
+    (s) => {
+      const f = s.faraon
+      if (!f || f.phase !== 'roundEnd') return null
+      // Rozdávajúci sa posúva každé kolo na ďalšieho pri stole.
+      const prevOrder = f.table?.order ?? []
+      const participants = [
+        ...players.map((p) => p.id),
+        ...(players.length === 1 ? FARAON_BOTS.map((b) => b.id) : []),
+      ]
+      const dealerIdx = prevOrder.indexOf(f.dealerId ?? '')
+      let nextDealer: string | null = null
+      for (let i = 1; i <= prevOrder.length; i++) {
+        const cand = prevOrder[(dealerIdx + i) % prevOrder.length]
+        if (participants.includes(cand)) {
+          nextDealer = cand
+          break
+        }
+      }
+      f.dealerId = nextDealer
+      f.round += 1
+      s.round = f.round
+      setupFaraonRound(f, players)
+      s.phase = 'writing'
+      finished = runFaraonBots(s)
+      return s
+    },
+  )
+  if (!changed) throw new Error('Kolo ešte neskončilo.')
+  if (finished) {
+    await supabase.from('games').update({ status: 'finished' }).eq('id', game.id)
   }
 }
 
@@ -11117,7 +11611,7 @@ async function expireNewGamesIfNeeded(game: Game): Promise<boolean> {
   try {
     if (game.mode === 'asociacie') {
       const st = parseModeState<AsociacieState>(game.asociacie_state)
-      if (!st?.symbol || st.kto) return false
+      if (!st?.symbol || st.kto || st.blesk || st.bingo || st.faraon) return false
       const sym = st.symbol
       const now = Date.now()
       const due =
@@ -11131,7 +11625,7 @@ async function expireNewGamesIfNeeded(game: Game): Promise<boolean> {
         game.id,
         'asociacie_state',
         (s) => {
-          if (s.kto || !s.symbol) return null
+          if (s.kto || s.blesk || s.bingo || s.faraon || !s.symbol) return null
           const y = s.symbol
           const n = Date.now()
           if (y.phase === 'countdown' && n >= y.startedAt) {
@@ -11219,6 +11713,17 @@ async function handleNewGamesLeave(game: Game, player: Player): Promise<void> {
     let finished = false
     await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
       if (s.phase === 'finished') return null
+      if (s.faraon) {
+        // Faraón: karty odídeného sa vyradia a hra beží ďalej pre
+        // zvyšok partie; keď ostane jediný, vyhráva kolo a ďalšie
+        // kolo môže ísť sólo proti botom. V sólo hre odchod človeka
+        // hru vymaže už transferHostAfterLeave vyššie.
+        if (s.faraon.table && s.faraon.phase === 'playing') {
+          removeFaraonPlayer(s.faraon.table, player.id)
+          finished = finishFaraonRoundIfWon(s) || runFaraonBots(s)
+        }
+        return s
+      }
       if (s.kto) {
         // Kto z nás? (2–10): hlas odídeného preč; ak už hlasovali všetci
         // zostávajúci (aj dvaja), kolo sa odhalí. Pod 2 sa hra pozastaví.
@@ -11672,11 +12177,25 @@ export async function endGame(code: string, token: string): Promise<void> {
       await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
         s.phase = 'finished'
         s.winnerIds = leadersOf(playersNow)
-        if (s.symbol && !s.kto) {
+        if (s.symbol && !s.kto && !s.faraon) {
           s.symbol.phase = 'finished'
           s.symbol.winnerIds = s.winnerIds
         }
         if (s.kto) s.kto.phase = 'finished'
+        if (s.faraon) {
+          // Faraón sa hrá bez bodov — víťaz podľa víťazstiev kôl.
+          s.faraon.phase = 'finished'
+          const max = Math.max(0, ...Object.values(s.faraon.roundWins))
+          s.faraon.winnerIds =
+            max > 0
+              ? Object.entries(s.faraon.roundWins)
+                  .filter(([, wins]) => wins === max)
+                  .map(([id]) => id)
+              : []
+          s.winnerIds = s.faraon.winnerIds.filter((id) =>
+            playersNow.some((pl) => pl.id === id),
+          )
+        }
         return s
       }).catch(() => null)
     } else if (game.mode === 'kviz') {

@@ -5,6 +5,7 @@ const SUPPORT_QR_PAYLOAD =
   '0804400068PGVIQ09C97P8IB3OO91L09H9VE7VT5E8J0JKR4U9VLUTGCK9MV5JBLF912OASGTJ7GDQCCDTFHMD1S6ML0U8G726HHT5T78Q27ANVU75O00'
 import * as game from './lib/game'
 import './components/bingo.css'
+import './components/faraon.css'
 import { loadSubojSession, readSubojStats, subojApi } from './lib/suboj'
 import { verifyPripadPin } from './lib/pripad'
 import type {
@@ -131,6 +132,9 @@ const BleskPanel = lazy(() =>
 const BingoPanel = lazy(() =>
   import('./components/BingoPanel').then((m) => ({ default: m.BingoPanel })),
 )
+const FaraonPanel = lazy(() =>
+  import('./components/FaraonPanel').then((m) => ({ default: m.FaraonPanel })),
+)
 const Rebricek = lazy(() =>
   import('./components/Rebricek').then((m) => ({ default: m.Rebricek })),
 )
@@ -188,6 +192,7 @@ function prefetchGameChunks(): void {
     void import('./components/SymbolPanel').catch(() => undefined)
     void import('./components/BleskPanel').catch(() => undefined)
     void import('./components/BingoPanel').catch(() => undefined)
+    void import('./components/FaraonPanel').catch(() => undefined)
     void import('qrcode.react').catch(() => undefined)
   }
   const ric = (window as unknown as {
@@ -272,6 +277,8 @@ const OBRAZOK_DOODLE_CHARS = [
 const KTO_DOODLE_CHARS = ['👉', '🔦', '⭐', '✨', '👀', '❓', '🎭', '👑', '💡', '🎯', '😂', '🍺']
 const BLESK_DOODLE_CHARS = ['⚡', '🦊', '✨', '🔤', '💡', '⭐', '🍺', '🎯', '💬', '🏆']
 const BINGO_DOODLE_CHARS = ['🎱', '⭐', '✨', '🍀', '🏆', '🎲', '💗', '🔴', '🟡', '🍺']
+// Faraón: pyramídy, hieroglyfy a zlato (egyptský dizajn, brožúra brozura-faraon).
+const FARAON_DOODLE_CHARS = ['▲', '𓂀', '𓆣', '𓅓', '𓋹', '☀️', '👑', '⭐', '✨', '🃏']
 
 // Krčmový kvíz (KD2 + poznámky Daniela 11. 12. 2026): pozadie ako pivo
 // v pohári — hrubá pena hore, husté stúpajúce bublinky, žiadne doodles.
@@ -370,6 +377,7 @@ export type HomeMode =
   | 'blesk'
   | 'pripad'
   | 'bingo'
+  | 'faraon'
 
 const HOME_MODE_KEY = 'blizko-home-mode'
 
@@ -391,6 +399,12 @@ const PRIPAD_BLOCKED = false
  *  Daniel neotvorí. V test režime (?test=1) sa dá otestovať. */
 const BINGO_BLOCKED = true
 
+/** 16. hra Faraón (25. 12. 2026, brožúra brozura-faraon) — kartová hra
+ *  so slovenským balíčkom, postavená podľa zaklikanej brožúry, ale
+ *  verejne zablokovaná ako Už čoskoro, kým ju Daniel neotvorí.
+ *  V test režime (?test=1) sa dá otestovať. */
+const FARAON_BLOCKED = true
+
 function readHomeMode(): HomeMode {
   try {
     const v = localStorage.getItem(HOME_MODE_KEY)
@@ -408,7 +422,8 @@ function readHomeMode(): HomeMode {
       (v === 'ktoznas' && !KTOZNAS_BLOCKED) ||
       (v === 'blesk' && (!BLESK_BLOCKED || game.isTestMode())) ||
       (v === 'pripad' && (!PRIPAD_BLOCKED || game.isTestMode())) ||
-      (v === 'bingo' && (!BINGO_BLOCKED || game.isTestMode()))
+      (v === 'bingo' && (!BINGO_BLOCKED || game.isTestMode())) ||
+      (v === 'faraon' && (!FARAON_BLOCKED || game.isTestMode()))
     )
       return v
   } catch {
@@ -493,6 +508,29 @@ function KtoIntro({ onDone }: { onDone: () => void }) {
   )
 }
 
+/** Intro Faraóna — maskot nad pyramídami, CSS animácia, ťuknutím preskočí. */
+function FaraonIntro({ onDone }: { onDone: () => void }) {
+  useEffect(() => {
+    const t = window.setTimeout(onDone, 3000)
+    return () => window.clearTimeout(t)
+  }, [onDone])
+  return (
+    <div className="faraon-intro" role="dialog" aria-label="Faraón" onClick={onDone}>
+      <div className="faraon-intro-pyramids" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+      </div>
+      <div className="faraon-intro-mascot" aria-hidden="true">
+        <MascotImg mode="faraon" size={220} fallback="👑" />
+      </div>
+      <h1>👑 Faraón</h1>
+      <p>Slovenský balíček, egyptské zlato — kto prvý zhodí všetky karty?</p>
+      <span className="muted small">Ťuknutím preskočiť</span>
+    </div>
+  )
+}
+
 function PripadIntro({ onDone }: { onDone: () => void }) {
   useEffect(() => {
     const t = window.setTimeout(onDone, 2600)
@@ -525,6 +563,7 @@ function GameIntro({ mode, onDone }: { mode: HomeMode; onDone: () => void }) {
   if (mode === 'obrazok') return <ObrazokIntro onDone={onDone} />
   if (mode === 'ktoznas') return <KtoIntro onDone={onDone} />
   if (mode === 'pripad') return <PripadIntro onDone={onDone} />
+  if (mode === 'faraon') return <FaraonIntro onDone={onDone} />
   return null
 }
 
@@ -697,6 +736,8 @@ function Doodles({ variant = 'blizko' }: { variant?: HomeMode }) {
                           ? BLESK_DOODLE_CHARS
                           : variant === 'bingo'
                             ? BINGO_DOODLE_CHARS
+                            : variant === 'faraon'
+                              ? FARAON_DOODLE_CHARS
                       : DOODLE_CHARS
   const items = useMemo(
     () =>
@@ -769,6 +810,7 @@ const MASCOT_FILES: Partial<Record<HomeMode, string>> = {
   ktoznas: 'reflektor',
   blesk: 'liska',
   bingo: 'bingo-lopticka',
+  faraon: 'faraon',
   pripad: 'pripad-pes',
 }
 const mascotUrlCache = new Map<string, Promise<string>>()
@@ -790,9 +832,21 @@ function loadMascotUrl(name: string): Promise<string> {
   }
   return pr
 }
-function MascotImg({ mode, size = 92, file }: { mode: HomeMode; size?: number; file?: string }) {
+function MascotImg({
+  mode,
+  size = 92,
+  file,
+  fallback,
+}: {
+  mode: HomeMode
+  size?: number
+  file?: string
+  /** Emoji, kým maskot súbor chýba (Faraón: 👑). */
+  fallback?: string
+}) {
   const name = file ?? MASCOT_FILES[mode]
   const [url, setUrl] = useState<string | null>(null)
+  const [failed, setFailed] = useState(false)
   useEffect(() => {
     if (!name) return
     let alive = true
@@ -800,11 +854,24 @@ function MascotImg({ mode, size = 92, file }: { mode: HomeMode; size?: number; f
       .then((u) => {
         if (alive) setUrl(u)
       })
-      .catch(() => {})
+      .catch(() => {
+        if (alive) setFailed(true)
+      })
     return () => {
       alive = false
     }
   }, [name])
+  if ((!name || failed) && fallback) {
+    return (
+      <span
+        className="faraon-mascot-fallback"
+        aria-hidden="true"
+        style={{ fontSize: Math.round(size * 0.82), height: size }}
+      >
+        {fallback}
+      </span>
+    )
+  }
   if (!name || !url) return null
   return (
     <img
@@ -1522,6 +1589,13 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
     { title: 'Zakrič BINGO!', text: 'Keď máš celý rad, stĺpec, diagonálu, štyri rohy, X, rámik alebo celú kartu, ťukni na veľké tlačidlo BINGO! Appka výhru skontroluje. Falošné BINGO znamená, že vynecháš ďalšie 3 losovania.' },
     { title: 'Body a miesta', text: 'Rad a stĺpec 10 b, diagonála a rohy 15 b, X 30 b, rámik 40 b, celá karta 50 b — plus bonus za rýchlosť. Hrá sa o 1.–3. miesto, občas padne zlaté číslo za +5. Kolá 1/3/5 alebo cieľové skóre; pri remíze rozhodne rozstrel.' },
   ],
+  faraon: [
+    { title: '5 kariet a slovenský balíček', text: 'Hrá sa s 32 kartami: srdce, guľa, žaluď a zeleň od sedmy po eso. Každý dostane 5 kariet, začína hráč po rozdávajúcom. Dá sa hrať aj sólo proti 3 botom appky.' },
+    { title: 'Prikladaj farbu alebo hodnotu', text: 'Na kôpku položíš kartu rovnakej farby alebo rovnakej hodnoty. Viac kariet rovnakej hodnoty naraz ide tiež a účinky sa sčítajú. Keď nemáš hrateľnú kartu, potiahneš 1 a ťah končí.' },
+    { title: 'Sedma, eso, horník a obrana', text: 'Sedma: ďalší berie 3 karty a nehrá, sedmy sa reťazia. Obrana proti trestu je zelený dolník — trest celý padá. Eso: ďalší stojí, esá sa reťazia. Horník je divoký, položí sa na čokoľvek a volíš novú farbu.' },
+    { title: 'Kolá bez bodov', text: 'Kolo vyhráva prvý bez kariet. Hostiteľ v lobby zvolí 1, 3 alebo 5 kôl; po nich vyhráva hráč s najviac víťazstvami kôl. Pri remíze sa hrá rozhodujúce kolo.' },
+    { title: 'Štatistiky večera', text: 'Na konci appka ukáže, kto položil najviac sedmiel a horníkov, kto prijal najväčší trest a aké bolo najrýchlejšie kolo.' },
+  ],
   pripad: [
     { title: 'Spolupracujte na prípade', text: '1–10 hráčov pri jednom telefóne, dá sa hrať aj sólo. Dôkazy sú rozdelené medzi hráčov, ale každý môže nahliadnuť do všetkých.' },
     { title: 'Dôkazy a výpovede', text: 'Fotografie, odtlačky, správy, kamera, laboratórium, mapa, dokumenty a časová os. Výpovede si môžete prehrať ako audiozáznamy – jedna z nich klame.' },
@@ -1586,6 +1660,7 @@ const RULES_META: Record<HomeMode, { title: string; players: string; icon: strin
   blesk: { title: 'Bleskové slová', players: '2–10 hráčov', icon: '⚡' },
   pripad: { title: 'Prípad večera', players: '1–10 hráčov', icon: '🗂️' },
   bingo: { title: 'Bingo', players: '1–10 hráčov', icon: '🎱' },
+  faraon: { title: 'Faraón', players: '1–5 hráčov', icon: '👑' },
 }
 
 /** Pravidlá jednej hry — 5 pravidiel, prvé 3 zakrúžkované navrchu;
@@ -5265,7 +5340,7 @@ const MODE_LABELS: Record<string, string> = {
   chameleon: '🦎 Chameleón',
   kresli: '🎨 Čmáranica',
   hadajkto: '🕵️ Hádaj kto',
-  asociacie: '🔥 Horúci symbol / Kto z nás? / Bleskové slová / Bingo',
+  asociacie: '🔥 Horúci symbol / Kto z nás? / Bleskové slová / Bingo / Faraón',
   neprezrad: '🤐 Neprezraď!',
   kviz: '🧠 Krčmový kvíz',
   pesnicka: '🎵 Hádaj pesničku',
@@ -6957,7 +7032,7 @@ export default function App() {
       homeMode === 'neprezrad' ||
       homeMode === 'kviz' ||
       homeMode === 'pesnicka' ||
-      homeMode === 'obrazok' || homeMode === 'ktoznas' || homeMode === 'blesk' || homeMode === 'bingo'
+      homeMode === 'obrazok' || homeMode === 'ktoznas' || homeMode === 'blesk' || homeMode === 'bingo' || homeMode === 'faraon'
         ? null
         : duration === 'none'
           ? null
@@ -6979,7 +7054,7 @@ export default function App() {
                     ? 'kviz'
                     : homeMode === 'pesnicka'
                       ? 'pesnicka'
-                      : homeMode === 'obrazok' || homeMode === 'ktoznas' || homeMode === 'blesk' || homeMode === 'bingo'
+                      : homeMode === 'obrazok' || homeMode === 'ktoznas' || homeMode === 'blesk' || homeMode === 'bingo' || homeMode === 'faraon'
                         ? homeMode === 'obrazok' ? 'obrazok' : 'asociacie'
                         : 'classic'
     void runAction(async () => {
@@ -7018,6 +7093,9 @@ export default function App() {
       }
       if (homeMode === 'bingo') {
         await game.initBingo(res.code, res.token)
+      }
+      if (homeMode === 'faraon') {
+        await game.initFaraon(res.code, res.token)
       }
       if (mode === 'obrazok' && obrazokDailyCreate) {
         await game
@@ -7650,6 +7728,38 @@ export default function App() {
     if (!session) return
     void runAction(async () => { await game.nextBingoRound(session.code, session.token) })
   }
+  const updateFaraonSettings = (opts: { totalRounds?: number }) => {
+    if (!session) return
+    void runAction(async () => { await game.updateFaraonSettings(session.code, session.token, opts) })
+  }
+  const faraonPlay = async (
+    cards: game.FaraonCard[],
+    chosenSuit: game.FaraonSuit | null,
+  ): Promise<string | null> => {
+    if (!session) return 'Hra práve nebeží.'
+    return runAction(
+      async () => { await game.faraonPlay(session.code, session.token, cards, chosenSuit) },
+      { silentError: true },
+    )
+  }
+  const faraonDraw = async (): Promise<string | null> => {
+    if (!session) return 'Hra práve nebeží.'
+    return runAction(
+      async () => { await game.faraonDraw(session.code, session.token) },
+      { silentError: true },
+    )
+  }
+  const faraonAccept = async (): Promise<string | null> => {
+    if (!session) return 'Hra práve nebeží.'
+    return runAction(
+      async () => { await game.faraonAccept(session.code, session.token) },
+      { silentError: true },
+    )
+  }
+  const nextFaraonRound = () => {
+    if (!session) return
+    void runAction(async () => { await game.nextFaraonRound(session.code, session.token) })
+  }
   const neprezradCardResult = (result: 'guessed' | 'forbidden' | 'skipped') => {
     if (!session) return
     void runAction(async () => {
@@ -8206,6 +8316,20 @@ export default function App() {
       badge: BINGO_BLOCKED ? 'Už čoskoro' : 'Nová hra',
       blocked: BINGO_BLOCKED && !game.isTestMode(),
     },
+    {
+      key: 'faraon',
+      icon: (
+        <span className="game-tile-mascot">
+          <MascotImg mode="faraon" size={56} fallback="👑" />
+        </span>
+      ),
+      name: 'Faraón',
+      players: '1–5 hráčov',
+      cls: 'game-tile-faraon',
+      mode: 'faraon',
+      badge: FARAON_BLOCKED ? 'Už čoskoro' : 'Nová hra',
+      blocked: FARAON_BLOCKED && !game.isTestMode(),
+    },
   ]
   const gameGrid = (
     <div className="game-grid" role="group" aria-label="Hry">
@@ -8241,7 +8365,7 @@ export default function App() {
           className={`game-tile ${t.cls}`}
           onClick={() => {
             if (t.blocked) {
-              showToast(t.key === 'blesk' ? '⚡ Bleskové slová — už čoskoro!' : t.key === 'pripad' ? '🗂️ Prípad večera — už čoskoro!' : t.key === 'bingo' ? '🎱 Bingo — už čoskoro!' : '👉 Kto z nás? — už čoskoro!')
+              showToast(t.key === 'blesk' ? '⚡ Bleskové slová — už čoskoro!' : t.key === 'pripad' ? '🗂️ Prípad večera — už čoskoro!' : t.key === 'bingo' ? '🎱 Bingo — už čoskoro!' : t.key === 'faraon' ? '👑 Faraón — už čoskoro!' : '👉 Kto z nás? — už čoskoro!')
               return
             }
             if (t.mode) {
@@ -8298,6 +8422,8 @@ export default function App() {
                               ? 'Detektívny prípad pre celú partiu — dôkazy, výpovede a jedno obvinenie.'
                               : homeMode === 'bingo'
                                 ? 'Čísla padajú samé — označuj si kartu a zakrič BINGO! skôr ako ostatní.'
+                                : homeMode === 'faraon'
+                                  ? 'Slovenský balíček a egyptské zlato — sedmy, esá, horníci a zelený dolník ako obrana.'
                         : 'Jeden z vás je chameleón — nájdite ho skôr, ako uhádne slovo.'
 
   const rulesTitle = RULES_META[rulesMode].title
@@ -8461,6 +8587,8 @@ export default function App() {
                               ? 'app theme-pripad'
                               : effMode === 'bingo'
                                 ? 'app theme-bingo'
+                                : effMode === 'faraon'
+                                  ? 'app theme-faraon'
                           : 'app'
     // D2: pripojenie kódom priamo na stránke režimu aj na domove.
     const joinForm = (
@@ -8620,6 +8748,8 @@ export default function App() {
                   <h1 className="pripad-logo">🗂️ Prípad večera</h1>
                 ) : effMode === 'bingo' ? (
                   <h1 className="bingo-logo">🎱 Bingo</h1>
+                ) : effMode === 'faraon' ? (
+                  <h1 className="faraon-logo">👑 Faraón</h1>
                 ) : (
                   <h1>
                     <span className="q-mark">?</span>BLIZKO<span className="q-excl">!</span>
@@ -8654,6 +8784,8 @@ export default function App() {
                                             ? 'Detektívna hra pre partiu pri stole.'
                                             : effMode === 'bingo'
                                               ? 'Číselná klasika pre partiu pri stole.'
+                                              : effMode === 'faraon'
+                                                ? 'Kartová klasika so slovenským balíčkom.'
                                       : 'Tajná párty hra pre partiu pri stole v krčme.'}
                 </p>
               </header>
@@ -8781,6 +8913,11 @@ export default function App() {
               {homeView === 'game' && homeMode === 'bingo' && (
                 <div className="newgame-mascot mascot-bounce" aria-hidden="true">
                   <MascotImg mode="bingo" size={110} />
+                </div>
+              )}
+              {homeView === 'game' && homeMode === 'faraon' && (
+                <div className="newgame-mascot mascot-bounce" aria-hidden="true">
+                  <MascotImg mode="faraon" size={110} fallback="👑" />
                 </div>
               )}
               {homeView === 'game' && homeMode === 'blizko' && (
@@ -9967,7 +10104,9 @@ export default function App() {
       state.tiebreak.phase === 'quiz')
   // Režim hry ako HomeMode (pre pravidlá v lobby).
   const lobbyHomeMode: HomeMode =
-    state?.asociacie?.bingo
+    state?.asociacie?.faraon
+      ? 'faraon'
+      : state?.asociacie?.bingo
       ? 'bingo'
       : state?.asociacie?.blesk
       ? 'blesk'
@@ -10011,6 +10150,8 @@ export default function App() {
               ? 'app mode-cmaranica'
               : state?.mode === 'hadajkto'
             ? 'app mode-hadajkto'
+            : state?.asociacie?.faraon
+              ? 'app mode-faraon'
             : state?.asociacie?.bingo
               ? 'app mode-bingo'
             : state?.asociacie?.blesk
@@ -10043,6 +10184,8 @@ export default function App() {
                 ? 'cmaranica'
                 : state?.mode === 'hadajkto'
                   ? 'hadajkto'
+                  : state?.asociacie?.faraon
+                    ? 'faraon'
                   : state?.asociacie?.bingo
                     ? 'bingo'
                   : state?.asociacie?.blesk
@@ -10192,7 +10335,9 @@ export default function App() {
                       : state.mode === 'hadajkto'
                         ? '🕵️ Režim: Hádaj kto'
                         : state.mode === 'asociacie'
-                          ? state.asociacie?.bingo
+                          ? state.asociacie?.faraon
+                            ? '👑 Režim: Faraón'
+                            : state.asociacie?.bingo
                             ? '🎱 Režim: Bingo'
                             : state.asociacie?.blesk
                             ? '⚡ Režim: Bleskové slová'
@@ -10804,7 +10949,23 @@ export default function App() {
                 </div>
               </section>
             )}
-            {state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && !state.asociacie?.bingo && (
+            {state.mode === 'asociacie' && state.asociacie?.faraon && (
+              <section className="card">
+                <p className="muted">👑 Slovenský balíček, 5 kariet na ruku. Sedma berie 3, eso stojí, horník mení farbu a zelený dolník je obrana. Sám hráš proti 3 botom appky, v partii 2–5 hráčov.</p>
+                <div className="chameleon-settings">
+                  <p className="label">Počet kôl</p>
+                  <div className="pills">
+                    {[1, 3, 5].map((v) => (
+                      <button key={v} type="button" className={`pill ${state.asociacie?.faraon?.totalRounds === v ? 'active' : ''}`}
+                        aria-pressed={state.asociacie?.faraon?.totalRounds === v} disabled={!state.me.isHost || acting}
+                        onClick={() => updateFaraonSettings({ totalRounds: v })}>{v} {v === 1 ? 'kolo' : 'kolá'}</button>
+                    ))}
+                  </div>
+                  {!state.me.isHost && <p className="muted small">Nastavenia mení hostiteľ.</p>}
+                </div>
+              </section>
+            )}
+            {state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && !state.asociacie?.bingo && !state.asociacie?.faraon && (
               <section className="card">
                 <p className="muted">
                   📱 Položte telefóny na stôl obrazovkou hore. Symboly budú blikať
@@ -11550,7 +11711,7 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
               <button
                 type="button"
                 className="btn primary big"
-                disabled={(state.mode === 'kviz' || state.mode === 'pesnicka' || state.mode === 'obrazok' || (state.mode === 'asociacie' && state.asociacie?.bingo) ? false : state.mode === 'chameleon' || (state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && !state.asociacie?.bingo) ? state.players.length < 3 : state.mode === 'neprezrad' ? state.players.length < 4 : state.mode === 'hadajkto' ? state.players.length !== 2 : state.players.length < 2) || acting}
+                disabled={(state.mode === 'kviz' || state.mode === 'pesnicka' || state.mode === 'obrazok' || (state.mode === 'asociacie' && (state.asociacie?.bingo || state.asociacie?.faraon)) ? (state.mode === 'asociacie' && state.asociacie?.faraon ? state.players.length > 5 : false) : state.mode === 'chameleon' || (state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && !state.asociacie?.bingo && !state.asociacie?.faraon) ? state.players.length < 3 : state.mode === 'neprezrad' ? state.players.length < 4 : state.mode === 'hadajkto' ? state.players.length !== 2 : state.players.length < 2) || acting}
                 onClick={() => {
                   if (!session) return
                   const s = session
@@ -11572,13 +11733,19 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
                 Hádaj kto hrajú presne dvaja — počkaj na súpera s kódom hry.
               </p>
             )}
-            {state.me.isHost && state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && !state.asociacie?.bingo && state.players.length < 3 && (
+            {state.me.isHost && state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && !state.asociacie?.bingo && !state.asociacie?.faraon && state.players.length < 3 && (
               <p className="center muted small">Na Horúci symbol treba aspoň 3 hráčov.</p>
+            )}
+            {state.me.isHost && state.mode === 'asociacie' && state.asociacie?.faraon && state.players.length > 5 && (
+              <p className="center muted small">Faraón je pre najviac 5 hráčov.</p>
+            )}
+            {state.me.isHost && state.mode === 'asociacie' && state.asociacie?.faraon && state.players.length === 1 && (
+              <p className="center muted small">Sám hráš sólo proti 3 botom appky. Partiu pripojíš kódom alebo QR.</p>
             )}
             {state.me.isHost && state.mode === 'neprezrad' && state.players.length < 4 && (
               <p className="center muted small">Na Neprezraď! treba aspoň 4 hráčov (dva tímy).</p>
             )}
-            {state.me.isHost && state.mode !== 'chameleon' && state.mode !== 'hadajkto' && !(state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && !state.asociacie?.bingo) && !(state.mode === 'asociacie' && state.asociacie?.bingo) && state.mode !== 'neprezrad' && state.mode !== 'kviz' && state.mode !== 'pesnicka' && state.mode !== 'obrazok' && state.players.length < 2 && (
+            {state.me.isHost && state.mode !== 'chameleon' && state.mode !== 'hadajkto' && !(state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && !state.asociacie?.bingo && !state.asociacie?.faraon) && !(state.mode === 'asociacie' && (state.asociacie?.bingo || state.asociacie?.faraon)) && state.mode !== 'neprezrad' && state.mode !== 'kviz' && state.mode !== 'pesnicka' && state.mode !== 'obrazok' && state.players.length < 2 && (
               <p className="center muted small">Na hru treba aspoň 2 hráčov.</p>
             )}
             </div>
@@ -11745,7 +11912,11 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
               <Suspense fallback={panelFallback}><BingoPanel view={state.asociacie.bingo} players={state.players} myId={state.me.id} gameId={state.gameId} acting={acting}
                 isHost={state.me.isHost} onDrawControl={bingoDrawControl} onMark={markBingoNumber} onClaim={claimBingo} onNext={nextBingoRound} onRematch={rematchGame} /></Suspense>
             )}
-            {state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && !state.asociacie?.bingo &&
+            {state.mode === 'asociacie' && state.asociacie?.faraon && (
+              <Suspense fallback={panelFallback}><FaraonPanel view={state.asociacie.faraon} players={state.players} myId={state.me.id} acting={acting}
+                isHost={state.me.isHost} onPlay={faraonPlay} onDraw={faraonDraw} onAccept={faraonAccept} onNext={nextFaraonRound} onRematch={rematchGame} /></Suspense>
+            )}
+            {state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && !state.asociacie?.bingo && !state.asociacie?.faraon &&
               (state.asociacie?.symbol ? (
                 <Suspense fallback={panelFallback}><SymbolPanel
                   view={state.asociacie.symbol}
@@ -12252,7 +12423,11 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
               <Suspense fallback={panelFallback}><BingoPanel view={state.asociacie.bingo} players={state.players} myId={state.me.id} gameId={state.gameId} acting={acting}
                 isHost={state.me.isHost} onDrawControl={bingoDrawControl} onMark={markBingoNumber} onClaim={claimBingo} onNext={nextBingoRound} onRematch={rematchGame} /></Suspense>
             )}
-            {state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && !state.asociacie?.bingo && state.asociacie?.symbol?.phase === 'finished' && (
+            {state.mode === 'asociacie' && state.asociacie?.faraon?.phase === 'finished' && (
+              <Suspense fallback={panelFallback}><FaraonPanel view={state.asociacie.faraon} players={state.players} myId={state.me.id} acting={acting}
+                isHost={state.me.isHost} onPlay={faraonPlay} onDraw={faraonDraw} onAccept={faraonAccept} onNext={nextFaraonRound} onRematch={rematchGame} /></Suspense>
+            )}
+            {state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && !state.asociacie?.bingo && !state.asociacie?.faraon && state.asociacie?.symbol?.phase === 'finished' && (
               <Suspense fallback={panelFallback}><SymbolPanel
                 view={state.asociacie.symbol}
                 players={state.players}

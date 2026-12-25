@@ -1,0 +1,736 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { shareGameResult } from '../lib/shareResult'
+import type {
+  FaraonCard,
+  FaraonMoveView,
+  FaraonRank,
+  FaraonSuit,
+  FaraonView,
+  PlayerView,
+} from '../lib/game'
+import {
+  playFaraonCard,
+  playFaraonDefense,
+  playFaraonDraw,
+  playFaraonEso,
+  playFaraonHornik,
+  playFaraonSeven,
+  playFinale,
+  soundEnabled,
+} from '../lib/sounds'
+import './faraon.css'
+
+/**
+ * 👑 Faraón (25. 12. 2026, brožúra brozura-faraon).
+ * Slovenský balíček kreslený v SVG (srdce/guľa/žaluď/zeleň), egyptská
+ * téma lapis + zlato. Hrateľné karty sa NEzvýrazňujú (brožúra: nie) —
+ * zdvihne sa len karta, ktorú si hráč sám vyberie ťuknutím.
+ */
+
+export const FARAON_SUIT_LABELS: Record<FaraonSuit, string> = {
+  srdce: 'srdce',
+  gula: 'guľa',
+  zalud: 'žaluď',
+  zelen: 'zeleň',
+}
+export const FARAON_RANK_LABELS: Record<FaraonRank, string> = {
+  '7': 'sedma',
+  '8': 'osma',
+  '9': 'devina',
+  '10': 'desina',
+  dolnik: 'dolník',
+  hornik: 'horník',
+  kral: 'kráľ',
+  eso: 'eso',
+}
+const RANK_SHORT: Record<FaraonRank, string> = {
+  '7': '7',
+  '8': '8',
+  '9': '9',
+  '10': '10',
+  dolnik: 'D',
+  hornik: 'H',
+  kral: 'K',
+  eso: 'E',
+}
+const SUITS: FaraonSuit[] = ['srdce', 'gula', 'zalud', 'zelen']
+
+export function faraonCardName(c: FaraonCard): string {
+  return `${FARAON_SUIT_LABELS[c.suit]} ${FARAON_RANK_LABELS[c.rank]}`
+}
+
+const cardKey = (c: FaraonCard) => `${c.suit}:${c.rank}`
+
+/** Znak farby slovenskej karty ako SVG (srdce ♥, guľa ●, žaluď, zeleň). */
+export function FaraonSuitSvg({ suit, size = 44 }: { suit: FaraonSuit; size?: number }) {
+  if (suit === 'srdce') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
+        <path
+          d="M50 88 C20 62 8 44 8 28 C8 14 19 6 31 6 C41 6 48 12 50 20 C52 12 59 6 69 6 C81 6 92 14 92 28 C92 44 80 62 50 88 Z"
+          fill="#d92323"
+          stroke="#7f1d1d"
+          strokeWidth="4"
+        />
+      </svg>
+    )
+  }
+  if (suit === 'gula') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="40" fill="#e8590c" stroke="#7c2d12" strokeWidth="4" />
+        <circle cx="36" cy="34" r="11" fill="#ffd8a8" opacity="0.85" />
+      </svg>
+    )
+  }
+  if (suit === 'zalud') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
+        <path d="M50 6 q4 10 -4 14" stroke="#5b3a1a" strokeWidth="6" fill="none" strokeLinecap="round" />
+        <path d="M22 34 Q50 16 78 34 Q76 50 64 52 L36 52 Q24 50 22 34 Z" fill="#8a5a2b" stroke="#5b3a1a" strokeWidth="4" />
+        <path d="M34 52 L66 52 Q64 82 50 94 Q36 82 34 52 Z" fill="#c98f4e" stroke="#5b3a1a" strokeWidth="4" />
+      </svg>
+    )
+  }
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
+      <path
+        d="M84 14 C50 18 24 38 18 74 C16 84 20 88 28 86 C62 78 84 52 84 14 Z"
+        fill="#2f9e44"
+        stroke="#14532d"
+        strokeWidth="4"
+      />
+      <path d="M24 82 C40 58 58 38 80 20" stroke="#14532d" strokeWidth="4" fill="none" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function PlayingCard({
+  card,
+  selected,
+  onTap,
+  big,
+  dealIndex,
+}: {
+  card: FaraonCard
+  selected?: boolean
+  onTap?: () => void
+  big?: boolean
+  dealIndex?: number
+}) {
+  const cls = [
+    'faraon-card',
+    big ? 'faraon-card-big' : '',
+    selected ? 'faraon-card-selected' : '',
+    card.rank === 'hornik' ? 'faraon-card-hornik' : '',
+    card.suit === 'zelen' && card.rank === 'dolnik' ? 'faraon-card-defense' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+  const inner = (
+    <>
+      <span className="faraon-card-corner">
+        <strong>{RANK_SHORT[card.rank]}</strong>
+        <FaraonSuitSvg suit={card.suit} size={big ? 20 : 15} />
+      </span>
+      <span className="faraon-card-center">
+        <FaraonSuitSvg suit={card.suit} size={big ? 62 : 42} />
+        <span className="faraon-card-rank">{FARAON_RANK_LABELS[card.rank]}</span>
+        {card.suit === 'zelen' && card.rank === 'dolnik' && (
+          <span className="faraon-card-shield" aria-hidden="true">🛡️</span>
+        )}
+        {card.rank === 'kral' && <span className="faraon-card-crown" aria-hidden="true">👑</span>}
+      </span>
+      <span className="faraon-card-corner faraon-card-corner-br">
+        <strong>{RANK_SHORT[card.rank]}</strong>
+        <FaraonSuitSvg suit={card.suit} size={big ? 20 : 15} />
+      </span>
+    </>
+  )
+  const style =
+    dealIndex != null ? { animationDelay: `${dealIndex * 0.09}s` } : undefined
+  if (!onTap) {
+    return (
+      <div className={cls} style={style} aria-label={faraonCardName(card)}>
+        {inner}
+      </div>
+    )
+  }
+  return (
+    <button
+      type="button"
+      className={cls}
+      style={style}
+      aria-pressed={!!selected}
+      aria-label={`${faraonCardName(card)}${selected ? ', vybraná' : ''}`}
+      onClick={onTap}
+    >
+      {inner}
+    </button>
+  )
+}
+
+function moveText(m: FaraonMoveView): string {
+  const who = m.mine ? 'Ty' : m.name
+  switch (m.kind) {
+    case 'play': {
+      const cards = m.cards.map(faraonCardName).join(' + ')
+      const suit = m.chosenSuit ? ` → platí ${FARAON_SUIT_LABELS[m.chosenSuit]}` : ''
+      const pending =
+        m.pendingCount && m.cards[0]?.rank === '7'
+          ? ` — ďalší berie ${m.pendingCount}!`
+          : m.pendingCount && m.cards[0]?.rank === 'eso'
+            ? ` — ďalší stojí (${m.pendingCount}×)!`
+            : ''
+      return `${who} ${m.mine ? 'si položil' : 'položil'} ${cards}${suit}${pending}`
+    }
+    case 'defense':
+      return `🛡️ ${who} ${m.mine ? 'si sa ubránil' : 'sa ubránil'} zeleným dolníkom — trest padá!`
+    case 'draw':
+      return `${who} ${m.mine ? 'si potiahol' : 'potiahol'} kartu`
+    case 'penalty':
+      return `${who} ${m.mine ? 'berieš' : 'berie'} ${m.drew ?? m.pendingCount ?? 0} kariet za sedmu`
+    case 'stand':
+      return `❄️ ${who} ${m.mine ? 'stojíš' : 'stojí'} (${m.pendingCount ?? 1}× eso)`
+    case 'leave':
+      return `${who} odišiel z hry`
+  }
+}
+
+/**
+ * Jemná egyptská hudba: WebAudio loop v hijaz stupnici (D Eb F# G A Bb C),
+ * tiché brnkanie + hlboký tón. Vypínateľná tlačidlom v paneli.
+ */
+function useFaraonMusic(on: boolean): void {
+  useEffect(() => {
+    if (!on || !soundEnabled()) return
+    let ctx: AudioContext | null = null
+    let timer: number | null = null
+    try {
+      const AC =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+      ctx = new AC()
+    } catch {
+      return
+    }
+    const master = ctx.createGain()
+    master.gain.value = 0.05
+    master.connect(ctx.destination)
+    // Hijaz na D: D4 Eb4 F#4 G4 A4 Bb4 C5 D5 — pomalá melódia tam a späť.
+    const scale = [293.66, 311.13, 369.99, 392.0, 440.0, 466.16, 523.25, 587.33]
+    const melody = [0, 2, 3, 2, 4, 3, 2, 1, 0, 1, 2, 3, 4, 5, 4, 2]
+    let step = 0
+    const pluck = (freq: number, at: number, gain: number, dur: number) => {
+      if (!ctx) return
+      const osc = ctx.createOscillator()
+      const g = ctx.createGain()
+      osc.type = 'triangle'
+      osc.frequency.value = freq
+      g.gain.setValueAtTime(0, at)
+      g.gain.linearRampToValueAtTime(gain, at + 0.03)
+      g.gain.exponentialRampToValueAtTime(0.001, at + dur)
+      osc.connect(g)
+      g.connect(master)
+      osc.start(at)
+      osc.stop(at + dur + 0.05)
+    }
+    const tick = () => {
+      if (!ctx) return
+      if (ctx.state !== 'running') void ctx.resume()
+      const t = ctx.currentTime + 0.05
+      pluck(scale[melody[step % melody.length]], t, 0.5, 1.1)
+      if (step % 8 === 0) pluck(73.42, t, 0.55, 3.4) // hlboké D
+      if (step % 8 === 4) pluck(110.0, t, 0.35, 2.6) // A
+      step++
+    }
+    tick()
+    timer = window.setInterval(tick, 620)
+    return () => {
+      if (timer) window.clearInterval(timer)
+      if (ctx) void ctx.close().catch(() => undefined)
+    }
+  }, [on])
+}
+
+const MUSIC_KEY = 'blizko-faraon-music-v1'
+
+export function FaraonPanel({
+  view,
+  players,
+  myId,
+  acting,
+  isHost,
+  onPlay,
+  onDraw,
+  onAccept,
+  onNext,
+  onRematch,
+}: {
+  view: FaraonView
+  players: PlayerView[]
+  myId: string
+  acting: boolean
+  isHost: boolean
+  onPlay: (cards: FaraonCard[], chosenSuit: FaraonSuit | null) => Promise<string | null>
+  onDraw: () => Promise<string | null>
+  onAccept: () => Promise<string | null>
+  onNext: () => void
+  onRematch: () => void
+}) {
+  const [selected, setSelected] = useState<string[]>([])
+  const [pickingSuit, setPickingSuit] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [shareNote, setShareNote] = useState<string | null>(null)
+  const [effect, setEffect] = useState<'shake' | 'freeze' | 'suit' | null>(null)
+  const [musicOn, setMusicOn] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(MUSIC_KEY) !== 'off'
+    } catch {
+      return true
+    }
+  })
+  useFaraonMusic(musicOn && view.phase !== 'finished')
+
+  const handKeys = useMemo(() => view.myHand.map(cardKey).join(','), [view.myHand])
+  // Po zmene ruky (ťah prebehol) výber zruš.
+  useEffect(() => {
+    setSelected([])
+    setPickingSuit(false)
+  }, [handKeys])
+
+  const selectedCards = view.myHand.filter((c) => selected.includes(cardKey(c)))
+  const toggleCard = (card: FaraonCard) => {
+    if (!view.myTurn || acting) return
+    setError(null)
+    setPickingSuit(false)
+    setSelected((prev) => {
+      const k = cardKey(card)
+      if (prev.includes(k)) return prev.filter((x) => x !== k)
+      // Naraz len karty rovnakej hodnoty — iná hodnota výber nahradí.
+      const sameRank = view.myHand
+        .filter((c) => prev.includes(cardKey(c)))
+        .every((c) => c.rank === card.rank)
+      return sameRank && prev.length > 0 ? [...prev, k] : [k]
+    })
+  }
+
+  const doPlay = async (chosenSuit: FaraonSuit | null) => {
+    const err = await onPlay(selectedCards, chosenSuit)
+    if (err) setError(err)
+    else {
+      setSelected([])
+      setPickingSuit(false)
+    }
+  }
+  const playClicked = () => {
+    if (selectedCards.length === 0) return
+    const isHornik = selectedCards[0].rank === 'hornik'
+    const isLast = selectedCards.length === view.myHand.length
+    if (isHornik && !isLast) setPickingSuit(true)
+    else void doPlay(null)
+  }
+
+  // Efekty, zvuky a vibrácie podľa posledného ťahu.
+  const lastMove = view.lastMoves[view.lastMoves.length - 1]
+  const seenSeqRef = useRef<number | null>(null)
+  const wasMyTurnRef = useRef(view.myTurn)
+  useEffect(() => {
+    if (seenSeqRef.current === null) {
+      seenSeqRef.current = lastMove?.seq ?? 0
+      return
+    }
+    if (!lastMove || lastMove.seq === seenSeqRef.current) return
+    seenSeqRef.current = lastMove.seq
+    if (lastMove.kind === 'play' && lastMove.cards[0]?.rank === '7') {
+      setEffect('shake')
+      playFaraonSeven()
+    } else if (lastMove.kind === 'play' && lastMove.cards[0]?.rank === 'eso') {
+      setEffect('freeze')
+      playFaraonEso()
+    } else if (lastMove.kind === 'play' && lastMove.cards[0]?.rank === 'hornik') {
+      setEffect('suit')
+      playFaraonHornik()
+    } else if (lastMove.kind === 'defense') {
+      playFaraonDefense()
+    } else if (lastMove.kind === 'draw' || lastMove.kind === 'penalty') {
+      playFaraonDraw()
+    } else if (lastMove.kind === 'play') {
+      playFaraonCard()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastMove?.seq])
+  useEffect(() => {
+    if (!effect) return
+    const t = window.setTimeout(() => setEffect(null), 900)
+    return () => window.clearTimeout(t)
+  }, [effect])
+  useEffect(() => {
+    if (view.myTurn && !wasMyTurnRef.current) {
+      // Vibrácia pri ťahu; pri treste/státí silnejšia.
+      try {
+        navigator.vibrate?.(view.pendingForMe ? [90, 60, 90, 60, 160] : 70)
+      } catch {
+        /* ignore */
+      }
+    }
+    wasMyTurnRef.current = view.myTurn
+  }, [view.myTurn, view.pendingForMe])
+  const finishedRef = useRef(false)
+  useEffect(() => {
+    if (view.phase === 'finished' && !finishedRef.current) {
+      finishedRef.current = true
+      playFinale()
+    }
+    if (view.phase !== 'finished') finishedRef.current = false
+  }, [view.phase])
+
+  const toggleMusic = () => {
+    setMusicOn((prev) => {
+      const next = !prev
+      try {
+        localStorage.setItem(MUSIC_KEY, next ? 'on' : 'off')
+      } catch {
+        /* ignore */
+      }
+      return next
+    })
+  }
+
+  const shareResult = async () => {
+    const r = await shareGameResult({
+      title: '👑 Faraón',
+      subtitle: view.winnerNames.length
+        ? `Vyhráva ${view.winnerNames.join(' a ')}!`
+        : 'Koniec hry!',
+      lines: view.eveningStats.map(
+        (s2, i) => `${i + 1}. ${s2.name} — ${s2.roundWins}× víťaz kola`,
+      ),
+      bg: ['#1e3a8a', '#0b1026'],
+      fileName: 'faraon-vysledky.png',
+    })
+    setShareNote(
+      r === 'downloaded'
+        ? 'Obrázok stiahnutý a text skopírovaný ✓'
+        : r === 'copied'
+          ? 'Text výsledku skopírovaný ✓'
+          : null,
+    )
+  }
+
+  const turnSeat = view.seats.find((s2) => s2.isTurn)
+  const superlative = (
+    label: string,
+    pick: (s2: FaraonView['eveningStats'][number]) => number,
+    unit: string,
+  ) => {
+    const best = [...view.eveningStats].sort((a, b) => pick(b) - pick(a))[0]
+    if (!best || pick(best) <= 0) return null
+    return (
+      <li key={label}>
+        <span>{label}</span>
+        <strong>
+          {best.name} ({pick(best)} {unit})
+        </strong>
+      </li>
+    )
+  }
+
+  return (
+    <section
+      className={`card faraon-panel${effect ? ` faraon-effect-${effect}` : ''}${
+        view.activeSuit ? ` faraon-suit-${view.activeSuit}` : ''
+      }`}
+    >
+      <div className="faraon-head">
+        <p className="muted">
+          👑 Faraón · kolo {view.round}
+          {view.decisive ? ' (rozhodujúce!)' : `/${view.totalRounds}`}
+          {view.solo ? ' · sólo proti botom' : ''}
+        </p>
+        <button
+          type="button"
+          className="btn ghost small"
+          aria-pressed={musicOn}
+          onClick={toggleMusic}
+          title={musicOn ? 'Vypnúť egyptskú hudbu' : 'Zapnúť egyptskú hudbu'}
+        >
+          {musicOn ? '🎵 Hudba' : '🔇 Hudba'}
+        </button>
+      </div>
+
+      {/* Hráči pri stole: len počty kariet, ruky ostatných sú tajné. */}
+      <div className="faraon-seats" aria-label="Hráči pri stole">
+        {view.seats.map((seat) => (
+          <div
+            key={seat.id}
+            className={`faraon-seat${seat.isTurn ? ' faraon-seat-turn' : ''}${
+              seat.id === myId ? ' faraon-seat-me' : ''
+            }`}
+          >
+            <span className="faraon-seat-name">
+              {seat.name}
+              {seat.id === myId ? ' (ty)' : ''}
+            </span>
+            <span className="faraon-seat-cards" aria-label={`${seat.cardCount} kariet`}>
+              🂠 ×{seat.cardCount}
+            </span>
+            <span className="faraon-seat-meta">
+              {seat.roundWins > 0 && <>👑×{seat.roundWins} </>}
+              {seat.isDealer && 'rozdáva'}
+              {seat.isTurn && view.phase === 'playing' && ' · na ťahu'}
+            </span>
+          </div>
+        ))}
+      </div>
+
+      {(view.phase === 'playing' || view.phase === 'roundEnd') && view.topCard && (
+        <div className="faraon-table">
+          <div className="faraon-deck" aria-label={`Balíček: ${view.deckCount} kariet`}>
+            <div className="faraon-card-back" aria-hidden="true">
+              <span>▲</span>
+            </div>
+            <span className="muted small">{view.deckCount}</span>
+          </div>
+          <div className="faraon-pile">
+            <PlayingCard card={view.topCard} big />
+            {view.activeSuit && view.activeSuit !== view.topCard.suit && (
+              <span className="faraon-active-suit">
+                platí <FaraonSuitSvg suit={view.activeSuit} size={18} />{' '}
+                {FARAON_SUIT_LABELS[view.activeSuit]}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+
+      {view.phase === 'playing' && (
+        <>
+          {view.pending && (
+            <p className="faraon-pending" role="alert">
+              {view.pending.kind === 'seven'
+                ? `⚠️ Sedmový trest +${view.pending.count} — ${
+                    view.pendingForMe
+                      ? 'polož sedmu, zeleného dolníka 🛡️, alebo ber karty!'
+                      : `čaká na hráča ${turnSeat?.name ?? ''}`
+                  }`
+                : `❄️ Eso — ${
+                    view.pendingForMe
+                      ? 'polož ďalšie eso, alebo stojíš!'
+                      : `${turnSeat?.name ?? ''} stojí (${view.pending.count}×)`
+                  }`}
+            </p>
+          )}
+          <p className="faraon-turn-note" aria-live="polite">
+            {view.myTurn
+              ? view.pendingForMe
+                ? 'Si na ťahu — vyrieš trest/státie.'
+                : 'Si na ťahu! Polož kartu rovnakej farby alebo hodnoty, viac kariet rovnakej hodnoty naraz, alebo potiahni.'
+              : view.inRound
+                ? `Na ťahu je ${turnSeat?.name ?? '…'}.`
+                : 'Do tohto kola už nezasiahneš — zapojíš sa od ďalšieho kola.'}
+          </p>
+
+          {view.inRound && (
+            <>
+              <div className="faraon-hand" aria-label="Tvoje karty">
+                {view.myHand.map((card, i) => (
+                  <PlayingCard
+                    key={cardKey(card)}
+                    card={card}
+                    dealIndex={i}
+                    selected={selected.includes(cardKey(card))}
+                    onTap={view.myTurn ? () => toggleCard(card) : undefined}
+                  />
+                ))}
+                {view.myHand.length === 0 && <p className="muted">Žiadne karty 🎉</p>}
+              </div>
+
+              {pickingSuit ? (
+                <div className="faraon-suit-picker" role="group" aria-label="Vyber novú farbu">
+                  <p className="muted">Horník mení farbu — vyber novú:</p>
+                  <div className="row center-row">
+                    {SUITS.map((suit) => (
+                      <button
+                        key={suit}
+                        type="button"
+                        className="btn faraon-suit-btn"
+                        disabled={acting}
+                        onClick={() => void doPlay(suit)}
+                      >
+                        <FaraonSuitSvg suit={suit} size={30} />
+                        {FARAON_SUIT_LABELS[suit]}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      className="btn ghost"
+                      disabled={acting}
+                      onClick={() => setPickingSuit(false)}
+                    >
+                      Späť
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                view.myTurn && (
+                  <div className="row center-row faraon-actions">
+                    <button
+                      type="button"
+                      className="btn primary big"
+                      disabled={acting || selectedCards.length === 0}
+                      onClick={playClicked}
+                    >
+                      Položiť{selectedCards.length > 1 ? ` ${selectedCards.length} karty` : ' kartu'}
+                    </button>
+                    {!view.pendingForMe && (
+                      <button
+                        type="button"
+                        className="btn big"
+                        disabled={acting}
+                        onClick={() => {
+                          void onDraw().then((err) => setError(err))
+                        }}
+                      >
+                        🂠 Ťahať kartu
+                      </button>
+                    )}
+                    {view.pendingForMe && (
+                      <button
+                        type="button"
+                        className="btn danger big"
+                        disabled={acting}
+                        onClick={() => {
+                          void onAccept().then((err) => setError(err))
+                        }}
+                      >
+                        {view.pending?.kind === 'seven'
+                          ? `Beriem +${view.pending.count} kariet`
+                          : '❄️ Stojím'}
+                      </button>
+                    )}
+                  </div>
+                )
+              )}
+              {error && (
+                <p className="error" role="alert">
+                  {error}
+                </p>
+              )}
+            </>
+          )}
+        </>
+      )}
+
+      {view.lastMoves.length > 0 && view.phase !== 'finished' && (
+        <ul className="faraon-moves" aria-label="Posledné ťahy">
+          {[...view.lastMoves].slice(-6).reverse().map((m) => (
+            <li key={m.seq} className={m.mine ? 'faraon-move-mine' : ''}>
+              {moveText(m)}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {view.phase === 'roundEnd' && (
+        <>
+          <h2>
+            🏆 Kolo {view.round} vyhráva {view.roundWinnerName ?? '—'}!
+          </h2>
+          {view.decisive && (
+            <p className="muted">
+              Remíza na víťazstvá kôl — nasleduje rozhodujúce kolo, kým nebude víťaz.
+            </p>
+          )}
+          <ul className="players">
+            {view.eveningStats.map((s2) => (
+              <li key={s2.name}>
+                <span>{s2.name}</span>
+                <strong>👑 {s2.roundWins}× víťaz kola</strong>
+              </li>
+            ))}
+          </ul>
+          {isHost ? (
+            <button type="button" className="btn primary big" disabled={acting} onClick={onNext}>
+              {view.decisive ? '⚔️ Rozhodujúce kolo' : '➡️ Ďalšie kolo'}
+            </button>
+          ) : (
+            <p className="muted">Čaká sa na hostiteľa…</p>
+          )}
+        </>
+      )}
+
+      {view.phase === 'finished' && (
+        <>
+          <div className="faraon-confetti" aria-hidden="true">
+            {Array.from({ length: 24 }, (_, i) => (
+              <span
+                key={i}
+                style={{
+                  left: `${(i * 41) % 100}%`,
+                  animationDelay: `${(i % 8) * 0.18}s`,
+                  background: ['#f5c542', '#1d4ed8', '#f8fafc', '#38bdf8'][i % 4],
+                }}
+              />
+            ))}
+          </div>
+          <h2>
+            👑{' '}
+            {view.winnerNames.length
+              ? `Faraónom večera je ${view.winnerNames.join(' a ')}!`
+              : 'Koniec hry!'}
+          </h2>
+          <ul className="players">
+            {view.eveningStats.map((s2, i) => (
+              <li key={s2.name}>
+                <span>
+                  {i === 0 ? '👑' : `${i + 1}.`} {s2.name}
+                </span>
+                <strong>{s2.roundWins}× víťaz kola</strong>
+              </li>
+            ))}
+          </ul>
+          <h3>📊 Štatistiky večera</h3>
+          <ul className="players">
+            {superlative('🃏 Najviac sedmiel', (s2) => s2.sevens, 'sedmiel')}
+            {superlative('💥 Najväčší prijatý trest', (s2) => s2.biggestPenalty, 'kariet')}
+            {superlative('🎭 Najviac horníkov', (s2) => s2.horniks, 'horníkov')}
+            {view.fastestRound && (
+              <li>
+                <span>⚡ Najrýchlejšie kolo</span>
+                <strong>
+                  {view.fastestRound.name} ({view.fastestRound.seconds} s)
+                </strong>
+              </li>
+            )}
+          </ul>
+          <button type="button" className="btn big" onClick={() => void shareResult()}>
+            📤 Zdieľať výsledok
+          </button>
+          {shareNote && <p className="muted small">{shareNote}</p>}
+          {isHost && (
+            <button type="button" className="btn primary big" disabled={acting} onClick={onRematch}>
+              🔁 Ešte raz
+            </button>
+          )}
+          {!isHost && players.length > 1 && (
+            <p className="muted">Odveta je na hostiteľovi.</p>
+          )}
+        </>
+      )}
+
+      <details className="faraon-rules">
+        <summary>📖 Pravidlá Faraóna</summary>
+        <ul>
+          <li>Každý dostane 5 kariet, začína hráč po rozdávajúcom.</li>
+          <li>Prikľadá sa rovnaká farba alebo hodnota; viac kariet rovnakej hodnoty naraz ide tiež.</li>
+          <li>Keď nemáš hrateľnú kartu, potiahneš 1 a ťah končí.</li>
+          <li><strong>Sedma</strong> — ďalší berie 3 karty a nehrá. Sedmy sa reťazia (3/6/9…). Obrana: <strong>zelený dolník</strong> 🛡️ trest celý zruší.</li>
+          <li><strong>Eso</strong> — ďalší stojí. Esá sa reťazia.</li>
+          <li><strong>Horník</strong> je divoký — položí sa na čokoľvek a volíš novú farbu.</li>
+          <li>Kolo vyhráva prvý bez kariet. Po zvolenom počte kôl vyhráva najviac víťazstiev kôl; pri remíze rozhodujúce kolo.</li>
+        </ul>
+      </details>
+    </section>
+  )
+}

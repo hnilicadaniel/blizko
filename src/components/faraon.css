@@ -1,0 +1,95 @@
+/* 👑 Faraón (25. 12. 2026) — egyptská téma: lapis modrá + zlato,
+   pyramídy a hieroglyfy ako doodles. Karty klasické slovenské. */
+.app.theme-faraon,.app.mode-faraon{background:radial-gradient(circle at 50% -10%,rgba(245,197,66,.5),transparent 55%),linear-gradient(165deg,#172554 0%,#1d4ed8 48%,#0b1026 100%);--m-accent:#f5c542}
+.theme-faraon .tagline,.theme-faraon .mode-note,.theme-faraon .mode-players,.theme-faraon .more-screen h2,.theme-faraon .carousel-hint{color:#fef3c7}
+.theme-faraon .home-cta.primary,.mode-faraon .btn.primary{background:linear-gradient(160deg,#f5c542,#d97706);border-color:#92400e;color:#1c1005}
+.theme-faraon .pill.active,.mode-faraon .pill.active{background:#f5c542;border-color:#92400e;color:#1c1005}
+.theme-faraon .rule-top{background:#fffbeb;border-color:#d97706}
+.theme-faraon .rule-num{background:#d97706;border-color:#92400e;color:#fff}
+.game-tile-faraon{background:linear-gradient(160deg,#fde68a 0%,#f5c542 45%,#b45309 100%);border-color:rgba(29,78,216,.9);box-shadow:0 8px 22px rgba(146,64,14,.55),0 0 18px rgba(245,197,66,.55);color:#1c1005}
+.game-tile-faraon .game-tile-badge{position:absolute;top:8px;right:8px;margin-top:0;background:rgba(11,16,38,.88);color:#fde68a}
+.faraon-logo{color:#fde68a;text-shadow:0 3px 0 #92400e,0 0 22px rgba(245,197,66,.75)}
+.faraon-mascot-fallback{display:inline-flex;align-items:center;justify-content:center;line-height:1;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45))}
+
+/* Intro overlay po kliknutí na dlaždicu — CSS animácia, preskočiteľné. */
+.faraon-intro{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(circle at 50% 30%,rgba(245,197,66,.45),transparent 60%),linear-gradient(170deg,#172554,#1d4ed8 55%,#0b1026);color:#fef3c7;text-align:center;cursor:pointer;overflow:hidden}
+.faraon-intro-pyramids{position:absolute;bottom:0;left:0;right:0;display:flex;align-items:flex-end;justify-content:center;gap:0;opacity:.9;pointer-events:none}
+.faraon-intro-pyramids span{display:block;width:0;height:0;border-left:90px solid transparent;border-right:90px solid transparent;border-bottom:120px solid #92400e}
+.faraon-intro-pyramids span:nth-child(2){border-left-width:130px;border-right-width:130px;border-bottom:175px solid #b45309;margin:0 -60px;z-index:1}
+.faraon-intro-pyramids span:nth-child(3){border-bottom-color:#78350f}
+.faraon-intro-mascot{animation:faraon-intro-rise 1.1s cubic-bezier(.2,1.4,.4,1) both;z-index:2}
+.faraon-intro h1{font-size:52px;margin:0;color:#fde68a;text-shadow:0 4px 0 #92400e,0 0 30px rgba(245,197,66,.8);animation:faraon-intro-title .9s .25s cubic-bezier(.2,1.6,.4,1) both;z-index:2}
+.faraon-intro p{margin:0;font-weight:700;z-index:2;animation:faraon-intro-title .9s .45s ease both}
+.faraon-intro .muted{color:#fde68a;z-index:2}
+@keyframes faraon-intro-rise{0%{transform:translateY(90px) scale(.6);opacity:0}100%{transform:translateY(0) scale(1);opacity:1}}
+@keyframes faraon-intro-title{0%{transform:translateY(26px) scale(.8);opacity:0}100%{transform:translateY(0) scale(1);opacity:1}}
+
+.faraon-panel{position:relative;overflow:hidden;transition:box-shadow .4s}
+.faraon-panel.faraon-suit-srdce{box-shadow:inset 0 0 0 3px rgba(217,35,35,.55),0 0 26px rgba(217,35,35,.35)}
+.faraon-panel.faraon-suit-gula{box-shadow:inset 0 0 0 3px rgba(232,89,12,.55),0 0 26px rgba(232,89,12,.35)}
+.faraon-panel.faraon-suit-zalud{box-shadow:inset 0 0 0 3px rgba(138,90,43,.6),0 0 26px rgba(138,90,43,.4)}
+.faraon-panel.faraon-suit-zelen{box-shadow:inset 0 0 0 3px rgba(47,158,68,.55),0 0 26px rgba(47,158,68,.35)}
+.faraon-effect-shake{animation:faraon-shake .55s ease-in-out}
+@keyframes faraon-shake{0%,100%{transform:translateX(0)}15%{transform:translateX(-9px) rotate(-.6deg)}30%{transform:translateX(8px)}45%{transform:translateX(-7px) rotate(.6deg)}60%{transform:translateX(6px)}75%{transform:translateX(-4px)}90%{transform:translateX(3px)}}
+.faraon-effect-freeze::after{content:"❄️";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:120px;background:rgba(186,230,253,.35);backdrop-filter:blur(1.5px);pointer-events:none;animation:faraon-freeze .9s ease both;z-index:5}
+@keyframes faraon-freeze{0%{opacity:0}25%{opacity:1}100%{opacity:0}}
+.faraon-effect-suit{animation:faraon-suit-flash .9s ease}
+@keyframes faraon-suit-flash{0%{filter:brightness(1.7) saturate(1.6)}100%{filter:brightness(1)}}
+
+.faraon-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.faraon-seats{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0}
+.faraon-seat{display:flex;flex-direction:column;align-items:center;gap:1px;padding:7px 12px;border-radius:14px;background:linear-gradient(160deg,#1e3a8a,#172554);border:2px solid rgba(245,197,66,.55);color:#fff;min-width:86px;transition:transform .2s,border-color .2s,background .2s}
+.faraon-seat-turn{border-color:#f5c542;background:linear-gradient(160deg,#b45309,#92400e);transform:scale(1.06);box-shadow:0 0 16px rgba(245,197,66,.8)}
+.faraon-seat-me{border-style:solid}
+.faraon-seat-name{font-weight:800;font-size:14px;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.faraon-seat-cards{font-size:15px;font-weight:700}
+.faraon-seat-meta{font-size:11px;opacity:.9;min-height:13px}
+
+.faraon-table{display:flex;align-items:flex-start;justify-content:center;gap:26px;margin:12px 0 4px}
+.faraon-deck{display:flex;flex-direction:column;align-items:center;gap:4px}
+.faraon-card-back{width:74px;height:106px;border-radius:10px;border:3px solid #f5c542;background:repeating-linear-gradient(45deg,#1e3a8a 0 8px,#172554 8px 16px);box-shadow:3px 3px 0 rgba(0,0,0,.35),6px 6px 0 rgba(245,197,66,.35);display:flex;align-items:center;justify-content:center;color:#f5c542;font-size:34px;text-shadow:0 2px 0 #92400e}
+.faraon-pile{display:flex;flex-direction:column;align-items:center;gap:6px}
+.faraon-active-suit{display:inline-flex;align-items:center;gap:5px;padding:3px 12px;border-radius:999px;background:#f5c542;color:#1c1005;font-weight:800;font-size:14px;animation:faraon-suit-flash .6s ease}
+
+.faraon-card{position:relative;width:74px;height:106px;border-radius:10px;border:2px solid #b45309;background:linear-gradient(165deg,#fffdf5,#fef3c7);color:#1c1005;padding:0;cursor:pointer;box-shadow:0 5px 12px rgba(0,0,0,.4);transition:transform .16s,box-shadow .16s;animation:faraon-deal .45s cubic-bezier(.2,1.4,.4,1) both;flex:0 0 auto}
+.faraon-card-big{width:96px;height:138px;cursor:default;animation:faraon-pile-pop .4s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes faraon-deal{0%{transform:translateY(-46px) rotate(-7deg) scale(.7);opacity:0}100%{transform:translateY(0) rotate(0) scale(1);opacity:1}}
+@keyframes faraon-pile-pop{0%{transform:translateY(30px) rotate(6deg) scale(.75);opacity:0}100%{transform:translateY(0) rotate(0) scale(1);opacity:1}}
+button.faraon-card:active{transform:scale(.95)}
+.faraon-card-selected{transform:translateY(-16px);border-color:#1d4ed8;box-shadow:0 14px 22px rgba(0,0,0,.45),0 0 0 3px #f5c542,0 0 18px rgba(245,197,66,.8)}
+.faraon-card-hornik{background:linear-gradient(165deg,#fef9c3,#fde68a 55%,#f5c542)}
+.faraon-card-defense{border-color:#2f9e44;box-shadow:0 5px 12px rgba(0,0,0,.4),inset 0 0 0 2px rgba(47,158,68,.5)}
+.faraon-card-corner{position:absolute;top:4px;left:6px;display:flex;flex-direction:column;align-items:center;line-height:1;font-size:16px}
+.faraon-card-corner-br{top:auto;left:auto;bottom:4px;right:6px;transform:rotate(180deg)}
+.faraon-card-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.faraon-card-rank{font-size:12px;font-weight:800;letter-spacing:.4px;text-transform:uppercase}
+.faraon-card-big .faraon-card-rank{font-size:15px}
+.faraon-card-shield{position:absolute;top:6px;right:8px;font-size:17px}
+.faraon-card-crown{position:absolute;top:4px;right:7px;font-size:16px}
+
+.faraon-pending{margin:10px 0;padding:10px 14px;border-radius:14px;background:#fee2e2;border:2px solid #dc2626;color:#7f1d1d;font-weight:800;text-align:center;animation:faraon-pending-pulse 1.2s ease-in-out infinite}
+@keyframes faraon-pending-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.02)}}
+.faraon-turn-note{text-align:center;font-weight:800;color:#92400e;margin:8px 0}
+.faraon-hand{display:flex;justify-content:center;gap:7px;flex-wrap:wrap;padding:20px 2px 8px;min-height:132px}
+.faraon-actions{flex-wrap:wrap;gap:10px;margin:8px 0}
+.faraon-suit-picker{text-align:center;margin:8px 0}
+.faraon-suit-btn{display:inline-flex;flex-direction:column;align-items:center;gap:2px;padding:10px 14px;font-weight:800}
+.faraon-moves{list-style:none;margin:12px 0 4px;padding:10px 14px;border-radius:14px;background:rgba(11,16,38,.45);color:#e0e7ff;font-size:14px}
+.faraon-moves li{padding:3px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+.faraon-moves li:last-child{border-bottom:none}
+.faraon-move-mine{color:#fde68a;font-weight:700}
+.faraon-rules{margin-top:14px;color:#1e293b}
+.faraon-rules summary{cursor:pointer;font-weight:800;color:#b45309;padding:6px 0}
+.faraon-rules ul{margin:6px 0;padding-left:20px}
+.faraon-rules li{margin:5px 0}
+.faraon-confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.faraon-confetti span{position:absolute;top:-14px;width:8px;height:14px;border-radius:2px;animation:faraon-confetti-fall 2.6s ease-in infinite;opacity:.9}
+@keyframes faraon-confetti-fall{0%{transform:translateY(0) rotate(0)}100%{transform:translateY(560px) rotate(560deg);opacity:0}}
+@media (max-width:520px){
+  .game-tile-faraon .game-tile-badge{top:5px;right:5px}
+  .faraon-card{width:62px;height:90px}
+  .faraon-card-big{width:84px;height:122px}
+  .faraon-card-back{width:62px;height:90px}
+  .faraon-hand{gap:5px;min-height:116px}
+  .faraon-seat{min-width:72px;padding:6px 8px}
+}

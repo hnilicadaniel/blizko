@@ -1592,9 +1592,9 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
     { title: '5 kariet a slovenský balíček', text: 'Hrá sa s 32 kartami: srdce, guľa, žaluď a zeleň od sedmy po eso. Každý dostane 5 kariet, začína hráč po rozdávajúcom. Dá sa hrať aj sólo proti 3 botom appky.' },
     { title: 'Prikladaj farbu alebo hodnotu', text: 'Na kôpku položíš kartu rovnakej farby alebo rovnakej hodnoty. Viac kariet rovnakej hodnoty naraz ide tiež a účinky sa sčítajú. Keď nemáš hrateľnú kartu, potiahneš 1 a ťah končí.' },
     { title: 'Sedma, eso, horník a obrana', text: 'Sedma: ďalší berie 3 karty a nehrá, sedmy sa reťazia. Obrana proti trestu je zelený dolník — trest celý padá a môžeš k nemu priložiť aj ďalších dolníkov naraz. Eso: každé eso zastaví iného hráča po tebe — 2 esá stoja dvaja, 3 esá traja, nikto nestojí viackrát. Horník je divoký, položí sa na čokoľvek a ten, čo ho položí, určuje farbu pre ďalšieho hráča.' },
-    { title: 'Červená sedma vracia do hry', text: 'Červená (srdcová) sedma vracia do hry hráča, ktorý skončil v poslednom kole — kým ostatní nemali všetci svoj ťah, ide na čokoľvek a vrátený hráč si berie 3 karty.' },
-    { title: 'Kolá bez bodov', text: 'Kolo vyhráva prvý bez kariet, ak ho nikto červenou sedmou nevráti. Hostiteľ v lobby zvolí 1, 3 alebo 5 kôl; po nich vyhráva hráč s najviac víťazstvami kôl. Pri remíze sa hrá rozhodujúce kolo.' },
-    { title: 'Štatistiky večera', text: 'Na konci appka ukáže, kto položil najviac sedmiel a horníkov, kto prijal najväčší trest a aké bolo najrýchlejšie kolo.' },
+    { title: 'Červená sedma vracia do hry', text: 'Červená (srdcová) sedma vracia do hry ktoréhokoľvek hráča bez kariet. Ide vtedy na čokoľvek a vrátený hráč si berie 3 karty.' },
+    { title: 'Kolá bez bodov', text: 'Všetci dohrajú do konca. Kolo vyhráva prvý hráč bez kariet, posledný hráč s kartami kolo prehráva a v ďalšom kole dostane o jednu kartu menej. Hrá sa kolo za kolom, kým partia sama neskončí.' },
+    { title: 'Štatistiky večera', text: 'Na konci appka ukáže, kto má na konte najviac sedmičiek a horníkov, kto prijal najväčší trest a aké bolo najrýchlejšie kolo.' },
   ],
   pripad: [
     { title: 'Spolupracujte na prípade', text: '1–10 hráčov pri jednom telefóne, dá sa hrať aj sólo. Dôkazy sú rozdelené medzi hráčov, ale každý môže nahliadnuť do všetkých.' },
@@ -10948,7 +10948,7 @@ export default function App() {
             )}
             {state.mode === 'asociacie' && state.asociacie?.faraon && (
               <section className="card">
-                <p className="muted">👑 Slovenský balíček, 5 kariet na ruku. Sedma berie 3, eso stojí, horník mení farbu a zelený dolník je obrana. Hrá sa kolo za kolom, prehrávajúci má v ďalšom kole o kartu menej. Sám hráš proti 3 botom appky, v partii 2–5 hráčov.</p>
+                <p className="muted">👑 Slovenský balíček, 5 kariet na ruku. Sedma znamená 3 karty pre ďalšieho hráča, eso zastaví ďalšieho hráča, horník mení farbu a zelený dolník je obrana. Hrá sa kolo za kolom, prehrávajúci má v ďalšom kole o kartu menej. Sám hráš proti 3 botom appky, v partii 2–5 hráčov.</p>
               </section>
             )}
             {state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && !state.asociacie?.bingo && !state.asociacie?.faraon && (

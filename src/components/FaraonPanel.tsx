@@ -62,6 +62,18 @@ export function faraonCardName(c: FaraonCard): string {
 
 const cardKey = (c: FaraonCard) => `${c.suit}:${c.rank}`
 
+/** Slovenské skloňovanie po číslovke: 1 karta, 2–4 karty, 0 a 5+ kariet. */
+function plural(n: number, one: string, few: string, many: string): string {
+  return n === 1 ? one : n >= 2 && n <= 4 ? few : many
+}
+const cardsWord = (n: number) => plural(n, 'karta', 'karty', 'kariet')
+const cardsAcc = (n: number) => plural(n, 'kartu', 'karty', 'kariet')
+const sevensWord = (n: number) => plural(n, 'sedmička', 'sedmičky', 'sedmičiek')
+const horniksWord = (n: number) => plural(n, 'horník', 'horníky', 'horníkov')
+const winsWord = (n: number) =>
+  `${n} ${plural(n, 'víťazstvo', 'víťazstvá', 'víťazstiev')} v ${n === 1 ? 'kole' : 'kolách'}`
+const lossesWord = (n: number) => `${n} ${plural(n, 'prehra', 'prehry', 'prehier')}`
+
 /** Znak tradičnej slovenskej karty ako vlastné SVG. */
 export function FaraonSuitSvg({ suit, size = 44 }: { suit: FaraonSuit; size?: number }) {
   if (suit === 'srdce') {
@@ -300,28 +312,36 @@ function moveText(m: FaraonMoveView): string {
     case 'play': {
       const cards = m.cards.map(faraonCardName).join(' + ')
       const suit = m.chosenSuit
-        ? ` a určil farbu pre ďalšieho hráča: ${FARAON_SUIT_LABELS[m.chosenSuit]}`
+        ? ` a určuje farbu pre ďalšieho hráča: ${FARAON_SUIT_LABELS[m.chosenSuit]}`
         : ''
       const pending =
         m.pendingCount && m.cards[0]?.rank === '7'
-          ? ` — ďalší berie ${m.pendingCount}!`
+          ? ` — ďalší hráč si berie ${m.pendingCount} ${cardsAcc(m.pendingCount)}!`
           : m.cards[0]?.rank === 'eso' && m.skippedNames?.length
-            ? ` — ❄️ stoja: ${m.skippedNames.join(', ')}!`
+            ? ` — ❄️ ${m.skippedNames.length === 1 ? 'stojí' : 'stoja'}: ${m.skippedNames.join(', ')}!`
             : ''
-      return `${who} ${m.mine ? 'si položil' : 'položil'} ${cards}${suit}${pending}`
+      return `${who} ${m.mine ? 'pokladáš' : 'pokladá'} ${cards}${suit}${pending}`
     }
-    case 'defense':
-      return `🛡️ ${who} ${m.mine ? 'si sa ubránil' : 'sa ubránil'} zeleným dolníkom — trest padá!`
-    case 'return':
-      return `❤️ ${who} ${m.mine ? 'si vrátil' : 'vrátil'} červenou sedmou hráča ${m.returnedName ?? ''} do hry — berie si ${m.drew ?? 3} karty!`
+    case 'defense': {
+      const cards = m.cards.length ? m.cards.map(faraonCardName).join(' + ') : 'zelený dolník'
+      return `🛡️ ${who} ${m.mine ? 'sa brániš' : 'sa bráni'} (${cards}) — trest padá!`
+    }
+    case 'return': {
+      const drew = m.drew ?? 3
+      return `❤️ ${who} ${m.mine ? 'vraciaš' : 'vracia'} červenou sedmou hráča ${m.returnedName ?? ''} do hry — berie si ${drew} ${cardsAcc(drew)}!`
+    }
     case 'draw':
-      return `${who} ${m.mine ? 'si potiahol' : 'potiahol'} kartu`
-    case 'penalty':
-      return `${who} ${m.mine ? 'berieš' : 'berie'} ${m.drew ?? m.pendingCount ?? 0} kariet za sedmu`
-    case 'stand':
-      return `❄️ Stoja: ${(m.skippedNames?.length ? m.skippedNames : [who]).join(', ')}`
+      return `${who} ${m.mine ? 'ťaháš' : 'ťahá'} kartu`
+    case 'penalty': {
+      const drew = m.drew ?? m.pendingCount ?? 0
+      return `${who} ${m.mine ? 'berieš' : 'berie'} si ${drew} ${cardsAcc(drew)} za sedmu`
+    }
+    case 'stand': {
+      const names = m.skippedNames?.length ? m.skippedNames : [who]
+      return `❄️ ${names.length === 1 ? 'Stojí' : 'Stoja'}: ${names.join(', ')}`
+    }
     case 'leave':
-      return `${who} odišiel z hry`
+      return `${who} opúšťa hru`
   }
 }
 
@@ -543,7 +563,7 @@ export function FaraonPanel({
         ? `Vyhráva ${view.winnerNames.join(' a ')}!`
         : 'Koniec hry!',
       lines: view.eveningStats.map(
-        (s2, i) => `${i + 1}. ${s2.name} — ${s2.roundWins}× víťaz kola`,
+        (s2, i) => `${i + 1}. ${s2.name} — ${winsWord(s2.roundWins)}`,
       ),
       bg: ['#1e3a8a', '#0b1026'],
       fileName: 'faraon-vysledky.png',
@@ -561,7 +581,7 @@ export function FaraonPanel({
   const superlative = (
     label: string,
     pick: (s2: FaraonView['eveningStats'][number]) => number,
-    unit: string,
+    unit: (n: number) => string,
   ) => {
     const best = [...view.eveningStats].sort((a, b) => pick(b) - pick(a))[0]
     if (!best || pick(best) <= 0) return null
@@ -569,7 +589,7 @@ export function FaraonPanel({
       <li key={label}>
         <span>{label}</span>
         <strong>
-          {best.name} ({pick(best)} {unit})
+          {best.name} ({pick(best)} {unit(pick(best))})
         </strong>
       </li>
     )
@@ -610,15 +630,16 @@ export function FaraonPanel({
               {seat.name}
               {seat.id === myId ? ' (ty)' : ''}
             </span>
-            <span className="faraon-seat-cards" aria-label={`${seat.cardCount} kariet`}>
+            <span className="faraon-seat-cards" aria-label={`${seat.cardCount} ${cardsWord(seat.cardCount)}`}>
               🂠 ×{seat.cardCount}
             </span>
             <span className="faraon-seat-meta">
-              {seat.roundWins > 0 && <>👑×{seat.roundWins} </>}
-              {(seat.nextHandSize ?? 5) < 5 && <>🂠{seat.nextHandSize} </>}
-              {seat.isDealer && 'rozdáva'}
+              {seat.roundWins > 0 && <>👑 {winsWord(seat.roundWins)} </>}
+              {(seat.nextHandSize ?? 5) < 5 &&
+                <>· ďalšie kolo {seat.nextHandSize} {cardsWord(seat.nextHandSize ?? 0)} </>}
+              {seat.isDealer && '· rozdáva'}
               {seat.isFinished && view.phase === 'playing' &&
-                ` · dohral/a${seat.finishPlace ? ` ${seat.finishPlace}.` : ''} ❤️?`}
+                ` · bez kariet${seat.finishPlace ? ` (${seat.finishPlace}.)` : ''} ❤️?`}
               {seat.isTurn && view.phase === 'playing' && ' · na ťahu'}
             </span>
           </div>
@@ -627,7 +648,7 @@ export function FaraonPanel({
 
       {(view.phase === 'playing' || view.phase === 'roundEnd') && view.topCard && (
         <div className="faraon-table">
-          <div className="faraon-deck" aria-label={`Balíček: ${view.deckCount} kariet`}>
+          <div className="faraon-deck" aria-label={`Balíček: ${view.deckCount} ${cardsWord(view.deckCount)}`}>
             <div className="faraon-card-back" aria-hidden="true">
               <span>▲</span>
             </div>
@@ -649,9 +670,9 @@ export function FaraonPanel({
         <>
           {(view.finishedNames?.length ?? 0) > 0 && (
             <p className="faraon-pending" role="alert">
-              ❤️ Dohrali: {view.finishedNames!.join(', ')}. Hrá sa ďalej, kým
-              nezostane posledný hráč s kartami — ten kolo prehráva. Červená
-              (srdcová) sedma môže ktoréhokoľvek dohraného vrátiť do hry,
+              ❤️ Bez kariet: {view.finishedNames!.join(', ')}. Hrá sa ďalej,
+              kým nezostane posledný hráč s kartami — ten kolo prehráva.
+              Červená (srdcová) sedma môže kohokoľvek z nich vrátiť do hry,
               berie si potom 3 karty.
             </p>
           )}
@@ -661,7 +682,7 @@ export function FaraonPanel({
                 ? `⚠️ Sedmový trest +${view.pending.count} — ${
                     view.pendingForMe
                       ? 'polož sedmu, zeleného dolníka 🛡️ (aj s ďalšími dolníkmi), alebo ber karty!'
-                      : `čaká na hráča ${turnSeat?.name ?? ''}`
+                      : `čaká sa na ťah: ${turnSeat?.name ?? ''}`
                   }`
                 : `❄️ Eso — ${
                     view.pendingForMe
@@ -756,7 +777,7 @@ export function FaraonPanel({
                       disabled={acting || selectedCards.length === 0}
                       onClick={playClicked}
                     >
-                      Položiť{selectedCards.length > 1 ? ` ${selectedCards.length} karty` : ' kartu'}
+                      Položiť {selectedCards.length} {cardsAcc(selectedCards.length)}
                     </button>
                     {!view.pendingForMe && (
                       <button
@@ -780,7 +801,7 @@ export function FaraonPanel({
                         }}
                       >
                         {view.pending?.kind === 'seven'
-                          ? `Beriem +${view.pending.count} kariet`
+                          ? `Beriem si ${view.pending.count} ${cardsAcc(view.pending.count)}`
                           : '❄️ Stojím'}
                       </button>
                     )}
@@ -814,10 +835,10 @@ export function FaraonPanel({
           </h2>
           {view.roundLoserName && (
             <p className="faraon-pending" role="alert">
-              💀 {view.roundLoserName} zostal/a posledný/á s kartami a kolo
-              prehráva — v ďalšom kole dostane o jednu kartu menej
+              💀 {view.roundLoserName} zostáva ako posledný hráč s kartami
+              a kolo prehráva — v ďalšom kole dostane o jednu kartu menej
               {view.roundLoserNextHandSize
-                ? ` (${view.roundLoserNextHandSize} ${view.roundLoserNextHandSize === 1 ? 'kartu' : 'karty'})`
+                ? ` (${view.roundLoserNextHandSize} ${cardsAcc(view.roundLoserNextHandSize)})`
                 : ''}
               .
             </p>
@@ -827,9 +848,10 @@ export function FaraonPanel({
               <li key={s2.name}>
                 <span>{s2.name}</span>
                 <strong>
-                  👑 {s2.roundWins}× víťaz kola
-                  {(s2.roundLosses ?? 0) > 0 && <> · 💀 {s2.roundLosses}× prehral/a</>}
-                  {(s2.nextHandSize ?? 5) < 5 && <> · ďalšie kolo 🂠{s2.nextHandSize}</>}
+                  👑 {winsWord(s2.roundWins)}
+                  {(s2.roundLosses ?? 0) > 0 && <> · 💀 {lossesWord(s2.roundLosses ?? 0)}</>}
+                  {(s2.nextHandSize ?? 5) < 5 &&
+                    <> · ďalšie kolo {s2.nextHandSize} {cardsWord(s2.nextHandSize ?? 0)}</>}
                 </strong>
               </li>
             ))}
@@ -870,15 +892,15 @@ export function FaraonPanel({
                 <span>
                   {i === 0 ? '👑' : `${i + 1}.`} {s2.name}
                 </span>
-                <strong>{s2.roundWins}× víťaz kola</strong>
+                <strong>{winsWord(s2.roundWins)}</strong>
               </li>
             ))}
           </ul>
           <h3>📊 Štatistiky večera</h3>
           <ul className="players">
-            {superlative('🃏 Najviac sedmiel', (s2) => s2.sevens, 'sedmiel')}
-            {superlative('💥 Najväčší prijatý trest', (s2) => s2.biggestPenalty, 'kariet')}
-            {superlative('🎭 Najviac horníkov', (s2) => s2.horniks, 'horníkov')}
+            {superlative('🃏 Najviac sedmičiek', (s2) => s2.sevens, sevensWord)}
+            {superlative('💥 Najväčší prijatý trest', (s2) => s2.biggestPenalty, cardsWord)}
+            {superlative('🎭 Najviac horníkov', (s2) => s2.horniks, horniksWord)}
             {view.fastestRound && (
               <li>
                 <span>⚡ Najrýchlejšie kolo</span>
@@ -907,7 +929,7 @@ export function FaraonPanel({
         <summary>📖 Pravidlá Faraóna</summary>
         <ul>
           <li>Každý dostane 5 kariet, začína hráč po rozdávajúcom.</li>
-          <li>Prikľadá sa rovnaká farba alebo hodnota; viac kariet rovnakej hodnoty naraz ide tiež.</li>
+          <li>Prikladá sa rovnaká farba alebo hodnota; viac kariet rovnakej hodnoty naraz ide tiež.</li>
           <li>Keď nemáš hrateľnú kartu, potiahneš 1 a ťah končí.</li>
           <li><strong>Sedma</strong> — ďalší berie 3 karty a nehrá. Sedmy sa reťazia (3/6/9…). Obrana: <strong>zelený dolník</strong> 🛡️ trest celý zruší a môžeš k nemu priložiť aj ďalších dolníkov naraz.</li>
           <li><strong>Červená (srdcová) sedma</strong> ❤️ vracia do hry ktoréhokoľvek už dohraného hráča. Ide vtedy na čokoľvek a vrátený hráč si berie 3 karty.</li>

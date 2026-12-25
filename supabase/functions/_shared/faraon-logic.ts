@@ -118,6 +118,22 @@ export function faraonPlayableVsPending(
   return card.rank === 'eso'
 }
 
+/**
+ * Dá sa skupina kariet rovnakej hodnoty položiť ako odpoveď na trest?
+ * Pri obrane stačí, aby medzi dolníkmi bol zelený — ostatní dolníci
+ * sa k nemu prikladajú naraz, v akomkoľvek poradí označenia.
+ */
+export function faraonCardsPlayableVsPending(
+  cards: FaraonCard[],
+  pending: { kind: 'seven' | 'eso'; count: number } | null,
+): boolean {
+  if (!pending || cards.length === 0) return false
+  if (pending.kind === 'seven' && cards.every((c) => c.rank === 'dolnik')) {
+    return cards.some(isGreenDolnik)
+  }
+  return cards.every((c) => faraonPlayableVsPending(c, pending))
+}
+
 /** Štatistiky večera jedného hráča (brožúra: štatistiky áno). */
 export interface FaraonPlayerStats {
   /** Koľko sedmiel hráč položil. */
@@ -377,15 +393,16 @@ export function playFaraonCards(
   if (returnPlay) {
     // Bez kontroly farby/hodnoty aj trestu — návrat má prednosť.
   } else if (s.pending) {
-    // Odpoveď na trest/státie: všetky karty musia byť platnou odpoveďou.
-    if (!cards.every((c) => faraonPlayableVsPending(c, s.pending))) {
+    // Odpoveď na trest/státie. Pri obrane môže ísť zelený dolník
+    // spolu s ďalšími dolníkmi naraz; bez zeleného obrana neplatí.
+    if (!faraonCardsPlayableVsPending(cards, s.pending)) {
       throw new Error(
         s.pending.kind === 'seven'
-          ? `Na sedmový trest (+${s.pending.count}) môžeš položiť len sedmu alebo zeleného dolníka — inak berieš karty.`
+          ? `Na sedmový trest (+${s.pending.count}) môžeš položiť len sedmu alebo zeleného dolníka (aj s ďalšími dolníkmi) — inak berieš karty.`
           : 'Na eso môžeš odpovedať len ďalším esom — inak stojíš.',
       )
     }
-    defense = s.pending.kind === 'seven' && isGreenDolnik(cards[0])
+    defense = s.pending.kind === 'seven' && cards.some(isGreenDolnik)
   } else {
     // Pri viacerých kartách rovnakej hodnoty stačí, aby jedna z nich
     // sedela farbou alebo hodnotou (napr. zeleň + žaluď desina na
@@ -487,7 +504,7 @@ export function drawFaraonTurn(s: FaraonRoundState, playerId: string): FaraonCar
   if (s.pending) {
     throw new Error(
       s.pending.kind === 'seven'
-        ? 'Najprv vyrieš sedmový trest — polož sedmu, zeleného dolníka, alebo ber karty.'
+        ? 'Najprv vyrieš sedmový trest — polož sedmu, zeleného dolníka (aj s ďalšími dolníkmi), alebo ber karty.'
         : 'Najprv vyrieš eso — polož ďalšie eso, alebo stoj.',
     )
   }
@@ -601,7 +618,9 @@ export function faraonBotTurn(
       const pick =
         s.pending.kind === 'seven' && sevens.length > 0
           ? sevens
-          : answers.filter((c) => c.rank === answers[0].rank)
+          : s.pending.kind === 'seven' && answers.some(isGreenDolnik)
+            ? hand.filter((c) => c.rank === 'dolnik')
+            : answers.filter((c) => c.rank === answers[0].rank)
       const r = playFaraonCards(s, botId, pick)
       return { ...r, drewPenalty: 0 }
     }

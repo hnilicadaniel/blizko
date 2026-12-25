@@ -658,7 +658,7 @@ export function FaraonPanel({
               {view.pending.kind === 'seven'
                 ? `⚠️ Sedmový trest +${view.pending.count} — ${
                     view.pendingForMe
-                      ? 'polož sedmu, zeleného dolníka 🛡️, alebo ber karty!'
+                      ? 'polož sedmu, zeleného dolníka 🛡️ (aj s ďalšími dolníkmi), alebo ber karty!'
                       : `čaká na hráča ${turnSeat?.name ?? ''}`
                   }`
                 : `❄️ Eso — ${
@@ -907,7 +907,7 @@ export function FaraonPanel({
           <li>Každý dostane 5 kariet, začína hráč po rozdávajúcom.</li>
           <li>Prikľadá sa rovnaká farba alebo hodnota; viac kariet rovnakej hodnoty naraz ide tiež.</li>
           <li>Keď nemáš hrateľnú kartu, potiahneš 1 a ťah končí.</li>
-          <li><strong>Sedma</strong> — ďalší berie 3 karty a nehrá. Sedmy sa reťazia (3/6/9…). Obrana: <strong>zelený dolník</strong> 🛡️ trest celý zruší.</li>
+          <li><strong>Sedma</strong> — ďalší berie 3 karty a nehrá. Sedmy sa reťazia (3/6/9…). Obrana: <strong>zelený dolník</strong> 🛡️ trest celý zruší a môžeš k nemu priložiť aj ďalších dolníkov naraz.</li>
           <li><strong>Červená (srdcová) sedma</strong> ❤️ vracia do hry ktoréhokoľvek už dohraného hráča. Ide vtedy na čokoľvek a vrátený hráč si berie 3 karty.</li>
           <li><strong>Eso</strong> — každé eso zastaví iného hráča po tebe: 1 eso = stojí ďalší, 2 esá = stoja dvaja, 3 esá = traja. Nikto nestojí viackrát.</li>
           <li><strong>Horník</strong> je divoký — položí sa na čokoľvek a ten, čo ho položí, určuje farbu pre ďalšieho hráča.</li>

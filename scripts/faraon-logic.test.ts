@@ -241,6 +241,37 @@ console.log('Sedma, reťaz a zelený dolník')
   })
   playFaraonCards(s2, 'ZzAnna', [C('srdce', '7')])
   throws('srdcový dolník nie je obrana', () => playFaraonCards(s2, 'ZzBoris', [C('srdce', 'dolnik')]))
+  // Viac dolníkov pri obrane naraz: zelený + ďalší, v oboch poradiach.
+  for (const order of [
+    [C('zelen', 'dolnik'), C('srdce', 'dolnik'), C('zalud', 'dolnik')],
+    [C('srdce', 'dolnik'), C('zalud', 'dolnik'), C('zelen', 'dolnik')],
+  ]) {
+    const s3 = state({
+      hands: {
+        ZzAnna: [C('srdce', '7'), C('gula', '8')],
+        ZzBoris: [...order, C('gula', '10')],
+        ZzCyril: [C('zelen', '8')],
+      },
+    })
+    playFaraonCards(s3, 'ZzAnna', [C('srdce', '7')])
+    const r3 = playFaraonCards(s3, 'ZzBoris', order)
+    check(
+      'obrana viacerými dolníkmi zruší trest',
+      r3.defense && s3.pending === null && s3.hands.ZzBoris.length === 1 && s3.turnId === 'ZzCyril',
+    )
+  }
+  // Viac dolníkov bez zeleného obrana nie je.
+  const s4 = state({
+    hands: {
+      ZzAnna: [C('srdce', '7'), C('gula', '8')],
+      ZzBoris: [C('srdce', 'dolnik'), C('zalud', 'dolnik')],
+      ZzCyril: [C('zelen', '8')],
+    },
+  })
+  playFaraonCards(s4, 'ZzAnna', [C('srdce', '7')])
+  throws('dolníci bez zeleného nie sú obrana', () =>
+    playFaraonCards(s4, 'ZzBoris', [C('srdce', 'dolnik'), C('zalud', 'dolnik')]),
+  )
 }
 
 console.log('Eso — každé zastaví iného hráča')

@@ -239,7 +239,7 @@ async function pingChanged(code: string, action = '', payload: Record<string, un
     } else {
       const { data } = await supabase.from('games').select('id').eq('code', code).maybeSingle()
       if (!data?.id) return
-      topics = [`blizko-${data.id}`, `blizko-suboj-${code}`]
+      topics = [`blizko-${data.id}`]
     }
     await fetch(`${SUPABASE_URL}/realtime/v1/api/broadcast`, {
       method: 'POST',
@@ -370,7 +370,9 @@ Deno.serve(async (req: Request) => {
           : typeof args[0] === 'string'
             ? args[0].trim().toUpperCase()
             : null
-      if (code) {
+      // Poistka: do názvu kanála smie len tvar kódu hry (nie PIN/token
+      // z prvého argumentu akcie, ktorá by zabudla byť v NO_PING).
+      if (code && /^[A-Z0-9-]{3,16}$/.test(code)) {
         const ping = pingChanged(code, action, pingPayload)
         const runtime = (globalThis as any).EdgeRuntime
         if (runtime?.waitUntil) runtime.waitUntil(ping)

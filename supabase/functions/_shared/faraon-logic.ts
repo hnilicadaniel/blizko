@@ -606,7 +606,8 @@ export function faraonBotTurn(
       const target =
         s.finishedIds.find((id) => !id.startsWith('bot')) ??
         s.finishedIds[s.finishedIds.length - 1]
-      const r = playFaraonCards(s, botId, [red], null, target)
+      // Viac sedmiel naraz: k červenej prikladá aj ostatné sedmy z ruky.
+      const r = playFaraonCards(s, botId, hand.filter((c) => c.rank === '7'), null, target)
       return { ...r, drewPenalty: 0 }
     }
   }
@@ -645,20 +646,23 @@ export function faraonBotTurn(
     if (rank === 'dolnik') {
       const nonGreen = group.filter((c) => !isGreenDolnik(c))
       if (nonGreen.length > 0) {
-        pick = nonGreen
+        // Všetci ne-zelení dolníci z ruky naraz (zeleného si šetrí).
+        pick = hand.filter((c) => c.rank === 'dolnik' && !isGreenDolnik(c))
         break
       }
       // Len zelený dolník: použije ho, len keď nemá horníka.
       if (!byRank.has('hornik')) {
-        pick = group
+        pick = hand.filter((c) => c.rank === 'dolnik')
         break
       }
       continue
     }
-    pick = group
+    // Viac kariet naraz: stačí, že jedna z hodnoty sedí — bot položí
+    // všetky karty tejto hodnoty z ruky, nie len tie hrateľné.
+    pick = hand.filter((c) => c.rank === rank)
     break
   }
-  if (!pick) pick = playable.filter((c) => c.rank === playable[0].rank)
+  if (!pick) pick = hand.filter((c) => c.rank === playable[0].rank)
   let chosenSuit: FaraonSuit | null = null
   if (pick[0].rank === 'hornik') {
     // Zvolí farbu, ktorej má v ruke najviac (po položení horníkov).

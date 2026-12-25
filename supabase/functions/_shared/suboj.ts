@@ -141,6 +141,10 @@ function defaultSubojPin(): string {
   return pin
 }
 const TIEBREAK_ANSWER = 2494 // výška Kriváňa v metroch
+// Starý nedokončený večer sa po 2 hodinách bez skutočnej aktivity
+// (akcia moderátora/tímu, nie polling ani heartbeat) sám ukončí a
+// odznak NAŽIVO svieti len pri aktivite v tomto okne (Daniel, 22. 12. 2026).
+const SUBOJ_INACTIVITY_MS = 2 * 60 * 60_000
 
 export type SubojPhase =
   | 'lobby'
@@ -248,6 +252,10 @@ export interface SubojState {
   gameId?: string
   /** Kedy hra skončila (finále/tipovačka/ukončenie moderátorom). */
   finishedAt?: string | null
+  /** Posledná skutočná aktivita (nie polling/heartbeat). */
+  lastActivityAt?: string | null
+  /** Večer ukončený automaticky pre nečinnosť — nepatrí do histórie/ligy. */
+  expired?: boolean
   /** Inštruktážne video na TV (Daniel 18. 12. 2026): koniec prehrávania.
    *  Moderátor ho spustí tlačidlom v lobby, vie ho zastaviť; po skončení
    *  sa TV sama vráti do lobby. */
@@ -505,9 +513,9 @@ async function fetchSubojGame(
 async function updateSuboj(
   code: string,
   mutate: (s: SubojState) => SubojState | null,
-  opts: { initial?: { game: Game; state: SubojState }; bumpVersion?: boolean } = {},
+  opts: { initial?: { game: Game; state: SubojState }; bumpVersion?: boolean; touchActivity?: boolean; tries?: number } = {},
 ): Promise<{ game: Game; state: SubojState; changed: boolean }> {
-  const tries = 30
+  const tries = opts.tries ?? 30
   let pending = opts.initial ?? null
   for (let attempt = 0; attempt < tries; attempt++) {
     const { game, state } = pending ?? (await fetchSubojGame(code))
@@ -518,6 +526,9 @@ async function updateSuboj(
     const expectedVersion = state.version
     const next = mutate(state)
     if (!next) return { game, state, changed: false }
+    if (opts.touchActivity !== false && opts.bumpVersion !== false) {
+      next.lastActivityAt = new Date().toISOString()
+    }
     next.version = opts.bumpVersion === false ? expectedVersion : expectedVersion + 1
     const { data: updated, error } = await supabase
       .from('games')
@@ -1255,6 +1266,7 @@ export function subojView(code: string, state: SubojState, role: SubojRole, myTe
   for (const v of Object.values(state.breakVote.votes)) voteCounts[v] = (voteCounts[v] ?? 0) + 1
   return {
     code,
+    serverNow: new Date().toISOString(),
     version: state.version,
     phase: state.phase,
     venue: state.venue,
@@ -1268,7 +1280,11 @@ export function subojView(code: string, state: SubojState, role: SubojRole, myTe
       myVote: myTeamId ? (state.breakVote.votes[myTeamId] ?? null) : null,
       votedCount: Object.keys(state.breakVote.votes).length,
     },
-    teams: standings(state),
+    // Hosť (bez tokenu) nedostane mená kapitánov — rovnako ako broadcast.
+    teams:
+      role === 'guest'
+        ? standings(state).map((t) => ({ ...t, captain: '' }))
+        : standings(state),
     myTeamId,
     question: questionView(state, role, myTeamId),
     nextIndex: state.nextIndex,
@@ -1504,7 +1520,57 @@ function revealCurrent(state: SubojState): void {
   auditCurrent(state)
 }
 
+
+type ActivitySource = Pick<
+  SubojState,
+  'createdAt' | 'lastActivityAt' | 'pausedAt' | 'lastSkippedAt' | 'teams' | 'current' | 'teamQuestions'
+>
+
+/** Posledná skutočná aktivita večera. RPC zápisy (pripojenie tímu,
+ *  odpoveď) lastActivityAt nenastavujú, preto sa berie aj čas pripojenia
+ *  tímu a čas odpovedí. Polling a heartbeaty (lastSeenAt) sa zámerne
+ *  nepočítajú — zabudnutý otvorený telefón večer neživí. */
+function lastActivityMs(state: Partial<ActivitySource>): number {
+  const times = [
+    state.lastActivityAt,
+    state.createdAt,
+    state.pausedAt,
+    state.lastSkippedAt,
+    ...(state.teams ?? []).map((t) => t.joinedAt),
+    ...Object.values(state.current?.answers ?? {}).map((a) => a.at),
+    ...(state.teamQuestions ?? []).map((q) => q.at),
+  ]
+  let latest = 0
+  for (const t of times) {
+    const ms = t ? Date.parse(t) : NaN
+    if (Number.isFinite(ms) && ms > latest) latest = ms
+  }
+  return latest
+}
+
+function subojInactive(state: Partial<ActivitySource> & { phase?: string }, now = Date.now()): boolean {
+  if (state.phase === 'finished') return false
+  const last = lastActivityMs(state)
+  return last > 0 && now - last > SUBOJ_INACTIVITY_MS
+}
+
+/** Automatické ukončenie pre nečinnosť. Bez víťaza a bez zápisu do
+ *  histórie/ligy — nedohraný večer nie je výsledok. */
+function expireInactiveEvening(state: SubojState): boolean {
+  if (!subojInactive(state)) return false
+  state.phase = 'finished'
+  state.finishedAt = new Date().toISOString()
+  state.expired = true
+  state.winnerIds = []
+  state.pausedAt = null
+  state.breakEndsAt = null
+  state.countdownEndsAt = null
+  state.log.push('Večer automaticky ukončený pre nečinnosť (2 hodiny).')
+  return true
+}
+
 function lazyTransitions(state: SubojState): boolean {
+  if (expireInactiveEvening(state)) return true
   if (state.pausedAt) return false
   let changed = false
   const cur = state.current
@@ -1534,6 +1600,7 @@ function lazyTransitions(state: SubojState): boolean {
 /** Je splnená podmienka lenivého prechodu? Čistá kontrola bez klonu
  *  celého stavu (predtým sa pri každom pollingu klonoval celý večer). */
 function lazyDue(state: SubojState): boolean {
+  if (subojInactive(state)) return true
   if (state.pausedAt) return false
   const cur = state.current
   if (
@@ -1555,7 +1622,7 @@ async function withLazy(
 ): Promise<{ game: Game; state: SubojState }> {
   const first = await fetchSubojGame(code, hydrate)
   if (!lazyDue(first.state)) return first
-  const { game, state } = await updateSuboj(code, (s) => (lazyTransitions(s) ? s : null), { initial: first })
+  const { game, state } = await updateSuboj(code, (s) => (lazyTransitions(s) ? s : null), { initial: first, touchActivity: false })
   return { game, state }
 }
 
@@ -1578,6 +1645,8 @@ function openQuestion(state: SubojState, index: number, practice: boolean): void
   }
   state.phase = practice ? 'practice' : 'question'
   if (!practice) state.nextIndex = index + 1
+  // Čmáranica patrí do prestávky/čakania — s otázkou končí.
+  state.cmaranica = null
 }
 
 
@@ -1827,7 +1896,7 @@ function archiveView(archive: SubojArchive) {
  */
 async function archiveFinishedEvening(code: string, state: SubojState): Promise<void> {
   try {
-    if (state.phase !== 'finished' || !state.finishedAt) return
+    if (state.phase !== 'finished' || !state.finishedAt || state.expired) return
     const teams = standings(state)
     if (teams.length === 0) return
     if (state.winnerIds.length === 0 && state.nextIndex === 0) return
@@ -1930,6 +1999,7 @@ export async function subojCreateEvening(
     gameId: uid(),
     finishedAt: null,
     createdAt: new Date().toISOString(),
+    lastActivityAt: new Date().toISOString(),
     test: testMode === true,
     pinHash: await hashToken(cleanPin),
     hostTokenHash: await hashToken(hostToken),
@@ -2108,12 +2178,21 @@ export async function subojRejoinTeam(
   }
   const token = generateToken()
   const h = await hashToken(token)
+  // Kontroly aj vnútri CAS mutácie: dva súbežné návraty vydali token
+  // obom a odstránený/skončený večer sa dal prevziať.
   await updateSuboj(code, (s) => {
-    const t = s.teams.find((x) => x.id === team.id)
-    if (t) {
-      t.tokenHash = h
-      t.lastSeenAt = new Date().toISOString()
+    if (s.phase === 'finished' || s.expired) {
+      throw new Error('Tento večer už skončil.')
     }
+    const t = s.teams.find((x) => x.id === team.id && !x.removed)
+    if (!t) throw new Error('Žiadny tím s týmto názvom v tomto večeri nie je.')
+    if (Date.now() - Date.parse(t.lastSeenAt) < 30_000) {
+      throw new Error(
+        `Tím „${t.name}" je práve pripojený na inom telefóne. Ak je to váš telefón, počkajte chvíľu a skúste znova.`,
+      )
+    }
+    t.tokenHash = h
+    t.lastSeenAt = new Date().toISOString()
     s.log.push(`Tím „${team.name}" sa vrátil (nový telefón).`)
     return s
   }, { initial })
@@ -2176,7 +2255,7 @@ export async function subojGetState(
           s.tvLastSeenAt = new Date().toISOString()
           return s
         },
-        { bumpVersion: false },
+        { bumpVersion: false, tries: 1 },
       ).catch(() => null)
       const runtime = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime
       if (runtime?.waitUntil) runtime.waitUntil(heartbeat)
@@ -2186,15 +2265,10 @@ export async function subojGetState(
   else if (r === 'team') {
     const team = await findTeam(state, token)
     myTeamId = team.id
-    // Heartbeat tímu pre návrat/odovzdanie telefónu — len mimo otázky
-    // a hlasovania, aby zápisy nebili odpovede/hlasy 15 tímov naraz.
-    const heartbeatPhase =
-      state.phase === 'standings' ||
-      state.phase === 'break' ||
-      state.phase === 'tiebreak' ||
-      state.phase === 'finished' ||
-      (state.phase === 'lobby' && !state.breakVote.open)
-    if (heartbeatPhase && Date.now() - Date.parse(team.lastSeenAt) > 15_000) {
+    // Heartbeat tímu pre návrat/odovzdanie telefónu vo všetkých fázach
+    // (inak počas otázky lastSeenAt zostarlo a tím šiel prevziať).
+    // Jeden CAS pokus bez zvýšenia verzie odpovede neblokuje.
+    if (Date.now() - Date.parse(team.lastSeenAt) > 15_000) {
       // Heartbeat nesmie zdržať pohľad — zápis beží na pozadí.
       const heartbeat = updateSuboj(
         cleanCode,
@@ -2203,7 +2277,7 @@ export async function subojGetState(
           if (t) t.lastSeenAt = new Date().toISOString()
           return s
         },
-        { bumpVersion: false },
+        { bumpVersion: false, tries: 1 },
       ).catch(() => null)
       const runtime = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime
       if (runtime?.waitUntil) runtime.waitUntil(heartbeat)
@@ -2509,9 +2583,9 @@ export async function subojAnswer(
     corrected = JSON.stringify(mapped) !== JSON.stringify(tappedChoice)
     choice = mapped
   }
-  if (!meta) {
-    // Bez meta server stav ešte nečítal — pauza sa musí skontrolovať
-    // pred RPC, RPC v DB o pozastavení nevie.
+  if (!meta || (typeof meta.optionText !== 'string' && !Array.isArray(meta.optionTexts))) {
+    // Bez platnej meta server stav ešte nečítal — pauza sa musí
+    // skontrolovať pred RPC, RPC v DB o pozastavení nevie.
     const { state } = await fetchSubojGame(code)
     assertNotPaused(state)
   }
@@ -2545,6 +2619,22 @@ export async function subojAnswer(
   }
   if (rpc && rpc.error !== 'Čas na odpoveď vypršal.') {
     rpcError(rpc)
+    // Pauza mohla začať medzi kontrolou a RPC zápisom (RPC o pauze
+    // nevie): odpoveď zapísaná po pausedAt sa vráti späť.
+    {
+      const { state: afterRpc } = await fetchSubojGame(code)
+      if (afterRpc.pausedAt && afterRpc.current && !afterRpc.current.revealed) {
+        const team = await findTeam(afterRpc, teamToken).catch(() => null)
+        const ans = team ? afterRpc.current.answers[team.id] : null
+        if (team && ans && Date.parse(ans.at) > Date.parse(afterRpc.pausedAt)) {
+          await updateSuboj(code, (s) => {
+            if (s.current && !s.current.revealed) delete s.current.answers[team.id]
+            return s
+          }).catch(() => null)
+          throw new Error('Večer je pozastavený — moderátor ho musí najprv pokračovať.')
+        }
+      }
+    }
     // Všetci odpovedali → odhalenie hneď (jeden zápis posledného tímu).
     if (rpc.allAnswered === true) {
       const { state: nextState } = await updateSuboj(code, (s) => {
@@ -2955,8 +3045,21 @@ export async function subojApproveTeamQuestion(
   await updateSuboj(code, (s) => {
     const tq = s.teamQuestions.find((x) => x.id === id)
     if (!tq) return null
-    tq.status = approve ? 'schvalena' : 'zamietnuta'
-    if (approve && s.phase === 'lobby') {
+    const nextStatus = approve ? 'schvalena' : 'zamietnuta'
+    // Idempotentné: opakované schválenie vkladalo otázku do setu viackrát.
+    if (tq.status === nextStatus) return null
+    tq.status = nextStatus
+    if (!approve) {
+      // Už vložená schválená otázka sa zo setu vyberie a slot dostane
+      // klasickú otázku z banky.
+      const idx = s.questions.findIndex((x) => x.key === `tim-${tq.id}`)
+      if (idx >= 0) {
+        const used = new Set(s.questions.map((x) => x.key))
+        const replacement = classicQuestion(2, s.theme, used)
+        if (replacement) s.questions[idx] = replacement
+      }
+    }
+    if (approve && s.phase === 'lobby' && !s.questions.some((x) => x.key === `tim-${tq.id}`)) {
       // Schválená otázka od tímu sa zamieša do setu namiesto klasickej z banky.
       const candidates = s.questions
         .map((x, i) => ({ x, i }))
@@ -3014,6 +3117,37 @@ export async function subojCmaranicaStart(code: string, hostToken: string): Prom
   }, { initial })
 }
 
+/** Sanitizácia ťahov Čmáranice: len {c,w,p} v rozumných medziach,
+ *  cudzie polia a obrovské polia sa zahodia (stav aj broadcast). */
+function sanitizeCmaranicaStrokes(strokes: unknown[]): { c: string; w: number; p: number[] }[] {
+  const out: { c: string; w: number; p: number[] }[] = []
+  let totalNumbers = 0
+  for (const raw of strokes.slice(0, 300)) {
+    const st = raw as { c?: unknown; w?: unknown; p?: unknown }
+    if (!st || !Array.isArray(st.p)) continue
+    const p: number[] = []
+    for (const v of st.p.slice(0, 1000)) {
+      const n = Number(v)
+      if (!Number.isFinite(n)) break
+      p.push(Math.max(-100, Math.min(1100, Math.round(n * 10) / 10)))
+    }
+    if (p.length < 2) continue
+    if (p.length % 2 === 1) p.pop()
+    totalNumbers += p.length
+    if (totalNumbers > 20000) break
+    out.push({
+      c: typeof st.c === 'string' && /^#[0-9a-f]{6}$/i.test(st.c) ? st.c : '#111827',
+      w: Math.max(1, Math.min(40, Number(st.w) || 10)),
+      p,
+    })
+  }
+  return out
+}
+
+function cmaranicaPhaseOk(s: SubojState): boolean {
+  return s.phase === 'break' || s.phase === 'lobby' || s.phase === 'standings'
+}
+
 export async function subojCmaranicaStrokes(
   code: string,
   teamToken: string,
@@ -3025,12 +3159,13 @@ export async function subojCmaranicaStrokes(
   if (!Array.isArray(strokes) || strokes.length > 400) {
     throw new Error('Kresba je príliš veľká.')
   }
+  const clean = sanitizeCmaranicaStrokes(strokes)
   await updateSuboj(code, (s) => {
-    if (s.pausedAt || !s.cmaranica || s.cmaranica.state !== 'drawing') return null
+    if (s.pausedAt || !cmaranicaPhaseOk(s) || !s.cmaranica || s.cmaranica.state !== 'drawing') return null
     if (s.cmaranica.drawerTeamId !== team.id) {
       throw new Error('Kreslí len vylosovaný tím.')
     }
-    s.cmaranica.strokes = strokes
+    s.cmaranica.strokes = clean
     return s
   }, { initial })
 }
@@ -3042,7 +3177,7 @@ export async function subojCmaranicaBuzz(code: string, teamToken: string): Promi
   const team = await findTeam(state, teamToken)
   await updateSuboj(code, (s) => {
     assertNotPaused(s)
-    if (!s.cmaranica || s.cmaranica.state !== 'drawing') {
+    if (!cmaranicaPhaseOk(s) || !s.cmaranica || s.cmaranica.state !== 'drawing') {
       throw new Error('Čmáranica práve nebeží.')
     }
     if (s.cmaranica.drawerTeamId === team.id) {
@@ -3070,7 +3205,7 @@ export async function subojCmaranicaJudge(
   await assertHost(state, hostToken)
   await updateSuboj(code, (s) => {
     assertNotPaused(s)
-    if (!s.cmaranica) return null
+    if (!cmaranicaPhaseOk(s) || !s.cmaranica) return null
     if (correct) {
       s.cmaranica.state = 'revealed'
       const winner = s.cmaranica.buzzes[0]
@@ -3226,6 +3361,9 @@ export async function subojNewGame(code: string, hostToken: string, theme: strin
   await updateSuboj(code, (s) => {
     s.gameId = uid()
     s.finishedAt = null
+    // Nová hra po expirácii večer oživí — expired flag musí preč,
+    // inak by sa nová hra nikdy nezapísala do archívu/ligy.
+    s.expired = false
     s.theme = cleanTheme
     s.settings = { ...s.settings, rounds, perRound }
     s.questions = generated.questions
@@ -3246,6 +3384,27 @@ export async function subojNewGame(code: string, hostToken: string, theme: strin
     s.tieGuesses = {}
     s.tiebreakRan = false
     s.winnerIds = []
+    // Schválené otázky od tímov (aj zo skončenej fázy) sa zaradia do
+    // nového setu namiesto klasických z banky, až potom sa zoznam maže.
+    for (const tq of s.teamQuestions.filter((x) => x.status === 'schvalena')) {
+      if (s.questions.some((x) => x.key === `tim-${tq.id}`)) continue
+      const candidates = s.questions
+        .map((x, i) => ({ x, i }))
+        .filter(({ x }) => x.type === 'klasicka' && x.source === 'banka')
+      if (candidates.length === 0) break
+      const target = pick(candidates)
+      s.questions[target.i] = {
+        key: `tim-${tq.id}`,
+        type: 'klasicka',
+        category: 'Otázka od tímu',
+        question: tq.text,
+        options: tq.options,
+        correct: tq.correct,
+        fact: `Správna odpoveď: ${tq.options[tq.correct]}. Otázku poslal tím ${tq.teamName}.`,
+        difficulty: 2,
+        source: 'tim',
+      }
+    }
     s.teamQuestions = []
     s.hostAlerts = []
     s.lastAudit = null
@@ -3461,20 +3620,38 @@ export async function subojNewSeason(
   return archiveView(archive)
 }
 
-/** Odznak NAŽIVO na tlačidle Súboj mozgov (bez prezradenia kódu). */
+/** Odznak NAŽIVO na tlačidle Súboj mozgov (bez prezradenia kódu).
+ *  Svieti len pri nedávnej skutočnej aktivite; starý nedokončený
+ *  večer po 2 hodinách nečinnosti rovno automaticky ukončí, aby
+ *  nesvietil NAŽIVO, keď sa už dávno nehrá (Daniel, 22. 12. 2026). */
 export async function subojLiveStatus(): Promise<{ live: boolean; teams: number }> {
   try {
     const { data } = await supabase
       .from('games')
-      .select('test:kviz_state->test, phase:kviz_state->>phase, teams:kviz_state->teams')
+      .select(
+        'code, status, test:kviz_state->test, phase:kviz_state->>phase, createdAt:kviz_state->>createdAt, lastActivityAt:kviz_state->>lastActivityAt, pausedAt:kviz_state->>pausedAt, lastSkippedAt:kviz_state->>lastSkippedAt, teams:kviz_state->teams, current:kviz_state->current, teamQuestions:kviz_state->teamQuestions',
+      )
       .eq('mode', 'kviz')
-      .eq('status', 'playing')
+      .in('status', ['playing', 'lobby'])
       .eq('kviz_state->>suboj', 'true')
       .order('created_at', { ascending: false })
-      .limit(5)
+      .limit(20)
     for (const row of data ?? []) {
-      const r = row as { test?: boolean; phase?: string; teams?: SubojTeam[] }
-      if (!r.test && r.phase !== 'finished') {
+      const r = row as {
+        code: string
+        status: string
+        test?: boolean
+        phase?: string
+      } & Partial<ActivitySource>
+      if (r.phase === 'finished') continue
+      if (subojInactive(r)) {
+        // Samo sa vypne: ukončí sa v DB, nielen skryje odznak.
+        await updateSuboj(r.code, (st) => (expireInactiveEvening(st) ? st : null), {
+          touchActivity: false,
+        }).catch(() => null)
+        continue
+      }
+      if (!r.test && r.status === 'playing') {
         return { live: true, teams: (r.teams ?? []).filter((t) => !t.removed).length }
       }
     }
@@ -3492,7 +3669,7 @@ export async function subojHighScores(): Promise<
     const { data } = await supabase
       .from('games')
       .select(
-        'code, created_at, test:kviz_state->test, venue:kviz_state->>venue, winnerIds:kviz_state->winnerIds, teams:kviz_state->teams',
+        'code, created_at, test:kviz_state->test, expired:kviz_state->expired, venue:kviz_state->>venue, winnerIds:kviz_state->winnerIds, teams:kviz_state->teams',
       )
       .eq('mode', 'kviz')
       .eq('status', 'finished')
@@ -3505,11 +3682,12 @@ export async function subojHighScores(): Promise<
         code: string
         created_at: string
         test?: boolean
+        expired?: boolean
         venue?: string
         winnerIds?: string[]
         teams?: SubojTeam[]
       }
-      if (r.test) continue
+      if (r.test || r.expired) continue
       const winners = (r.teams ?? [])
         .filter((t) => (r.winnerIds ?? []).includes(t.id))
         .map((t) => ({ name: t.name, score: Math.round(t.score) }))

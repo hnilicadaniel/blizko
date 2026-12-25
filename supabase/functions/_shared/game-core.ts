@@ -885,11 +885,15 @@ export interface FaraonSeatView {
   isTurn: boolean
   isDealer: boolean
   roundWins: number
+  /** Skončil (bez kariet), červená sedma ho ešte môže vrátiť. */
+  isFinished: boolean
 }
-export interface FaraonMoveView extends Omit<FaraonMove, 'playerId'> {
+export interface FaraonMoveView extends Omit<FaraonMove, 'playerId' | 'returnedId'> {
   name: string
   isBot: boolean
   mine: boolean
+  /** Meno hráča vráteného červenou sedmou (kind 'return'). */
+  returnedName: string | null
 }
 export interface FaraonView {
   phase: FaraonState['phase']
@@ -909,6 +913,10 @@ export interface FaraonView {
   inRound: boolean
   pending: { kind: 'seven' | 'eso'; count: number } | null
   pendingForMe: boolean
+  /** Skončený hráč, ktorého červená sedma ešte môže vrátiť (+3 karty). */
+  finishedName: string | null
+  /** Koľko ťahov ešte zostáva na návrat červenou sedmou. */
+  returnTurnsLeft: number
   lastMoves: FaraonMoveView[]
   roundWinnerName: string | null
   winnerNames: string[]
@@ -8686,6 +8694,7 @@ function faraonView(
       isTurn: !!table && table.turnId === id && f.phase === 'playing',
       isDealer: f.dealerId === id,
       roundWins: f.roundWins[id] ?? 0,
+      isFinished: !!table && table.finishedId === id,
     })),
     topCard: table && table.pile.length ? table.pile[table.pile.length - 1] : null,
     activeSuit: table?.activeSuit ?? null,
@@ -8695,6 +8704,8 @@ function faraonView(
     inRound: !!table && table.order.includes(me.id),
     pending: table?.pending ?? null,
     pendingForMe: !!table?.pending && table.turnId === me.id,
+    finishedName: table?.finishedId ? nameOf(table.finishedId) : null,
+    returnTurnsLeft: table?.returnWindow?.length ?? 0,
     lastMoves: (table?.moves ?? []).map((m) => ({
       seq: m.seq,
       kind: m.kind,
@@ -8706,6 +8717,7 @@ function faraonView(
       name: nameOf(m.playerId),
       isBot: isBot(m.playerId),
       mine: m.playerId === me.id,
+      returnedName: m.returnedId ? nameOf(m.returnedId) : null,
     })),
     roundWinnerName: f.roundWinnerId ? nameOf(f.roundWinnerId) : null,
     winnerNames: f.winnerIds.map(nameOf),

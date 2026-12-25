@@ -186,6 +186,8 @@ function moveText(m: FaraonMoveView): string {
     }
     case 'defense':
       return `🛡️ ${who} ${m.mine ? 'si sa ubránil' : 'sa ubránil'} zeleným dolníkom — trest padá!`
+    case 'return':
+      return `❤️ ${who} ${m.mine ? 'si vrátil' : 'vrátil'} červenou sedmou hráča ${m.returnedName ?? ''} do hry — berie si ${m.drew ?? 3} karty!`
     case 'draw':
       return `${who} ${m.mine ? 'si potiahol' : 'potiahol'} kartu`
     case 'penalty':
@@ -478,6 +480,7 @@ export function FaraonPanel({
             <span className="faraon-seat-meta">
               {seat.roundWins > 0 && <>👑×{seat.roundWins} </>}
               {seat.isDealer && 'rozdáva'}
+              {seat.isFinished && view.phase === 'playing' && ' · skončil/a ❤️?'}
               {seat.isTurn && view.phase === 'playing' && ' · na ťahu'}
             </span>
           </div>
@@ -506,6 +509,14 @@ export function FaraonPanel({
 
       {view.phase === 'playing' && (
         <>
+          {view.finishedName && (
+            <p className="faraon-pending" role="alert">
+              ❤️ {view.finishedName} skončil/a bez kariet — červená (srdcová) sedma ho/ju
+              ešte môže vrátiť do hry, berie si potom 3 karty. Zostáva{' '}
+              {view.returnTurnsLeft ?? 0}{' '}
+              {(view.returnTurnsLeft ?? 0) === 1 ? 'ťah' : 'ťahy'}.
+            </p>
+          )}
           {view.pending && (
             <p className="faraon-pending" role="alert">
               {view.pending.kind === 'seven'
@@ -726,6 +737,7 @@ export function FaraonPanel({
           <li>Prikľadá sa rovnaká farba alebo hodnota; viac kariet rovnakej hodnoty naraz ide tiež.</li>
           <li>Keď nemáš hrateľnú kartu, potiahneš 1 a ťah končí.</li>
           <li><strong>Sedma</strong> — ďalší berie 3 karty a nehrá. Sedmy sa reťazia (3/6/9…). Obrana: <strong>zelený dolník</strong> 🛡️ trest celý zruší.</li>
+          <li><strong>Červená (srdcová) sedma</strong> ❤️ vracia do hry hráča, ktorý skončil v poslednom kole — kým ostatní nemali všetci svoj ťah. Ide vtedy na čokoľvek a vrátený hráč si berie 3 karty.</li>
           <li><strong>Eso</strong> — ďalší stojí. Esá sa reťazia.</li>
           <li><strong>Horník</strong> je divoký — položí sa na čokoľvek a volíš novú farbu.</li>
           <li>Kolo vyhráva prvý bez kariet. Po zvolenom počte kôl vyhráva najviac víťazstiev kôl; pri remíze rozhodujúce kolo.</li>

@@ -822,10 +822,11 @@ export interface FaraonSeatView {
   isTurn: boolean
   isDealer: boolean
   roundWins: number
+  isFinished?: boolean
 }
 export interface FaraonMoveView {
   seq: number
-  kind: 'play' | 'draw' | 'penalty' | 'stand' | 'defense' | 'leave'
+  kind: 'play' | 'draw' | 'penalty' | 'stand' | 'defense' | 'leave' | 'return'
   cards: FaraonCard[]
   drew?: number
   chosenSuit?: FaraonSuit | null
@@ -834,6 +835,7 @@ export interface FaraonMoveView {
   name: string
   isBot: boolean
   mine: boolean
+  returnedName?: string | null
 }
 export interface FaraonView {
   phase: 'lobby' | 'playing' | 'roundEnd' | 'finished'
@@ -851,6 +853,8 @@ export interface FaraonView {
   inRound: boolean
   pending: { kind: 'seven' | 'eso'; count: number } | null
   pendingForMe: boolean
+  finishedName?: string | null
+  returnTurnsLeft?: number
   lastMoves: FaraonMoveView[]
   roundWinnerName: string | null
   winnerNames: string[]

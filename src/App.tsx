@@ -400,10 +400,9 @@ const PRIPAD_BLOCKED = false
 const BINGO_BLOCKED = true
 
 /** 16. hra Faraón (25. 12. 2026, brožúra brozura-faraon) — kartová hra
- *  so slovenským balíčkom, postavená podľa zaklikanej brožúry, ale
- *  verejne zablokovaná ako Už čoskoro, kým ju Daniel neotvorí.
- *  V test režime (?test=1) sa dá otestovať. */
-const FARAON_BLOCKED = true
+ *  so slovenským balíčkom podľa zaklikanej brožúry. Daniel ju
+ *  25. 12. 2026 otvoril verejne. */
+const FARAON_BLOCKED = false
 
 function readHomeMode(): HomeMode {
   try {
@@ -1593,7 +1592,8 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
     { title: '5 kariet a slovenský balíček', text: 'Hrá sa s 32 kartami: srdce, guľa, žaluď a zeleň od sedmy po eso. Každý dostane 5 kariet, začína hráč po rozdávajúcom. Dá sa hrať aj sólo proti 3 botom appky.' },
     { title: 'Prikladaj farbu alebo hodnotu', text: 'Na kôpku položíš kartu rovnakej farby alebo rovnakej hodnoty. Viac kariet rovnakej hodnoty naraz ide tiež a účinky sa sčítajú. Keď nemáš hrateľnú kartu, potiahneš 1 a ťah končí.' },
     { title: 'Sedma, eso, horník a obrana', text: 'Sedma: ďalší berie 3 karty a nehrá, sedmy sa reťazia. Obrana proti trestu je zelený dolník — trest celý padá. Eso: ďalší stojí, esá sa reťazia. Horník je divoký, položí sa na čokoľvek a volíš novú farbu.' },
-    { title: 'Kolá bez bodov', text: 'Kolo vyhráva prvý bez kariet. Hostiteľ v lobby zvolí 1, 3 alebo 5 kôl; po nich vyhráva hráč s najviac víťazstvami kôl. Pri remíze sa hrá rozhodujúce kolo.' },
+    { title: 'Červená sedma vracia do hry', text: 'Červená (srdcová) sedma vracia do hry hráča, ktorý skončil v poslednom kole — kým ostatní nemali všetci svoj ťah, ide na čokoľvek a vrátený hráč si berie 3 karty.' },
+    { title: 'Kolá bez bodov', text: 'Kolo vyhráva prvý bez kariet, ak ho nikto červenou sedmou nevráti. Hostiteľ v lobby zvolí 1, 3 alebo 5 kôl; po nich vyhráva hráč s najviac víťazstvami kôl. Pri remíze sa hrá rozhodujúce kolo.' },
     { title: 'Štatistiky večera', text: 'Na konci appka ukáže, kto položil najviac sedmiel a horníkov, kto prijal najväčší trest a aké bolo najrýchlejšie kolo.' },
   ],
   pripad: [

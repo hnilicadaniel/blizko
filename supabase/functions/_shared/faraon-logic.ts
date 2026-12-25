@@ -85,6 +85,11 @@ export function isRedSeven(c: FaraonCard): boolean {
 /** Koľko kariet si berie hráč vrátený červenou sedmou. */
 export const FARAON_RETURN_CARDS = 3
 
+/** Porazený má v ďalšom kole o jednu kartu menej (najmenej jednu). */
+export function faraonNextHandSize(current: number): number {
+  return Math.max(1, Math.min(FARAON_HAND_SIZE, current) - 1)
+}
+
 /**
  * Dá sa karta položiť na kôpku v bežnom ťahu (bez čakajúceho trestu)?
  * Horník je divoký — položí sa na čokoľvek. Inak rovnaká farba
@@ -165,16 +170,14 @@ export interface FaraonRoundState {
   dealerId: string
   /** Čakajúci účinok na hráča na ťahu: sedmový trest alebo eso státie. */
   pending: { kind: 'seven' | 'eso'; count: number } | null
-  /**
-   * Hráč, ktorý sa zbavil všetkých kariet, ale kolo ešte neskončilo:
-   * ostatní majú ešte po jednom ťahu a červená sedma ho môže vrátiť
-   * do hry s 3 kartami. Keď okno prejde bez návratu, je víťazom kola.
-   */
-  finishedId: string | null
-  /** Hráči, ktorí ešte majú ťah na vrátenie skončeného červenou sedmou. */
-  returnWindow: string[]
-  /** Víťaz kola (prvý bez kariet, nevrátený), inak null. */
+  /** Hráči, ktorí už dohrali (bez kariet), v poradí skončenia. */
+  finishedIds: string[]
+  /** Víťaz kola (prvý bez kariet), určený až na konci kola, inak null. */
   winnerId: string | null
+  /** Porazený kola — posledný hráč, ktorému zostali karty, inak null. */
+  loserId: string | null
+  /** Počet kariet, s ktorým každý hráč kolo začínal (postih porazeného). */
+  handSizes: Record<string, number>
   startedAt: string
   moves: FaraonMove[]
   moveSeq: number
@@ -189,12 +192,18 @@ export function dealFaraonRound(
   order: string[],
   dealerId: string,
   deck: FaraonCard[] = shuffleFaraon(makeFaraonDeck()),
+  handSizes: Record<string, number> = {},
 ): FaraonRoundState {
   const hands: Record<string, FaraonCard[]> = {}
-  for (const id of order) hands[id] = []
+  const sizes: Record<string, number> = {}
+  for (const id of order) {
+    hands[id] = []
+    sizes[id] = Math.max(1, Math.min(FARAON_HAND_SIZE, handSizes[id] ?? FARAON_HAND_SIZE))
+  }
   const rest = [...deck]
   for (let i = 0; i < FARAON_HAND_SIZE; i++) {
     for (const id of order) {
+      if (i >= sizes[id]) continue
       const c = rest.pop()
       if (c) hands[id].push(c)
     }
@@ -210,9 +219,10 @@ export function dealFaraonRound(
     turnId: order[(dealerIdx + 1) % order.length],
     dealerId,
     pending: null,
-    finishedId: null,
-    returnWindow: [],
+    finishedIds: [],
     winnerId: null,
+    loserId: null,
+    handSizes: sizes,
     startedAt: new Date().toISOString(),
     moves: [],
     moveSeq: 0,
@@ -254,18 +264,34 @@ export function drawFaraonCards(s: FaraonRoundState, n: number): FaraonCard[] {
   return out
 }
 
-/** Staršie rozbehnuté kolá nemajú finishedId/returnWindow — doplní ich. */
+/** Staršie rozbehnuté kolá majú finishedId/returnWindow — prevedie ich. */
 function normalizeFaraonRound(s: FaraonRoundState): void {
-  if (s.finishedId === undefined) s.finishedId = null
-  if (!Array.isArray(s.returnWindow)) s.returnWindow = []
+  const legacy = s as FaraonRoundState & {
+    finishedId?: string | null
+    returnWindow?: string[]
+  }
+  if (!Array.isArray(s.finishedIds)) {
+    s.finishedIds = legacy.finishedId ? [legacy.finishedId] : []
+  }
+  if (s.loserId === undefined) s.loserId = null
+  if (!s.handSizes) {
+    s.handSizes = Object.fromEntries(s.order.map((id) => [id, FARAON_HAND_SIZE]))
+  }
+  delete legacy.finishedId
+  delete legacy.returnWindow
 }
 
-/** Ďalší hráč v poradí, ktorý ešte hrá (skončený sa preskakuje). */
+/** Hráči, ktorí ešte hrajú (nedohrali). */
+function activeFaraonIds(s: FaraonRoundState): string[] {
+  return s.order.filter((id) => !s.finishedIds.includes(id))
+}
+
+/** Ďalší hráč v poradí, ktorý ešte hrá (dohraní sa preskakujú). */
 function nextTurnId(s: FaraonRoundState, fromId: string): string {
   const idx = s.order.indexOf(fromId)
   for (let i = 1; i <= s.order.length; i++) {
     const cand = s.order[(idx + i) % s.order.length]
-    if (cand !== s.finishedId) return cand
+    if (!s.finishedIds.includes(cand)) return cand
   }
   return fromId
 }
@@ -274,7 +300,7 @@ function nextTurnId(s: FaraonRoundState, fromId: string): string {
  * Hráči po hráčovi, ktorí kvôli esám stoja: každé eso zastaví iného
  * nasledujúceho hráča (2 esá = dvaja, 3 esá = traja). Nikto nestojí
  * viackrát — pri menšom počte hráčov sa zastavia len všetci ostatní.
- * Skončený hráč čakajúci na návrat sa do státia nepočíta.
+ * Dohraní hráči sa do státia nepočítajú.
  */
 function standingPlayersAfter(s: FaraonRoundState, fromId: string, count: number): string[] {
   const out: string[] = []
@@ -289,42 +315,23 @@ function standingPlayersAfter(s: FaraonRoundState, fromId: string, count: number
 }
 
 /**
- * Hráč sa zbavil kariet: kolo ešte nekončí — ostatní majú po jednom
- * ťahu a červená sedma ho môže vrátiť do hry s 3 kartami. Bez ďalších
- * hráčov (alebo keď už niekto skončený čaká) sa rozhodne hneď.
+ * Keď zostane jediný hráč s kartami a ostatní už dohrali, ten prehráva
+ * kolo a víťazom je prvý dohraný. Vráti true, ak kolo skončilo.
  */
-function markFinished(s: FaraonRoundState, playerId: string): void {
-  const others = s.order.filter((id) => id !== playerId)
-  if (others.length === 0) {
-    s.winnerId = playerId
-    s.pending = null
-    s.finishedId = null
-    s.returnWindow = []
-    s.turnId = playerId
-    return
-  }
-  s.finishedId = playerId
-  // Okno v poradí ťahov od hráča po skončenom.
-  const idx = s.order.indexOf(playerId)
-  s.returnWindow = s.order
-    .slice(idx + 1)
-    .concat(s.order.slice(0, idx))
-    .filter((id) => id !== playerId)
-}
-
-/**
- * Ťah hráča v návratovom okne prebehol bez červenej sedmy. Keď okno
- * vyprší, skončený hráč vyhráva kolo. Vráti true, ak kolo skončilo.
- */
-function consumeReturnWindow(s: FaraonRoundState, playerIds: string[]): boolean {
-  if (!s.finishedId) return false
-  s.returnWindow = s.returnWindow.filter((id) => !playerIds.includes(id))
-  if (s.returnWindow.length > 0) return false
-  s.winnerId = s.finishedId
-  s.finishedId = null
+function finishRoundIfLastWithCards(s: FaraonRoundState): boolean {
+  const active = activeFaraonIds(s)
+  if (active.length !== 1 || s.finishedIds.length === 0) return false
+  s.loserId = active[0]
+  s.winnerId = s.finishedIds[0]
   s.pending = null
   s.turnId = s.winnerId
   return true
+}
+
+/** Hráč dohral (bez kariet); ostatní hrajú ďalej až po posledného. */
+function markFinished(s: FaraonRoundState, playerId: string): boolean {
+  if (!s.finishedIds.includes(playerId)) s.finishedIds.push(playerId)
+  return finishRoundIfLastWithCards(s)
 }
 
 /**
@@ -332,7 +339,7 @@ function consumeReturnWindow(s: FaraonRoundState, playerIds: string[]): boolean 
  * (viac kariet naraz len rovnakej hodnoty, účinky sa sčítajú).
  * Pri čakajúcom treste smie hráč položiť len odpoveď (sedmu/zeleného
  * dolníka na sedmu, eso na eso); zelený dolník trest celý ruší.
- * Červená sedma v návratovom okne ide na čokoľvek a vracia skončeného
+ * Červená sedma ide na čokoľvek a vracia ktoréhokoľvek už dohraného
  * hráča do hry s 3 kartami (trest/státie tým padá).
  * chosenSuit je povinná pri horníkovi (okrem poslednej karty kola).
  * Vráti popis účinku pre štatistiky, alebo vyhodí Error so slovenskou
@@ -343,6 +350,7 @@ export function playFaraonCards(
   playerId: string,
   cards: FaraonCard[],
   chosenSuit?: FaraonSuit | null,
+  returnTargetId?: string | null,
 ): { sevens: number; horniks: number; defense: boolean; returnedId: string | null } {
   normalizeFaraonRound(s)
   if (s.winnerId) throw new Error('Kolo už skončilo.')
@@ -359,9 +367,13 @@ export function playFaraonCards(
     if (!hand.some((c) => faraonCardKey(c) === k)) throw new Error('Túto kartu v ruke nemáš.')
   }
   const top = s.pile[s.pile.length - 1]
-  // Návrat červenou sedmou: len kým skončený hráč čaká v okne;
-  // vtedy ide na čokoľvek, aj na čakajúci trest či státie.
-  const returnPlay = !!s.finishedId && cards.some(isRedSeven)
+  // Návrat červenou sedmou: kým aspoň jeden hráč už dohral, ide na
+  // čokoľvek, aj na čakajúci trest či státie. Hráč si vyberá, koho
+  // vráti; bez výberu sa vracia posledný dohraný.
+  const returnPlay = s.finishedIds.length > 0 && cards.some(isRedSeven)
+  if (returnPlay && returnTargetId && !s.finishedIds.includes(returnTargetId)) {
+    throw new Error('Tohto hráča červenou sedmou vrátiť nemôžeš.')
+  }
   let defense = false
   if (returnPlay) {
     // Bez kontroly farby/hodnoty aj trestu — návrat má prednosť.
@@ -410,44 +422,32 @@ export function playFaraonCards(
   if (returnPlay) {
     // Vrátený hráč si berie 3 karty a hrá ďalej; čakajúci trest/státie
     // padá a sedmový trest sa na ďalšieho neprenáša.
-    const returnedId = s.finishedId as string
+    const returnedId = returnTargetId ?? s.finishedIds[s.finishedIds.length - 1]
     const drawn = drawFaraonCards(s, FARAON_RETURN_CARDS)
     s.hands[returnedId] = [...(s.hands[returnedId] ?? []), ...drawn]
-    s.finishedId = null
-    s.returnWindow = []
+    s.finishedIds = s.finishedIds.filter((id) => id !== returnedId)
     s.pending = null
     logMove(s, playerId, 'return', cards, { drew: drawn.length, returnedId })
     if (emptied) {
-      // Červenou sedmou sa hráč sám zbavil kariet — teraz čaká on.
+      // Červenou sedmou sa hráč sám zbavil kariet — teraz dohral on.
+      // Ak je vrátený jediný s kartami, ten kolo prehráva.
       markFinished(s, playerId)
     }
     s.turnId = s.winnerId ?? nextTurnId(s, playerId)
     return { sevens, horniks, defense, returnedId }
   }
 
-  if (emptied && s.finishedId) {
-    // Ďalší hráč sa zbavil kariet bez návratu prvého — kolo vyhráva
-    // ten, čo skončil prvý.
-    const winnerId = s.finishedId
-    logMove(s, playerId, defense ? 'defense' : 'play', cards, {
-      chosenSuit: rank === 'hornik' ? (chosenSuit ?? null) : null,
-    })
-    s.winnerId = winnerId
-    s.finishedId = null
-    s.returnWindow = []
-    s.pending = null
-    s.turnId = winnerId
-    return { sevens, horniks, defense, returnedId: null }
-  }
-
   // Účinky: sedmy sa sčítajú s čakajúcim trestom (reťaz), zelený
   // dolník trest ruší celý a ďalší hrá normálne naň. Esá sa neuplatnia
   // ako viacnásobné státie jedného hráča: každé eso hneď zastaví iného
   // nasledujúceho hráča (2 esá = stoja dvaja po hráčovi, 3 esá = traja).
-  // Účinok platí aj vtedy, keď hráč práve skončil (posledná sedma/eso).
-  if (emptied) markFinished(s, playerId)
+  // Účinok platí aj vtedy, keď hráč práve dohral (posledná sedma/eso),
+  // kým kolo neskončilo posledným hráčom s kartami.
+  const roundEnded = emptied ? markFinished(s, playerId) : false
   let skippedIds: string[] = []
-  if (defense) {
+  if (roundEnded) {
+    s.pending = null
+  } else if (defense) {
     s.pending = null
   } else if (rank === '7') {
     const before = s.pending?.kind === 'seven' ? s.pending.count : 0
@@ -467,19 +467,12 @@ export function playFaraonCards(
     s.turnId = s.winnerId
   } else if (rank === 'eso') {
     // Ťah dostane prvý hráč po všetkých stojacich; ak stoja všetci
-    // ostatní, hrá znova ten, čo esá položil (alebo skončený vyhráva).
+    // ostatní, hrá znova ten, čo esá položil (ak sám dohral, prvý
+    // stojaci po ňom).
     const lastSkipped = skippedIds[skippedIds.length - 1]
     s.turnId = lastSkipped ? nextTurnId(s, lastSkipped) : nextTurnId(s, playerId)
-    if (emptied) {
-      consumeReturnWindow(s, skippedIds)
-    } else {
-      consumeReturnWindow(s, [playerId, ...skippedIds])
-    }
-  } else if (emptied) {
-    s.turnId = nextTurnId(s, playerId)
   } else {
     s.turnId = nextTurnId(s, playerId)
-    consumeReturnWindow(s, [playerId])
   }
   return { sevens, horniks, defense, returnedId: null }
 }
@@ -503,7 +496,6 @@ export function drawFaraonTurn(s: FaraonRoundState, playerId: string): FaraonCar
   s.hands[playerId] = [...(s.hands[playerId] ?? []), ...drawn]
   logMove(s, playerId, 'draw', [], { drew: drawn.length })
   s.turnId = nextTurnId(s, playerId)
-  consumeReturnWindow(s, [playerId])
   return drawn
 }
 
@@ -524,7 +516,6 @@ export function acceptFaraonPending(s: FaraonRoundState, playerId: string): numb
     s.hands[playerId] = [...(s.hands[playerId] ?? []), ...drawn]
     logMove(s, playerId, 'penalty', [], { drew: drawn.length, pendingCount: pending.count })
     s.turnId = nextTurnId(s, playerId)
-    consumeReturnWindow(s, [playerId])
     return drawn.length
   }
   // Staršie rozbehnuté eso státie: hráč na ťahu stojí a každé ďalšie
@@ -533,15 +524,13 @@ export function acceptFaraonPending(s: FaraonRoundState, playerId: string): numb
   logMove(s, playerId, 'stand', [], { pendingCount: skipped.length, skippedIds: skipped })
   const lastSkipped = skipped[skipped.length - 1]
   s.turnId = nextTurnId(s, lastSkipped)
-  consumeReturnWindow(s, skipped)
   return 0
 }
 
 /**
  * Odchod hráča z kola: karty sa vyradia (neidú do balíčka ani kôpky),
  * hra beží ďalej pre zvyšok. Ak bol na ťahu, ťah prejde na ďalšieho
- * a čakajúci trest/státie zanikne s ním. Ak ostane jediný hráč,
- * vyhráva kolo.
+ * a čakajúci trest/státie zanikne s ním.
  */
 export function removeFaraonPlayer(s: FaraonRoundState, playerId: string): void {
   normalizeFaraonRound(s)
@@ -550,31 +539,26 @@ export function removeFaraonPlayer(s: FaraonRoundState, playerId: string): void 
   const idx = s.order.indexOf(playerId)
   s.order = s.order.filter((id) => id !== playerId)
   delete s.hands[playerId]
+  s.finishedIds = s.finishedIds.filter((id) => id !== playerId)
   logMove(s, playerId, 'leave', [])
   if (s.winnerId) return
-  if (s.finishedId === playerId) {
-    // Skončený hráč odišiel — návratové okno zaniká, hrá sa ďalej.
-    s.finishedId = null
-    s.returnWindow = []
-  }
+  if (s.order.length === 0) return
+  // Zostal jediný s kartami a ostatní dohrali — ten prehráva kolo.
+  if (finishRoundIfLastWithCards(s)) return
   if (s.order.length === 1) {
+    // Nikto ešte nedohral a ostatní odišli — zostávajúci vyhráva kolo.
     s.winnerId = s.order[0]
     s.pending = null
-    s.finishedId = null
-    s.returnWindow = []
     s.turnId = s.order[0]
     return
   }
-  if (s.order.length === 0) return
   if (wasTurn) {
     s.pending = null
-    // Ďalší v poradí, ktorý ešte hrá (skončený sa preskakuje).
+    // Ďalší v poradí, ktorý ešte hrá (dohraní sa preskakujú).
     let next = s.order[idx % s.order.length]
-    if (next === s.finishedId) next = nextTurnId(s, next)
+    if (s.finishedIds.includes(next)) next = nextTurnId(s, next)
     s.turnId = next
   }
-  // Odídený hráč už skončeného nevráti — okno sa môže vyprázdniť.
-  consumeReturnWindow(s, [playerId])
 }
 
 /**
@@ -598,11 +582,15 @@ export function faraonBotTurn(
   normalizeFaraonRound(s)
   if (s.winnerId || s.turnId !== botId) return none
   const hand = s.hands[botId] ?? []
-  // Skončeného hráča bot červenou sedmou vráti do hry, ak ju má.
-  if (s.finishedId) {
+  // Dohraného hráča bot červenou sedmou vráti do hry, ak ju má;
+  // prednostne človeka, inak posledného dohraného.
+  if (s.finishedIds.length > 0) {
     const red = hand.find(isRedSeven)
     if (red) {
-      const r = playFaraonCards(s, botId, [red])
+      const target =
+        s.finishedIds.find((id) => !id.startsWith('bot')) ??
+        s.finishedIds[s.finishedIds.length - 1]
+      const r = playFaraonCards(s, botId, [red], null, target)
       return { ...r, drewPenalty: 0 }
     }
   }

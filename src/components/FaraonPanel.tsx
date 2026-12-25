@@ -22,8 +22,9 @@ import './faraon.css'
 
 /**
  * 👑 Faraón (25. 12. 2026, brožúra brozura-faraon).
- * Slovenský balíček kreslený v SVG (srdce/guľa/žaluď/zeleň), egyptská
- * téma lapis + zlato. Hrateľné karty sa NEzvýrazňujú (brožúra: nie) —
+ * Tradičný slovenský balíček kreslený vlastným SVG (srdce/guľa ako
+ * zvonček/žaluď/zeleň, ľudové postavy, rímske čísla), egyptská téma
+ * lapis + zlato okolo stola. Hrateľné karty sa NEzvýrazňujú —
  * zdvihne sa len karta, ktorú si hráč sám vyberie ťuknutím.
  */
 
@@ -44,10 +45,10 @@ export const FARAON_RANK_LABELS: Record<FaraonRank, string> = {
   eso: 'eso',
 }
 const RANK_SHORT: Record<FaraonRank, string> = {
-  '7': '7',
-  '8': '8',
-  '9': '9',
-  '10': '10',
+  '7': 'VII',
+  '8': 'VIII',
+  '9': 'IX',
+  '10': 'X',
   dolnik: 'D',
   hornik: 'H',
   kral: 'K',
@@ -61,83 +62,48 @@ export function faraonCardName(c: FaraonCard): string {
 
 const cardKey = (c: FaraonCard) => `${c.suit}:${c.rank}`
 
-/** Znak farby slovenskej karty ako SVG (srdce ♥, guľa ●, žaluď, zeleň). */
+/** Znak tradičnej slovenskej karty ako vlastné SVG. */
 export function FaraonSuitSvg({ suit, size = 44 }: { suit: FaraonSuit; size?: number }) {
   if (suit === 'srdce') {
     return (
       <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
-        <defs>
-          <radialGradient id="faraon-srdce-g" cx="35%" cy="25%" r="80%">
-            <stop offset="0%" stopColor="#ff8a7a" />
-            <stop offset="45%" stopColor="#e11d2e" />
-            <stop offset="100%" stopColor="#8f1020" />
-          </radialGradient>
-        </defs>
-        <path
-          d="M50 90 C18 64 7 46 7 29 C7 14 19 5 32 5 C42 5 48 11 50 20 C52 11 58 5 68 5 C81 5 93 14 93 29 C93 46 82 64 50 90 Z"
-          fill="url(#faraon-srdce-g)"
-          stroke="#6d0d18"
-          strokeWidth="4"
-          strokeLinejoin="round"
-        />
-        <ellipse cx="31" cy="24" rx="11" ry="7" fill="#fff" opacity=".45" transform="rotate(-24 31 24)" />
+        <path d="M50 92 C16 66 6 47 7 29 C8 13 20 4 33 5 C43 6 49 12 50 21 C51 12 57 6 67 5 C80 4 92 13 93 29 C94 47 84 66 50 92 Z" fill="#d92323" stroke="#5f0d12" strokeWidth="4" strokeLinejoin="round" />
+        <path d="M50 21 C46 38 46 62 50 88 C38 72 22 55 15 38 C25 48 39 50 50 42 C61 50 75 48 85 38 C78 55 62 72 50 88" fill="#b30f1d" opacity=".55" />
+        <ellipse cx="30" cy="23" rx="11" ry="6" fill="#fff" opacity=".5" transform="rotate(-24 30 23)" />
       </svg>
     )
   }
   if (suit === 'gula') {
+    // Guľa ako tradičný zvonček: žlto-červená kupola na zelenej šiškovej báze.
     return (
       <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
-        <defs>
-          <radialGradient id="faraon-gula-g" cx="32%" cy="26%" r="82%">
-            <stop offset="0%" stopColor="#ffe1a8" />
-            <stop offset="38%" stopColor="#f59e0b" />
-            <stop offset="78%" stopColor="#d94f04" />
-            <stop offset="100%" stopColor="#8a2d08" />
-          </radialGradient>
-        </defs>
-        <circle cx="50" cy="50" r="42" fill="url(#faraon-gula-g)" stroke="#6d2406" strokeWidth="4" />
-        <path d="M18 67 Q50 48 82 67" fill="none" stroke="#fff7ed" strokeWidth="4" opacity=".55" />
-        <path d="M50 9 Q34 50 50 91 M50 9 Q66 50 50 91" fill="none" stroke="#7c2d12" strokeWidth="3" opacity=".38" />
-        <circle cx="34" cy="30" r="10" fill="#fff" opacity=".72" />
+        <path d="M50 3 q6 8 1 15" stroke="#4a2b10" strokeWidth="6" fill="none" strokeLinecap="round" />
+        <path d="M27 58 C27 32 36 14 50 14 C64 14 73 32 73 58 Z" fill="#f7c948" stroke="#5f3b08" strokeWidth="4" strokeLinejoin="round" />
+        <path d="M50 14 C64 14 73 32 73 58 L50 58 Z" fill="#d92323" opacity=".88" />
+        <path d="M36 24 C31 34 29 45 30 56 M64 24 C69 34 71 45 70 56" stroke="#fff3c4" strokeWidth="3" fill="none" opacity=".65" />
+        <path d="M14 58 Q50 44 86 58 Q84 82 67 88 Q50 94 33 88 Q16 82 14 58 Z" fill="#177245" stroke="#0b3d24" strokeWidth="4" strokeLinejoin="round" />
+        <path d="M22 64 Q50 54 78 64 M27 76 Q50 67 73 76 M38 58 L34 84 M50 56 L50 90 M62 58 L66 84" stroke="#0b3d24" strokeWidth="3" fill="none" opacity=".55" />
+        <circle cx="34" cy="68" r="3" fill="#a7f3c9" opacity=".8" /><circle cx="50" cy="72" r="3" fill="#a7f3c9" opacity=".8" /><circle cx="66" cy="68" r="3" fill="#a7f3c9" opacity=".8" />
       </svg>
     )
   }
   if (suit === 'zalud') {
     return (
       <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
-        <defs>
-          <linearGradient id="faraon-zalud-g" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#e7b873" />
-            <stop offset="55%" stopColor="#b97832" />
-            <stop offset="100%" stopColor="#7c4517" />
-          </linearGradient>
-        </defs>
-        <path d="M52 4 q7 9 -2 17" stroke="#4a2b10" strokeWidth="7" fill="none" strokeLinecap="round" />
-        <path d="M17 35 Q50 12 83 35 Q80 55 64 56 L36 56 Q20 55 17 35 Z" fill="#6b3f18" stroke="#3f240d" strokeWidth="4" strokeLinejoin="round" />
-        <path d="M25 36 Q50 24 75 36 M29 47 Q50 38 71 47" stroke="#d6a65c" strokeWidth="3" fill="none" opacity=".8" />
-        <path d="M33 56 L67 56 Q66 84 50 96 Q34 84 33 56 Z" fill="url(#faraon-zalud-g)" stroke="#4a2b10" strokeWidth="4" strokeLinejoin="round" />
-        <ellipse cx="42" cy="70" rx="6" ry="12" fill="#fff" opacity=".28" transform="rotate(12 42 70)" />
+        <path d="M53 3 q8 9 -1 18" stroke="#3f240d" strokeWidth="7" fill="none" strokeLinecap="round" />
+        <path d="M14 38 Q50 12 86 38 Q83 60 64 61 L36 61 Q17 60 14 38 Z" fill="#6b3f18" stroke="#33200c" strokeWidth="4" strokeLinejoin="round" />
+        <path d="M24 39 Q50 25 76 39 M28 51 Q50 40 72 51 M38 28 L34 58 M50 24 L50 60 M62 28 L66 58" stroke="#d6a65c" strokeWidth="3" fill="none" opacity=".75" />
+        <path d="M32 61 L68 61 Q67 86 50 97 Q33 86 32 61 Z" fill="#c98a3d" stroke="#4a2b10" strokeWidth="4" strokeLinejoin="round" />
+        <path d="M50 61 L50 94" stroke="#8a5a20" strokeWidth="3" opacity=".55" />
+        <ellipse cx="41" cy="74" rx="5" ry="11" fill="#fff" opacity=".3" transform="rotate(10 41 74)" />
       </svg>
     )
   }
   return (
     <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
-      <defs>
-        <linearGradient id="faraon-zelen-g" x1="0" y1="1" x2="1" y2="0">
-          <stop offset="0%" stopColor="#166534" />
-          <stop offset="55%" stopColor="#22a447" />
-          <stop offset="100%" stopColor="#86efac" />
-        </linearGradient>
-      </defs>
-      <path
-        d="M88 8 C48 12 20 36 14 76 C12 89 18 94 29 91 C65 81 88 54 88 8 Z"
-        fill="url(#faraon-zelen-g)"
-        stroke="#0f3d22"
-        strokeWidth="4"
-        strokeLinejoin="round"
-      />
-      <path d="M20 88 C38 58 58 34 84 14" stroke="#0f3d22" strokeWidth="4" fill="none" strokeLinecap="round" />
-      <path d="M38 62 Q52 60 63 48 M31 74 Q47 73 59 61 M50 45 Q63 42 72 31" stroke="#dcfce7" strokeWidth="3" fill="none" opacity=".65" strokeLinecap="round" />
+      <path d="M50 4 C78 20 88 48 76 72 C66 91 50 98 50 98 C50 98 34 91 24 72 C12 48 22 20 50 4 Z" fill="#1d9e4b" stroke="#0b3d24" strokeWidth="4" strokeLinejoin="round" />
+      <path d="M50 10 L50 94" stroke="#0b3d24" strokeWidth="4" strokeLinecap="round" />
+      <path d="M50 28 Q34 24 26 36 M50 28 Q66 24 74 36 M50 50 Q32 47 24 60 M50 50 Q68 47 76 60 M50 72 Q38 70 31 79 M50 72 Q62 70 69 79" stroke="#bbf7c9" strokeWidth="3" fill="none" opacity=".75" strokeLinecap="round" />
     </svg>
   )
 }
@@ -157,52 +123,76 @@ const PIP_LAYOUTS: Record<string, [number, number][]> = {
   '10': [[28, 14], [72, 14], [50, 27], [28, 40], [72, 40], [28, 60], [72, 60], [50, 73], [28, 86], [72, 86]],
 }
 
-/** Portrét dolníka, horníka a kráľa v egyptskom zlatom ráme. */
+/** Ľudová postava dolníka, horníka a kráľa — vlastná kresba v SVG. */
 function FaraonFaceArt({ card, big }: { card: FaraonCard; big?: boolean }) {
   const accent = SUIT_ACCENT[card.suit]
   const isKing = card.rank === 'kral'
   const isHornik = card.rank === 'hornik'
+  const coat = isKing ? '#8f1d2c' : isHornik ? '#1d5c38' : '#2456a6'
+  const trim = '#f2c14e'
   return (
-    <svg
-      className="faraon-face-art"
-      width={big ? 72 : 54}
-      height={big ? 86 : 64}
-      viewBox="0 0 100 118"
-      aria-hidden="true"
-    >
-      <defs>
-        <linearGradient id={`faraon-robe-${card.suit}-${card.rank}`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor={accent} />
-          <stop offset="100%" stopColor="#172554" />
-        </linearGradient>
-      </defs>
-      <path d="M18 116 Q22 78 50 72 Q78 78 82 116 Z" fill={`url(#faraon-robe-${card.suit}-${card.rank})`} stroke="#7c4a03" strokeWidth="3" />
-      <path d="M35 82 L50 104 L65 82 L58 76 L50 88 L42 76 Z" fill="#f5c542" opacity=".92" />
-      <circle cx="50" cy="49" r="24" fill="#f2c79b" stroke="#8a5a2b" strokeWidth="3" />
-      <path d="M34 43 Q50 30 66 43 Q64 60 50 68 Q36 60 34 43Z" fill="#f7d7b5" opacity=".65" />
-      <circle cx="41" cy="49" r="3" fill="#1f2937" />
-      <circle cx="59" cy="49" r="3" fill="#1f2937" />
-      <path d="M42 62 Q50 67 58 62" fill="none" stroke="#8a3b12" strokeWidth="3" strokeLinecap="round" />
+    <svg className="faraon-face-art" width={big ? 76 : 58} height={big ? 104 : 80} viewBox="0 0 100 136" aria-hidden="true">
+      {/* Krajina za postavou */}
+      <rect x="3" y="3" width="94" height="130" rx="7" fill="#f7ead0" />
+      <circle cx="79" cy="20" r="9" fill="#f7c948" stroke="#b45309" strokeWidth="2" />
+      <path d="M3 58 L28 34 L45 52 L62 30 L97 58 L97 133 L3 133 Z" fill="#b9d6a5" />
+      <path d="M3 82 Q30 70 55 82 T97 80 L97 133 L3 133 Z" fill="#e8cf8f" />
+      <path d="M6 104 Q34 96 58 104 T95 102 M6 118 Q34 110 58 118 T95 116" stroke="#b98a3c" strokeWidth="2" fill="none" opacity=".7" />
+      {/* Nohy a čižmy */}
+      <path d="M40 96 L37 124 L46 124 L49 102 L53 124 L62 124 L59 96 Z" fill="#31456e" stroke="#1c2b47" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M34 124 L47 124 L47 130 L31 130 Q31 124 34 124Z M52 124 L65 124 Q68 124 68 130 L52 130Z" fill="#24150c" />
+      {/* Kabát / vesta */}
+      <path d="M34 52 Q50 44 66 52 L70 99 Q50 106 30 99 Z" fill={coat} stroke="#24150c" strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M42 50 L50 76 L58 50 L53 47 L50 58 L47 47Z" fill="#fff7e0" stroke="#8a5a2b" strokeWidth="1.5" />
+      <path d="M34 66 Q50 72 66 66 M32 88 Q50 95 68 88" stroke={trim} strokeWidth="3" fill="none" />
+      <circle cx="50" cy="82" r="3" fill={trim} /><circle cx="50" cy="92" r="3" fill={trim} />
+      {/* Ruky a rekvizita podľa hodnosti */}
+      <path d="M35 56 Q22 68 24 84" stroke={coat} strokeWidth="9" fill="none" strokeLinecap="round" />
+      <path d="M65 56 Q78 66 76 80" stroke={coat} strokeWidth="9" fill="none" strokeLinecap="round" />
+      <circle cx="24" cy="86" r="5" fill="#f0bd8d" stroke="#8a5a2b" strokeWidth="1.5" />
+      <circle cx="76" cy="82" r="5" fill="#f0bd8d" stroke="#8a5a2b" strokeWidth="1.5" />
       {isKing ? (
         <>
-          <path d="M25 34 L32 12 L43 28 L50 8 L57 28 L68 12 L75 34 Q50 42 25 34Z" fill="#f5c542" stroke="#92400e" strokeWidth="3" strokeLinejoin="round" />
-          <circle cx="50" cy="29" r="5" fill={accent} stroke="#fff7ed" strokeWidth="2" />
-          <path d="M34 68 Q50 78 66 68 L62 82 Q50 88 38 82Z" fill="#e5e7eb" opacity=".9" />
+          <path d="M76 82 L84 48" stroke="#8a5a12" strokeWidth="4" strokeLinecap="round" />
+          <circle cx="85" cy="44" r="6" fill={trim} stroke="#8a5a12" strokeWidth="2" />
+          <path d="M18 92 Q24 84 31 92 L29 108 Q23 112 18 106Z" fill="#8a5a2b" stroke="#4a2b10" strokeWidth="2" />
         </>
       ) : isHornik ? (
         <>
-          <path d="M25 38 Q28 12 50 10 Q72 12 75 38 Q50 29 25 38Z" fill="#1d4ed8" stroke="#f5c542" strokeWidth="4" strokeLinejoin="round" />
-          <path d="M50 10 Q62 -4 78 3 Q67 14 55 17Z" fill="#e11d48" stroke="#881337" strokeWidth="2" />
-          <path d="M50 10 Q39 -5 23 2 Q34 14 46 17Z" fill="#22a447" stroke="#14532d" strokeWidth="2" />
-          <circle cx="50" cy="27" r="6" fill="#f5c542" stroke="#92400e" strokeWidth="2" />
+          <path d="M24 86 L16 122" stroke="#6b3f18" strokeWidth="4" strokeLinecap="round" />
+          <path d="M70 74 Q88 70 90 58 Q78 58 72 66Z" fill="#e8b64c" stroke="#8a5a12" strokeWidth="2" />
         </>
       ) : (
         <>
-          <path d="M26 38 Q31 15 50 14 Q69 15 74 38 Q50 30 26 38Z" fill={accent} stroke="#7c4a03" strokeWidth="3" strokeLinejoin="round" />
-          <path d="M28 36 Q50 28 72 36" fill="none" stroke="#f5c542" strokeWidth="5" strokeLinecap="round" />
-          <circle cx="50" cy="24" r="5" fill="#f5c542" stroke="#92400e" strokeWidth="2" />
+          <path d="M76 82 L88 104" stroke="#6b3f18" strokeWidth="4" strokeLinecap="round" />
+          <path d="M82 96 L94 92 L92 110 L80 112Z" fill="#a9742f" stroke="#4a2b10" strokeWidth="2" />
         </>
       )}
+      {/* Hlava */}
+      <circle cx="50" cy="36" r="15" fill="#f0bd8d" stroke="#8a5a2b" strokeWidth="2" />
+      <circle cx="45" cy="36" r="1.8" fill="#24150c" /><circle cx="55" cy="36" r="1.8" fill="#24150c" />
+      <path d="M45 44 Q50 47 55 44" stroke="#8a3b12" strokeWidth="2" fill="none" strokeLinecap="round" />
+      {isKing ? (
+        <>
+          <path d="M36 42 Q38 58 50 61 Q62 58 64 42 Q57 50 50 49 Q43 50 36 42Z" fill="#e8e2d4" stroke="#9a8f7a" strokeWidth="1.5" />
+          <path d="M33 27 L37 10 L45 21 L50 7 L55 21 L63 10 L67 27 Q50 32 33 27Z" fill={trim} stroke="#8a5a12" strokeWidth="2" strokeLinejoin="round" />
+          <circle cx="50" cy="23" r="3.5" fill={accent} stroke="#fff7e0" strokeWidth="1.2" />
+        </>
+      ) : isHornik ? (
+        <>
+          <path d="M32 29 Q36 13 50 13 Q64 13 68 29 Q50 23 32 29Z" fill="#24402e" stroke="#12251a" strokeWidth="2" />
+          <path d="M62 16 Q76 4 84 10 Q74 20 64 21Z" fill="#d92323" stroke="#7f1d1d" strokeWidth="1.5" />
+          <path d="M38 46 Q50 52 62 46 L60 53 Q50 57 40 53Z" fill="#5b3a1e" opacity=".85" />
+        </>
+      ) : (
+        <>
+          <path d="M33 28 Q38 14 50 14 Q62 14 67 28 Q50 22 33 28Z" fill={accent} stroke="#4a2b10" strokeWidth="2" />
+          <path d="M34 27 Q50 21 66 27" stroke={trim} strokeWidth="3" fill="none" />
+        </>
+      )}
+      {/* Znak farby v rohoch scény */}
+      <g transform="translate(4 4) scale(.22)"><FaraonSuitSvg suit={card.suit} size={100} /></g>
+      <g transform="translate(74 108) scale(.22)"><FaraonSuitSvg suit={card.suit} size={100} /></g>
     </svg>
   )
 }
@@ -408,7 +398,7 @@ export function FaraonPanel({
   myId: string
   acting: boolean
   isHost: boolean
-  onPlay: (cards: FaraonCard[], chosenSuit: FaraonSuit | null) => Promise<string | null>
+  onPlay: (cards: FaraonCard[], chosenSuit: FaraonSuit | null, returnTargetId?: string | null) => Promise<string | null>
   onDraw: () => Promise<string | null>
   onAccept: () => Promise<string | null>
   onNext: () => void
@@ -416,6 +406,7 @@ export function FaraonPanel({
 }) {
   const [selected, setSelected] = useState<string[]>([])
   const [pickingSuit, setPickingSuit] = useState(false)
+  const [pickingReturn, setPickingReturn] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [shareNote, setShareNote] = useState<string | null>(null)
   const [effect, setEffect] = useState<'shake' | 'freeze' | 'suit' | null>(null)
@@ -433,6 +424,7 @@ export function FaraonPanel({
   useEffect(() => {
     setSelected([])
     setPickingSuit(false)
+    setPickingReturn(false)
   }, [handKeys])
 
   // Poradie označenia zachováme; server si sediacu kartu pri viacerých
@@ -444,6 +436,7 @@ export function FaraonPanel({
     if (!view.myTurn || acting) return
     setError(null)
     setPickingSuit(false)
+    setPickingReturn(false)
     setSelected((prev) => {
       const k = cardKey(card)
       if (prev.includes(k)) return prev.filter((x) => x !== k)
@@ -455,20 +448,24 @@ export function FaraonPanel({
     })
   }
 
-  const doPlay = async (chosenSuit: FaraonSuit | null) => {
-    const err = await onPlay(selectedCards, chosenSuit)
+  const finishedSeats = view.seats.filter((seat) => seat.isFinished)
+  const doPlay = async (chosenSuit: FaraonSuit | null, returnTargetId?: string | null) => {
+    const err = await onPlay(selectedCards, chosenSuit, returnTargetId)
     if (err) setError(err)
     else {
       setSelected([])
       setPickingSuit(false)
+      setPickingReturn(false)
     }
   }
   const playClicked = () => {
     if (selectedCards.length === 0) return
     const isHornik = selectedCards[0].rank === 'hornik'
     const isLast = selectedCards.length === view.myHand.length
-    if (isHornik && !isLast) setPickingSuit(true)
-    else void doPlay(null)
+    const isRedSeven = selectedCards.some((c) => c.suit === 'srdce' && c.rank === '7')
+    if (isRedSeven && finishedSeats.length > 1) setPickingReturn(true)
+    else if (isHornik && !isLast) setPickingSuit(true)
+    else void doPlay(null, isRedSeven ? (finishedSeats[0]?.id ?? null) : null)
   }
 
   // Efekty, zvuky a vibrácie podľa posledného ťahu.
@@ -617,8 +614,10 @@ export function FaraonPanel({
             </span>
             <span className="faraon-seat-meta">
               {seat.roundWins > 0 && <>👑×{seat.roundWins} </>}
+              {(seat.nextHandSize ?? 5) < 5 && <>🂠{seat.nextHandSize} </>}
               {seat.isDealer && 'rozdáva'}
-              {seat.isFinished && view.phase === 'playing' && ' · skončil/a ❤️?'}
+              {seat.isFinished && view.phase === 'playing' &&
+                ` · dohral/a${seat.finishPlace ? ` ${seat.finishPlace}.` : ''} ❤️?`}
               {seat.isTurn && view.phase === 'playing' && ' · na ťahu'}
             </span>
           </div>
@@ -647,12 +646,12 @@ export function FaraonPanel({
 
       {view.phase === 'playing' && (
         <>
-          {view.finishedName && (
+          {(view.finishedNames?.length ?? 0) > 0 && (
             <p className="faraon-pending" role="alert">
-              ❤️ {view.finishedName} skončil/a bez kariet — červená (srdcová) sedma ho/ju
-              ešte môže vrátiť do hry, berie si potom 3 karty. Zostáva{' '}
-              {view.returnTurnsLeft ?? 0}{' '}
-              {(view.returnTurnsLeft ?? 0) === 1 ? 'ťah' : 'ťahy'}.
+              ❤️ Dohrali: {view.finishedNames!.join(', ')}. Hrá sa ďalej, kým
+              nezostane posledný hráč s kartami — ten kolo prehráva. Červená
+              (srdcová) sedma môže ktoréhokoľvek dohraného vrátiť do hry,
+              berie si potom 3 karty.
             </p>
           )}
           {view.pending && (
@@ -695,7 +694,33 @@ export function FaraonPanel({
                 {view.myHand.length === 0 && <p className="muted">Žiadne karty 🎉</p>}
               </div>
 
-              {pickingSuit ? (
+              {pickingReturn ? (
+                <div className="faraon-suit-picker" role="group" aria-label="Vyber hráča na návrat">
+                  <p className="faraon-suit-picker-title">❤️ Koho vrátiš červenou sedmou?</p>
+                  <p className="muted">Vrátený hráč si berie 3 karty a hrá ďalej:</p>
+                  <div className="row center-row">
+                    {finishedSeats.map((seat) => (
+                      <button
+                        key={seat.id}
+                        type="button"
+                        className="btn faraon-suit-btn"
+                        disabled={acting}
+                        onClick={() => void doPlay(null, seat.id)}
+                      >
+                        {seat.name}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      className="btn ghost"
+                      disabled={acting}
+                      onClick={() => setPickingReturn(false)}
+                    >
+                      Späť
+                    </button>
+                  </div>
+                </div>
+              ) : pickingSuit ? (
                 <div className="faraon-suit-picker" role="group" aria-label="Vyber novú farbu">
                   <p className="faraon-suit-picker-title">🎭 Ty určuješ farbu pre ďalšieho hráča</p><p className="muted">Horník mení farbu — vyber, aká farba bude platiť:</p>
                   <div className="row center-row">
@@ -786,6 +811,16 @@ export function FaraonPanel({
           <h2>
             🏆 Kolo {view.round} vyhráva {view.roundWinnerName ?? '—'}!
           </h2>
+          {view.roundLoserName && (
+            <p className="faraon-pending" role="alert">
+              💀 {view.roundLoserName} zostal/a posledný/á s kartami a kolo
+              prehráva — v ďalšom kole dostane o jednu kartu menej
+              {view.roundLoserNextHandSize
+                ? ` (${view.roundLoserNextHandSize} ${view.roundLoserNextHandSize === 1 ? 'kartu' : 'karty'})`
+                : ''}
+              .
+            </p>
+          )}
           {view.decisive && (
             <p className="muted">
               Remíza na víťazstvá kôl — nasleduje rozhodujúce kolo, kým nebude víťaz.
@@ -795,7 +830,11 @@ export function FaraonPanel({
             {view.eveningStats.map((s2) => (
               <li key={s2.name}>
                 <span>{s2.name}</span>
-                <strong>👑 {s2.roundWins}× víťaz kola</strong>
+                <strong>
+                  👑 {s2.roundWins}× víťaz kola
+                  {(s2.roundLosses ?? 0) > 0 && <> · 💀 {s2.roundLosses}× prehral/a</>}
+                  {(s2.nextHandSize ?? 5) < 5 && <> · ďalšie kolo 🂠{s2.nextHandSize}</>}
+                </strong>
               </li>
             ))}
           </ul>
@@ -875,10 +914,10 @@ export function FaraonPanel({
           <li>Prikľadá sa rovnaká farba alebo hodnota; viac kariet rovnakej hodnoty naraz ide tiež.</li>
           <li>Keď nemáš hrateľnú kartu, potiahneš 1 a ťah končí.</li>
           <li><strong>Sedma</strong> — ďalší berie 3 karty a nehrá. Sedmy sa reťazia (3/6/9…). Obrana: <strong>zelený dolník</strong> 🛡️ trest celý zruší.</li>
-          <li><strong>Červená (srdcová) sedma</strong> ❤️ vracia do hry hráča, ktorý skončil v poslednom kole — kým ostatní nemali všetci svoj ťah. Ide vtedy na čokoľvek a vrátený hráč si berie 3 karty.</li>
+          <li><strong>Červená (srdcová) sedma</strong> ❤️ vracia do hry ktoréhokoľvek už dohraného hráča. Ide vtedy na čokoľvek a vrátený hráč si berie 3 karty.</li>
           <li><strong>Eso</strong> — každé eso zastaví iného hráča po tebe: 1 eso = stojí ďalší, 2 esá = stoja dvaja, 3 esá = traja. Nikto nestojí viackrát.</li>
           <li><strong>Horník</strong> je divoký — položí sa na čokoľvek a ten, čo ho položí, určuje farbu pre ďalšieho hráča.</li>
-          <li>Kolo vyhráva prvý bez kariet. Po zvolenom počte kôl vyhráva najviac víťazstiev kôl; pri remíze rozhodujúce kolo.</li>
+          <li>Všetci dohrajú do konca. Kolo vyhráva prvý bez kariet, posledný hráč s kartami kolo prehráva a v ďalšom kole dostane o jednu kartu menej. Po zvolenom počte kôl vyhráva najviac víťazstiev kôl; pri remíze rozhodujúce kolo.</li>
         </ul>
       </details>
     </section>

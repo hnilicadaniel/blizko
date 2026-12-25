@@ -60,6 +60,7 @@ import {
   drawFaraonTurn,
   emptyFaraonStats,
   faraonBotTurn,
+  faraonNextHandSize,
   playFaraonCards,
   removeFaraonPlayer,
   FARAON_SUITS,
@@ -871,7 +872,12 @@ export interface FaraonState {
   table: FaraonRoundState | null
   /** Víťazstvá kôl podľa hráča (žiadne body). */
   roundWins: Record<string, number>
+  /** Prehry kôl (posledný s kartami) podľa hráča. */
+  roundLosses: Record<string, number>
+  /** Koľko kariet dostane hráč v ďalšom kole (porazený o jednu menej). */
+  nextHandSizes: Record<string, number>
   roundWinnerId: string | null
+  roundLoserId: string | null
   winnerIds: string[]
   /** Štatistiky večera (sedmy, najväčší trest, horníci). */
   stats: Record<string, FaraonPlayerStats>
@@ -885,8 +891,12 @@ export interface FaraonSeatView {
   isTurn: boolean
   isDealer: boolean
   roundWins: number
-  /** Skončil (bez kariet), červená sedma ho ešte môže vrátiť. */
+  /** Už dohral (bez kariet), červená sedma ho ešte môže vrátiť. */
   isFinished: boolean
+  /** Poradie dohrania v kole (1 = prvý), null kým hrá. */
+  finishPlace: number | null
+  /** Koľko kariet dostane v ďalšom kole (porazený o jednu menej). */
+  nextHandSize: number
 }
 export interface FaraonMoveView extends Omit<FaraonMove, 'playerId' | 'returnedId' | 'skippedIds'> {
   skippedNames?: string[]
@@ -914,10 +924,12 @@ export interface FaraonView {
   inRound: boolean
   pending: { kind: 'seven' | 'eso'; count: number } | null
   pendingForMe: boolean
-  /** Skončený hráč, ktorého červená sedma ešte môže vrátiť (+3 karty). */
-  finishedName: string | null
-  /** Koľko ťahov ešte zostáva na návrat červenou sedmou. */
-  returnTurnsLeft: number
+  /** Dohraní hráči, ktorých červená sedma ešte môže vrátiť (+3 karty). */
+  finishedNames: string[]
+  /** Porazený kola — posledný s kartami. */
+  roundLoserName: string | null
+  /** Koľko kariet dostane porazený v ďalšom kole. */
+  roundLoserNextHandSize: number | null
   lastMoves: FaraonMoveView[]
   roundWinnerName: string | null
   winnerNames: string[]
@@ -926,6 +938,8 @@ export interface FaraonView {
     name: string
     isBot: boolean
     roundWins: number
+    roundLosses: number
+    nextHandSize: number
     sevens: number
     biggestPenalty: number
     horniks: number
@@ -8513,9 +8527,11 @@ export async function nextBingoRound(code: string, token: string): Promise<void>
 // 5 kariet na ruku, rovnaká farba/hodnota, viac kariet rovnakej hodnoty
 // naraz (účinky sa sčítajú). Špeciálne len sedma (+3 a nehrá, reťaz),
 // eso (stojí, reťaz), horník divoký (volí farbu) a zelený dolník ako
-// obrana proti sedmovému trestu. Žiadne body: víťaz kola je prvý bez
-// kariet, po 1/3/5 kolách vyhráva najviac víťazstiev kôl, pri remíze
-// rozhodujúce kolo. Bez denného rebríčka, TV, tímov a chaosu (nie).
+// obrana proti sedmovému trestu. Všetci dohrajú do konca, posledný
+// s kartami kolo prehráva a v ďalšom má o jednu kartu menej; červená
+// sedma vracia ktoréhokoľvek dohraného hráča. Žiadne body: víťaz kola
+// je prvý bez kariet, po 1/3/5 kolách vyhráva najviac víťazstiev kôl,
+// pri remíze rozhodujúce kolo. Bez denného rebríčka, TV, tímov a chaosu.
 // Cudzie ruky sa telefónom neposielajú — len vlastná + počty kariet.
 
 const FARAON_BOTS = [
@@ -8535,7 +8551,10 @@ function emptyFaraonState(): FaraonState {
     dealerId: null,
     table: null,
     roundWins: {},
+    roundLosses: {},
+    nextHandSizes: {},
     roundWinnerId: null,
+    roundLoserId: null,
     winnerIds: [],
     stats: {},
     fastestRound: null,
@@ -8580,6 +8599,15 @@ function finishFaraonRoundIfWon(s: AsociacieState): boolean {
   const winnerId = f.table.winnerId
   f.roundWinnerId = winnerId
   f.roundWins[winnerId] = (f.roundWins[winnerId] ?? 0) + 1
+  // Porazený (posledný s kartami) má v ďalšom kole o jednu kartu menej.
+  f.roundLosses = f.roundLosses ?? {}
+  f.nextHandSizes = f.nextHandSizes ?? {}
+  f.roundLoserId = f.table.loserId ?? null
+  if (f.roundLoserId) {
+    f.roundLosses[f.roundLoserId] = (f.roundLosses[f.roundLoserId] ?? 0) + 1
+    const startedWith = f.table.handSizes?.[f.roundLoserId] ?? 5
+    f.nextHandSizes[f.roundLoserId] = faraonNextHandSize(startedWith)
+  }
   const seconds = Math.max(
     1,
     Math.round((Date.now() - Date.parse(f.table.startedAt)) / 1000),
@@ -8636,8 +8664,9 @@ function setupFaraonRound(f: FaraonState, players: Player[]): void {
     // v partii rozdáva hostiteľ (začína hráč po ňom).
     f.dealerId = f.solo ? f.bots[f.bots.length - 1].id : players[0].id
   }
-  f.table = dealFaraonRound(participants, f.dealerId)
+  f.table = dealFaraonRound(participants, f.dealerId, undefined, f.nextHandSizes ?? {})
   f.roundWinnerId = null
+  f.roundLoserId = null
   f.phase = 'playing'
 }
 
@@ -8695,7 +8724,11 @@ function faraonView(
       isTurn: !!table && table.turnId === id && f.phase === 'playing',
       isDealer: f.dealerId === id,
       roundWins: f.roundWins[id] ?? 0,
-      isFinished: !!table && table.finishedId === id,
+      isFinished: !!table && (table.finishedIds ?? []).includes(id),
+      finishPlace: table && (table.finishedIds ?? []).includes(id)
+        ? (table.finishedIds ?? []).indexOf(id) + 1
+        : null,
+      nextHandSize: f.nextHandSizes?.[id] ?? 5,
     })),
     topCard: table && table.pile.length ? table.pile[table.pile.length - 1] : null,
     activeSuit: table?.activeSuit ?? null,
@@ -8705,8 +8738,11 @@ function faraonView(
     inRound: !!table && table.order.includes(me.id),
     pending: table?.pending ?? null,
     pendingForMe: !!table?.pending && table.turnId === me.id,
-    finishedName: table?.finishedId ? nameOf(table.finishedId) : null,
-    returnTurnsLeft: table?.returnWindow?.length ?? 0,
+    finishedNames: (table?.finishedIds ?? []).map(nameOf),
+    roundLoserName: f.roundLoserId ? nameOf(f.roundLoserId) : null,
+    roundLoserNextHandSize: f.roundLoserId
+      ? (f.nextHandSizes?.[f.roundLoserId] ?? null)
+      : null,
     lastMoves: (table?.moves ?? []).map((m) => ({
       seq: m.seq,
       kind: m.kind,
@@ -8728,6 +8764,8 @@ function faraonView(
         name: nameOf(id),
         isBot: isBot(id),
         roundWins: f.roundWins[id] ?? 0,
+        roundLosses: f.roundLosses?.[id] ?? 0,
+        nextHandSize: f.nextHandSizes?.[id] ?? 5,
         sevens: f.stats[id]?.sevens ?? 0,
         biggestPenalty: f.stats[id]?.biggestPenalty ?? 0,
         horniks: f.stats[id]?.horniks ?? 0,
@@ -8806,6 +8844,7 @@ export async function faraonPlay(
   token: string,
   cards: FaraonCard[],
   chosenSuit?: FaraonSuit | null,
+  returnTargetId?: string | null,
 ): Promise<void> {
   if (!Array.isArray(cards) || cards.length === 0 || cards.length > 4) {
     throw new Error('Vyber karty, ktoré chceš položiť.')
@@ -8823,7 +8862,7 @@ export async function faraonPlay(
     throw new Error('Neznáma farba.')
   }
   await faraonAction(code, token, (s, me) => {
-    const r = playFaraonCards(s.faraon!.table!, me.id, cards, chosenSuit ?? null)
+    const r = playFaraonCards(s.faraon!.table!, me.id, cards, chosenSuit ?? null, returnTargetId ?? null)
     applyFaraonMoveStats(s.faraon!, me.id, r)
   })
 }

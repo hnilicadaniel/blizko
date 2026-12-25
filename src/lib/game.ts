@@ -823,6 +823,8 @@ export interface FaraonSeatView {
   isDealer: boolean
   roundWins: number
   isFinished?: boolean
+  finishPlace?: number | null
+  nextHandSize?: number
 }
 export interface FaraonMoveView {
   seq: number
@@ -854,8 +856,9 @@ export interface FaraonView {
   inRound: boolean
   pending: { kind: 'seven' | 'eso'; count: number } | null
   pendingForMe: boolean
-  finishedName?: string | null
-  returnTurnsLeft?: number
+  finishedNames?: string[]
+  roundLoserName?: string | null
+  roundLoserNextHandSize?: number | null
   lastMoves: FaraonMoveView[]
   roundWinnerName: string | null
   winnerNames: string[]
@@ -863,6 +866,8 @@ export interface FaraonView {
     name: string
     isBot: boolean
     roundWins: number
+    roundLosses?: number
+    nextHandSize?: number
     sevens: number
     biggestPenalty: number
     horniks: number
@@ -1931,8 +1936,9 @@ export async function faraonPlay(
   token: string,
   cards: FaraonCard[],
   chosenSuit?: FaraonSuit | null,
+  returnTargetId?: string | null,
 ): Promise<void> {
-  await callGameApi('faraonPlay', [code, token, cards, chosenSuit ?? null])
+  await callGameApi('faraonPlay', [code, token, cards, chosenSuit ?? null, returnTargetId ?? null])
 }
 export async function faraonDraw(code: string, token: string): Promise<void> {
   await callGameApi('faraonDraw', [code, token])

@@ -138,3 +138,29 @@ button.faraon-card.faraon-card-selected{animation:none!important;transform:trans
 .faraon-card-big .faraon-card-pip svg{width:18px;height:18px}
 .faraon-face-art{width:44px;height:52px}
 .faraon-card-big .faraon-face-art{width:60px;height:70px}
+
+/* Tradičné slovenské karty (referencia Daniela 25. 12. 2026, vlastná
+   kresba): slonovinový papier, tenký hnedý rám, rímske čísla, ľudové
+   postavy v krajine. */
+.faraon-card{border:2px solid #6b4a2a;border-radius:9px;background:linear-gradient(170deg,#fffdf4,#f7ead0 70%,#efdcb4);box-shadow:0 6px 14px rgba(0,0,0,.42),inset 0 0 14px rgba(150,105,45,.16)}
+.faraon-card::before{background:linear-gradient(115deg,rgba(255,255,255,.4),transparent 36%)}
+.faraon-card-frame{inset:3px;border:1px solid rgba(107,74,42,.65);border-radius:6px;box-shadow:none}
+.faraon-card-corner{top:3px;left:5px;color:#2b1c10;font-family:Georgia,'Times New Roman',serif}
+.faraon-card-corner strong{font-size:13px;letter-spacing:-.5px}
+.faraon-card-big .faraon-card-corner strong{font-size:16px}
+.faraon-card-corner svg{width:13px;height:13px}
+.faraon-card-big .faraon-card-corner svg{width:16px;height:16px}
+.faraon-card-pips{inset:20px 15px}
+.faraon-card-pip svg{width:17px;height:17px}
+.faraon-card-big .faraon-card-pip svg{width:23px;height:23px}
+.faraon-card-face{justify-content:flex-start;padding-top:13px}
+.faraon-face-art{width:56px;height:76px}
+.faraon-card-big .faraon-face-art{width:74px;height:100px}
+.faraon-card-face .faraon-card-rank{font-size:9px;margin-top:0;color:#4a2f16}
+.faraon-card-big .faraon-card-face .faraon-card-rank{font-size:11px}
+.faraon-hornik{background:linear-gradient(170deg,#fff8dc,#f7ead0 65%,#ecd9a8)}
+.faraon-hornik-suits{transform:scale(.8);margin-top:-3px;background:rgba(255,253,244,.85)}
+.faraon-card-eso-art svg{width:52px;height:52px}
+.faraon-card-big .faraon-card-eso-art svg{width:70px;height:70px}
+.faraon-eso-rays{background:repeating-conic-gradient(from 0deg,rgba(217,164,65,.45) 0 7deg,transparent 7deg 16deg)}
+@media (max-width:520px){.faraon-face-art{width:48px;height:65px}.faraon-card-big .faraon-face-art{width:64px;height:87px}.faraon-card-pip svg{width:15px;height:15px}}

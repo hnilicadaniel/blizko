@@ -7735,10 +7735,11 @@ export default function App() {
   const faraonPlay = async (
     cards: game.FaraonCard[],
     chosenSuit: game.FaraonSuit | null,
+    returnTargetId?: string | null,
   ): Promise<string | null> => {
     if (!session) return 'Hra práve nebeží.'
     return runAction(
-      async () => { await game.faraonPlay(session.code, session.token, cards, chosenSuit) },
+      async () => { await game.faraonPlay(session.code, session.token, cards, chosenSuit, returnTargetId) },
       { silentError: true },
     )
   }

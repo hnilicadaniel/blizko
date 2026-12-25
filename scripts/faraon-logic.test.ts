@@ -9,6 +9,7 @@ import {
   drawFaraonTurn,
   faraonBotTurn,
   faraonCardKey,
+  faraonNextHandSize,
   faraonPlayable,
   isGreenDolnik,
   isRedSeven,
@@ -50,9 +51,10 @@ function state(partial: Partial<FaraonRoundState>): FaraonRoundState {
     turnId: 'ZzAnna',
     dealerId: 'ZzCyril',
     pending: null,
-    finishedId: null,
-    returnWindow: [],
+    finishedIds: [],
     winnerId: null,
+    loserId: null,
+    handSizes: { ZzAnna: 5, ZzBoris: 5, ZzCyril: 5 },
     startedAt: new Date().toISOString(),
     moves: [],
     moveSeq: 0,
@@ -77,6 +79,20 @@ check('kôpka má 1 kartu, balíček zvyšok', dealt.pile.length === 1 && dealt.
 check('začína hráč po rozdávajúcom', dealt.turnId === 'ZzCyril')
 check('platná farba = farba začiatočnej karty', dealt.activeSuit === dealt.pile[0].suit)
 check('žiadny čakajúci účinok zo začiatočnej karty', dealt.pending === null)
+const handicapped = dealFaraonRound(
+  ['ZzAnna', 'ZzBoris', 'ZzCyril'],
+  'ZzAnna',
+  undefined,
+  { ZzAnna: 5, ZzBoris: 4, ZzCyril: 3 },
+)
+check(
+  'porazený má v ďalšom kole o jednu kartu menej',
+  handicapped.hands.ZzAnna.length === 5 &&
+    handicapped.hands.ZzBoris.length === 4 &&
+    handicapped.hands.ZzCyril.length === 3 &&
+    handicapped.handSizes.ZzBoris === 4,
+)
+check('postih sa hromadí, najmenej jedna karta', faraonNextHandSize(5) === 4 && faraonNextHandSize(4) === 3 && faraonNextHandSize(1) === 1)
 const allDealt = [
   ...Object.values(dealt.hands).flat(),
   ...dealt.pile,
@@ -167,8 +183,8 @@ check('po horníkovi stará farba neplatí', !faraonPlayable(C('zelen', '8'), C(
   })
   playFaraonCards(s2, 'ZzAnna', [C('zelen', 'hornik')])
   check(
-    'posledná karta môže byť horník (bez voľby farby), hráč skončil a čaká na návrat',
-    s2.finishedId === 'ZzAnna' && s2.winnerId === null && s2.returnWindow.length === 2,
+    'posledná karta môže byť horník (bez voľby farby), hráč dohral a ostatní hrajú ďalej',
+    s2.finishedIds.join(',') === 'ZzAnna' && s2.winnerId === null && s2.turnId === 'ZzBoris',
   )
 }
 
@@ -318,26 +334,46 @@ console.log('Ťahanie a premiešanie')
   check('keď už nie je čo ťahať, vráti menej', drawFaraonCards(s2, 3).length === 0)
 }
 
-console.log('Koniec kola a odchod hráča')
+console.log('Všetci dohrajú, posledný s kartami prehráva')
 {
-  // Posledná sedma: trest platí a skončená hráčka čaká na návrat;
-  // keď okno prejde bez červenej sedmy, vyhráva kolo.
+  // Anna dohrá sedmou, trest platí; Boris prijme, Cyril ťahá a hrá sa
+  // ďalej — kolo neskončí pri prvom bez kariet.
   const s = state({
-    hands: { ZzAnna: [C('gula', '7')], ZzBoris: [C('zelen', '9')], ZzCyril: [C('zelen', '10')] },
+    hands: { ZzAnna: [C('gula', '7')], ZzBoris: [C('zelen', '9')], ZzCyril: [C('zelen', '10'), C('gula', '10')] },
     pile: [C('gula', '9')],
     activeSuit: 'gula',
     deck: [C('srdce', '8'), C('srdce', '10'), C('zalud', '8'), C('zalud', '10')],
   })
   playFaraonCards(s, 'ZzAnna', [C('gula', '7')])
   check(
-    'posledná karta môže byť sedma, trest platí a hráč čaká na návrat',
-    s.finishedId === 'ZzAnna' && s.pending?.count === 3 && s.turnId === 'ZzBoris',
+    'posledná karta môže byť sedma, trest platí a ostatní hrajú ďalej',
+    s.finishedIds.join(',') === 'ZzAnna' && s.pending?.count === 3 && s.turnId === 'ZzBoris' && s.winnerId === null,
   )
   acceptFaraonPending(s, 'ZzBoris')
-  check('po prijatí trestu okno ešte beží', s.winnerId === null && s.turnId === 'ZzCyril')
-  drawFaraonTurn(s, 'ZzCyril')
-  check('keď okno prejde bez červenej sedmy, skončený vyhráva kolo', s.winnerId === 'ZzAnna')
-  throws('po konci kola sa už nehrá', () => playFaraonCards(s, 'ZzBoris', [C('zelen', '9')]))
+  check('po prijatí trestu kolo beží ďalej', s.winnerId === null && s.turnId === 'ZzCyril')
+  playFaraonCards(s, 'ZzCyril', [C('gula', '10')])
+  check('ani po ďalšom ťahu kolo nekončí', s.winnerId === null && s.turnId === 'ZzBoris')
+}
+{
+  // Daniel 25. 12.: Mischell dohrala, Daniel a Radka majú po 3 karty —
+  // hrá sa, kým jeden z nich nedohrá a druhý nezostane s kartami.
+  const s = state({
+    order: ['ZzMischell', 'ZzDaniel', 'ZzRadka'],
+    hands: {
+      ZzMischell: [],
+      ZzDaniel: [C('srdce', '9'), C('gula', '9'), C('zelen', '9')],
+      ZzRadka: [C('srdce', '10'), C('gula', '10'), C('zelen', '10')],
+    },
+    finishedIds: ['ZzMischell'],
+    turnId: 'ZzDaniel',
+    dealerId: 'ZzRadka',
+  })
+  playFaraonCards(s, 'ZzDaniel', [C('srdce', '9'), C('gula', '9'), C('zelen', '9')])
+  check(
+    'keď dohrá aj druhý, posledný s kartami prehráva a prvý dohraný vyhráva',
+    s.winnerId === 'ZzMischell' && s.loserId === 'ZzRadka' && s.finishedIds.join(',') === 'ZzMischell,ZzDaniel',
+  )
+  throws('po konci kola sa už nehrá', () => playFaraonCards(s, 'ZzRadka', [C('srdce', '10')]))
 }
 
 console.log('Červená sedma vracia do hry')
@@ -354,9 +390,9 @@ console.log('Červená sedma vracia do hry')
     deck: [C('gula', 'kral'), C('zalud', 'kral'), C('zelen', 'kral'), C('srdce', 'kral')],
   })
   playFaraonCards(s, 'ZzAnna', [C('srdce', '9')])
-  check('skončená hráčka čaká, hrá ďalší', s.finishedId === 'ZzAnna' && s.turnId === 'ZzBoris')
+  check('dohraná hráčka čaká, hrá ďalší', s.finishedIds.join(',') === 'ZzAnna' && s.turnId === 'ZzBoris')
   const r = playFaraonCards(s, 'ZzBoris', [C('srdce', '7')])
-  check('červená sedma vrátila Annu do hry', r.returnedId === 'ZzAnna' && s.finishedId === null)
+  check('červená sedma vrátila Annu do hry', r.returnedId === 'ZzAnna' && s.finishedIds.length === 0)
   check('vrátená hráčka si vzala 3 karty', s.hands.ZzAnna.length === 3)
   check('po návrate hrá ďalší bez trestu', s.turnId === 'ZzCyril' && s.pending === null)
   check('ťah návratu je v logu', s.moves[s.moves.length - 1].kind === 'return')
@@ -393,18 +429,54 @@ console.log('Červená sedma vracia do hry')
   )
 }
 {
-  // Vo dvojici: súper má jeden ťah na návrat, inak skončený vyhráva.
+  // Vo dvojici: prvý dohrá, druhý zostane s kartami a prehráva.
   const s = state({
     order: ['ZzAnna', 'ZzBoris'],
     hands: { ZzAnna: [C('srdce', '9')], ZzBoris: [C('gula', '8')] },
     deck: [C('zalud', '8')],
   })
   playFaraonCards(s, 'ZzAnna', [C('srdce', '9')])
-  drawFaraonTurn(s, 'ZzBoris')
-  check('vo dvojici po ťahu bez návratu vyhráva skončená', s.winnerId === 'ZzAnna')
+  check('vo dvojici posledný s kartami prehráva', s.winnerId === 'ZzAnna' && s.loserId === 'ZzBoris')
 }
 {
-  // Bot vráti skončeného človeka červenou sedmou.
+  // Viac dohraných: červená sedma vracia toho, koho si hráč vyberie.
+  const s = state({
+    order: ['ZzAnna', 'ZzBoris', 'ZzCyril', 'ZzDana'],
+    hands: {
+      ZzAnna: [],
+      ZzBoris: [],
+      ZzCyril: [C('srdce', '7'), C('gula', '8')],
+      ZzDana: [C('zelen', '10'), C('zalud', '8')],
+    },
+    finishedIds: ['ZzAnna', 'ZzBoris'],
+    turnId: 'ZzCyril',
+    dealerId: 'ZzDana',
+    deck: [C('gula', 'kral'), C('zalud', 'kral'), C('zelen', 'kral')],
+  })
+  const r = playFaraonCards(s, 'ZzCyril', [C('srdce', '7')], null, 'ZzAnna')
+  check(
+    'červená sedma vráti vybraného dohraného hráča',
+    r.returnedId === 'ZzAnna' && s.hands.ZzAnna.length === 3 && s.finishedIds.join(',') === 'ZzBoris' && s.turnId === 'ZzDana',
+  )
+}
+{
+  // Vrátený je jediný s kartami (vracajúci červenou sedmou dohral) —
+  // vrátený kolo prehráva, vyhráva prvý dohraný.
+  const s = state({
+    hands: { ZzAnna: [], ZzBoris: [C('srdce', '7')], ZzCyril: [C('zelen', '10')] },
+    finishedIds: ['ZzAnna'],
+    turnId: 'ZzBoris',
+    deck: [C('gula', 'kral'), C('zalud', 'kral'), C('zelen', 'kral')],
+  })
+  // Cyril ešte hrá, takže po návrate a dohraní Borisa zostanú Anna aj Cyril.
+  const r = playFaraonCards(s, 'ZzBoris', [C('srdce', '7')])
+  check(
+    'vracajúci dohral, vrátený hrá ďalej s ďalším hráčom',
+    r.returnedId === 'ZzAnna' && s.finishedIds.join(',') === 'ZzBoris' && s.winnerId === null && s.turnId === 'ZzCyril',
+  )
+}
+{
+  // Bot vráti dohraného človeka červenou sedmou.
   const s = state({
     order: ['ZzClovek', 'bot1', 'bot2'],
     turnId: 'ZzClovek',
@@ -418,7 +490,7 @@ console.log('Červená sedma vracia do hry')
   })
   playFaraonCards(s, 'ZzClovek', [C('srdce', '9')])
   const r = faraonBotTurn(s, 'bot1')
-  check('bot vrátil človeka červenou sedmou', r.returnedId === 'ZzClovek' && s.hands.ZzClovek.length === 3)
+  check('bot vrátil človeka červenou sedmou', r.returnedId === 'ZzClovek' && s.hands.ZzClovek.length === 3 && s.finishedIds.length === 0)
 }
 {
   const s = state({
@@ -430,7 +502,7 @@ console.log('Červená sedma vracia do hry')
   check('odchod: karty vyradené, hra beží ďalej', !s.order.includes('ZzBoris') && s.hands.ZzBoris === undefined)
   check('odchod hráča na ťahu: trest zanikne, hrá ďalší', s.pending === null && s.turnId === 'ZzCyril')
   removeFaraonPlayer(s, 'ZzCyril')
-  check('keď ostane jediný hráč, vyhráva kolo', s.winnerId === 'ZzAnna')
+  check('keď ostatní odídu a nikto nedohral, zostávajúci vyhráva kolo', s.winnerId === 'ZzAnna' && s.loserId === null)
 }
 
 console.log('Boti (sólo proti 3 botom appky)')
@@ -468,9 +540,9 @@ console.log('Boti (sólo proti 3 botom appky)')
       const total = Object.values(s.hands).flat().length + s.deck.length + s.pile.length
       if (total !== 32) throw new Error(`počet kariet ${total} != 32`)
     }
-    if (s.winnerId) finished++
+    if (s.winnerId && s.loserId) finished++
   }
-  check('30 sólo kôl proti botom sa dohrá do víťaza', finished === 30, `dohraných ${finished}/30`)
+  check('30 sólo kôl proti botom sa dohrá až po posledného s kartami', finished === 30, `dohraných ${finished}/30`)
 }
 
 console.log(`\nVýsledok: ${passed} prešlo, ${failed} zlyhalo`)

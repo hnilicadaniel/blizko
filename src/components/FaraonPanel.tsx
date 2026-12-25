@@ -435,7 +435,11 @@ export function FaraonPanel({
     setPickingSuit(false)
   }, [handKeys])
 
-  const selectedCards = view.myHand.filter((c) => selected.includes(cardKey(c)))
+  // Poradie označenia zachováme; server si sediacu kartu pri viacerých
+  // kartách rovnakej hodnoty presunie dopredu, takže na ňom nezáleží.
+  const selectedCards = selected
+    .map((k) => view.myHand.find((c) => cardKey(c) === k))
+    .filter((c): c is FaraonCard => !!c)
   const toggleCard = (card: FaraonCard) => {
     if (!view.myTurn || acting) return
     setError(null)

@@ -133,6 +133,27 @@ check('po horníkovi stará farba neplatí', !faraonPlayable(C('zelen', '8'), C(
   throws('keď ani jedna karta nesedí farbou ani hodnotou, nejde to', () =>
     playFaraonCards(s2, 'ZzAnna', [C('srdce', '9'), C('gula', '9')]),
   )
+  // Daniel 25. 12. večer: dve desiny (zeleň + žaluď) na žaluďovú osmu
+  // musia prejsť v oboch poradiach označenia; sediaca žaluďová ide prvá,
+  // vrchná ostane zeleňová desina a platí zeleň.
+  for (const order of [
+    [C('zelen', '10'), C('zalud', '10')],
+    [C('zalud', '10'), C('zelen', '10')],
+  ]) {
+    const s3 = state({
+      hands: { ZzAnna: [C('zelen', '10'), C('zalud', '10'), C('gula', '8')], ZzBoris: [C('gula', '9')], ZzCyril: [C('srdce', '9')] },
+      pile: [C('zalud', '8')],
+      activeSuit: 'zalud',
+    })
+    playFaraonCards(s3, 'ZzAnna', order)
+    check(
+      `dve desiny na žaluďovú osmu prejdú v poradí ${order[0].suit}+${order[1].suit}`,
+      s3.hands.ZzAnna.length === 1 &&
+        s3.pile[s3.pile.length - 2].suit === 'zalud' &&
+        s3.pile[s3.pile.length - 1].suit === 'zelen' &&
+        s3.activeSuit === 'zelen',
+    )
+  }
 }
 {
   // Horník: voľba farby povinná, okrem poslednej karty.

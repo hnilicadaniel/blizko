@@ -375,13 +375,20 @@ export function playFaraonCards(
       )
     }
     defense = s.pending.kind === 'seven' && isGreenDolnik(cards[0])
-  } else if (!cards.some((c) => faraonPlayable(c, top, s.activeSuit))) {
+  } else {
     // Pri viacerých kartách rovnakej hodnoty stačí, aby jedna z nich
-    // sedela farbou alebo hodnotou (napr. srdcová + žaluďová deviatka
-    // na žaluďového kráľa) — ostatné sa prikladajú k nej.
-    throw new Error(
-      `Na ${faraonCardLabel(top)} (platí ${FARAON_SUIT_LABELS[s.activeSuit]}) sa tieto karty položiť nedajú — aspoň jedna musí mať rovnakú farbu alebo hodnotu, horník ide na čokoľvek.`,
-    )
+    // sedela farbou alebo hodnotou (napr. zeleň + žaluď desina na
+    // žaluďovú osmu) — ostatné sa prikladajú k nej. Na poradí, v akom
+    // ich hráč označil, nezáleží: sediacu kartu dáme na kôpku prvú.
+    const playableIdx = cards.findIndex((c) => faraonPlayable(c, top, s.activeSuit))
+    if (playableIdx < 0) {
+      throw new Error(
+        `Na ${faraonCardLabel(top)} (platí ${FARAON_SUIT_LABELS[s.activeSuit]}) sa tieto karty položiť nedajú — aspoň jedna musí mať rovnakú farbu alebo hodnotu, horník ide na čokoľvek.`,
+      )
+    }
+    if (playableIdx > 0) {
+      cards = [cards[playableIdx], ...cards.filter((_, i) => i !== playableIdx)]
+    }
   }
   const isLast = hand.length === cards.length
   if (rank === 'hornik' && !isLast) {

@@ -582,7 +582,6 @@ export function FaraonPanel({
       <div className="faraon-head">
         <p className="muted">
           👑 Faraón · kolo {view.round}
-          {view.decisive ? ' (rozhodujúce!)' : `/${view.totalRounds}`}
           {view.solo ? ' · sólo proti botom' : ''}
         </p>
         <button
@@ -821,11 +820,6 @@ export function FaraonPanel({
               .
             </p>
           )}
-          {view.decisive && (
-            <p className="muted">
-              Remíza na víťazstvá kôl — nasleduje rozhodujúce kolo, kým nebude víťaz.
-            </p>
-          )}
           <ul className="players">
             {view.eveningStats.map((s2) => (
               <li key={s2.name}>
@@ -840,7 +834,7 @@ export function FaraonPanel({
           </ul>
           {isHost ? (
             <button type="button" className="btn primary big" disabled={acting} onClick={onNext}>
-              {view.decisive ? '⚔️ Rozhodujúce kolo' : '➡️ Ďalšie kolo'}
+              ➡️ Ďalšie kolo
             </button>
           ) : (
             <p className="muted">Čaká sa na hostiteľa…</p>
@@ -917,7 +911,7 @@ export function FaraonPanel({
           <li><strong>Červená (srdcová) sedma</strong> ❤️ vracia do hry ktoréhokoľvek už dohraného hráča. Ide vtedy na čokoľvek a vrátený hráč si berie 3 karty.</li>
           <li><strong>Eso</strong> — každé eso zastaví iného hráča po tebe: 1 eso = stojí ďalší, 2 esá = stoja dvaja, 3 esá = traja. Nikto nestojí viackrát.</li>
           <li><strong>Horník</strong> je divoký — položí sa na čokoľvek a ten, čo ho položí, určuje farbu pre ďalšieho hráča.</li>
-          <li>Všetci dohrajú do konca. Kolo vyhráva prvý bez kariet, posledný hráč s kartami kolo prehráva a v ďalšom kole dostane o jednu kartu menej. Po zvolenom počte kôl vyhráva najviac víťazstiev kôl; pri remíze rozhodujúce kolo.</li>
+          <li>Všetci dohrajú do konca. Kolo vyhráva prvý bez kariet, posledný hráč s kartami kolo prehráva a v ďalšom kole dostane o jednu kartu menej. Hrá sa kolo za kolom, kým partia sama neskončí.</li>
         </ul>
       </details>
     </section>

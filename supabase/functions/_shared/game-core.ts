@@ -8529,9 +8529,9 @@ export async function nextBingoRound(code: string, token: string): Promise<void>
 // eso (stojí, reťaz), horník divoký (volí farbu) a zelený dolník ako
 // obrana proti sedmovému trestu. Všetci dohrajú do konca, posledný
 // s kartami kolo prehráva a v ďalšom má o jednu kartu menej; červená
-// sedma vracia ktoréhokoľvek dohraného hráča. Žiadne body: víťaz kola
-// je prvý bez kariet, po 1/3/5 kolách vyhráva najviac víťazstiev kôl,
-// pri remíze rozhodujúce kolo. Bez denného rebríčka, TV, tímov a chaosu.
+// sedma vracia ktoréhokoľvek dohraného hráča. Žiadne body a žiadny
+// výber počtu kôl: víťaz kola je prvý bez kariet, hrá sa kolo za kolom.
+// Bez denného rebríčka, TV, tímov a chaosu.
 // Cudzie ruky sa telefónom neposielajú — len vlastná + počty kariet.
 
 const FARAON_BOTS = [
@@ -8589,9 +8589,8 @@ function applyFaraonMoveStats(
 
 /**
  * Uzavrie kolo, ak už má víťaza: zapíše víťazstvo kola a najrýchlejšie
- * kolo, po zvolenom počte kôl určí víťaza večera (pri remíze na
- * víťazstvá kôl nasleduje rozhodujúce kolo, nie spoločná výhra).
- * Vráti true, ak sa skončila celá hra.
+ * kolo. Počet kôl sa nevyberá — hrá sa kolo za kolom bez konca.
+ * Vráti vždy false (celá hra sa sama neukončí).
  */
 function finishFaraonRoundIfWon(s: AsociacieState): boolean {
   const f = s.faraon
@@ -8615,21 +8614,8 @@ function finishFaraonRoundIfWon(s: AsociacieState): boolean {
   if (!f.fastestRound || seconds < f.fastestRound.seconds) {
     f.fastestRound = { playerId: winnerId, seconds }
   }
-  if (f.round >= f.totalRounds) {
-    const max = Math.max(0, ...Object.values(f.roundWins))
-    const leaders = Object.entries(f.roundWins)
-      .filter(([, wins]) => wins === max)
-      .map(([id]) => id)
-    if (leaders.length === 1) {
-      f.phase = 'finished'
-      f.winnerIds = leaders
-      s.phase = 'finished'
-      s.winnerIds = leaders
-      return true
-    }
-    // Remíza na víťazstvá kôl: ďalšie rozhodujúce kolo.
-    f.decisive = true
-  }
+  // Bez počtu kôl (Daniel 25. 12. 2026): hrá sa kolo za kolom,
+  // prehrávajúci má v ďalšom kole o kartu menej, hra sama neskončí.
   f.phase = 'roundEnd'
   s.phase = 'reveal'
   return false
@@ -8803,10 +8789,8 @@ export async function updateFaraonSettings(
   if (game.status !== 'lobby') throw new Error('Nastavenia sa dajú meniť len pred štartom.')
   await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
     if (!s.faraon) return null
-    if (opts.totalRounds !== undefined) {
-      if (![1, 3, 5].includes(opts.totalRounds)) throw new Error('Počet kôl je 1, 3 alebo 5.')
-      s.faraon.totalRounds = opts.totalRounds
-    }
+    // Počet kôl sa už nevyberá — starý klient ho môže poslať, ignoruje sa.
+    void opts
     return s
   })
 }

@@ -7728,10 +7728,6 @@ export default function App() {
     if (!session) return
     void runAction(async () => { await game.nextBingoRound(session.code, session.token) })
   }
-  const updateFaraonSettings = (opts: { totalRounds?: number }) => {
-    if (!session) return
-    void runAction(async () => { await game.updateFaraonSettings(session.code, session.token, opts) })
-  }
   const faraonPlay = async (
     cards: game.FaraonCard[],
     chosenSuit: game.FaraonSuit | null,
@@ -10952,18 +10948,7 @@ export default function App() {
             )}
             {state.mode === 'asociacie' && state.asociacie?.faraon && (
               <section className="card">
-                <p className="muted">👑 Slovenský balíček, 5 kariet na ruku. Sedma berie 3, eso stojí, horník mení farbu a zelený dolník je obrana. Sám hráš proti 3 botom appky, v partii 2–5 hráčov.</p>
-                <div className="chameleon-settings">
-                  <p className="label">Počet kôl</p>
-                  <div className="pills">
-                    {[1, 3, 5].map((v) => (
-                      <button key={v} type="button" className={`pill ${state.asociacie?.faraon?.totalRounds === v ? 'active' : ''}`}
-                        aria-pressed={state.asociacie?.faraon?.totalRounds === v} disabled={!state.me.isHost || acting}
-                        onClick={() => updateFaraonSettings({ totalRounds: v })}>{v} {v === 1 ? 'kolo' : 'kolá'}</button>
-                    ))}
-                  </div>
-                  {!state.me.isHost && <p className="muted small">Nastavenia mení hostiteľ.</p>}
-                </div>
+                <p className="muted">👑 Slovenský balíček, 5 kariet na ruku. Sedma berie 3, eso stojí, horník mení farbu a zelený dolník je obrana. Hrá sa kolo za kolom, prehrávajúci má v ďalšom kole o kartu menej. Sám hráš proti 3 botom appky, v partii 2–5 hráčov.</p>
               </section>
             )}
             {state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && !state.asociacie?.bingo && !state.asociacie?.faraon && (

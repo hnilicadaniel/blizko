@@ -11,9 +11,8 @@
 // trestu (poznámka Daniela: trest celý padá). Červená (srdcová) sedma
 // vracia do hry hráča, ktorý skončil v poslednom kole (zbavil sa kariet
 // a ostatní ešte nemali všetci svoj ťah) — vrátený si berie 3 karty
-// (Daniel, 25. 12. 2026). Žiadne body — víťaz kola je prvý bez kariet,
-// ak ho nikto červenou sedmou nevráti; po zvolenom počte kôl vyhráva
-// najviac víťazstiev kôl; pri remíze sa hrá ďalšie rozhodujúce kolo.
+// (Daniel, 25. 12. 2026). Žiadne body a žiadny výber počtu kôl —
+// víťaz kola je prvý bez kariet, hrá sa kolo za kolom bez konca.
 
 export type FaraonSuit = 'srdce' | 'gula' | 'zalud' | 'zelen'
 export type FaraonRank = '7' | '8' | '9' | '10' | 'dolnik' | 'hornik' | 'kral' | 'eso'

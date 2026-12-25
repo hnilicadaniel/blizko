@@ -164,3 +164,10 @@ button.faraon-card.faraon-card-selected{animation:none!important;transform:trans
 .faraon-card-big .faraon-card-eso-art svg{width:70px;height:70px}
 .faraon-eso-rays{background:repeating-conic-gradient(from 0deg,rgba(217,164,65,.45) 0 7deg,transparent 7deg 16deg)}
 @media (max-width:520px){.faraon-face-art{width:48px;height:65px}.faraon-card-big .faraon-face-art{width:64px;height:87px}.faraon-card-pip svg{width:15px;height:15px}}
+/* Ľudový výšivkový návrh 3 (schválený Danielom 25. 12. 2026) */
+.faraon-card{background:linear-gradient(165deg,#fffdf2,#fdf6dd);border:2px solid #a16207}
+.faraon-card-frame{inset:3px;border:2px solid transparent;border-radius:10px;background:linear-gradient(#fffdf2,#fffdf2) padding-box,repeating-linear-gradient(45deg,#d92323 0 5px,#f2a81d 5px 10px,#1d7a3a 10px 15px,#2456a6 15px 20px) border-box;box-shadow:none;opacity:.9}
+.faraon-face-art-wrap{position:relative;display:block;line-height:0}
+.faraon-face-art{object-fit:cover;border-radius:6px;border:1.5px solid rgba(161,98,7,.55)}
+.faraon-face-suit{position:absolute;right:-4px;bottom:-4px;background:#fffdf2;border-radius:50%;padding:1px;box-shadow:0 1px 4px rgba(0,0,0,.3);line-height:0}
+.faraon-card-hornik{background:linear-gradient(165deg,#fffdf2,#fdf0c0)}

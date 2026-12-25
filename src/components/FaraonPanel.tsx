@@ -22,8 +22,8 @@ import './faraon.css'
 
 /**
  * 👑 Faraón (25. 12. 2026, brožúra brozura-faraon).
- * Tradičný slovenský balíček kreslený vlastným SVG (srdce/guľa ako
- * zvonček/žaluď/zeleň, ľudové postavy, rímske čísla), egyptská téma
+ * Ľudový výšivkový balíček podľa schváleného návrhu 3 (srdce/zlatá
+ * guľa/žaluď/zeleň, postavy v kroji, rímske čísla), egyptská téma
  * lapis + zlato okolo stola. Hrateľné karty sa NEzvýrazňujú —
  * zdvihne sa len karta, ktorú si hráč sám vyberie ťuknutím.
  */
@@ -86,18 +86,22 @@ export function FaraonSuitSvg({ suit, size = 44 }: { suit: FaraonSuit; size?: nu
     )
   }
   if (suit === 'gula') {
-    // Guľa ako jasný zvonček: zlaté telo, červený pás, srdce zvona
-    // dole a očko hore — bez zelenej bázy, aby sa nemýlila so žaluďom.
+    // Guľa ako zlatá ozdobná guľa s kvietkom (schválený návrh 3,
+    // Daniel: gule nesmú byť zelené).
     return (
       <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
-        <circle cx="50" cy="10" r="7" fill="none" stroke="#5f3b08" strokeWidth="5" />
-        <path d="M50 15 C34 15 27 30 27 48 C27 60 22 68 14 74 L86 74 C78 68 73 60 73 48 C73 30 66 15 50 15 Z" fill="#f7c948" stroke="#5f3b08" strokeWidth="4" strokeLinejoin="round" />
-        <path d="M50 15 C66 15 73 30 73 48 C73 60 78 68 86 74 L50 74 Z" fill="#e8a317" opacity=".75" />
-        <path d="M28 52 Q50 60 72 52 L76 64 Q50 72 24 64 Z" fill="#d92323" stroke="#7a1010" strokeWidth="3" strokeLinejoin="round" />
-        <path d="M14 74 L86 74 L90 84 Q50 92 10 84 Z" fill="#f2b705" stroke="#5f3b08" strokeWidth="4" strokeLinejoin="round" />
-        <path d="M38 24 C33 33 32 43 33 52" stroke="#fff7d6" strokeWidth="5" fill="none" strokeLinecap="round" opacity=".9" />
-        <line x1="50" y1="84" x2="50" y2="90" stroke="#5f3b08" strokeWidth="4" strokeLinecap="round" />
-        <circle cx="50" cy="94" r="6" fill="#d92323" stroke="#7a1010" strokeWidth="3" />
+        <circle cx="50" cy="9" r="6" fill="none" stroke="#7c4a03" strokeWidth="5" />
+        <path d="M34 22 Q50 12 66 22 L62 30 Q50 24 38 30 Z" fill="#b91c1c" stroke="#7f1d1d" strokeWidth="3" strokeLinejoin="round" />
+        <circle cx="50" cy="60" r="36" fill="#f2a81d" stroke="#7c4a03" strokeWidth="4" />
+        <circle cx="50" cy="60" r="36" fill="none" stroke="#fde68a" strokeWidth="3" strokeDasharray="4 7" opacity=".8" />
+        <ellipse cx="36" cy="42" rx="12" ry="7" fill="#fff7d6" opacity=".75" transform="rotate(-28 36 42)" />
+        <g fill="#fff7e0" stroke="#b45309" strokeWidth="2">
+          <ellipse cx="50" cy="47" rx="6" ry="10" />
+          <ellipse cx="50" cy="73" rx="6" ry="10" />
+          <ellipse cx="37" cy="60" rx="10" ry="6" />
+          <ellipse cx="63" cy="60" rx="10" ry="6" />
+        </g>
+        <circle cx="50" cy="60" r="6" fill="#d92323" stroke="#7f1d1d" strokeWidth="2" />
       </svg>
     )
   }
@@ -122,13 +126,6 @@ export function FaraonSuitSvg({ suit, size = 44 }: { suit: FaraonSuit; size?: nu
   )
 }
 
-const SUIT_ACCENT: Record<FaraonSuit, string> = {
-  srdce: '#c9182b',
-  gula: '#d95d06',
-  zalud: '#7c4517',
-  zelen: '#178a43',
-}
-
 /** Rozloženie znakov na číselných kartách 7–10 ako na skutočných kartách. */
 const PIP_LAYOUTS: Record<string, [number, number][]> = {
   '7': [[28, 18], [72, 18], [50, 34], [28, 50], [72, 50], [28, 82], [72, 82]],
@@ -137,77 +134,38 @@ const PIP_LAYOUTS: Record<string, [number, number][]> = {
   '10': [[28, 14], [72, 14], [50, 27], [28, 40], [72, 40], [28, 60], [72, 60], [50, 73], [28, 86], [72, 86]],
 }
 
-/** Ľudová postava dolníka, horníka a kráľa — vlastná kresba v SVG. */
+/** Ľudová postava dolníka, horníka a kráľa zo schváleného návrhu 3. */
+const faceArtCache: Record<string, Promise<string>> = {}
+function faceArtUrl(rank: string): Promise<string> {
+  faceArtCache[rank] ??= fetch(`/karty/${rank}.b64.txt`)
+    .then((r) => r.text())
+    .then((b64) => `data:image/webp;base64,${b64.trim()}`)
+  return faceArtCache[rank]
+}
+
 function FaraonFaceArt({ card, big }: { card: FaraonCard; big?: boolean }) {
-  const accent = SUIT_ACCENT[card.suit]
-  const isKing = card.rank === 'kral'
-  const isHornik = card.rank === 'hornik'
-  const coat = isKing ? '#8f1d2c' : isHornik ? '#1d5c38' : '#2456a6'
-  const trim = '#f2c14e'
+  const [src, setSrc] = useState('')
+  useEffect(() => {
+    let live = true
+    faceArtUrl(card.rank).then((url) => live && setSrc(url)).catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [card.rank])
   return (
-    <svg className="faraon-face-art" width={big ? 76 : 58} height={big ? 104 : 80} viewBox="0 0 100 136" aria-hidden="true">
-      {/* Krajina za postavou */}
-      <rect x="3" y="3" width="94" height="130" rx="7" fill="#f7ead0" />
-      <circle cx="79" cy="20" r="9" fill="#f7c948" stroke="#b45309" strokeWidth="2" />
-      <path d="M3 58 L28 34 L45 52 L62 30 L97 58 L97 133 L3 133 Z" fill="#b9d6a5" />
-      <path d="M3 82 Q30 70 55 82 T97 80 L97 133 L3 133 Z" fill="#e8cf8f" />
-      <path d="M6 104 Q34 96 58 104 T95 102 M6 118 Q34 110 58 118 T95 116" stroke="#b98a3c" strokeWidth="2" fill="none" opacity=".7" />
-      {/* Nohy a čižmy */}
-      <path d="M40 96 L37 124 L46 124 L49 102 L53 124 L62 124 L59 96 Z" fill="#31456e" stroke="#1c2b47" strokeWidth="2" strokeLinejoin="round" />
-      <path d="M34 124 L47 124 L47 130 L31 130 Q31 124 34 124Z M52 124 L65 124 Q68 124 68 130 L52 130Z" fill="#24150c" />
-      {/* Kabát / vesta */}
-      <path d="M34 52 Q50 44 66 52 L70 99 Q50 106 30 99 Z" fill={coat} stroke="#24150c" strokeWidth="2.5" strokeLinejoin="round" />
-      <path d="M42 50 L50 76 L58 50 L53 47 L50 58 L47 47Z" fill="#fff7e0" stroke="#8a5a2b" strokeWidth="1.5" />
-      <path d="M34 66 Q50 72 66 66 M32 88 Q50 95 68 88" stroke={trim} strokeWidth="3" fill="none" />
-      <circle cx="50" cy="82" r="3" fill={trim} /><circle cx="50" cy="92" r="3" fill={trim} />
-      {/* Ruky a rekvizita podľa hodnosti */}
-      <path d="M35 56 Q22 68 24 84" stroke={coat} strokeWidth="9" fill="none" strokeLinecap="round" />
-      <path d="M65 56 Q78 66 76 80" stroke={coat} strokeWidth="9" fill="none" strokeLinecap="round" />
-      <circle cx="24" cy="86" r="5" fill="#f0bd8d" stroke="#8a5a2b" strokeWidth="1.5" />
-      <circle cx="76" cy="82" r="5" fill="#f0bd8d" stroke="#8a5a2b" strokeWidth="1.5" />
-      {isKing ? (
-        <>
-          <path d="M76 82 L84 48" stroke="#8a5a12" strokeWidth="4" strokeLinecap="round" />
-          <circle cx="85" cy="44" r="6" fill={trim} stroke="#8a5a12" strokeWidth="2" />
-          <path d="M18 92 Q24 84 31 92 L29 108 Q23 112 18 106Z" fill="#8a5a2b" stroke="#4a2b10" strokeWidth="2" />
-        </>
-      ) : isHornik ? (
-        <>
-          <path d="M24 86 L16 122" stroke="#6b3f18" strokeWidth="4" strokeLinecap="round" />
-          <path d="M70 74 Q88 70 90 58 Q78 58 72 66Z" fill="#e8b64c" stroke="#8a5a12" strokeWidth="2" />
-        </>
-      ) : (
-        <>
-          <path d="M76 82 L88 104" stroke="#6b3f18" strokeWidth="4" strokeLinecap="round" />
-          <path d="M82 96 L94 92 L92 110 L80 112Z" fill="#a9742f" stroke="#4a2b10" strokeWidth="2" />
-        </>
-      )}
-      {/* Hlava */}
-      <circle cx="50" cy="36" r="15" fill="#f0bd8d" stroke="#8a5a2b" strokeWidth="2" />
-      <circle cx="45" cy="36" r="1.8" fill="#24150c" /><circle cx="55" cy="36" r="1.8" fill="#24150c" />
-      <path d="M45 44 Q50 47 55 44" stroke="#8a3b12" strokeWidth="2" fill="none" strokeLinecap="round" />
-      {isKing ? (
-        <>
-          <path d="M36 42 Q38 58 50 61 Q62 58 64 42 Q57 50 50 49 Q43 50 36 42Z" fill="#e8e2d4" stroke="#9a8f7a" strokeWidth="1.5" />
-          <path d="M33 27 L37 10 L45 21 L50 7 L55 21 L63 10 L67 27 Q50 32 33 27Z" fill={trim} stroke="#8a5a12" strokeWidth="2" strokeLinejoin="round" />
-          <circle cx="50" cy="23" r="3.5" fill={accent} stroke="#fff7e0" strokeWidth="1.2" />
-        </>
-      ) : isHornik ? (
-        <>
-          <path d="M32 29 Q36 13 50 13 Q64 13 68 29 Q50 23 32 29Z" fill="#24402e" stroke="#12251a" strokeWidth="2" />
-          <path d="M62 16 Q76 4 84 10 Q74 20 64 21Z" fill="#d92323" stroke="#7f1d1d" strokeWidth="1.5" />
-          <path d="M38 46 Q50 52 62 46 L60 53 Q50 57 40 53Z" fill="#5b3a1e" opacity=".85" />
-        </>
-      ) : (
-        <>
-          <path d="M33 28 Q38 14 50 14 Q62 14 67 28 Q50 22 33 28Z" fill={accent} stroke="#4a2b10" strokeWidth="2" />
-          <path d="M34 27 Q50 21 66 27" stroke={trim} strokeWidth="3" fill="none" />
-        </>
-      )}
-      {/* Znak farby v rohoch scény */}
-      <g transform="translate(4 4) scale(.22)"><FaraonSuitSvg suit={card.suit} size={100} /></g>
-      <g transform="translate(74 108) scale(.22)"><FaraonSuitSvg suit={card.suit} size={100} /></g>
-    </svg>
+    <span className="faraon-face-art-wrap">
+      <img
+        className="faraon-face-art"
+        src={src || undefined}
+        alt=""
+        width={big ? 76 : 58}
+        height={big ? 104 : 80}
+        draggable={false}
+      />
+      <span className="faraon-face-suit" aria-hidden="true">
+        <FaraonSuitSvg suit={card.suit} size={big ? 22 : 17} />
+      </span>
+    </span>
   )
 }
 

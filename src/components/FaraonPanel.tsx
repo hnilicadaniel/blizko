@@ -74,54 +74,48 @@ const winsWord = (n: number) =>
   `${n} ${plural(n, 'víťazstvo', 'víťazstvá', 'víťazstiev')} v ${n === 1 ? 'kole' : 'kolách'}`
 const lossesWord = (n: number) => `${n} ${plural(n, 'prehra', 'prehry', 'prehier')}`
 
-/** Znak tradičnej slovenskej karty ako vlastné SVG. */
+/** Klasický mariášový znak podľa Danielovej referencie (25. 12. 2026). */
 export function FaraonSuitSvg({ suit, size = 44 }: { suit: FaraonSuit; size?: number }) {
   if (suit === 'srdce') {
     return (
       <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
-        <path d="M50 92 C16 66 6 47 7 29 C8 13 20 4 33 5 C43 6 49 12 50 21 C51 12 57 6 67 5 C80 4 92 13 93 29 C94 47 84 66 50 92 Z" fill="#d92323" stroke="#5f0d12" strokeWidth="4" strokeLinejoin="round" />
-        <path d="M50 21 C46 38 46 62 50 88 C38 72 22 55 15 38 C25 48 39 50 50 42 C61 50 75 48 85 38 C78 55 62 72 50 88" fill="#b30f1d" opacity=".55" />
-        <ellipse cx="30" cy="23" rx="11" ry="6" fill="#fff" opacity=".5" transform="rotate(-24 30 23)" />
+        <path d="M50 94 C14 68 5 48 7 29 C9 12 22 4 34 6 C44 8 49 14 50 23 C51 14 56 8 66 6 C78 4 91 12 93 29 C95 48 86 68 50 94 Z" fill="#e30613" stroke="#7f0008" strokeWidth="3.5" strokeLinejoin="round" />
+        <path d="M50 23 C47 42 47 68 50 90 C34 72 18 54 13 36 C24 47 39 49 50 40 C61 49 76 47 87 36 C82 54 66 72 50 90" fill="#b3000f" opacity=".5" />
       </svg>
     )
   }
   if (suit === 'gula') {
-    // Guľa ako zlatá ozdobná guľa s kvietkom (schválený návrh 3,
-    // Daniel: gule nesmú byť zelené).
+    // Guľa: žltá guľa s červeným pásom a zelenou ozdobou dole.
     return (
       <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
-        <circle cx="50" cy="9" r="6" fill="none" stroke="#7c4a03" strokeWidth="5" />
-        <path d="M34 22 Q50 12 66 22 L62 30 Q50 24 38 30 Z" fill="#b91c1c" stroke="#7f1d1d" strokeWidth="3" strokeLinejoin="round" />
-        <circle cx="50" cy="60" r="36" fill="#f2a81d" stroke="#7c4a03" strokeWidth="4" />
-        <circle cx="50" cy="60" r="36" fill="none" stroke="#fde68a" strokeWidth="3" strokeDasharray="4 7" opacity=".8" />
-        <ellipse cx="36" cy="42" rx="12" ry="7" fill="#fff7d6" opacity=".75" transform="rotate(-28 36 42)" />
-        <g fill="#fff7e0" stroke="#b45309" strokeWidth="2">
-          <ellipse cx="50" cy="47" rx="6" ry="10" />
-          <ellipse cx="50" cy="73" rx="6" ry="10" />
-          <ellipse cx="37" cy="60" rx="10" ry="6" />
-          <ellipse cx="63" cy="60" rx="10" ry="6" />
-        </g>
-        <circle cx="50" cy="60" r="6" fill="#d92323" stroke="#7f1d1d" strokeWidth="2" />
+        <circle cx="50" cy="46" r="38" fill="#ffd400" stroke="#7c4a03" strokeWidth="4" />
+        <path d="M13 38 Q50 52 87 38 L87 56 Q50 70 13 56 Z" fill="#e30613" stroke="#7f0008" strokeWidth="3" />
+        <path d="M24 66 Q32 56 40 66 Q44 56 50 64 Q56 56 60 66 Q68 56 76 66 Q72 82 50 84 Q28 82 24 66Z" fill="#1d9e4b" stroke="#0b3d24" strokeWidth="3" strokeLinejoin="round" />
+        <path d="M50 64 L50 82 M38 68 Q44 74 50 76 M62 68 Q56 74 50 76" stroke="#0b3d24" strokeWidth="2.5" fill="none" />
+        <ellipse cx="34" cy="24" rx="12" ry="7" fill="#fff7d6" opacity=".8" transform="rotate(-24 34 24)" />
+        <circle cx="50" cy="92" r="6" fill="none" stroke="#e30613" strokeWidth="5" />
       </svg>
     )
   }
   if (suit === 'zalud') {
     return (
       <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
-        <path d="M53 3 q8 9 -1 18" stroke="#3f240d" strokeWidth="7" fill="none" strokeLinecap="round" />
-        <path d="M14 38 Q50 12 86 38 Q83 60 64 61 L36 61 Q17 60 14 38 Z" fill="#6b3f18" stroke="#33200c" strokeWidth="4" strokeLinejoin="round" />
-        <path d="M24 39 Q50 25 76 39 M28 51 Q50 40 72 51 M38 28 L34 58 M50 24 L50 60 M62 28 L66 58" stroke="#d6a65c" strokeWidth="3" fill="none" opacity=".75" />
-        <path d="M32 61 L68 61 Q67 86 50 97 Q33 86 32 61 Z" fill="#c98a3d" stroke="#4a2b10" strokeWidth="4" strokeLinejoin="round" />
-        <path d="M50 61 L50 94" stroke="#8a5a20" strokeWidth="3" opacity=".55" />
-        <ellipse cx="41" cy="74" rx="5" ry="11" fill="#fff" opacity=".3" transform="rotate(10 41 74)" />
+        <path d="M54 2 q9 9 -1 19" stroke="#3f240d" strokeWidth="7" fill="none" strokeLinecap="round" />
+        <path d="M12 40 Q50 10 88 40 Q85 63 64 64 L36 64 Q15 63 12 40 Z" fill="#5d7a1e" stroke="#2f420c" strokeWidth="4" strokeLinejoin="round" />
+        <path d="M22 42 Q50 26 78 42 M27 54 Q50 42 73 54 M37 29 L33 61 M50 25 L50 63 M63 29 L67 61" stroke="#a8c256" strokeWidth="3" fill="none" opacity=".8" />
+        <path d="M31 64 L69 64 Q68 88 50 98 Q32 88 31 64 Z" fill="#c98a3d" stroke="#4a2b10" strokeWidth="4" strokeLinejoin="round" />
+        <ellipse cx="41" cy="76" rx="5" ry="10" fill="#fff" opacity=".3" transform="rotate(10 41 76)" />
       </svg>
     )
   }
+  // Zeleň: list napoly zelený, napoly žltý.
   return (
     <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
-      <path d="M50 4 C78 20 88 48 76 72 C66 91 50 98 50 98 C50 98 34 91 24 72 C12 48 22 20 50 4 Z" fill="#1d9e4b" stroke="#0b3d24" strokeWidth="4" strokeLinejoin="round" />
-      <path d="M50 10 L50 94" stroke="#0b3d24" strokeWidth="4" strokeLinecap="round" />
-      <path d="M50 28 Q34 24 26 36 M50 28 Q66 24 74 36 M50 50 Q32 47 24 60 M50 50 Q68 47 76 60 M50 72 Q38 70 31 79 M50 72 Q62 70 69 79" stroke="#bbf7c9" strokeWidth="3" fill="none" opacity=".75" strokeLinecap="round" />
+      <path d="M50 3 L50 88 C30 84 14 66 15 42 C16 24 30 10 50 3 Z" fill="#1d9e4b" stroke="#0b3d24" strokeWidth="3.5" strokeLinejoin="round" />
+      <path d="M50 3 C70 10 84 24 85 42 C86 66 70 84 50 88 Z" fill="#ffd400" stroke="#7c4a03" strokeWidth="3.5" strokeLinejoin="round" />
+      <path d="M50 6 L50 96" stroke="#5b4a03" strokeWidth="4" strokeLinecap="round" />
+      <path d="M50 28 Q34 24 26 36 M50 28 Q66 24 74 36 M50 52 Q32 49 24 62 M50 52 Q68 49 76 62" stroke="#0b3d24" strokeWidth="2.5" fill="none" opacity=".55" strokeLinecap="round" />
+      <path d="M50 92 q-12 8 -20 2" stroke="#8a5a12" strokeWidth="4" fill="none" strokeLinecap="round" />
     </svg>
   )
 }

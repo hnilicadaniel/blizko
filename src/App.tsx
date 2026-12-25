@@ -500,7 +500,7 @@ function PripadIntro({ onDone }: { onDone: () => void }) {
   }, [onDone])
   return (
     <div className="pripad-intro" role="dialog" aria-label="Prípad večera" onClick={onDone}>
-      <div className="pripad-intro-dog" aria-hidden="true">🐶🔎</div>
+      <div className="pripad-intro-dog" aria-hidden="true"><MascotImg mode="pripad" size={230} /></div>
       <h1>🗂️ Prípad večera</h1>
       <p>Dôkazný spis sa otvára…</p>
       <span className="muted small">Ťuknutím preskočiť</span>
@@ -769,6 +769,7 @@ const MASCOT_FILES: Partial<Record<HomeMode, string>> = {
   ktoznas: 'reflektor',
   blesk: 'liska',
   bingo: 'bingo-lopticka',
+  pripad: 'pripad-pes',
 }
 const mascotUrlCache = new Map<string, Promise<string>>()
 function loadMascotUrl(name: string): Promise<string> {
@@ -8179,7 +8180,11 @@ export default function App() {
     },
     {
       key: 'pripad',
-      icon: <span className="game-tile-mascot" aria-hidden="true">🐶🔎</span>,
+      icon: (
+        <span className="game-tile-mascot">
+          <MascotImg mode="pripad" size={56} />
+        </span>
+      ),
       name: 'Prípad večera',
       players: '1–10 hráčov',
       cls: 'game-tile-pripad',
@@ -8826,7 +8831,7 @@ export default function App() {
               {homeView === 'game' && homeMode === 'pripad' && !pripadUnlocked && (
                 <section className="form-card pripad-pin-gate" aria-label="PIN pre Prípad večera">
                   <div className="panel-body">
-                    <div className="pripad-pin-dog" aria-hidden="true">🐶🔎</div>
+                    <div className="pripad-pin-dog" aria-hidden="true"><MascotImg mode="pripad" size={130} /></div>
                     <h2>🔐 Prípad večera</h2>
                     <p className="muted">Sem sa dostane iba osoba s PIN-om.</p>
                     <label htmlFor="pripad-gate-pin">PIN</label>

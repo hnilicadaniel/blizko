@@ -127,10 +127,6 @@ export function pickLadder(
   return arr[Math.floor(Math.random() * arr.length)]
 }
 
-function dateSeed(d: Date): number {
-  return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate()
-}
-
 export function todayKey(d = new Date()): string {
   const m = `${d.getMonth() + 1}`.padStart(2, '0')
   const day = `${d.getDate()}`.padStart(2, '0')
@@ -139,10 +135,11 @@ export function todayKey(d = new Date()): string {
 
 /** Denná úloha: rovnaká pre všetkých (dĺžka rotuje 3/4/5 podľa dňa, stredná obtiažnosť). */
 export function dailyLadder(d = new Date()): { ladder: Ladder; length: 3 | 4 | 5 } {
-  const seed = dateSeed(d)
-  const length = [3, 4, 5][seed % 3] as 3 | 4 | 5
+  const day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000)
+  const length = [3, 4, 5][((day % 3) + 3) % 3] as 3 | 4 | 5
   const pool = LADDERS[String(length)].stredne
-  const idx = (seed * 2654435761) % pool.length
+  const cycle = Math.floor(day / 3)
+  const idx = (((cycle * 17 + length) % pool.length) + pool.length) % pool.length
   return { ladder: pool[idx], length }
 }
 

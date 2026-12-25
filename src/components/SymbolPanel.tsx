@@ -120,6 +120,21 @@ export function SymbolPanel({
     const id = window.setInterval(() => setNowMs(Date.now() + offsetRef.current), 50)
     return () => window.clearInterval(id)
   }, [])
+  useEffect(() => {
+    if (view.phase === 'finished' || view.phase === 'lobby') return
+    let sentinel: { release(): Promise<void> } | null = null
+    let alive = true
+    const acquire = async () => {
+      try {
+        const wl = (navigator as Navigator & { wakeLock?: { request(t: 'screen'): Promise<{ release(): Promise<void> }> } }).wakeLock
+        if (wl && document.visibilityState === 'visible') sentinel = await wl.request('screen')
+      } catch { /* bez wake locku hra beží ďalej */ }
+    }
+    const onVis = () => { if (alive && document.visibilityState === 'visible' && !sentinel) void acquire() }
+    void acquire()
+    document.addEventListener('visibilitychange', onVis)
+    return () => { alive = false; document.removeEventListener('visibilitychange', onVis); void sentinel?.release().catch(() => {}) }
+  }, [view.phase])
 
   const lastSeqRef = useRef(0)
   const [flash, setFlash] = useState<string | null>(null)
@@ -310,11 +325,11 @@ export function SymbolPanel({
         <strong>{me ? `${me.score} b` : ''}</strong>
       </div>
       <div className="symbol-target">
-        <SymbolShape shape={myTarget.shape} color={myTarget.color} size={54} />
+        <SymbolShape shape={target.mode === 'color' ? 3 : myTarget.shape} color={target.mode === 'shape' ? 5 : myTarget.color} size={54} />
         <div>
           <strong>{targetText}</strong>
           <span className="muted small">
-            Tvoj symbol: {SYMBOL_COLORS[myTarget.color]} {SYMBOL_SHAPES[myTarget.shape]} — klikaj naň na ktoromkoľvek telefóne na stole!
+            {target.mode === 'color' ? `Tvoja farba: ${SYMBOL_COLORS[myTarget.color]}` : target.mode === 'shape' ? `Tvoj tvar: ${SYMBOL_SHAPES[myTarget.shape]}` : `Tvoj symbol: ${SYMBOL_COLORS[myTarget.color]} ${SYMBOL_SHAPES[myTarget.shape]}`} — klikaj naň na ktoromkoľvek telefóne na stole!
           </span>
         </div>
       </div>
@@ -326,15 +341,11 @@ export function SymbolPanel({
         <span>{phase === 'countdown' ? Math.max(0, Math.ceil((view.startedAt - nowMs) / 1000)) : leftSec} s</span>
       </div>
 
+      {frozenLeft > 0 && <p className="muted small">❄️ Si zmrazený ešte {frozenLeft} s — body teraz nedostaneš.</p>}
       {phase === 'countdown' ? (
         <div className="symbol-stage symbol-stage-wait">
           <div className="symbol-countdown">{Math.max(1, Math.ceil((view.startedAt - nowMs) / 1000))}</div>
           <p>Telefóny na stôl, obrazovkou hore. Symboly budú blikať na rôznych telefónoch!</p>
-        </div>
-      ) : frozenLeft > 0 ? (
-        <div className="symbol-stage symbol-stage-frozen">
-          <div className="symbol-big-emoji">❄️</div>
-          <p><strong>Si zmrazený!</strong> Ešte {frozenLeft} s</p>
         </div>
       ) : onMyPhone && info && !claimed ? (
         <button

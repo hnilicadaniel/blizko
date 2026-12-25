@@ -339,7 +339,7 @@ export function PesnickaPanel({
     void onGuess(track).then((res) => {
       if (res === 'wrong') {
         playPesnickaWrong()
-        setWrongMsg(`❌ „${track.title}" to nie je. −1 bod — tipuj znova!`)
+        setWrongMsg(`❌ „${track.title}" to nie je. −1 bod — v tomto kole už tipovať nemôžeš.`)
         setQuery('')
         setResults([])
       } else if (res === 'correct') {
@@ -628,7 +628,7 @@ export function PesnickaPanel({
           ) : view.buzzBlockedMe || (view.buzzedByMe && buzzExpiredLocal) ? (
             <div>
               <p className="pesnicka-buzzed pesnicka-timed-out">
-                ⏰ Čas na tip ti vypršal.
+                ⏰ V tomto kole už tipovať nemôžeš.
                 {solo
                   ? ' Skipom predĺž ukážku a tipuj znova, alebo pesničku odhaľ.'
                   : ' Tipovať môžu ostatní.'}
@@ -657,7 +657,7 @@ export function PesnickaPanel({
               <p className="muted small pesnicka-viem-note">
                 Po ťuknutí máš {game.PESNICKA_BUZZ_SECONDS} sekúnd na tip.
                 {(view.buzzTimedOutNames ?? []).length > 0 &&
-                  ` Čas už vypršal: ${(view.buzzTimedOutNames ?? []).join(', ')}.`}
+                  ` Už nemôžu tipovať: ${(view.buzzTimedOutNames ?? []).join(', ')}.`}
               </p>
             </div>
           )}

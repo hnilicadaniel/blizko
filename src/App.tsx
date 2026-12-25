@@ -65,7 +65,6 @@ import {
   playChameleonDeal,
   playChameleonDrama,
   playChameleonFanfare,
-  playChameleonQuiet,
   playDing,
   playEnvelope,
   playFanfare,
@@ -1534,7 +1533,7 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
     },
     {
       title: 'Nesprávny tip je −1 bod',
-      text: 'Tipovať môžeš znova, kým sa nevzdáš slova. Interpret body navyše nedáva.',
+      text: 'Po nesprávnom tipe v tomto kole už tipovať nemôžeš, tipujú ostatní. Interpret body navyše nedáva.',
     },
     {
       title: 'Obtiažnosť rastie sama',
@@ -1555,8 +1554,8 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
       text: 'Odkrývanie sa zastaví a tipuješ písaním v appke, máš na to 10 sekúnd. Appka uzná aj preklepy, gramatiku a písanie bez diakritiky; pri osobách stačí priezvisko.',
     },
     {
-      title: 'Nesprávny tip = bez bodu, hádaš ďalej',
-      text: 'Po nesprávnom tipe môžeš hádať ďalej. Ak sa prihlásili viacerí, možnosť dostane ďalší vo fronte. Séria správnych 🔥 dáva bonusový bod za každú ďalšiu.',
+      title: 'Nesprávny tip = bez bodu',
+      text: 'Po nesprávnom tipe v tomto kole už tipovať nemôžeš, len v poslednej šanci. Ak sa prihlásili viacerí, možnosť dostane ďalší vo fronte. Séria správnych 🔥 dáva bonusový bod za každú ďalšiu.',
     },
     {
       title: 'Posledná šanca pre všetkých',
@@ -1569,7 +1568,7 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
   ],
   ktoznas: [
     { title: 'Otázka o vašej partii', text: 'Appka ukáže otázku typu „Kto z nás najčastejšie mešká?“' },
-    { title: 'Tajne hlasuj za hráča', text: 'Ťukni na hráča, na ktorého to podľa teba najviac sedí. Hlasovať môžeš aj za seba.' },
+    { title: 'Tajne hlasuj za hráča', text: 'Ťukni na hráča, na ktorého to podľa teba najviac sedí. Za seba sa hlasovať nedá.' },
     { title: 'Reflektor a body', text: 'Hráč s najviac hlasmi je v reflektore a dostane +2 body. Kto za neho hlasoval, má +1 bod.' },
     { title: '5, 10 alebo 15 kôl', text: 'Hostiteľ v lobby zvolí počet kôl. Otázky sa neopakujú.' },
     { title: 'Víťaz večera', text: 'Po poslednom kole vyhráva hráč s najviac bodmi. Appka ukáže aj to, kto bol najčastejšie v reflektore.' },
@@ -4842,7 +4841,8 @@ function ChameleonPanel({
     setConfirmCancel(false)
     setGuessConfirm(false)
     setGuessInput('')
-  }, [chameleon.round, chameleon.phase, chameleon.clueRound])
+    setFlippedVote(null)
+  }, [chameleon.round, chameleon.phase, chameleon.clueRound, chameleon.caughtNames.length])
   useEffect(() => {
     setWordHeld(false)
   }, [chameleon.word])
@@ -6650,7 +6650,7 @@ export default function App() {
     const prev = prevChamRef.current
     const cur = { phase: c.phase, round: c.round, clueTurn: c.clueTurnName, voted: c.votedCount }
     if (prev && prev.round === c.round) {
-      if (prev.phase === 'clues' && c.phase === 'voting') playChameleonDrama()
+      if ((prev.phase === 'clues' || prev.phase === 'accused') && c.phase === 'voting') playChameleonDrama()
       else if (c.phase === 'reveal' && prev.phase !== 'reveal') {
         if (c.chameleonWon) playChameleonDark()
         else playChameleonFanfare()
@@ -6664,12 +6664,7 @@ export default function App() {
       }
     } else if (c.phase === 'clues' && (!prev || prev.round !== c.round)) {
       // Nové kolo — rozdanie: šuchnutie, chameleón tichý tón + vibrácia.
-      if (c.isChameleon) {
-        playChameleonQuiet()
-        if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate([200, 100, 200])
-      } else {
-        playChameleonDeal()
-      }
+      playChameleonDeal()
     }
     if (prev && prev.phase !== 'finished' && c.phase === 'finished') playFinale()
     prevChamRef.current = cur

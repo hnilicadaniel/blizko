@@ -3985,6 +3985,8 @@ export async function startGame(code: string, token: string): Promise<void> {
       difficulty: prev?.difficulty ?? 'mix',
       chameleonCount: players.length >= 8 ? (prev?.chameleonCount ?? 1) : 1,
       familyMode: prev?.familyMode ?? false,
+      clueSeconds: prev?.clueSeconds ?? 0,
+      voteSeconds: prev?.voteSeconds ?? 0,
     })
   } else if (game.mode === 'kresli') {
     const prev = parseKresli(game.kresli_state)
@@ -4084,6 +4086,8 @@ export async function rematch(code: string, token: string): Promise<void> {
       difficulty: prev?.difficulty ?? 'mix',
       chameleonCount: players.length >= 8 ? (prev?.chameleonCount ?? 1) : 1,
       familyMode: prev?.familyMode ?? false,
+      clueSeconds: prev?.clueSeconds ?? 0,
+      voteSeconds: prev?.voteSeconds ?? 0,
     })
   } else if (game.mode === 'kresli') {
     // Odveta (F7): body aj galéria na nulu, nastavenia z lobby ostávajú,
@@ -5073,7 +5077,7 @@ async function pickChameleonWord(
 async function startChameleonRound(
   gameId: string,
   players: Player[],
-  opts: { difficulty: ChameleonDifficulty; chameleonCount: number; familyMode?: boolean },
+  opts: { difficulty: ChameleonDifficulty; chameleonCount: number; familyMode?: boolean; clueSeconds?: number; voteSeconds?: number },
   prev: ChameleonState | null = null,
   sameRound = false,
 ): Promise<ChameleonState> {
@@ -5116,8 +5120,8 @@ async function startChameleonRound(
     chameleonCounts: counts,
     survivedRounds: { ...(prev?.survivedRounds ?? {}) },
     correctVotes: { ...(prev?.correctVotes ?? {}) },
-    clueSeconds: prev?.clueSeconds ?? 0,
-    voteSeconds: prev?.voteSeconds ?? 0,
+    clueSeconds: opts.clueSeconds ?? prev?.clueSeconds ?? 0,
+    voteSeconds: opts.voteSeconds ?? prev?.voteSeconds ?? 0,
     difficulty: opts.difficulty,
     chameleonCount: opts.chameleonCount,
     familyMode,
@@ -7576,8 +7580,9 @@ export async function tapSymbol(
   const players = await fetchPlayers(game.id)
   if (players.length < 3) throw new Error(WAITING_MSG)
   let result = { kind: 'wrong', points: 0 }
-  const pointsByPlayer: Record<string, number> = {}
+  let pointsByPlayer: Record<string, number> = {}
   const { changed } = await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
+    pointsByPlayer = {}
     if (s.kto || s.blesk || s.bingo || s.faraon) return null
     const sym = symbolOf(s)
     const now = Date.now()
@@ -7585,7 +7590,6 @@ export async function tapSymbol(
     if (sym.phase === 'countdown' && now >= sym.startedAt) sym.phase = sym.round === 0 ? 'practice' : 'playing'
     if (sym.phase !== 'practice' && sym.phase !== 'playing') return null
     if (now < sym.startedAt || now > sym.endsAt + 300) return null
-    if ((sym.frozenUntil[me.id] ?? 0) > now) throw new Error('Si zmrazený!')
     const expectedTick = Math.floor((now - sym.startedAt) / sym.tickMs)
     // Tolerancia na oneskorenie siete: ťuknutie na práve zobrazený
     // symbol alebo ten tesne pred ním.
@@ -7645,6 +7649,10 @@ export async function tapSymbol(
         points = -1
         kind = 'wrong'
       }
+    }
+    if (points > 0) {
+      scorerIds = scorerIds.filter((id) => (sym.frozenUntil[id] ?? 0) <= now)
+      if (scorerIds.length === 0) points = 0
     }
     sym.claims = { ...sym.claims, [key]: me.id }
     if (sym.phase === 'playing') {
@@ -7879,7 +7887,7 @@ function revealKto(k: KtoState): Record<string, number> {
   k.topIds = Object.entries(counts).filter(([, c]) => c === max && max > 0).map(([id]) => id)
   const points: Record<string, number> = {}
   for (const [voter, target] of Object.entries(k.votes)) {
-    if (k.topIds.includes(target)) points[voter] = (points[voter] ?? 0) + 1
+    if (voter !== target && k.topIds.includes(target)) points[voter] = (points[voter] ?? 0) + 1
   }
   for (const id of k.topIds) {
     points[id] = (points[id] ?? 0) + 2
@@ -7947,6 +7955,7 @@ export async function voteKto(code: string, token: string, targetId: string): Pr
   const players = await fetchPlayers(game.id)
   if (players.length < 2) throw new Error(WAITING_MSG)
   if (!players.some((p) => p.id === targetId)) throw new Error('Taký hráč tu nie je.')
+  if (targetId === me.id) throw new Error('Za seba sa hlasovať nedá.')
   let points: Record<string, number> = {}
   const { changed } = await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
     if (!s.kto || s.kto.phase !== 'voting' || s.kto.votes[me.id]) return null
@@ -7958,12 +7967,20 @@ export async function voteKto(code: string, token: string, targetId: string): Pr
   await applyPoints(points)
 }
 export async function nextKtoRound(code: string, token: string): Promise<void> {
-  const { game } = await loadGame(code, token)
+  const { game, me } = await loadGame(code, token)
   if (game.status !== 'playing' || game.mode !== 'asociacie') throw new Error('Hra práve nebeží.')
   const players = await fetchPlayers(game.id)
   let finished = false
+  let points: Record<string, number> = {}
   const { changed } = await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
-    if (!s.kto || s.kto.phase !== 'reveal') return null
+    points = {}
+    if (!s.kto) return null
+    if (s.kto.phase === 'voting') {
+      if (!me.is_host || Object.keys(s.kto.votes).length === 0) return null
+      points = revealKto(s.kto)
+      return s
+    }
+    if (s.kto.phase !== 'reveal') return null
     if (s.kto.round >= s.kto.totalRounds) {
       s.kto.phase = 'finished'; s.phase = 'finished'
       s.kto.winnerIds = leadersOf(players); s.winnerIds = s.kto.winnerIds
@@ -7975,6 +7992,7 @@ export async function nextKtoRound(code: string, token: string): Promise<void> {
     return s
   })
   if (!changed) throw new Error('Kolo ešte neskončilo.')
+  await applyPoints(points)
   if (finished) await supabase.from('games').update({ status: 'finished' }).eq('id', game.id)
 }
 
@@ -10197,7 +10215,7 @@ export async function buzzPesnicka(code: string, token: string): Promise<void> {
     if (s.phase !== 'round') return null
     if (s.buzzedBy === me.id) return null
     if ((s.buzzTimedOutIds ?? []).includes(me.id)) {
-      throw new Error('Čas na tip ti v tomto kole už vypršal — tipovať môžu ostatní.')
+      throw new Error('V tomto kole už tipovať nemôžeš — tipovať môžu ostatní.')
     }
     if (s.buzzedBy) throw new Error('Už tipuje niekto iný — počkaj, kým dotipuje.')
     s.buzzedBy = me.id
@@ -10214,6 +10232,7 @@ export async function cancelPesnickaBuzz(code: string, token: string): Promise<v
   if (game.mode !== 'pesnicka') throw new Error('Toto nie je režim Hádaj pesničku.')
   const { changed } = await updateModeState<PesnickaState>(game.id, 'pesnicka_state', (s) => {
     if (s.phase !== 'round' || s.buzzedBy !== me.id) return null
+    if (!(s.buzzTimedOutIds ?? []).includes(me.id)) s.buzzTimedOutIds = [...(s.buzzTimedOutIds ?? []), me.id]
     s.buzzedBy = null
     s.buzzEndsAt = null
     return s
@@ -10369,7 +10388,7 @@ export async function guessPesnicka(
     if (s.buzzedBy !== me.id) {
       if ((s.buzzTimedOutIds ?? []).includes(me.id)) {
         throw new Error(
-          `Čas na tip ti vypršal (${PESNICKA_BUZZ_SECONDS} s) — v tomto kole už tipovať nemôžeš.`,
+          `V tomto kole už tipovať nemôžeš — tipovať môžu ostatní.`,
         )
       }
       throw new Error('Najprv ťukni „Viem!" — tipuje len prihlásený hráč.')
@@ -10414,6 +10433,9 @@ export async function guessPesnicka(
     } else {
       points = { [me.id]: -1 }
       s.streaks = { ...s.streaks, [me.id]: 0 }
+      if (!(s.buzzTimedOutIds ?? []).includes(me.id)) s.buzzTimedOutIds = [...(s.buzzTimedOutIds ?? []), me.id]
+      s.buzzedBy = null
+      s.buzzEndsAt = null
       result = 'wrong'
     }
     return s
@@ -10838,6 +10860,7 @@ function expireObrazokState(s: ObrazokState, now = Date.now()): boolean {
         },
       ]
       s.streaks = { ...s.streaks, [active.playerId]: 0 }
+      s.eliminatedIds = [...new Set([...(s.eliminatedIds ?? []), active.playerId])]
       s.buzzQueue = (s.buzzQueue ?? []).slice(1)
       if (s.buzzQueue.length > 0) {
         s.buzzEndsAt = new Date(now + OBRAZOK_BUZZ_SECONDS * 1000).toISOString()
@@ -11132,6 +11155,9 @@ export async function buzzObrazok(code: string, token: string): Promise<void> {
     if (s.phase !== 'round') return null
     if (s.startedAt && Date.now() < Date.parse(s.startedAt)) {
       throw new Error('Hra začne, až keď skončí intro.')
+    }
+    if ((s.eliminatedIds ?? []).includes(me.id)) {
+      throw new Error('Po nesprávnom tipe v tomto kole už tipovať nemôžeš — počkaj na poslednú šancu.')
     }
     if ((s.buzzQueue ?? []).some((q) => q.playerId === me.id)) {
       throw new Error('Už si prihlásený — čakáš vo fronte.')
@@ -11475,6 +11501,7 @@ export async function guessObrazok(
     expireObrazokState(s, now)
     if (!s.picture) return null
     if (s.phase === 'last') {
+      if ((s.lastChanceGuessedIds ?? []).includes(me.id)) throw new Error('V poslednej šanci máš len jeden tip.')
       s.lastChanceGuessedIds = [...(s.lastChanceGuessedIds ?? []), me.id]
       const correct = obrazokGuessMatches(s.picture, clean)
       s.guesses = [
@@ -11528,6 +11555,7 @@ export async function guessObrazok(
       // (Daniel 13. 12. 2026 ruší B3); možnosť dostane ďalší
       // prihlásený z fronty (B6), pauza pokračuje.
       s.streaks = { ...s.streaks, [me.id]: 0 }
+      s.eliminatedIds = [...new Set([...(s.eliminatedIds ?? []), me.id])]
       s.buzzQueue = (s.buzzQueue ?? []).slice(1)
       if (s.buzzQueue.length > 0) {
         s.buzzEndsAt = new Date(now + OBRAZOK_BUZZ_SECONDS * 1000).toISOString()

@@ -41,7 +41,7 @@ export function KtoPanel({ view, players, acting, isHost, onVote, onNext, onRema
           <h2 className="kto-question">{view.question}</h2>
           <p className="muted">Ťukni na hráča, na ktorého to najviac sedí. Hlas je tajný.</p>
           <div className="kto-grid">
-            {players.map((p) => (
+            {players.filter((p) => !p.isMe).map((p) => (
               <button key={p.id} type="button" className="kto-player" disabled={acting || !!view.myVoteName}
                 onClick={() => { playKtoVote(); onVote(p.id) }}>
                 <span className="kto-avatar">👉</span>
@@ -54,6 +54,11 @@ export function KtoPanel({ view, players, acting, isHost, onVote, onNext, onRema
             Hlasovalo {view.votedCount}/{players.length}
             {view.votedNames.length ? ` (${view.votedNames.join(', ')})` : ''}
           </p>
+          {isHost && view.votedCount > 0 && view.votedCount < players.length && (
+            <button type="button" className="btn" disabled={acting} onClick={onNext}>
+              ⏭️ Uzavrieť hlasovanie ({view.votedCount}/{players.length})
+            </button>
+          )}
         </>
       )}
       {(view.phase === 'reveal' || view.phase === 'finished') && (

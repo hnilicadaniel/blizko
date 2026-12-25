@@ -262,7 +262,7 @@ export function ObrazokPanel({
       if (res === 'wrong') {
         playObrazokWrong()
         setWrongMsg(
-`❌ „${text}" to nie je — môžeš hádať ďalej.`,
+`❌ „${text}" to nie je — v tomto kole už tipovať nemôžeš.`,
         )
         setGuess('')
       } else if (res === 'correct') {
@@ -439,7 +439,7 @@ export function ObrazokPanel({
   }
 
   const canGuess =
-    (view.phase === 'round' && view.buzzedByMe && !isLast) || isLast
+    (view.phase === 'round' && view.buzzedByMe && !isLast) || (isLast && !view.lastChanceGuessedMe)
   const guessExpired = view.buzzedByMe && buzzLeft !== null && buzzLeft <= 0 && !isLast
 
   return (
@@ -586,6 +586,8 @@ export function ObrazokPanel({
               {view.buzzQueueNames.length > 1 &&
                 ` Vo fronte: ${view.buzzQueueNames.slice(1).join(', ')}.`}
             </p>
+          ) : view.eliminatedMe ? (
+            <p className="obrazok-buzzed">❌ Po nesprávnom tipe v tomto kole už tipovať nemôžeš — počkaj na poslednú šancu.</p>
           ) : introWaitLeft !== null ? (
             <p className="obrazok-buzzed">
               🎬 Hra začne o {introWaitLeft} s — po intre sa obrázok začne odkrývať.
@@ -602,7 +604,7 @@ export function ObrazokPanel({
               </button>
               <p className="muted small">
                 Odkrývanie sa zastaví a máš {game.OBRAZOK_BUZZ_SECONDS} sekúnd na
-písaný tip. Nesprávny tip je bez bodu, ale môžeš hádať ďalej.
+písaný tip. Nesprávny tip je bez bodu a v tomto kole už tipovať nemôžeš.
               </p>
             </div>
           )}

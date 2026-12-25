@@ -413,8 +413,15 @@ export default function SlovneSchody({
     window.setTimeout(() => inputRef.current?.focus(), 50)
   }
 
+  function undoStep() {
+    if (!task || task.chain.length <= 1) return
+    setTask({ ...task, chain: task.chain.slice(0, -1), hintShown: null })
+    setError(null)
+    setInput('')
+  }
+
   function useHint() {
-    if (!task) return
+    if (!task || task.hintShown) return
     const cur = task.chain[task.chain.length - 1]
     const next = hintNext(cur, task.ladder.goal)
     if (!next) return
@@ -518,7 +525,7 @@ export default function SlovneSchody({
               práve jedno písmeno a každé medzislovo musí byť skutočné slovo.
             </p>
             <p className="sc-example">
-              Napríklad: DOM → DAM → SAM → SEM → SEN
+              Napríklad: PES → MES → MED
             </p>
             <div className="sc-buttons">
               <button type="button" className="btn primary big" onClick={() => setScreen('setup')}>
@@ -697,6 +704,9 @@ export default function SlovneSchody({
               <button type="button" className="btn" onClick={useHint}>
                 💡 Nápoveda
               </button>
+              <button type="button" className="btn" onClick={undoStep} disabled={task.chain.length <= 1}>
+                ↩ Krok späť
+              </button>
               <span className="sc-muted">
                 Krokov: {task.chain.length - 1}
                 {task.hintsUsed > 0 ? ` · Nápovedy: ${task.hintsUsed}` : ''}
@@ -754,6 +764,7 @@ export default function SlovneSchody({
               <p className="sc-muted">Tvoje riešenie:</p>
               <p className="sc-path">{lastResult.playerPath.join(' → ')}</p>
               {lastResult.shortestPath &&
+                (lastResult.mode !== 'daily' || lastResult.completed) &&
                 lastResult.shortestPath.join(' ') !== lastResult.playerPath.join(' ') && (
                   <>
                     <p className="sc-muted">Najkratšie riešenie:</p>
@@ -891,6 +902,7 @@ export default function SlovneSchody({
                       <p className="sc-muted">Tvoje riešenie:</p>
                       <p className="sc-path">{h.playerPath.join(' → ')}</p>
                       {h.shortestPath &&
+                        (h.mode !== 'daily' || h.completed || h.date !== todayKey()) &&
                         h.shortestPath.join(' ') !== h.playerPath.join(' ') && (
                           <>
                             <p className="sc-muted">Najkratšie riešenie:</p>

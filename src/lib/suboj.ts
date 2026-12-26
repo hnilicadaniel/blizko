@@ -6,20 +6,22 @@ import { supabase } from './supabase'
 
 /**
  * Realtime ping o zmene večera (synchronizácia zariadení 16. 12. 2026):
- * server po každej mutácii pošle broadcast bez dát na kanál
+ * server po každej mutácii pošle broadcast na kanál
  * `blizko-suboj-<KÓD>` a obrazovka si hneď dotiahne stav cez game-api,
  * namiesto čakania na ďalší polling (otázka sa zobrazovala s 1–5 s
  * oneskorením a na každom zariadení inokedy). Polling ostáva poistka.
+ *
+ * BEZPEČNOSŤ: payload broadcastu sa ZÁMERNE ignoruje. Kanál nie je
+ * autentifikovaný — ktokoľvek, kto pozná kód večera, vie poslať
+ * falošný `changed` s vymysleným `view` (falošná otázka, odhalenie,
+ * body či správna odpoveď). Ping preto slúži len ako signál na
+ * refresh; vykresľuje sa výhradne stav z overeného getState volania
+ * (kód + token roly), nikdy dáta z broadcastu.
  */
-export function subscribeSubojChanged(
-  code: string,
-  onChange: (payload: { view?: SubojView }) => void,
-): () => void {
+export function subscribeSubojChanged(code: string, onChange: () => void): () => void {
   const channel = supabase
     .channel(`blizko-suboj-${code.trim().toUpperCase()}`)
-    // Payload môže niesť verejný snapshot stavu (otázka/časomiera/
-    // odhalenie) — obrazovka ho vykreslí hneď, bez čakania na getState.
-    .on('broadcast', { event: 'changed' }, (msg) => onChange((msg.payload ?? {}) as { view?: SubojView }))
+    .on('broadcast', { event: 'changed' }, () => onChange())
     .subscribe()
   return () => {
     void supabase.removeChannel(channel)

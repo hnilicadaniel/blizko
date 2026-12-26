@@ -12,6 +12,7 @@ import {
   generateGameCode,
   generateToken,
   hashToken,
+  isValidGameCode,
   REACTION_EMOJIS,
   type Game,
   type GameMode,
@@ -559,6 +560,10 @@ export interface KresliView {
   round: number
   roundSeq: number
   drawerName: string | null
+  /** Id kresliaceho — klient podľa neho overuje `from` v broadcast
+   *  ťahoch Čmáranice (kanál nie je autentifikovaný). Id hráčov
+   *  vidia všetci v hre, nie je to tajný údaj. */
+  drawerId: string | null
   isDrawer: boolean
   /** Smiem v tomto kole hádať? (nie kresliaci; v tímoch len tím kresliaceho;
    *  v rozhodujúcom kole len remizujúci) */
@@ -1479,6 +1484,7 @@ function pickRandom<T>(arr: T[]): T {
 }
 
 async function fetchGame(code: string): Promise<Game> {
+  if (!isValidGameCode(code)) throw new Error('Hra s týmto kódom neexistuje.')
   const { data, error } = await supabase
     .from('games')
     .select('*')
@@ -6160,6 +6166,7 @@ function kresliView(
     round: state.round,
     roundSeq: state.roundSeq ?? 0,
     drawerName: state.drawerId ? (byId.get(state.drawerId)?.name ?? '???') : null,
+    drawerId: state.drawerId,
     isDrawer,
     canGuess: state.phase === 'drawing' && kresliCanGuess(state, me.id),
     roundSeconds: state.roundSeconds,

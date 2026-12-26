@@ -199,14 +199,33 @@ export interface GuessState {
 
 export const REACTION_EMOJIS = ['😂', '🤣', '🔥', '👏', '🎉', '😲', '❤️', '👍', '🙈', '🍺'] as const
 
-/** 4-písmenový kód hry (bez ľahko zameniteľných písmen), kryptograficky náhodný. */
+/**
+ * 6-znakový kód hry (bez ľahko zameniteľných písmen), kryptograficky
+ * náhodný. Rejection sampling: bajty od najväčšieho násobku dĺžky
+ * abecedy sa zahodia, aby modulo nevytváralo skreslenie (prvé písmená
+ * by inak boli pravdepodobnejšie a kód ľahšie hádnuteľný).
+ * Staré 4-znakové kódy bežiacich hier ostávajú platné — prijíma ich
+ * isValidGameCode aj klient (4–6 znakov).
+ */
 export function generateGameCode(): string {
   const letters = 'ABCDEFGHJKMNPQRSTUVXYZ'
-  const buf = new Uint8Array(4)
-  crypto.getRandomValues(buf)
+  const limit = Math.floor(256 / letters.length) * letters.length
   let code = ''
-  for (let i = 0; i < 4; i++) code += letters[buf[i] % letters.length]
+  while (code.length < 6) {
+    const buf = new Uint8Array(12)
+    crypto.getRandomValues(buf)
+    for (const b of buf) {
+      if (b >= limit) continue
+      code += letters[b % letters.length]
+      if (code.length === 6) break
+    }
+  }
   return code
+}
+
+/** Tvar kódu hry/večera: nové 6-znakové aj staré 4-znakové (aj 5). */
+export function isValidGameCode(code: unknown): code is string {
+  return typeof code === 'string' && /^[A-Z0-9]{4,6}$/.test(code.trim().toUpperCase())
 }
 
 /** Nový session token hráča: 32 náhodných bajtov (base64url). V DB sa ukladá len jeho SHA-256 hash. */

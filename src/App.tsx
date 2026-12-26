@@ -1283,7 +1283,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'Pripojenie kódom',
-    a: 'Hostiteľ vytvorí hru a ukáže ostatným 4-písmenový kód. Každý otvorí https://blizko.win/, ťukne na „Pripojiť sa kódom“, zadá kód a svoje meno — alebo naskenuje QR kód z hostiteľovho telefónu a kód sa predvyplní sám. Žiadne účty ani heslá netreba.',
+    a: 'Hostiteľ vytvorí hru a ukáže ostatným kód hry. Každý otvorí https://blizko.win/, ťukne na „Pripojiť sa kódom“, zadá kód a svoje meno — alebo naskenuje QR kód z hostiteľovho telefónu a kód sa predvyplní sám. Žiadne účty ani heslá netreba.',
   },
   {
     q: 'Od 2 hráčov',
@@ -3034,6 +3034,18 @@ const KRESLI_COLORS = [
   '#eab308', '#92400e', '#ec4899', '#7c3aed',
 ]
 
+// Stropy pre prijímané broadcast ťahy Čmáranice (kanál nie je
+// autentifikovaný, ťahy vie poslať ktokoľvek s gameId). Legitímny
+// kresliaci posiela segment najviac každých 70 ms (sendSegment)
+// a kolo trvá max 90 s, takže ~1 300 segmentov; stropy sú nad tým
+// s rezervou, ale bránia neobmedzenému rastu plátna/redraw/persist
+// pri záplave správ. Snapshot navyše obmedzuje sanitizeKresliStrokes
+// (300 ťahov / 2 500 bodov).
+const KRESLI_MAX_STROKES = 2500
+const KRESLI_MAX_POINTS = 12000
+const KRESLI_MAX_MSGS_PER_SEC = 30
+const KRESLI_SNAPSHOT_MIN_INTERVAL_MS = 2000
+
 /** Prekreslí ťahy na canvas (súradnice 0–1000, plátno ako list papiera D6). */
 function drawKresliStrokes(canvas: HTMLCanvasElement, strokes: game.KresliStroke[]) {
   const ctx = canvas.getContext('2d')
@@ -3124,6 +3136,23 @@ function KresliPanel({
   isDrawerRef.current = kresli.isDrawer
   const phaseRef = useRef(kresli.phase)
   phaseRef.current = kresli.phase
+  // Očakávaný odosielateľ broadcast ťahov na kontrolu `from`.
+  // Server posiela drawerId v kresliView; odvodenie z drawerName
+  // ostáva len ako fallback pre starší server. Pozn.:
+  // id hráčov vidia všetci v hre, takže je to len ochrana pred
+  // náhodným/naivným podvrhnutím, nie autentifikácia odosielateľa.
+  const drawerMatches = kresli.drawerName
+    ? players.filter((p) => p.name === kresli.drawerName)
+    : []
+  const drawerIdRef = useRef<string | null>(null)
+  drawerIdRef.current =
+    typeof kresli.drawerId === 'string' && kresli.drawerId
+      ? kresli.drawerId
+      : drawerMatches.length === 1
+        ? drawerMatches[0].id
+        : null
+  const kresliMsgTimesRef = useRef<number[]>([])
+  const lastSnapshotSentRef = useRef(0)
 
   const storageKey = `blizko-kresli-strokes-${gameId}-${kresli.roundSeq}`
 
@@ -3151,6 +3180,8 @@ function KresliPanel({
   useEffect(() => {
     strokesRef.current = []
     drawingRef.current = null
+    kresliMsgTimesRef.current = []
+    lastSnapshotSentRef.current = 0
     setGuessInput('')
     setGuessFeedback(null)
     setWordHeld(false)
@@ -3215,43 +3246,114 @@ function KresliPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kresli.roundSeq, gameId])
 
-  // Príjem živých ťahov / snapshotov.
+  // Príjem živých ťahov / snapshotov. Broadcast kanál nie je
+  // autentifikovaný — správu vie poslať ktokoľvek s gameId, preto:
+  // ťahy/clear/snapshot sa prijímajú len vo fáze drawing, len od
+  // očakávaného kresliaceho (ak je známy, pozri drawerIdRef),
+  // snapshot len na prázdne plátno a všetko so stropom celkových
+  // ťahov/bodov aj frekvencie (pozri KRESLI_MAX_*).
   useEffect(() => {
     return game.onKresliBroadcast(gameId, (msg) => {
+      if (!msg || typeof msg !== 'object') return
       if (msg.round !== roundRef.current) return
+      if (typeof msg.from !== 'string' || !msg.from || msg.from === myId) return
       if (msg.kind === 'snapshot-request') {
-        // Snapshot len počas kreslenia/odhalenia — pri výbere slova má byť
-        // plátno prázdne, staré ťahy sa nesmú poslať hádajúcim.
-        if (
-          isDrawerRef.current &&
-          (phaseRef.current === 'drawing' || phaseRef.current === 'reveal') &&
-          strokesRef.current.length > 0
-        ) {
-          game.sendKresliBroadcast(gameId, {
-            kind: 'snapshot',
-            round: msg.round,
-            from: myId,
-            strokes: game.sanitizeKresliStrokes(strokesRef.current),
-          })
-        }
+        // Snapshot posiela len kresliaci a len počas kreslenia — pri
+        // výbere slova má byť plátno prázdne, staré ťahy sa nesmú
+        // poslať hádajúcim; v reveal už kresbu nesie galéria zo
+        // servera. Odpoveď najviac raz za interval, aby spam
+        // žiadostí nevyvolával záplavu veľkých snapshotov všetkým.
+        if (!isDrawerRef.current || phaseRef.current !== 'drawing') return
+        if (strokesRef.current.length === 0) return
+        const now = Date.now()
+        if (now - lastSnapshotSentRef.current < KRESLI_SNAPSHOT_MIN_INTERVAL_MS) return
+        lastSnapshotSentRef.current = now
+        game.sendKresliBroadcast(gameId, {
+          kind: 'snapshot',
+          round: msg.round,
+          from: myId,
+          strokes: game.sanitizeKresliStrokes(strokesRef.current),
+        })
         return
       }
+      if (msg.kind !== 'strokes' && msg.kind !== 'clear' && msg.kind !== 'snapshot') return
       if (isDrawerRef.current) return
+      // Len počas kreslenia — v picking by ťahy prezradili/zašpinili
+      // plátno pred štartom, v reveal/finished by prepísali výsledok.
+      if (phaseRef.current !== 'drawing') return
+      const expectedDrawerId = drawerIdRef.current
+      if (expectedDrawerId && msg.from !== expectedDrawerId) return
+      if (msg.kind === 'clear') {
+        if (strokesRef.current.length === 0) return
+      } else {
+        if (!Array.isArray(msg.strokes) || msg.strokes.length === 0) return
+        // Snapshot smie len doplniť prázdne plátno (neskorý príchod /
+        // obnova stránky), nikdy prepísať už prijatú kresbu.
+        if (msg.kind === 'snapshot' && strokesRef.current.length > 0) return
+      }
+      // Strop frekvencie prijatých správ (legitímny kresliaci
+      // posiela segment najviac každých 70 ms).
+      const now = Date.now()
+      const recent = kresliMsgTimesRef.current.filter((t) => now - t < 1000)
+      if (recent.length >= KRESLI_MAX_MSGS_PER_SEC) {
+        kresliMsgTimesRef.current = recent
+        return
+      }
+      recent.push(now)
+      kresliMsgTimesRef.current = recent
       if (msg.kind === 'clear') {
         strokesRef.current = []
-        persistStrokes()
-        redraw()
-      } else if (msg.kind === 'snapshot' && msg.strokes) {
-        strokesRef.current = game.sanitizeKresliStrokes(msg.strokes)
-        persistStrokes()
-        redraw()
-      } else if (msg.kind === 'strokes' && msg.strokes) {
-        strokesRef.current = [...strokesRef.current, ...game.sanitizeKresliStrokes(msg.strokes)]
-        persistStrokes()
-        redraw()
+      } else if (msg.kind === 'snapshot') {
+        // Plátno je prázdne (kontrola vyššie) a sanitize obmedzí
+        // snapshot na 300 ťahov / 2 500 bodov — pod celkovými stropmi.
+        strokesRef.current = game.sanitizeKresliStrokes(msg.strokes!)
+      } else {
+        // Append so stropom celkových ťahov a bodov na plátne;
+        // prebytok sa oreže, legitímna kresba sa kreslí ďalej.
+        const currentPoints = strokesRef.current.reduce(
+          (sum, s) => sum + Math.floor(s.p.length / 2),
+          0,
+        )
+        let strokeBudget = KRESLI_MAX_STROKES - strokesRef.current.length
+        let pointBudget = KRESLI_MAX_POINTS - currentPoints
+        if (strokeBudget <= 0 || pointBudget <= 0) return
+        const incoming: game.KresliStroke[] = []
+        for (const st of game.sanitizeKresliStrokes(msg.strokes!)) {
+          if (strokeBudget <= 0 || pointBudget <= 0) break
+          const points = Math.floor(st.p.length / 2)
+          if (points > pointBudget) {
+            incoming.push({ ...st, p: st.p.slice(0, pointBudget * 2) })
+            break
+          }
+          incoming.push(st)
+          strokeBudget -= 1
+          pointBudget -= points
+        }
+        if (incoming.length === 0) return
+        strokesRef.current = [...strokesRef.current, ...incoming]
       }
+      persistStrokes()
+      redraw()
     })
   }, [gameId, myId, persistStrokes, redraw])
+
+  // Prechod do drawing s prázdnym plátnom: ťahy, ktoré dorazili ešte
+  // vo fáze picking (môj pohľad meškal za kresliacim), handler vyššie
+  // zahodil — vyžiadaj si snapshot, nech kresba nechýba od začiatku.
+  useEffect(() => {
+    if (kresli.phase !== 'drawing' || kresli.isDrawer) return
+    if (strokesRef.current.length > 0) return
+    const t = window.setTimeout(() => {
+      if (strokesRef.current.length === 0 && phaseRef.current === 'drawing') {
+        game.sendKresliBroadcast(gameId, {
+          kind: 'snapshot-request',
+          round: roundRef.current,
+          from: myId,
+        })
+      }
+    }, 600)
+    return () => window.clearTimeout(t)
+  }, [kresli.phase, kresli.roundSeq, kresli.isDrawer, gameId, myId])
 
   // Odpočet (výber slova aj kreslenie) — lokálne, každých 250 ms.
   useEffect(() => {
@@ -5846,12 +5948,16 @@ export default function App() {
             const data = ctx.getImageData(0, 0, canvas.width, canvas.height)
             const found = jsQR(data.data, data.width, data.height)
             if (found?.data) {
-              // QR kóduje https://blizko.win/?code=XXXX (K6); starý QR len kód.
-              const fromUrl = found.data.match(/[?&]code=([A-Za-z]{4})/)
+              // QR kóduje https://blizko.win/?code=XXXXXX (K6); starý QR
+              // len kód. Kódy majú 6 znakov, staré hry 4 — berie sa 4–6.
+              const fromUrl = found.data.match(/[?&]code=([A-Za-z0-9]{4,6})(?![A-Za-z0-9])/)
+              const bare = found.data.trim().toUpperCase().replace(/[^A-Z0-9]/g, '')
               const code = fromUrl
                 ? fromUrl[1].toUpperCase()
-                : found.data.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4)
-              if (code.length === 4) {
+                : bare.length >= 4 && bare.length <= 6
+                  ? bare
+                  : ''
+              if (code.length >= 4) {
                 stopScan()
                 // Po naskenovaní rovno do hry, bez potvrdzovania.
                 autoJoinRef.current(code)
@@ -6288,8 +6394,8 @@ export default function App() {
       // QR kód Súboja mozgov: ?suboj=KÓD pripojí priamo do kvízu v krčme.
       const subojRaw = params.get('suboj')
       if (subojRaw) {
-        const c = subojRaw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4)
-        if (c.length === 4) {
+        const c = subojRaw.toUpperCase().replace(/[^A-Z0-9]/g, '')
+        if (c.length >= 4 && c.length <= 6) {
           setSubojInitialCode(c)
           setSubojOpen(true)
         }
@@ -6302,8 +6408,8 @@ export default function App() {
       const rest = params.toString()
       window.history.replaceState(null, '', window.location.pathname + (rest ? `?${rest}` : ''))
       if (raw) {
-        const code = raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4)
-        if (code.length === 4 && !game.loadSession()) {
+        const code = raw.toUpperCase().replace(/[^A-Z0-9]/g, '')
+        if (code.length >= 4 && code.length <= 6 && !game.loadSession()) {
           autoJoinRef.current(code)
         }
       }
@@ -7226,8 +7332,8 @@ export default function App() {
 
   const handleJoin = () => {
     const code = joinCode.trim().toUpperCase()
-    if (code.length !== 4) {
-      showToast('Kód hry má 4 písmená — nájdeš ho na telefóne hostiteľa.')
+    if (code.length < 4 || code.length > 6) {
+      showToast('Kód hry má 6 znakov (staršie hry 4) — nájdeš ho na telefóne hostiteľa.')
       return
     }
     const cleanName = joinName.trim()
@@ -8720,17 +8826,17 @@ export default function App() {
                             value={joinCode}
                             onChange={(e) =>
                               // Bez maxLength: vložený kód s medzerami okolo
-                              // („ NXTA ") sa najprv vyčistí, až potom oreže
-                              // na 4 znaky (13. 12. 2026).
+                              // sa najprv vyčistí, až potom oreže na 6 znakov
+                              // (13. 12. 2026; staré 4-znakové kódy platia tiež).
                               setJoinCode(
                                 e.target.value
                                   .trim()
                                   .toUpperCase()
                                   .replace(/[^A-Z0-9]/g, '')
-                                  .slice(0, 4),
+                                  .slice(0, 6),
                               )
                             }
-                            placeholder="XXXX"
+                            placeholder="XXXXXX"
                             className="code-input"
                             autoCapitalize="characters"
                             autoCorrect="off"
@@ -8740,8 +8846,33 @@ export default function App() {
                         <button type="button" className="btn ghost big" onClick={() => { setScanError(''); setScanOpen(true) }}>
                           📷 Naskenovať QR kód
                         </button>
-                        <button type="button" className="btn ghost big" onClick={async () => { try { const t = await navigator.clipboard.readText(); const c = t.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(-4); if (c.length === 4) { setJoinCode(c); const saved = readLastName().trim(); if (saved.length >= 2) { setJoinName(saved); performJoin(c, saved) } } else showToast('V schránke nie je kód hry.') } catch { showToast('Schránka sa nedá prečítať — kód napíš ručne.') } }}>
-                          📋 Vložiť kód zo schránky
+                        <button type="button" className="btn ghost big" onClick={async () => {
+                                try {
+                                  const t = await navigator.clipboard.readText()
+                                  // Kód zo schránky: z URL (?code=…/?suboj=…),
+                                  // samotný kód, alebo posledný 4–6-znakový
+                                  // token v texte (nové kódy 6, staré 4).
+                                  const fromUrl = t.match(/[?&](?:code|suboj)=([A-Za-z0-9]{4,6})(?![A-Za-z0-9])/)
+                                  const bare = t.trim().toUpperCase().replace(/[^A-Z0-9]/g, '')
+                                  const tokens = t.toUpperCase().match(/[A-Z0-9]{4,6}/g) ?? []
+                                  const c = fromUrl
+                                    ? fromUrl[1].toUpperCase()
+                                    : bare.length >= 4 && bare.length <= 6
+                                      ? bare
+                                      : (tokens[tokens.length - 1] ?? '')
+                                  if (c.length >= 4) {
+                                    setJoinCode(c)
+                                    const saved = readLastName().trim()
+                                    if (saved.length >= 2) {
+                                      setJoinName(saved)
+                                      performJoin(c, saved)
+                                    }
+                                  } else showToast('V schránke nie je kód hry.')
+                                } catch {
+                                  showToast('Schránka sa nedá prečítať — kód napíš ručne.')
+                                }
+                              }}>
+                                📋 Vložiť kód zo schránky
                         </button>
                         {scanOpen && (
                           <div className="scanner">

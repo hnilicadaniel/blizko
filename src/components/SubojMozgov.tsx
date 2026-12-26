@@ -17,7 +17,6 @@ import {
   SUBOJ_THEMES,
   BREAK_CHOICES,
   breakModeLabel,
-  normalizeSubojView,
   type SubojSession,
   type SubojView,
   type SubojAnswerAck,
@@ -599,99 +598,17 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
     }
   }, [])
 
-  // Snapshot z broadcast pingu: verejný pohľad (bez správnej odpovede
-  // pred odhalením) vykreslíme hneď a súkromné polia (moja odpoveď,
-  // moderátorov set, kapitáni) si necháme z doterajšieho pohľadu.
-  // Plný stav si aj tak dotiahneme na pozadí ako potvrdenie.
-  const applyPingView = useCallback((raw: SubojView) => {
-    const snap = normalizeSubojView(raw)
-    if (!snap || snap.code !== sessionRef.current?.code) return
-    if ((snap.version ?? 0) <= versionRef.current) return
-    versionRef.current = snap.version ?? 0
-    setView((prev) => {
-      if (!prev) return prev
-      const sameQ =
-        !!prev.question &&
-        !!snap.question &&
-        prev.question.index === snap.question.index &&
-        prev.question.practice === snap.question.practice
-      const isHost = sessionRef.current?.role === 'host'
-      return {
-        ...prev,
-        ...snap,
-        myTeamId: prev.myTeamId,
-        host: prev.host,
-        teams: snap.teams.map((t) => ({
-          ...t,
-          captain: prev.teams.find((x) => x.id === t.id)?.captain ?? t.captain,
-        })),
-        breakVote: { ...snap.breakVote, myVote: prev.breakVote.myVote },
-        tiebreak: snap.tiebreak
-          ? { ...snap.tiebreak, myGuess: prev.tiebreak?.myGuess ?? null }
-          : null,
-        cmaranica: snap.cmaranica
-          ? {
-              ...snap.cmaranica,
-              word:
-                snap.cmaranica.state === 'revealed'
-                  ? snap.cmaranica.word
-                  : prev.cmaranica?.roundNo === snap.cmaranica.roundNo
-                    ? prev.cmaranica.word
-                    : null,
-              isDrawer:
-                prev.cmaranica?.roundNo === snap.cmaranica.roundNo
-                  ? prev.cmaranica.isDrawer
-                  : false,
-            }
-          : null,
-        question: snap.question
-          ? {
-              ...snap.question,
-              myAnswer: sameQ ? prev.question!.myAnswer : null,
-              myPoints: snap.question.revealed
-                ? (snap.question.points.find((x) => x.teamId === prev.myTeamId)?.points ?? null)
-                : null,
-              // Verejný ping obrázok pri bežiacej TV neobsahuje (patrí
-              // len TV/moderátorovi a bez TV telefónom) — TV a
-              // moderátor si ho nechajú z doterajšieho pohľadu.
-              ...(sessionRef.current?.role !== 'team' &&
-              sameQ &&
-              !snap.question.imageUrl
-                ? { imageUrl: prev.question!.imageUrl }
-                : {}),
-              // Moderátor vidí správnu odpoveď aj živé odpovede —
-              // verejný snapshot ich pred odhalením nemá, necháme jeho.
-              ...(isHost && sameQ && !snap.question.revealed
-                ? {
-                    correct: prev.question!.correct,
-                    correctOrder: prev.question!.correctOrder,
-                    correctItems: prev.question!.correctItems,
-                    notes: prev.question!.notes,
-                    fact: prev.question!.fact,
-                    artist: prev.question!.artist,
-                    previewUrl: prev.question!.previewUrl,
-                    options: prev.question!.options,
-                    optionsHidden: prev.question!.optionsHidden,
-                    answers: prev.question!.answers,
-                  }
-                : {}),
-            }
-          : null,
-      }
-    })
-    setLastOkAt(Date.now())
-    setError(null)
-  }, [])
-
   // Realtime ping zo servera po každej zmene večera — otázka/časomiera/
   // odhalenie sa na TV aj telefónoch zobrazia naraz, nie až pollingom.
+  // Payload pingu sa ignoruje (neautentifikovaný kanál — falošný
+  // snapshot by vedel podvrhnúť otázku/odhalenie/body aj nafúknuť
+  // verziu stavu); ping len spustí refresh overeného stavu.
   useEffect(() => {
     if (!session) return
-    return subscribeSubojChanged(session.code, (payload) => {
-      if (payload.view) applyPingView(payload.view)
+    return subscribeSubojChanged(session.code, () => {
       void refresh(true)
     })
-  }, [session, refresh, applyPingView])
+  }, [session, refresh])
 
   // Adaptívny polling (zrýchlenie pre 15 tímov): ďalší dotaz až po
   // dokončení predchádzajúceho (žiadne prekrývanie pri pomalom serveri),
@@ -1352,9 +1269,15 @@ function EntryScreen({
             const data = ctx.getImageData(0, 0, canvas.width, canvas.height)
             const found = jsQR(data.data, data.width, data.height)
             if (found?.data) {
-              const fromUrl = found.data.match(/[?&](?:suboj|code)=([A-Za-z0-9]{4})/)
-              const scanned = fromUrl ? fromUrl[1].toUpperCase() : found.data.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4)
-              if (scanned.length === 4) {
+              // Kódy večera majú 6 znakov, staré 4 — berie sa 4–6.
+              const fromUrl = found.data.match(/[?&](?:suboj|code)=([A-Za-z0-9]{4,6})(?![A-Za-z0-9])/)
+              const bare = found.data.trim().toUpperCase().replace(/[^A-Z0-9]/g, '')
+              const scanned = fromUrl
+                ? fromUrl[1].toUpperCase()
+                : bare.length >= 4 && bare.length <= 6
+                  ? bare
+                  : ''
+              if (scanned.length >= 4) {
                 stopScan()
                 setCode(scanned)
                 if (teamName.trim().length >= 2) {
@@ -1474,8 +1397,8 @@ function EntryScreen({
                 id="suboj-code"
                 type="text"
                 value={code}
-                onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4))}
-                placeholder="ABCD"
+                onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
+                placeholder="XXXXXX"
                 autoCapitalize="characters"
                 style={{ textAlign: 'center', fontSize: 30, letterSpacing: 8, fontFamily: 'Courier New, monospace' }}
               />
@@ -1543,7 +1466,7 @@ function EntryScreen({
             <button
               type="button"
               className="suboj-btn big"
-              disabled={busy || code.length !== 4 || teamName.trim().length < 2}
+              disabled={busy || code.length < 4 || teamName.trim().length < 2}
               onClick={() =>
                 void run(async () => {
                   const r = await subojApi.joinTeam(
@@ -1564,7 +1487,7 @@ function EntryScreen({
               type="button"
               className="suboj-btn ghost big"
               style={{ marginTop: 10 }}
-              disabled={busy || code.length !== 4 || teamName.trim().length < 2}
+              disabled={busy || code.length < 4 || teamName.trim().length < 2}
               onClick={() =>
                 void run(async () => {
                   const r = await subojApi.rejoinTeam(code, teamName.trim())
@@ -1608,8 +1531,8 @@ function EntryScreen({
               id="suboj-code2"
               type="text"
               value={code}
-              onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4))}
-              placeholder="ABCD"
+              onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
+              placeholder="XXXXXX"
               autoCapitalize="characters"
             />
             <label htmlFor="suboj-pin2">Moderátorský PIN</label>
@@ -1624,7 +1547,7 @@ function EntryScreen({
             <button
               type="button"
               className="suboj-btn ghost big"
-              disabled={busy || code.length !== 4 || pin.length < 4}
+              disabled={busy || code.length < 4 || pin.length < 4}
               onClick={() =>
                 void run(async () => {
                   const r = await subojApi.unlock(code, pin, 'host')
@@ -1665,8 +1588,8 @@ function EntryScreen({
               id="suboj-code3"
               type="text"
               value={code}
-              onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4))}
-              placeholder="ABCD"
+              onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
+              placeholder="XXXXXX"
               autoCapitalize="characters"
             />
             <label htmlFor="suboj-pin3">Moderátorský PIN</label>
@@ -1681,7 +1604,7 @@ function EntryScreen({
             <button
               type="button"
               className="suboj-btn big"
-              disabled={busy || code.length !== 4 || pin.length < 4}
+              disabled={busy || code.length < 4 || pin.length < 4}
               onClick={() =>
                 void run(async () => {
                   const r = await subojApi.unlock(code, pin, 'tv')

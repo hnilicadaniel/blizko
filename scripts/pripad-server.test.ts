@@ -4,12 +4,23 @@
 // Beží len nad čistou logikou s vymysleným testovacím PIN-om,
 // bez servera, databázy a štatistík.
 
-// pripad-pin.ts číta secret z Deno.env — v node ho nahradí stub.
+// pripad-pin.ts číta secrety z Deno.env — v node ich nahradí stub.
+// PIN aj podpisový secret sú vymyslené testovacie hodnoty; podpisový
+// secret je oddelený od PIN-u (token sa PIN-om podpísať nedá).
+const TEST_ENV: Record<string, string> = {
+  PRIPAD_PIN: '1234',
+  PRIPAD_SIGNING_SECRET: 'test-pripad-signing-secret',
+  MAINTENANCE_PIN: '5678',
+  MAINTENANCE_SIGNING_SECRET: 'test-maintenance-signing-secret',
+}
 ;(globalThis as { Deno?: unknown }).Deno = {
-  env: { get: (k: string) => (k === 'PRIPAD_PIN' ? '1234' : undefined) },
+  env: { get: (k: string) => TEST_ENV[k] },
 }
 
-const { pripadVerifyPin } = await import('../supabase/functions/_shared/pripad-pin.ts')
+const { pripadVerifyPin, assertPripadToken } =
+  await import('../supabase/functions/_shared/pripad-pin.ts')
+const { maintenanceVerifyPin, maintenanceTokenValid, maintenanceActive } =
+  await import('../supabase/functions/_shared/maintenance-pin.ts')
 const { pripadListCases, pripadGetCase, pripadHint, pripadJudge } =
   await import('../supabase/functions/_shared/pripad.ts')
 const { PRIPAD_CASES_BASE, CASE_EXTRA_BASE } =
@@ -63,14 +74,39 @@ const ttlH = (Number(expRaw) - Date.now()) / 3600_000
 check('platnosť tokenu je ~12 h', ttlH > 11.9 && ttlH <= 12, `${ttlH} h`)
 await throws('bez tokenu zoznam neprejde', () => pripadListCases(''), 'vypršal')
 await throws('falošný token neprejde', () => pripadListCases(`${expRaw}.AAAA`), 'vypršal')
-// Expirovaný, ale správne podpísaný token (podpis ako v pripad-pin.ts).
-const key = await crypto.subtle.importKey(
-  'raw', new TextEncoder().encode('1234'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+// Expirovaný, ale správne podpísaný token (podpisovým secretom).
+async function testSign(secret: string, data: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    'raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  return btoa(String.fromCharCode(...new Uint8Array(
+    await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(data)))))
+    .replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
+}
 const past = Date.now() - 1000
-const pastSig = btoa(String.fromCharCode(...new Uint8Array(
-  await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`blizko-pripad:${past}`)))))
-  .replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
+const pastSig = await testSign(TEST_ENV.PRIPAD_SIGNING_SECRET, `blizko-pripad:${past}`)
 await throws('expirovaný token neprejde', () => pripadListCases(`${past}.${pastSig}`), 'vypršal')
+// Token podpísaný samotným PIN-om (starý spôsob) už nesmie prejsť —
+// inak by z jedného tokenu šiel offline nájsť PIN.
+const future = Date.now() + 3600_000
+const pinSig = await testSign('1234', `blizko-pripad:${future}`)
+await throws('token podpísaný PIN-om neprejde', () => pripadListCases(`${future}.${pinSig}`), 'vypršal')
+// Zmena PIN-u platný token nezneplatní (podpis je oddelený secret),
+// ale starý PIN už neoverí.
+TEST_ENV.PRIPAD_PIN = '9876'
+await assertPripadToken(token)
+check('token platí aj po zmene PIN-u', true)
+await throws('starý PIN po zmene neprejde', () => pripadVerifyPin('1234'), 'Nesprávny PIN')
+TEST_ENV.PRIPAD_PIN = '1234'
+
+console.log('PIN údržby')
+check('údržba je aktívna s nastaveným PIN-om', maintenanceActive())
+await throws('nesprávny PIN údržby neprejde', () => maintenanceVerifyPin('0000'), 'Nesprávny PIN')
+const maint = await maintenanceVerifyPin('5678')
+check('token údržby platí', await maintenanceTokenValid(maint.token))
+const maintPinSig = await testSign('5678', `blizko-maintenance:${future}`)
+check('token údržby podpísaný PIN-om neplatí',
+  !(await maintenanceTokenValid(`${future}.${maintPinSig}`)))
+check('token Prípadu neplatí pre údržbu', !(await maintenanceTokenValid(token)))
 
 console.log('Zoznam a prípad bez riešenia')
 const list = await pripadListCases(token)

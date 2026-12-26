@@ -11,6 +11,15 @@
 //    s kľúčom kola; GET overí segmentIdx v DB a vráti M4A orezanú
 //    na povolené sekundy (trimM4aToSeconds nižšie). Celých 30 s až
 //    po odhalení.
+//  - Súboj mozgov: view neposiela ?img=<id> ani Apple previewUrl,
+//    len proxy URL s kľúčom bežiacej otázky (SubojCurrent.mediaKey,
+//    rotuje pri každom openQuestion); GET overí kviz_state, kľúč aj
+//    typ otázky (subojMediaTarget nižšie). Obrázok ide kedykoľvek
+//    počas current (TV ho potrebuje pred časomierou, odkrývanie po
+//    dlaždiciach robí CSS v klientovi), audio až po štarte
+//    časomiery alebo po odhalení — endpoint rolu nepozná a kľúč sa
+//    dostane aj do verejného guest pingu, takže pred časomierou
+//    audio nevydá nikomu, ani moderátorovi.
 // Tento modul je čistý (bez DB a siete), aby sa dal testovať mimo
 // Dena; game-core.ts z neho berie konštanty a URL, aby sa hodnoty
 // nerozišli medzi view a endpointom.
@@ -98,6 +107,80 @@ export function obrazokGalleryUrl(code: string, galleryKey: string, round: numbe
  *  server nikdy nevydá viac, než dovoľuje segmentIdx/fáza v DB. */
 export function pesnickaAudioUrl(code: string, key: string, seg: number | 'full'): string {
   return mediaUrl({ media: 'pesnicka', code, key, seg: String(seg) })
+}
+
+/** URL obrázka bežiacej obrázkovej otázky Súboja mozgov. Kód večera
+ *  v URL nie je tajný; autorizuje kľúč otázky + kviz_state v DB. */
+export function subojImageUrl(code: string, key: string): string {
+  return mediaUrl({ media: 'suboj-img', code, key })
+}
+
+/** URL hudobnej ukážky bežiacej hudobnej otázky Súboja mozgov.
+ *  Server ju vydá len po štarte časomiery alebo po odhalení. */
+export function subojAudioUrl(code: string, key: string): string {
+  return mediaUrl({ media: 'suboj-audio', code, key })
+}
+
+// --- Súboj mozgov: čo smie endpoint vydať ---------------------------
+// Čistá kontrola nad kviz_state (endpoint si z DB ťahá len suboj,
+// current, questions a practice), aby sa dala testovať mimo Dena.
+
+export interface SubojMediaCurrentLike {
+  index?: unknown
+  practice?: unknown
+  startedAt?: unknown
+  revealed?: unknown
+  mediaKey?: unknown
+}
+
+export interface SubojMediaStateLike {
+  suboj?: unknown
+  current?: SubojMediaCurrentLike | null
+  questions?: unknown
+  practice?: unknown
+}
+
+export type SubojMediaTarget =
+  | { kind: 'image'; imageId: number }
+  | { kind: 'audio'; previewUrl: string }
+
+/** Overí kľúč bežiacej otázky a typ otázky; vráti, čo sa smie vydať,
+ *  alebo null (403). Obrázok len pre obrazkova, kedykoľvek počas
+ *  current (TV pred časomierou, dlaždice robí CSS). Audio len pre
+ *  hudobna a až keď časomiera beží alebo je odhalené: endpoint rolu
+ *  nepozná a kľúč dostane okrem oprávneného view aj verejný guest
+ *  ping, takže samotný kľúč pred časomierou nestačí — ani pre
+ *  moderátora. Starý večer bez mediaKey (pred touto zmenou) médium
+ *  nedostane, kým sa neotvorí ďalšia otázka (fail closed). */
+export function subojMediaTarget(
+  state: SubojMediaStateLike | null | undefined,
+  key: unknown,
+  media: string,
+): SubojMediaTarget | null {
+  if (!state || state.suboj !== true) return null
+  const cur = state.current
+  if (!cur || typeof cur !== 'object') return null
+  if (!mediaKeyEquals(key, cur.mediaKey)) return null
+  const arr = cur.practice === true ? state.practice : state.questions
+  if (!Array.isArray(arr)) return null
+  const idx = cur.index
+  if (typeof idx !== 'number' || !Number.isInteger(idx)) return null
+  const q = arr[idx] as { type?: unknown; imageId?: unknown; previewUrl?: unknown } | undefined
+  if (!q || typeof q !== 'object') return null
+  if (media === 'suboj-img') {
+    if (q.type !== 'obrazkova') return null
+    if (typeof q.imageId !== 'number' || !Number.isInteger(q.imageId)) return null
+    return { kind: 'image', imageId: q.imageId }
+  }
+  if (media === 'suboj-audio') {
+    if (q.type !== 'hudobna') return null
+    if (typeof q.previewUrl !== 'string' || !q.previewUrl) return null
+    const timerRunning =
+      typeof cur.startedAt === 'string' && !Number.isNaN(Date.parse(cur.startedAt))
+    if (!timerRunning && cur.revealed !== true) return null
+    return { kind: 'audio', previewUrl: q.previewUrl }
+  }
+  return null
 }
 
 // --- Čas odkrytia dlaždíc (zrkadlí game-core) -----------------------

@@ -10,6 +10,12 @@
 //  - obrazok-gallery: obrázok z galérie (už odhalené kolo),
 //  - pesnicka:        M4A orezaná na povolený úsek; celých 30 s
 //                     len reveal/finished.
+//  - suboj-img:       celý obrázok bežiacej obrázkovej otázky
+//                     Súboja mozgov, kedykoľvek počas current (TV
+//                     pred časomierou, dlaždice robí CSS klienta).
+//  - suboj-audio:     celá hudobná ukážka bežiacej hudobnej otázky
+//                     Súboja, len po štarte časomiery / po odhalení
+//                     (endpoint rolu nepozná, kľúč má aj guest ping).
 // Starý ?img=<id> proxy (celý obrázok komukoľvek) je zrušený.
 // Čistá logika (kľúče, URL, trim) je v media-proxy.ts.
 // deno-lint-ignore-file no-explicit-any
@@ -23,9 +29,15 @@ import {
   OBRAZOK_TILE_ROWS,
   parseRangeHeader,
   PESNICKA_SEGMENT_SECONDS,
+  subojMediaTarget,
   trimM4aToSeconds,
   wikimediaThumbUrl,
 } from './media-proxy.ts'
+import { OBRAZKY } from './data/obrazky.ts'
+
+// Súboj obrázková otázka nesie len imageId; URL z banky pozná len
+// server (názov v ceste Wikimedia URL je odpoveď).
+const OBRAZOK_IMG_BY_ID = new Map(OBRAZKY.map((o) => [o.id, o.img]))
 
 const CANVAS_W = 960
 const CANVAS_H = 720
@@ -62,6 +74,24 @@ async function fetchGameMedia(code: string): Promise<any | null> {
     .maybeSingle()
   if (error) {
     console.error('media: čítanie hry zlyhalo:', error)
+    return null
+  }
+  return data ?? null
+}
+
+/** Súboj večer: z kviz_state len to, čo overenie média potrebuje
+ *  (príznak suboj, bežiaca otázka s mediaKey, otázky s typom /
+ *  imageId / previewUrl) — PIN ani tokeny sa neťahajú. */
+async function fetchSubojMedia(code: string): Promise<any | null> {
+  const { data, error } = await supabase
+    .from('games')
+    .select(
+      'code, mode, suboj:kviz_state->suboj, current:kviz_state->current, questions:kviz_state->questions, practice:kviz_state->practice',
+    )
+    .eq('code', code)
+    .maybeSingle()
+  if (error) {
+    console.error('media: čítanie Súboj večera zlyhalo:', error)
     return null
   }
   return data ?? null
@@ -359,6 +389,24 @@ export async function handleMediaGet(
   const code = (params.get('code') ?? '').trim().toUpperCase()
   const key = params.get('key') ?? ''
   if (!/^[A-Z0-9-]{3,16}$/.test(code) || !isMediaKey(key)) return fail(403, cors)
+
+  if (media === 'suboj-img' || media === 'suboj-audio') {
+    const evening = await fetchSubojMedia(code)
+    if (!evening) return fail(404, cors)
+    if (evening.mode !== 'kviz') return fail(403, cors)
+    // Kľúč + typ + časovanie overí čistá kontrola nad kviz_state:
+    // obrázok len obrazkova (kedykoľvek current), audio len hudobna
+    // a až po štarte časomiery alebo po odhalení.
+    const target = subojMediaTarget(evening, key, media)
+    if (!target) return fail(403, cors)
+    if (target.kind === 'image') {
+      const img = OBRAZOK_IMG_BY_ID.get(target.imageId)
+      if (!img) return fail(403, cors)
+      return imageResponse(img, null, cors)
+    }
+    return audioResponse(req, target.previewUrl, null, `"${key.slice(0, 12)}-suboj"`, cors)
+  }
+
   const game = await fetchGameMedia(code)
   if (!game) return fail(404, cors)
 

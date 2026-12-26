@@ -542,6 +542,13 @@ export interface KresliView {
   round: number
   roundSeq: number
   drawerName: string | null
+  /**
+   * Id kresliaceho na kontrolu `from` v broadcast ťahoch.
+   * Server (kresliView v game-core) ho posiela; voliteľné ostáva
+   * len kvôli staršiemu serveru, vtedy sa `from` overuje nepriamo
+   * (jednoznačná zhoda drawerName v zozname hráčov).
+   */
+  drawerId?: string | null
   isDrawer: boolean
   /** Smiem v tomto kole hádať? (nie kresliaci; v tímoch len tím kresliaceho;
    *  v rozhodujúcom kole len remizujúci) */

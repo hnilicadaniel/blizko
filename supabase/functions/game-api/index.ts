@@ -238,17 +238,202 @@ const NO_PING = new Set([
   'subojNewSeason',
 ])
 
-// Jednoduchý rate-limit v pamäti izolátu: enumerácia kódov hier a
-// spam zakladania hier. Limity sú zámerne voľné — partia pri stole
-// zdieľa jednu IP (krčmová wifi) a polling getState beží každé 3 s.
-const hits = new Map<string, number[]>()
-function rateLimited(key: string, limit: number, windowMs: number): boolean {
+// Rate-limit v pamäti izolátu: enumerácia kódov hier, hádanie PIN-u
+// a spam. Limity počítajú so zdieľanou IP partie pri stole (krčmová
+// wifi) a s pollingom: Súboj mozgov počas otázky polluje každých
+// 0,8 s zo 17 obrazoviek (~1 300/min na jednu IP), preto je join
+// bucket aj všeobecný strop dimenzovaný vysoko a skutočná ochrana
+// proti enumerácii/hádaniu je failcount nižšie — počíta len
+// ZLYHANIA a po opakovaných zlyhaniach blokuje akciu ešte pred
+// jej vykonaním. Úspešný polling sa do failcountu nikdy neráta.
+// Limiter je len v pamäti izolátu (Supabase ich vie mať viac),
+// takže je to spomalenie, nie tvrdá hranica — pozri zvyškové riziká.
+const MAX_BODY_BYTES = 512 * 1024
+const MAX_BUCKETS = 5000
+
+interface HitBucket {
+  times: number[]
+  windowMs: number
+}
+const hits = new Map<string, HitBucket>()
+
+/** Prune namiesto clear(): expirované buckety preč, ak ich je stále
+ *  priveľa (rotácia IP adries), najstaršie vložené preč. Nikdy sa
+ *  nemaže všetko naraz — clear() by útočníkovi resetoval všetky
+ *  limity vrátane failcountu. */
+function pruneHits(now: number, keepKey: string): void {
+  if (hits.size <= MAX_BUCKETS) return
+  for (const [key, bucket] of hits) {
+    bucket.times = bucket.times.filter((t) => now - t < bucket.windowMs)
+    if (bucket.times.length === 0) hits.delete(key)
+  }
+  for (const key of hits.keys()) {
+    if (hits.size <= MAX_BUCKETS - 1000) break
+    if (key !== keepKey) hits.delete(key)
+  }
+}
+
+function recentHits(key: string, windowMs: number): number {
+  const bucket = hits.get(key)
+  if (!bucket) return 0
   const now = Date.now()
-  const arr = (hits.get(key) ?? []).filter((t) => now - t < windowMs)
-  arr.push(now)
-  hits.set(key, arr)
-  if (hits.size > 5000) hits.clear()
-  return arr.length > limit
+  bucket.times = bucket.times.filter((t) => now - t < windowMs)
+  if (bucket.times.length === 0) hits.delete(key)
+  return bucket.times.length
+}
+
+function recordHit(key: string, windowMs: number, cap: number): number {
+  const now = Date.now()
+  let bucket = hits.get(key)
+  if (!bucket) {
+    bucket = { times: [], windowMs }
+    hits.set(key, bucket)
+  }
+  bucket.windowMs = windowMs
+  bucket.times = bucket.times.filter((t) => now - t < windowMs)
+  // Strop uložených časov na bucket: nad limitom už presný počet
+  // netreba a pole nesmie rásť s počtom požiadaviek útočníka.
+  if (bucket.times.length <= cap) bucket.times.push(now)
+  pruneHits(now, key)
+  return bucket.times.length
+}
+
+function rateLimited(key: string, limit: number, windowMs: number): boolean {
+  return recordHit(key, windowMs, limit) > limit
+}
+
+/** Dôveryhodná IP klienta: cf-connecting-ip (nastavuje Cloudflare
+ *  edge) > sb-forwarded-for (nastavuje Supabase gateway) > POSLEDNÁ
+ *  položka x-forwarded-for. Prvé položky x-forwarded-for si vie
+ *  klient podvrhnúť sám, poslednú pripája najbližší proxy. */
+function clientIp(req: Request): string {
+  const clean = (v: string | undefined): string =>
+    v && /^[0-9a-fA-F:.]{3,64}$/.test(v) ? v.toLowerCase() : 'unknown'
+  const cf = req.headers.get('cf-connecting-ip')?.split(',')[0]?.trim()
+  if (cf) return clean(cf)
+  const sb = req.headers.get('sb-forwarded-for')?.split(',')[0]?.trim()
+  if (sb) return clean(sb)
+  const xff = (req.headers.get('x-forwarded-for') ?? '')
+    .split(',')
+    .map((v) => v.trim())
+    .filter(Boolean)
+  if (xff.length > 0) return clean(xff[xff.length - 1])
+  return 'unknown'
+}
+
+/** Prečíta JSON telo so stropom MAX_BODY_BYTES (streaming, takže
+ *  obrovské telo sa celé nenačíta do pamäte). Najväčšia legitímna
+ *  požiadavka sú ťahy Čmáranice (server ich sám capuje na
+ *  20 000 čísel), 512 KB je s rezervou. */
+async function readJsonCapped(
+  req: Request,
+): Promise<{ ok: true; value: any } | { ok: false; tooLarge: boolean }> {
+  const declared = Number(req.headers.get('content-length'))
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
+    return { ok: false, tooLarge: true }
+  }
+  if (!req.body) return { ok: false, tooLarge: false }
+  const reader = req.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    total += value.byteLength
+    if (total > MAX_BODY_BYTES) {
+      await reader.cancel().catch(() => {})
+      return { ok: false, tooLarge: true }
+    }
+    chunks.push(value)
+  }
+  const bytes = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  try {
+    return { ok: true, value: JSON.parse(new TextDecoder().decode(bytes)) }
+  } catch {
+    return { ok: false, tooLarge: false }
+  }
+}
+
+// Akcie pripájania a čítania stavu večera — jeden join bucket.
+// subojGetState je v ňom kvôli enumerácii kódov večerov, limit je
+// preto dimenzovaný na polling 17 obrazoviek (pozri vyššie).
+const JOIN_ACTIONS = new Set([
+  'joinGame',
+  'rejoinGame',
+  'subojJoinTeam',
+  'subojRejoinTeam',
+  'subojGetState',
+])
+// Akcie, ktoré overujú PIN (alebo host token archívu) — prísnejší
+// limit + vlastný failcount len zo zlyhaní PIN-u.
+const PIN_ACTIONS = new Set([
+  'pripadVerifyPin',
+  'maintenanceVerifyPin',
+  'subojVerifyPin',
+  'subojCreateEvening',
+  'subojUnlock',
+  'subojArchive',
+  'subojSaveCustomQuestion',
+  'subojDeleteCustomQuestion',
+  'subojNewSeason',
+  'getTrafficOverview',
+  'exportBackup',
+  'restoreBackup',
+])
+const SCHODY_DAILY_ACTIONS = new Set([
+  'submitSchodyDailyResult',
+  'startSchodyDaily',
+  'schodyDailyHint',
+])
+// Failcount brána platí pre pripájanie, nie pre polling stavu:
+// keby zmazaný večer/hra nechali 17 obrazoviek pollovať neexistujúci
+// kód, ich zlyhania by zamkli pripájanie celej zdieľanej wifi.
+// Polling akcie preto failcount ani nenapĺňajú, ani ich neblokuje;
+// v join buckete (rate limit) subojGetState ostáva.
+const FAILCOUNT_GATED_ACTIONS = new Set([
+  'joinGame',
+  'rejoinGame',
+  'subojJoinTeam',
+  'subojRejoinTeam',
+])
+const POLLING_ACTIONS = new Set(['getState', 'subojGetState'])
+const PUSH_DEVICE_ACTIONS = new Set([
+  'saveDevicePushSubscription',
+  'deletePushSubscriptions',
+])
+
+const GENERAL_LIMIT = 3600 // všetky akcie / min / IP (všeobecný strop)
+const JOIN_LIMIT = 2400 // join bucket / min / IP (polling Súboja)
+const PIN_LIMIT = 20 // PIN akcie / min / IP
+const PIN_FAIL_LIMIT = 12 // zlyhania PIN-u / 10 min -> blok pred akciou
+const PIN_FAIL_WINDOW_MS = 10 * 60_000
+const FAIL_LIMIT = 60 // enumerácia kódov/tokenov: zlyhania / 5 min
+const FAIL_WINDOW_MS = 5 * 60_000
+
+function isPinFailure(action: string, message: string): boolean {
+  return (
+    PIN_ACTIONS.has(action) &&
+    message.includes('PIN') &&
+    !message.includes('nie je nastavený')
+  )
+}
+
+function isEnumerationFailure(message: string): boolean {
+  return [
+    's týmto kódom neexistuje',
+    'nie je prihlásený',
+    'Žiadny hráč',
+    'Žiadny tím',
+    'nie je pripojený ako tím',
+    'Tím neexistuje',
+    'zamknutá PIN-om',
+    'zamknutá moderátorským',
+  ].some((part) => message.includes(part))
 }
 
 async function pingChanged(code: string, action = '', payload: Record<string, unknown> = {}): Promise<void> {
@@ -300,19 +485,61 @@ Deno.serve(async (req: Request) => {
     return new Response('Method not allowed', { status: 405, headers: CORS })
   }
 
-  let payload: any
-  try {
-    payload = await req.json()
-  } catch (e) {
-    console.error('Neplatný JSON payload:', e)
-    return Response.json({ error: 'Neplatná požiadavka.' }, { status: 400, headers: CORS })
+  const body = await readJsonCapped(req)
+  if (!body.ok) {
+    return body.tooLarge
+      ? Response.json({ error: 'Požiadavka je príliš veľká.' }, { status: 413, headers: CORS })
+      : Response.json({ error: 'Neplatná požiadavka.' }, { status: 400, headers: CORS })
   }
+  const payload = body.value
   const action = payload?.action as string
   const args = Array.isArray(payload?.args) ? payload.args : null
-  const fn = ACTIONS[action]
+  const fn = typeof action === 'string' ? ACTIONS[action] : undefined
   if (!fn || !args) {
     return Response.json({ error: 'Neznáma akcia.' }, { status: 400, headers: CORS })
   }
+
+  const ip = clientIp(req)
+  const tooMany = () =>
+    Response.json(
+      { error: 'Príliš veľa pokusov — počkaj chvíľu a skús znova.' },
+      { status: 429, headers: CORS },
+    )
+
+  // Failcount pre-check: po opakovaných zlyhaniach sa akcia vôbec
+  // nevykoná (počítajú sa len zlyhania, zaznamenané v catch nižšie).
+  if (PIN_ACTIONS.has(action) && recentHits(`pinfail:${ip}`, PIN_FAIL_WINDOW_MS) >= PIN_FAIL_LIMIT) {
+    return tooMany()
+  }
+  if (FAILCOUNT_GATED_ACTIONS.has(action) && recentHits(`failcount:${ip}`, FAIL_WINDOW_MS) >= FAIL_LIMIT) {
+    return tooMany()
+  }
+
+  // Buckety: všeobecný strop pre všetko + špecifické limity.
+  // Hodnotia sa všetky príslušné (každý si zapíše hit), až potom 429.
+  let limited = rateLimited(`all:${ip}`, GENERAL_LIMIT, 60_000)
+  if (JOIN_ACTIONS.has(action)) {
+    limited = rateLimited(`join:${ip}`, JOIN_LIMIT, 60_000) || limited
+  }
+  if (PIN_ACTIONS.has(action)) {
+    limited = rateLimited(`pin:${ip}`, PIN_LIMIT, 60_000) || limited
+  }
+  if (SCHODY_DAILY_ACTIONS.has(action)) {
+    limited = rateLimited(`schody-daily:${ip}`, 60, 60_000) || limited
+  }
+  if (action === 'createGame') {
+    limited = rateLimited(`create:${ip}`, 30, 60_000) || limited
+  }
+  if (action === 'reportBug') {
+    limited = rateLimited(`report-bug:${ip}`, 5, 60 * 60_000) || limited
+  }
+  if (action === 'registerVisit') {
+    limited = rateLimited(`register-visit:${ip}`, 60, 60_000) || limited
+  }
+  if (PUSH_DEVICE_ACTIONS.has(action)) {
+    limited = rateLimited(`push-device:${ip}`, 20, 60_000) || limited
+  }
+  if (limited) return tooMany()
 
   // Údržba (26. 12. 2026): kým je nastavený secret MAINTENANCE_PIN,
   // všetky akcie okrem overenia PIN-u vyžadujú platný token brány.
@@ -323,54 +550,14 @@ Deno.serve(async (req: Request) => {
     return Response.json({ error: 'Prebieha údržba.' }, { status: 403, headers: CORS })
   }
 
-  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown'
-  if (
-    (action === 'joinGame' || action === 'rejoinGame') &&
-    rateLimited(`join:${ip}`, 60, 60_000)
-  ) {
-    return Response.json(
-      { error: 'Príliš veľa pokusov — počkaj chvíľu a skús znova.' },
-      { status: 429, headers: CORS },
-    )
-  }
-  if (
-    (action === 'submitSchodyDailyResult' || action === 'startSchodyDaily' ||
-      action === 'schodyDailyHint') &&
-    rateLimited(`schody-daily:${ip}`, 60, 60_000)
-  ) {
-    return Response.json(
-      { error: 'Príliš veľa pokusov — počkaj chvíľu a skús znova.' },
-      { status: 429, headers: CORS },
-    )
-  }
-  if (
-    (action === 'pripadVerifyPin' || action === 'maintenanceVerifyPin' || action === 'subojVerifyPin' || action === 'subojCreateEvening' ||
-      action === 'subojUnlock' || action === 'subojArchive' ||
-      action === 'subojSaveCustomQuestion' || action === 'subojDeleteCustomQuestion' ||
-      action === 'subojNewSeason' || action === 'getTrafficOverview' ||
-      action === 'exportBackup' || action === 'restoreBackup') &&
-    rateLimited(`suboj-pin:${ip}`, 30, 60_000)
-  ) {
-    return Response.json(
-      { error: 'Príliš veľa pokusov — počkaj chvíľu a skús znova.' },
-      { status: 429, headers: CORS },
-    )
-  }
-  if (action === 'createGame' && rateLimited(`create:${ip}`, 30, 60_000)) {
-    return Response.json(
-      { error: 'Príliš veľa pokusov — počkaj chvíľu a skús znova.' },
-      { status: 429, headers: CORS },
-    )
-  }
   try {
     const result = await fn(...args)
-    // Akcia môže vrátiť verejný snapshot stavu pre broadcast ping —
-    // klient ho vykreslí hneď, bez ďalšieho getState čítania. Snapshot
-    // sa volajúcemu nevracia (moderátor si stav dotiahne ako doteraz).
-    let pingPayload: Record<string, unknown> = {}
+    // Broadcast ping nesie vždy len prázdny payload {} — žiadny
+    // snapshot stavu (view) do neautentifikovaného kanála nepatrí;
+    // klient si stav dotiahne overenou akciou. __subojPing z výsledku
+    // sa volajúcemu nevracia a jeho obsah sa zahodí.
     let responseResult: unknown = result ?? null
     if (result && typeof result === 'object' && '__subojPing' in (result as Record<string, unknown>)) {
-      pingPayload = (result as { __subojPing: Record<string, unknown> }).__subojPing
       const { __subojPing: _ping, ...rest } = result as Record<string, unknown>
       responseResult = Object.keys(rest).length > 0 ? rest : null
     }
@@ -385,7 +572,7 @@ Deno.serve(async (req: Request) => {
       // Poistka: do názvu kanála smie len tvar kódu hry (nie PIN/token
       // z prvého argumentu akcie, ktorá by zabudla byť v NO_PING).
       if (code && /^[A-Z0-9-]{3,16}$/.test(code)) {
-        const ping = pingChanged(code, action, pingPayload)
+        const ping = pingChanged(code, action, {})
         const runtime = (globalThis as any).EdgeRuntime
         if (runtime?.waitUntil) runtime.waitUntil(ping)
         else await ping
@@ -395,21 +582,13 @@ Deno.serve(async (req: Request) => {
   } catch (e) {
     console.error(`Akcia ${action} zlyhala:`, e)
     const message = e instanceof Error ? e.message : 'Niečo sa pokazilo — skús to znova.'
-    // Neúspešné hádanie kódov (neexistujúca hra / cudzí token) sa počíta
-    // do limitu, aby enumerácia kódov nebola praktická.
-    if (
-      message.includes('neexistuje') ||
-      message.includes('nie je prihlásený') ||
-      message.includes('Žiadny hráč')
-    ) {
-      rateLimited(`failcount:${ip}`, 60, 300_000)
-      const arr = hits.get(`failcount:${ip}`) ?? []
-      if (arr.length > 60) {
-        return Response.json(
-          { error: 'Príliš veľa pokusov — počkaj chvíľu a skús znova.' },
-          { status: 429, headers: CORS },
-        )
-      }
+    // Do failcountu sa rátajú len zlyhania: hádanie PIN-u zvlášť,
+    // enumerácia kódov/tokenov zvlášť. Blok príde pred ďalšou
+    // akciou (pre-check vyššie), táto odpoveď ostáva pôvodná chyba.
+    if (isPinFailure(action, message)) {
+      recordHit(`pinfail:${ip}`, PIN_FAIL_WINDOW_MS, PIN_FAIL_LIMIT)
+    } else if (!POLLING_ACTIONS.has(action) && isEnumerationFailure(message)) {
+      recordHit(`failcount:${ip}`, FAIL_WINDOW_MS, FAIL_LIMIT)
     }
     return Response.json({ error: message }, { status: 400, headers: CORS })
   }

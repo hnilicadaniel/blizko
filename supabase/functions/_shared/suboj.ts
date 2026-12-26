@@ -2,7 +2,8 @@
 // (brožúra „Súboj mozgov 100 návrhov", zaklikaná Danielom 16. 12. 2026).
 //
 // Architektúra: večer je riadok v tabuľke games s mode='kviz' a celý stav
-// (tímy, otázky vrátane správnych odpovedí, PIN hash, tokeny hashované)
+// (tímy, otázky vrátane správnych odpovedí, tokeny hashované; PIN sa
+// v stave vôbec neukladá, overuje sa priamo proti serverovému secretu)
 // žije v kviz_state JSONB s príznakom suboj:true — rovnaký vzor ako
 // Kto z nás? v režime asociacie. Netreba žiadnu migráciu. Bežné akcie
 // Blizka na takýto kód game-core odmietne (isSubojGame guard), aby sa
@@ -28,7 +29,15 @@
 //   hráči vidia len tímovú obrazovku; správna odpoveď sa medzi A–D
 //   mieša úplne náhodne na serveri.
 // deno-lint-ignore-file no-explicit-any
-import { supabase, generateGameCode, generateToken, hashToken, type Game } from './db.ts'
+import {
+  supabase,
+  generateGameCode,
+  generateToken,
+  hashToken,
+  isValidGameCode,
+  type Game,
+} from './db.ts'
+import { newMediaKey, subojAudioUrl, subojImageUrl } from './media-proxy.ts'
 import { KVIZ_QUESTIONS } from './data/kvizQuestions.ts'
 import { KVIZ_FACT_IMAGES } from './data/kvizFactImages.ts'
 import { OBRAZKY, OBRAZOK_KATEGORIE } from './data/obrazky.ts'
@@ -129,10 +138,18 @@ const ANSWER_GRACE_MS = 8000
 // secret SUBOJ_DEFAULT_PIN), nie je v kóde ani v klientovi. Prázdne pole
 // pri vytváraní večera znamená tento PIN; pri odomykaní moderátora aj TV
 // ho treba zadať, prázdne pole nestačí (Daniel, 17. 12. 2026).
-// Starý predvolený PIN spred 17. 12. 2026. Večery vytvorené s ním majú
-// v stave jeho hash; pri odomykaní sa taký večer prevedie na nový
-// predvolený PIN zo secretu a starý PIN už nikde nefunguje.
-const LEGACY_SUBOJ_PIN = '1111'
+/** Porovnanie PIN-u v konštantnom čase (dĺžka ani prefix neprezradia,
+ *  koľko znakov sedí). PIN sa nikde neukladá — ani jeho hash v stave
+ *  večera, odkiaľ by šiel offline prebrať (4–8 číslic). */
+function samePin(a: string, b: string): boolean {
+  let diff = a.length ^ b.length
+  const len = Math.max(a.length, b.length)
+  for (let i = 0; i < len; i++) {
+    diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0)
+  }
+  return diff === 0
+}
+
 function defaultSubojPin(): string {
   const pin = typeof Deno !== 'undefined' ? (Deno.env.get('SUBOJ_DEFAULT_PIN') ?? '').trim() : ''
   if (!/^\d{4,8}$/.test(pin)) {
@@ -172,7 +189,9 @@ export interface SubojQuestion {
    *  poznámky sa ukážu až pri odhalení. */
   items?: string[]
   notes?: string[]
-  /** Obrázková: id obrázka z banky Čo je to? (proxy ?img=<id>). */
+  /** Obrázková: id obrázka z banky Čo je to?. Klientovi ide len
+   *  media proxy URL s kľúčom otázky (suboj-img), nikdy id ani
+   *  priama Wikimedia URL s názvom v ceste. */
   imageId?: number
   /** Obrázkové balíčky O01–O10 (Daniel 17. 12. 2026): obrázok je
    *  najprv rozmazaný a počas časomiery sa postupne odkrýva. */
@@ -180,7 +199,9 @@ export interface SubojQuestion {
   /** Zaujímavosť + obrázok k nej — až po odhalení. */
   fact: string
   factImage?: string | null
-  /** Hudobná: iTunes preview (stream, nič sa neukladá). */
+  /** Hudobná: iTunes preview — len serverový stav; klientovi ide
+   *  media proxy URL s kľúčom otázky (suboj-audio), nikdy priama
+   *  Apple URL. */
   previewUrl?: string | null
   artist?: string
   difficulty: 1 | 2 | 3
@@ -216,6 +237,12 @@ export interface SubojCurrent {
   seconds: number
   answers: Record<string, { choice: number | number[]; at: string; ms: number }>
   revealed: boolean
+  /** Neuhádnuteľný kľúč média tejto otázky (media-proxy.ts): view ho
+   *  posiela len v imageUrl/previewUrl proxy URL a endpoint ho overí
+   *  voči kviz_state. Rotuje pri každom openQuestion, takže URL
+   *  predchádzajúcej otázky prestane platiť. Staré večery bez kľúča
+   *  médium nedostanú, kým sa neotvorí ďalšia otázka. */
+  mediaKey?: string | null
   points: Record<string, number>
   /** Automatická kontrola bodovania (Daniel 16. 12. 2026 večer):
    *  server po odhalení prepočíta body z odpovedí a časov a nesúlad
@@ -242,7 +269,6 @@ export interface SubojState {
   phase: SubojPhase
   createdAt: string
   test: boolean
-  pinHash: string
   hostTokenHash: string
   tvTokenHashes: string[]
   tvEnded?: boolean
@@ -288,6 +314,8 @@ export interface SubojState {
   ratings: Record<string, { sum: number; count: number; ratedBy?: string[] }>
   teamQuestions: {
     id: string
+    /** Id tímu (strop 3 otázky/tím/večer); staré záznamy ho nemajú. */
+    teamId?: string
     teamName: string
     text: string
     options: string[]
@@ -478,8 +506,11 @@ function hydrateCurrentOnly(state: SubojState): SubojState {
 }
 
 function slimState(state: SubojState): SubojState {
+  // Staré večery majú v stave ešte pinHash — pri každom zápise sa
+  // zahodí, aby hash PIN-u v DB nezostával (PIN platí len secret).
+  const { pinHash: _legacyPinHash, ...rest } = state as SubojState & { pinHash?: unknown }
   return {
-    ...state,
+    ...rest,
     questions: (state.questions ?? []).map(slimQuestion),
     practice: (state.practice ?? []).map(slimQuestion),
     // Log rastie celý večer — v DB stačí posledných 60 záznamov.
@@ -491,6 +522,9 @@ async function fetchSubojGame(
   code: string,
   hydrate: 'all' | 'current' = 'current',
 ): Promise<{ game: Game; state: SubojState }> {
+  if (!isValidGameCode(code)) {
+    throw new Error('Večer s týmto kódom neexistuje. Skontroluj kód na TV obrazovke.')
+  }
   const { data, error } = await supabase
     .from('games')
     .select('id, code, status, mode, kviz_state')
@@ -1133,7 +1167,7 @@ function tvSeenRecently(state: SubojState, withinMs: number): boolean {
   )
 }
 
-function questionView(state: SubojState, role: SubojRole, myTeamId: string | null) {
+function questionView(code: string, state: SubojState, role: SubojRole, myTeamId: string | null) {
   const cur = state.current
   const q = currentQuestion(state)
   if (!cur || !q) return null
@@ -1168,15 +1202,25 @@ function questionView(state: SubojState, role: SubojRole, myTeamId: string | nul
     // len otázku a možnosti A–D. Bez TV (poistka) ho dostanú aj tímy
     // a verejný ping — inak by obrázok nevideli vôbec.
     imageOnPhones,
+    // Len media proxy s kľúčom otázky — starý ?img=<id> je mŕtvy
+    // (404) a priama Wikimedia URL by prezradila názov v ceste.
     imageUrl:
       q.type === 'obrazkova' &&
       q.imageId != null &&
+      cur.mediaKey &&
       (role === 'host' || role === 'tv' || imageOnPhones)
-        ? `${typeof Deno !== 'undefined' ? (Deno.env.get('SUPABASE_URL') ?? '') : ''}/functions/v1/game-api?img=${q.imageId}`
+        ? subojImageUrl(code, cur.mediaKey)
         : null,
-    // Hudobná ukážka sa prehráva až po spustení časomiery (moderátor
-    // najprv povie, čo sa bude diať); moderátor ju má vždy.
-    previewUrl: q.type === 'hudobna' && (isHost || timerRunning || cur.revealed) ? (q.previewUrl ?? null) : null,
+    // Hudobná ukážka až po spustení časomiery (moderátor najprv
+    // povie, čo sa bude diať) a len cez media proxy — priama Apple
+    // URL sa neposiela. Ani moderátor ju pred časomierou nedostane:
+    // endpoint rolu nepozná, kľúč ide aj do verejného guest pingu
+    // a pred časomierou audio nevydá nikomu, takže skoršia URL by
+    // bola len 403 pri preload-e audio elementu.
+    previewUrl:
+      q.type === 'hudobna' && q.previewUrl && cur.mediaKey && (timerRunning || cur.revealed)
+        ? subojAudioUrl(code, cur.mediaKey)
+        : null,
     options: showOptions ? displayOptions : [],
     optionsHidden: !showOptions,
     startedAt: cur.startedAt,
@@ -1286,7 +1330,7 @@ export function subojView(code: string, state: SubojState, role: SubojRole, myTe
         ? standings(state).map((t) => ({ ...t, captain: '' }))
         : standings(state),
     myTeamId,
-    question: questionView(state, role, myTeamId),
+    question: questionView(code, state, role, myTeamId),
     nextIndex: state.nextIndex,
     totalQuestions: state.questions.length,
     breakEndsAt: state.breakEndsAt,
@@ -1357,24 +1401,12 @@ export function subojView(code: string, state: SubojState, role: SubojRole, myTe
 }
 
 
-/** Verejný snapshot do broadcast pingu: klient otázku/časomieru/odhalenie
- *  vykreslí hneď z pingu a nemusí čakať na ďalšie getState čítanie z DB
- *  (to pridávalo ~0,3–0,6 s na každom zariadení). Pohľad je hosťovský —
- *  správna odpoveď, zaujímavosť ani tajné slovo Čmáranice v ňom pred
- *  odhalením nie sú; mená kapitánov sa do broadcastu neposielajú. */
-function subojPingResult(code: string, state: SubojState) {
-  const view = subojView(code, state, 'guest', null)
-  return {
-    __subojPing: {
-      view: {
-        ...view,
-        teams: view.teams.map((t) => ({ ...t, captain: '' })),
-        cmaranica: view.cmaranica
-          ? { ...view.cmaranica, word: view.cmaranica.state === 'revealed' ? view.cmaranica.word : null, isDrawer: false }
-          : null,
-      },
-    },
-  }
+/** Broadcast ping nesie len prázdny payload {} (26. 12. 2026): kanál
+ *  nie je autentifikovaný, takže snapshot stavu (otázka, body, tímy)
+ *  doň nepatrí — klient ping aj tak ignoroval a stav si dotiahne
+ *  overenou akciou subojGetState. Parametre ostávajú kvôli volajúcim. */
+function subojPingResult(_code: string, _state: SubojState) {
+  return { __subojPing: {} as Record<string, unknown> }
 }
 
 // ---------------------------------------------------------------------------
@@ -1641,6 +1673,9 @@ function openQuestion(state: SubojState, index: number, practice: boolean): void
     seconds: q.type === 'zoradovacka' ? SUBOJ_ORDER_SECONDS : q.type === 'hudobna' ? SUBOJ_MUSIC_SECONDS : SUBOJ_QUESTION_SECONDS,
     answers: {},
     revealed: false,
+    // Nový kľúč média pri každej otázke — proxy URL predchádzajúcej
+    // otázky (aj z guest pingu) tým prestane platiť.
+    mediaKey: newMediaKey(),
     points: {},
   }
   state.phase = practice ? 'practice' : 'question'
@@ -1950,7 +1985,7 @@ async function assertArchiveHost(
     await assertHost(state, hostToken)
     return state.test === true
   }
-  if (String(pin ?? '').trim() !== defaultSubojPin()) {
+  if (!samePin(String(pin ?? '').trim(), defaultSubojPin())) {
     throw new Error('Nesprávny moderátorský PIN.')
   }
   return testMode === true
@@ -1971,7 +2006,7 @@ export async function subojVerifyPin(pin: string): Promise<{ ok: true }> {
 /** Overí moderátorský PIN (dávka 4: prehľad návštevnosti a zálohy
  *  pre Daniela používajú ten istý PIN ako moderátor Súboja mozgov). */
 export function assertModeratorPin(pin: string): void {
-  if (String(pin ?? '').trim() !== defaultSubojPin()) {
+  if (!samePin(String(pin ?? '').trim(), defaultSubojPin())) {
     throw new Error('Nesprávny moderátorský PIN.')
   }
 }
@@ -1985,10 +2020,7 @@ export async function subojCreateEvening(
   // Večer vie vytvoriť iba osoba s predvoleným PIN-om (Daniel,
   // 17. 12. 2026) — vlastný PIN sa už nastaviť nedá, inak by si
   // ktokoľvek vytvoril večer s vlastným PIN-om a dostal sa dnu.
-  const cleanPin = String(pin ?? '').trim()
-  if (cleanPin !== defaultSubojPin()) {
-    throw new Error('Nesprávny moderátorský PIN.')
-  }
+  assertModeratorPin(pin)
   const cleanTheme = THEMES[theme] !== undefined ? theme : 'mix'
   const { questions, practice } = await generateSet(5, 10, cleanTheme)
   const hostToken = generateToken()
@@ -2001,7 +2033,6 @@ export async function subojCreateEvening(
     createdAt: new Date().toISOString(),
     lastActivityAt: new Date().toISOString(),
     test: testMode === true,
-    pinHash: await hashToken(cleanPin),
     hostTokenHash: await hashToken(hostToken),
     tvTokenHashes: [],
     venue: String(venue ?? '').trim().slice(0, 60),
@@ -2049,31 +2080,17 @@ export async function subojUnlock(
   pin: string,
   role: string,
 ): Promise<{ token: string; role: 'host' | 'tv' }> {
-  const initial = await fetchSubojGame(code)
-  const { state } = initial
   // Odomknutie moderátora aj TV vyžaduje zadaný PIN; prázdne pole
-  // nestačí, aby sa tam dostal iba Daniel (17. 12. 2026).
-  const cleanPin = String(pin ?? '').trim()
-  const enteredHash = await hashToken(cleanPin)
-  // Večer vytvorený so starým predvoleným PIN-om: starý PIN už
-  // neodomyká, platí nový predvolený PIN zo secretu a hash v stave
-  // sa pri úspešnom odomknutí prepíše naň.
-  const legacyHash = await hashToken(LEGACY_SUBOJ_PIN)
-  const isLegacyEvening = state.pinHash === legacyHash
-  let migratedPinHash: string | null = null
-  if (isLegacyEvening) {
-    const currentDefault = defaultSubojPin()
-    if (cleanPin !== currentDefault) {
-      throw new Error('Nesprávny moderátorský PIN.')
-    }
-    migratedPinHash = await hashToken(currentDefault)
-  } else if (enteredHash !== state.pinHash) {
-    throw new Error('Nesprávny moderátorský PIN.')
-  }
+  // nestačí, aby sa tam dostal iba Daniel (17. 12. 2026). PIN sa
+  // porovnáva priamo so serverovým secretom (konštantný čas) a to
+  // ešte pred čítaním večera — nesprávny PIN tak neprezradí, či
+  // kód večera vôbec existuje. V stave večera sa PIN ani jeho hash
+  // neukladá, takže platí pre všetky večery rovnaký secret.
+  assertModeratorPin(pin)
+  const initial = await fetchSubojGame(code)
   const token = generateToken()
   const h = await hashToken(token)
   await updateSuboj(code, (s) => {
-    if (migratedPinHash) s.pinHash = migratedPinHash
     if (role === 'tv') {
       s.tvTokenHashes = [...s.tvTokenHashes.slice(-4), h]
       s.tvEnded = false
@@ -2105,6 +2122,9 @@ export async function subojJoinTeam(
   }
   const size = Math.round(Number(members) || 0)
   if (size < 2 || size > 6) throw new Error('Tím má 2–6 ľudí (jeden telefón na tím).')
+  if (!isValidGameCode(code)) {
+    throw new Error('Večer s týmto kódom neexistuje. Skontroluj kód na TV obrazovke.')
+  }
   const token = generateToken()
   const teamId = uid()
   const tokenHash = await hashToken(token)
@@ -3020,8 +3040,18 @@ export async function subojSubmitTeamQuestion(
     if (s.phase !== 'finished') {
       throw new Error('Otázku od tímu môžete poslať až na konci kvízu.')
     }
+    // Strop 3 otázky na tím a večer — inak jeden tím zaplaví
+    // moderátorovi zoznam na schvaľovanie. Staré záznamy bez teamId
+    // sa rátajú podľa názvu tímu.
+    const mine = s.teamQuestions.filter(
+      (q) => q.teamId === team.id || (!q.teamId && q.teamName === team.name),
+    ).length
+    if (mine >= 3) {
+      throw new Error('Váš tím už poslal 3 otázky — to je na jeden večer maximum.')
+    }
     s.teamQuestions.push({
       id: uid(),
+      teamId: team.id,
       teamName: team.name,
       text: cleanText,
       options: cleanOptions,

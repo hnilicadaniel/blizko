@@ -4,13 +4,52 @@
 // server odmietne všetky herné akcie bez platného tokenu z tejto brány.
 // Koniec údržby: zmazať secret MAINTENANCE_PIN a v klientovi nastaviť
 // MAINTENANCE = false (src/main.tsx), potom nasadiť oboje.
+//
+// Podpisový kľúč tokenu je ODDELENÝ od PIN-u (26. 12. 2026): predtým
+// bol kľúčom samotný PIN, takže kto získal jeden token, vedel offline
+// prebrať všetky 4–8-miestne PIN-y a nájsť ten správny. Teraz PIN
+// slúži len na overenie vstupu a token podpisuje serverový secret
+// (vzor signingSecret v schody-daily.ts).
+function envGet(key: string): string {
+  const g = globalThis as { Deno?: { env?: { get?: (k: string) => string | undefined } } }
+  return g.Deno?.env?.get?.(key) ?? ''
+}
+
 function maintenancePin(): string | null {
-  const pin = typeof Deno !== 'undefined' ? (Deno.env.get('MAINTENANCE_PIN') ?? '').trim() : ''
+  const pin = envGet('MAINTENANCE_PIN').trim()
   return /^\d{4,8}$/.test(pin) ? pin : null
 }
 
 export function maintenanceActive(): boolean {
   return maintenancePin() !== null
+}
+
+/**
+ * Podpisový kľúč: prednostne vlastný secret MAINTENANCE_SIGNING_SECRET,
+ * inak serverový (service) kľúč Supabase. Nikdy PIN a nikdy sa
+ * neposiela klientovi. Bez kľúča sa token nevydá ani neoverí
+ * (fail closed — údržba vtedy nepustí nikoho).
+ */
+function signingSecret(): string {
+  const own = envGet('MAINTENANCE_SIGNING_SECRET').trim()
+  if (own) return own
+  const legacy = envGet('SUPABASE_SERVICE_ROLE_KEY').trim()
+  if (legacy) return legacy
+  const raw = envGet('SUPABASE_SECRET_KEYS').trim()
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw)
+      const values: unknown[] = Array.isArray(parsed)
+        ? parsed
+        : parsed && typeof parsed === 'object'
+          ? Object.values(parsed)
+          : [parsed]
+      for (const v of values) if (typeof v === 'string' && v) return v
+    } catch {
+      if (raw.startsWith('sb_secret_')) return raw
+    }
+  }
+  return ''
 }
 
 function samePin(a: string, b: string): boolean {
@@ -24,10 +63,12 @@ function samePin(a: string, b: string): boolean {
 
 const TOKEN_TTL_MS = 12 * 60 * 60 * 1000
 
-async function sign(pin: string, expiresAt: number): Promise<string> {
+async function sign(expiresAt: number): Promise<string | null> {
+  const secret = signingSecret()
+  if (!secret) return null
   const key = await crypto.subtle.importKey(
     'raw',
-    new TextEncoder().encode(pin),
+    new TextEncoder().encode(secret),
     { name: 'HMAC', hash: 'SHA-256' },
     false,
     ['sign'],
@@ -51,7 +92,9 @@ export async function maintenanceVerifyPin(pin: string): Promise<{ ok: true; tok
     throw new Error('Nesprávny PIN.')
   }
   const expiresAt = Date.now() + TOKEN_TTL_MS
-  return { ok: true, token: `${expiresAt}.${await sign(expected, expiresAt)}` }
+  const sig = await sign(expiresAt)
+  if (!sig) throw new Error('PIN údržby nie je nastavený na serveri.')
+  return { ok: true, token: `${expiresAt}.${sig}` }
 }
 
 export async function maintenanceTokenValid(token: unknown): Promise<boolean> {
@@ -61,5 +104,6 @@ export async function maintenanceTokenValid(token: unknown): Promise<boolean> {
   const [expRaw, sig] = token.split('.')
   const expiresAt = Number(expRaw)
   if (!sig || !Number.isFinite(expiresAt) || expiresAt < Date.now()) return false
-  return samePin(sig, await sign(expected, expiresAt))
+  const expectedSig = await sign(expiresAt)
+  return expectedSig !== null && samePin(sig, expectedSig)
 }

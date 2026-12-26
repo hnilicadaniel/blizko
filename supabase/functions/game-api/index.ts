@@ -14,6 +14,7 @@
 import * as core from '../_shared/game-core.ts'
 import { supabase, SERVICE_ROLE_KEY } from '../_shared/db.ts'
 import { maintenanceActive, maintenanceTokenValid } from '../_shared/maintenance-pin.ts'
+import { handleMediaGet } from '../_shared/media-endpoint.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
 
@@ -26,6 +27,9 @@ const ACTIONS: Record<string, (...args: any[]) => Promise<any>> = {
   restoreBackup: core.restoreBackup,
   getStats: core.getStats,
   getDailyLeaderboard: core.getDailyLeaderboard,
+  // Slovné schody denná úloha: podpísaný token + serverová nápoveda.
+  startSchodyDaily: core.startSchodyDaily,
+  schodyDailyHint: core.schodyDailyHint,
   submitSchodyDailyResult: core.submitSchodyDailyResult,
   reportBug: core.reportBug,
   createGame: core.createGame,
@@ -129,8 +133,13 @@ const ACTIONS: Record<string, (...args: any[]) => Promise<any>> = {
   savePushSubscription: core.savePushSubscription,
   saveDevicePushSubscription: core.saveDevicePushSubscription,
   deletePushSubscriptions: core.deletePushSubscriptions,
-  // Prípad večera: vstup len s PIN-om zo serverového secretu.
+  // Prípad večera: vstup len s PIN-om zo serverového secretu; prípady
+  // aj riešenia vydáva server len s HMAC tokenom z pripadVerifyPin.
   pripadVerifyPin: core.pripadVerifyPin,
+  pripadListCases: core.pripadListCases,
+  pripadGetCase: core.pripadGetCase,
+  pripadHint: core.pripadHint,
+  pripadJudge: core.pripadJudge,
   // Údržba celej stránky: vstup len s PIN-om zo serverového secretu.
   maintenanceVerifyPin: core.maintenanceVerifyPin,
   // Súboj mozgov (16. 12. 2026)
@@ -198,6 +207,9 @@ const NO_PING = new Set([
   'restoreBackup',
   'getStats',
   'getDailyLeaderboard',
+  // Schody daily: prvý argument je meno/token — nesmie pingovať.
+  'startSchodyDaily',
+  'schodyDailyHint',
   'submitSchodyDailyResult',
   'reportBug',
   'getState',
@@ -211,6 +223,12 @@ const NO_PING = new Set([
   // Akcie s PIN-om ako prvým argumentom nesmú pingovať — kód pre ping
   // sa berie z prvého argumentu a PIN by skončil v názve kanála.
   'pripadVerifyPin',
+  // Token Prípadu večera je prvý argument — nesmie pingovať (token
+  // by skončil v názve kanála).
+  'pripadListCases',
+  'pripadGetCase',
+  'pripadHint',
+  'pripadJudge',
   'maintenanceVerifyPin',
   'subojVerifyPin',
   'subojArchive',
@@ -271,31 +289,11 @@ const CORS = {
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method === 'GET') {
-    // Proxy obrázkov Čo je to?: klient dostane len ?img=<id>, názov
-    // súboru na Wikimedia (odpoveď) sa do telefónu nedostane.
-    const imgId = new URL(req.url).searchParams.get('img')
-    if (imgId) {
-      const url = core.obrazokImgUrl(imgId)
-      if (!url) return new Response('Not found', { status: 404, headers: CORS })
-      try {
-        const upstream = await fetch(url, {
-          headers: { 'User-Agent': 'Blizko/1.0 (https://blizko.win)' },
-        })
-        if (!upstream.ok || !upstream.body) {
-          return new Response('Not found', { status: 404, headers: CORS })
-        }
-        return new Response(upstream.body, {
-          headers: {
-            ...CORS,
-            'Content-Type': upstream.headers.get('content-type') ?? 'image/jpeg',
-            'Cache-Control': 'public, max-age=86400',
-          },
-        })
-      } catch (e) {
-        console.error('obrazok proxy zlyhala:', e)
-        return new Response('Bad gateway', { status: 502, headers: CORS })
-      }
-    }
+    // Médium Čo je to? / Hádaj pesničku: dlaždice a orezaná ukážka
+    // s kľúčom kola, overené voči stavu hry v DB (media-endpoint.ts).
+    // Celé médium pred odhalením nevydá; starý ?img=<id> je 404.
+    const mediaResponse = await handleMediaGet(req, CORS)
+    if (mediaResponse) return mediaResponse
     return Response.json({ ok: true, function: 'game-api' }, { headers: CORS })
   }
   if (req.method !== 'POST') {
@@ -336,8 +334,9 @@ Deno.serve(async (req: Request) => {
     )
   }
   if (
-    action === 'submitSchodyDailyResult' &&
-    rateLimited(`schody-daily:${ip}`, 20, 60_000)
+    (action === 'submitSchodyDailyResult' || action === 'startSchodyDaily' ||
+      action === 'schodyDailyHint') &&
+    rateLimited(`schody-daily:${ip}`, 60, 60_000)
   ) {
     return Response.json(
       { error: 'Príliš veľa pokusov — počkaj chvíľu a skús znova.' },

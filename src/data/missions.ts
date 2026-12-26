@@ -2,7 +2,8 @@
 // (server/src/actions.ts, pole MISSIONS, verzia v24, 9. 12. 2026).
 // WORD_TRAPS: cieľové slová slovných úloh v poradí z kódu.
 // 11. 12. 2026 rozšírené z 1500 na 3000 slov (Danielovo zadanie);
-// nových 1500 slov je na konci poľa, kategórie v chameleonWords.ts.
+// nových 1500 slov je na konci poľa, kategórie v chameleonCategories.ts
+// (banka slov s kategóriami je od 26. 12. 2026 len na serveri).
 // ACTION_TRAPS: akčné úlohy v plnom znení v poradí z kódu, s placeholderom {target}.
 // V zdroji nie je žiadna samostatná mapa nápovedí (WORD_HINTS), preto tu nie je.
 // Audit 13. 12. 2026: 117 slov nahradených (duplicity, české, nezmyselné,

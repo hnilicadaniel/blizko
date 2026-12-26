@@ -45,6 +45,13 @@ import {
 import { KRESLI_WORDS, kresliWordDifficulty, type KresliCategory } from './data/kresliWords.ts'
 import { bleskGroupKey, bleskRoundOptions, validateBleskWord } from './blesk-validation.ts'
 import {
+  schodyDailyDayAcceptable,
+  schodyDailyPoints,
+  validateSchodyDailyPath,
+  verifySchodyDailyToken,
+} from './schody-daily.ts'
+export { startSchodyDaily, schodyDailyHint } from './schody-daily.ts'
+import {
   BINGO_PATTERN_LABELS,
   bingoLetter,
   bingoPlacePoints,
@@ -77,6 +84,18 @@ import { KVIZ_FACT_IMAGES } from './data/kvizFactImages.ts'
 import { PESNICKY, PESNICKY_CATEGORIES, type Pesnicka } from './data/pesnicky.ts'
 import { OBRAZKY, type Obrazok, type ObrazokKategoria } from './data/obrazky.ts'
 import {
+  newMediaKey,
+  obrazokFullUrl,
+  obrazokGalleryUrl,
+  obrazokRevealedTileCount,
+  obrazokTileUrl,
+  OBRAZOK_REVEAL_MS_BY_SPEED,
+  OBRAZOK_TILE_COLS,
+  OBRAZOK_TILE_ROWS,
+  pesnickaAudioUrl,
+  PESNICKA_SEGMENT_SECONDS,
+} from './media-proxy.ts'
+import {
   generateHadajKtoRoster,
   HADAJKTO_THEME_LABELS,
   type HadajKtoCharacter,
@@ -92,6 +111,7 @@ export { REACTION_EMOJIS }
 // so stavom v kviz_state (príznak suboj) — logika v suboj.ts.
 import { assertModeratorPin, isSubojGame } from './suboj.ts'
 export { pripadVerifyPin } from './pripad-pin.ts'
+export { pripadListCases, pripadGetCase, pripadHint, pripadJudge } from './pripad.ts'
 export { maintenanceVerifyPin } from './maintenance-pin.ts'
 export {
   subojVerifyPin,
@@ -1148,8 +1168,9 @@ export interface KvizView {
 
 export type PesnickaPhase = 'lobby' | 'round' | 'reveal' | 'finished'
 
-/** Tajná pesnička kola — žije len v serverovom stave, klientovi sa
- *  pred odhalením posiela len previewUrl (pozri pesnickaView). */
+/** Tajná pesnička kola — žije len v serverovom stave vrátane Apple
+ *  previewUrl; klientovi ide len proxy URL s kľúčom kola a server
+ *  vydá ukážku orezanú na povolený úsek (pozri pesnickaView). */
 export interface PesnickaSongState {
   id: number
   title: string
@@ -1191,6 +1212,9 @@ export interface PesnickaState {
   round: number
   usedIds: number[]
   song: PesnickaSongState | null
+  /** Neuhádnuteľný kľúč kola pre media proxy (rotuje každé kolo);
+   *  v starších stavoch pred 26. 12. 2026 chýba. */
+  mediaKey?: string | null
   /** Index aktuálneho úseku ukážky (0 = 0,5 s … 5 = 15 s). */
   segmentIdx: number
   /** Kto ťukol „Viem!" a tipuje. */
@@ -1227,8 +1251,9 @@ export interface PesnickaView {
   segmentSeconds: number
   segmentPoints: number
   maxSegmentIdx: number
-  /** Ukážka z Apple CDN — pred odhalením len toto + dĺžka úseku. */
-  previewUrl: string | null
+  /** Proxy URL ukážky s kľúčom kola — server vydá len povolený
+   *  úsek (po odhalení celých 30 s), Apple previewUrl nikdy. */
+  audioUrl: string | null
   buzzedByName: string | null
   buzzedByMe: boolean
   /** Koniec 30 s na tip (ISO) — null, keď nikto netipuje. */
@@ -1264,8 +1289,8 @@ export type ObrazokSpeed = 'pomala' | 'stredna' | 'rychla'
 export type ObrazokDifficultyMode = 'lahke' | 'stredne' | 'tazke' | 'miesane'
 
 /** Tajný obrázok kola — žije len v serverovom stave, klientovi sa
- *  pred odhalením posiela len img + kategória + poradie dlaždíc
- *  (pozri obrazokView). Názov ani aliasy nikdy. */
+ *  pred odhalením posielajú len URL odkrytých dlaždíc + kategória
+ *  (pozri obrazokView). Názov, aliasy ani img URL nikdy. */
 export interface ObrazokPictureState {
   id: string
   name: string
@@ -1314,6 +1339,11 @@ export interface ObrazokState {
   round: number
   usedIds: string[]
   picture: ObrazokPictureState | null
+  /** Neuhádnuteľný kľúč kola pre dlaždice/celý obrázok (rotuje
+   *  každé kolo); v starších stavoch pred 26. 12. 2026 chýba. */
+  mediaKey?: string | null
+  /** Kľúč galérie pre už odhalené obrázky (rotuje pri štarte hry). */
+  galleryKey?: string | null
   /** Obtiažnosť aktuálneho kola 1–3 (rastie počas hry, K8). */
   difficulty: number
   /** Náhodné poradie odkrývania dlaždíc (permutácia 0..29, O5 A). */
@@ -1366,8 +1396,9 @@ export interface ObrazokView {
   dailyActive: boolean
   dailyDay: string | null
   round: number
-  /** URL obrázka — pred odhalením len toto + kategória + dlaždice. */
-  img: string | null
+  /** URL odkrytých dlaždíc podľa indexu 0..29 (null = ešte
+   *  zakrytá). Celý obrázok pred odhalením klient nedostane. */
+  tiles: (string | null)[]
   cols: number
   rows: number
   totalTiles: number
@@ -1402,14 +1433,16 @@ export interface ObrazokView {
     name: string
     category: ObrazokKategoria
     categoryLabel: string
-    img: string
+    /** Proxy URL celého obrázka (kľúč kola), null v starom stave. */
+    img: string | null
     byName: string | null
     points: number
     revealedPct: number
   } | null
   gallery: {
     round: number
-    img: string
+    /** Proxy URL s kľúčom galérie, nikdy priama Wikimedia URL. */
+    img: string | null
     name: string
     categoryLabel: string
     byName: string | null
@@ -2803,30 +2836,39 @@ async function recordFinishedGame(
 }
 
 /**
- * Výsledok dennej úlohy Slovných schodov (sólo hra na telefóne, bez
- * serverovej partie). Body počíta server z krokov a nápoved, aby sa
- * nedali nafúknuť: 100 − 5 za krok − 10 za nápovedu, min. 10.
+ * Výsledok dennej úlohy Slovných schodov (26. 12. 2026: serverová
+ * relácia proti podvodu, schody-daily.ts). Vyžaduje HMAC podpísaný
+ * token zo startSchodyDaily + celú cestu hráča; server overí podpis,
+ * deň, meno z tokenu a cestu v slovníku (štart→cieľ, každý krok
+ * 1 písmeno, bez opakovaní). Čas sa počíta z vydania tokenu, hints
+ * z tokenu, body z krokov overenej cesty: 100 − 5 za krok − 10 za
+ * nápovedu, min. 10. Starý nepodpísaný submit (kroky/hints/sekundy
+ * od klienta) sa odmietne — token ani cesta v ňom nesedia.
  * V testovacom režime a pri mene „Zz…" sa nič nezapíše.
  */
 export async function submitSchodyDailyResult(
   name: string,
-  completed: boolean,
-  stepsUsed: number,
-  hintsUsed: number,
-  seconds: number,
+  token: unknown,
+  path: unknown,
   testMode?: boolean,
 ): Promise<boolean> {
   try {
     const clean = validateName(String(name ?? ''))
     if (isTestPlayer(testMode, clean)) return false
-    const steps = Math.max(0, Math.min(200, Math.round(stepsUsed) || 0))
-    const hints = Math.max(0, Math.min(50, Math.round(hintsUsed) || 0))
-    const secs = Math.max(0, Math.min(86400, Math.round(seconds) || 0))
-    // Plausibilita (endpoint je bez autentizácie): dokončená denná
-    // úloha má aspoň 2 kroky a trvá aspoň pár sekúnd na krok. Vierohodné
-    // falošné hodnoty bez serverového overenia cesty zastaviť nejde.
-    if (completed && (steps < 2 || secs < Math.max(5, steps * 2))) return false
-    const points = completed ? Math.max(10, 100 - steps * 5 - hints * 10) : 0
+    const payload = await verifySchodyDailyToken(token)
+    if (!payload || !schodyDailyDayAcceptable(payload.day)) return false
+    if (leaderboardNameKey(payload.name) !== leaderboardNameKey(clean)) return false
+    const checked = validateSchodyDailyPath(payload, path)
+    if (!checked) return false
+    const { completed, steps } = checked
+    const hints = payload.hints
+    const rawSecs = Math.round((Date.now() - payload.iat) / 1000)
+    if (rawSecs < -60 || rawSecs > 86400) return false
+    const secs = Math.max(0, rawSecs)
+    // Plausibilita: dokončená denná úloha trvá aspoň pár sekúnd na
+    // krok (riešenie nájdené vopred offline sa nedá zapísať okamžite).
+    if (completed && secs < Math.max(5, steps * 2)) return false
+    const points = schodyDailyPoints(steps, hints, completed)
     await recordDailyChallengeResult(
       'schody',
       clean,
@@ -2837,6 +2879,7 @@ export async function submitSchodyDailyResult(
             hints > 0 ? `, ${hints} ${hints === 1 ? 'nápoveda' : 'nápovedy'}` : ', bez nápovedy'
           }`
         : 'nedokončené',
+      payload.day,
     )
     return true
   } catch {
@@ -3901,11 +3944,11 @@ export async function getState(code: string, token: string): Promise<GameState> 
   }
   let pesnicka: PesnickaView | null = null
   if (game.mode === 'pesnicka') {
-    pesnicka = pesnickaView(parseModeState<PesnickaState>(game.pesnicka_state), me, allPlayers)
+    pesnicka = pesnickaView(parseModeState<PesnickaState>(game.pesnicka_state), me, allPlayers, game.code)
   }
   let obrazok: ObrazokView | null = null
   if (game.mode === 'obrazok') {
-    obrazok = obrazokView(parseModeState<ObrazokState>(game.obrazok_state), me, allPlayers)
+    obrazok = obrazokView(parseModeState<ObrazokState>(game.obrazok_state), me, allPlayers, game.code)
   }
   // Pozastavenie pod minimom hráčov (13. 12. 2026): hra neskončila,
   // čaká na návrat. Neprezraď! počíta chýbajúcich do tímov.
@@ -10045,12 +10088,13 @@ export async function nextKvizQuestion(code: string, token: string): Promise<voi
 // Rozhodnutia Daniela z brožúry (12. 12. 2026): 32× áno, 2× nie —
 // bez rozstrelu (remíza = viacerí víťazi) a Nemožné max 5 s.
 // Banka 615 pesničiek žije len na serveri (data/pesnicky.ts); klient
-// pred odhalením dostane len previewUrl + dĺžku úseku, nikdy názov,
-// interpreta ani obal. Ukážka sa streamuje z Apple CDN (lookup aj
+// pred odhalením dostane len proxy URL s kľúčom kola a server vydá
+// ukážku orezanú na povolený úsek (media-endpoint.ts), nikdy názov,
+// interpreta, obal ani Apple previewUrl. Lookup ukážky (aj
 // vyhľadávanie vždy country=SK), nikdy sa neukladá. Tip vyhodnotí
 // server podľa trackId (alebo normalizovaný názov+interpret).
 
-export const PESNICKA_SEGMENTS = [0.5, 1, 2, 5, 10, 15]
+export const PESNICKA_SEGMENTS = PESNICKA_SEGMENT_SECONDS
 /** Čas na tip po ťuknutí „Viem!" — Daniel 12. 12. 2026 večer (noc). */
 export const PESNICKA_BUZZ_SECONDS = 30
 export const PESNICKA_POINTS = [10, 8, 6, 4, 2, 1]
@@ -10114,6 +10158,7 @@ function emptyPesnickaState(): PesnickaState {
     round: 0,
     usedIds: [],
     song: null,
+    mediaKey: null,
     segmentIdx: 0,
     buzzedBy: null,
     buzzEndsAt: null,
@@ -10242,6 +10287,7 @@ async function pickPesnickaSong(s: PesnickaState): Promise<PesnickaSongState> {
 function setupPesnickaRound(s: PesnickaState, song: PesnickaSongState): void {
   s.phase = 'round'
   s.song = song
+  s.mediaKey = newMediaKey()
   s.segmentIdx = 0
   s.buzzedBy = null
   s.buzzEndsAt = null
@@ -10255,6 +10301,7 @@ function pesnickaView(
   state: PesnickaState | null,
   me: Player,
   players: Player[],
+  code: string,
 ): PesnickaView | null {
   if (!state) return null
   const names = nameMap(players)
@@ -10293,9 +10340,13 @@ function pesnickaView(
     segmentSeconds: PESNICKA_SEGMENTS[segmentIdx],
     segmentPoints: PESNICKA_POINTS[segmentIdx],
     maxSegmentIdx: pesnickaMaxSegmentIdx(state.difficulty),
-    // Pred odhalením ide klientovi len previewUrl + dĺžka úseku —
-    // názov, interpret ani obal sa neposielajú.
-    previewUrl: song && state.phase !== 'lobby' ? song.previewUrl : null,
+    // Pred odhalením ide klientovi len proxy URL s kľúčom kola —
+    // server vydá ukážku orezanú na segmentIdx, po odhalení celú.
+    // Apple previewUrl, názov, interpret ani obal sa neposielajú.
+    audioUrl:
+      song && state.phase !== 'lobby' && state.mediaKey
+        ? pesnickaAudioUrl(code, state.mediaKey, revealed ? 'full' : segmentIdx)
+        : null,
     buzzedByName: state.buzzedBy && !buzzExpired ? nameOf(state.buzzedBy) : null,
     buzzedByMe: state.buzzedBy === me.id && !buzzExpired,
     buzzEndsAt: state.buzzedBy && !buzzExpired ? (state.buzzEndsAt ?? null) : null,
@@ -10744,18 +10795,16 @@ export async function nextPesnickaRound(code: string, token: string): Promise<vo
 // Intro animácia sa do hry nedáva, kým ju Daniel neschváli ako video
 // (R9); maskot je zatiaľ emoji 🤖📸 (N2 C).
 // Banka obrázkov žije len na serveri (data/obrazky.ts); klient pred
-// odhalením dostane len img URL, kategóriu a časy/poradie dlaždíc —
-// názov ani aliasy sa neposielajú (obrazokView).
+// odhalením dostane len URL odkrytých dlaždíc (serverové výrezy
+// s kľúčom kola, media-endpoint.ts), kategóriu a časy/poradie —
+// celý obrázok, názov ani aliasy sa neposielajú (obrazokView).
 
-export const OBRAZOK_COLS = 6
-export const OBRAZOK_ROWS = 5
+export const OBRAZOK_COLS = OBRAZOK_TILE_COLS
+export const OBRAZOK_ROWS = OBRAZOK_TILE_ROWS
 export const OBRAZOK_TILES = OBRAZOK_COLS * OBRAZOK_ROWS
 /** Celkový čas odkrytia celého obrázka podľa rýchlosti (O2 C). */
-export const OBRAZOK_REVEAL_MS: Record<ObrazokSpeed, number> = {
-  pomala: 75_000,
-  stredna: 45_000,
-  rychla: 30_000,
-}
+export const OBRAZOK_REVEAL_MS: Record<ObrazokSpeed, number> =
+  OBRAZOK_REVEAL_MS_BY_SPEED as Record<ObrazokSpeed, number>
 /** Čas na tip po ťuknutí „Viem!" (B4 A). */
 export const OBRAZOK_BUZZ_SECONDS = 10
 /** Posledná šanca po úplnom odkrytí (O4 + Danielova poznámka). */
@@ -10845,6 +10894,8 @@ function emptyObrazokState(): ObrazokState {
     round: 0,
     usedIds: [],
     picture: null,
+    mediaKey: null,
+    galleryKey: null,
     difficulty: 1,
     tileOrder: [],
     startedAt: null,
@@ -10877,22 +10928,12 @@ function obrazokRevealTotalMs(s: ObrazokState): number {
   return OBRAZOK_REVEAL_MS[obrazokSpeed(s)]
 }
 
-/** Aktívny (nepozastavený) čas odkrývania v ms. */
-function obrazokActiveMs(s: ObrazokState, now = Date.now()): number {
-  if (!s.startedAt) return 0
-  const end = s.pauseStartedAt ? Date.parse(s.pauseStartedAt) : now
-  return Math.max(0, end - Date.parse(s.startedAt) - (s.pausedMs ?? 0))
-}
-
 /** Koľko dlaždíc je odkrytých — riadi server časom (startedAt +
  *  rýchlosť + pauzy), klient si to len zobrazuje. */
 export function obrazokRevealedCount(s: ObrazokState, now = Date.now()): number {
-  if (s.phase === 'last' || s.phase === 'reveal' || s.phase === 'finished') {
-    return OBRAZOK_TILES
-  }
-  if (s.phase !== 'round' || !s.startedAt) return 0
-  const perTile = obrazokRevealTotalMs(s) / OBRAZOK_TILES
-  return Math.min(OBRAZOK_TILES, Math.floor(obrazokActiveMs(s, now) / perTile))
+  // Spoločný výpočet s media endpointom (media-proxy.ts), aby view
+  // a vydávanie dlaždíc nikdy nepočítali odkrytie inak.
+  return obrazokRevealedTileCount(s, now)
 }
 
 /** Kedy bude obrázok celý odkrytý (ms epoch), ak sa práve odkrýva. */
@@ -10995,6 +11036,7 @@ function setupObrazokRound(
 ): void {
   s.phase = 'round'
   s.picture = picture
+  s.mediaKey = newMediaKey()
   s.difficulty = picture.difficulty
   s.tileOrder = obrazokShuffledTiles(
     s.dailyActive && s.dailyDay ? `obrazok-tiles-${s.dailyDay}-${s.round}` : null,
@@ -11152,24 +11194,11 @@ async function expireObrazokIfNeeded(gameId: string): Promise<boolean> {
   return changed
 }
 
-/** Proxy URL obrázka: názov súboru na Wikimedia prezrádza odpoveď
- *  (…/Ludovit_Stur.jpg), preto klient pred odhalením dostane len
- *  nepriehľadné id a obrázok ťahá game-api (GET ?img=<id>). */
-export function obrazokProxyImg(id: string): string {
-  const base =
-    typeof Deno !== 'undefined' ? (Deno.env.get('SUPABASE_URL') ?? '') : ''
-  return `${base}/functions/v1/game-api?img=${encodeURIComponent(id)}`
-}
-
-/** Skutočná URL obrázka podľa id z banky — len pre proxy v game-api. */
-export function obrazokImgUrl(id: string): string | null {
-  return OBRAZKY.find((o) => String(o.id) === id)?.img ?? null
-}
-
 function obrazokView(
   state: ObrazokState | null,
   me: Player,
   players: Player[],
+  code: string,
 ): ObrazokView | null {
   if (!state) return null
   const names = nameMap(players)
@@ -11216,9 +11245,17 @@ function obrazokView(
     dailyActive: !!state.dailyActive,
     dailyDay: state.dailyDay ?? null,
     round: state.round,
-    // Pred odhalením ide klientovi len img + kategória + dlaždice —
-    // názov ani aliasy sa neposielajú.
-    img: picture && phase !== 'lobby' ? obrazokProxyImg(picture.id) : null,
+    // Pred odhalením idú klientovi len URL už odkrytých dlaždíc
+    // (server ich vydá len po overení kľúča a času odkrytia) —
+    // celý obrázok, názov ani aliasy sa neposielajú.
+    tiles: Array.from({ length: OBRAZOK_TILES }, (_, tile) =>
+      picture &&
+        state.mediaKey &&
+        (phase === 'round' || phase === 'last') &&
+        (state.tileOrder ?? []).slice(0, revealedCount).includes(tile)
+        ? obrazokTileUrl(code, state.mediaKey, tile)
+        : null
+    ),
     cols: OBRAZOK_COLS,
     rows: OBRAZOK_ROWS,
     totalTiles: OBRAZOK_TILES,
@@ -11269,7 +11306,7 @@ function obrazokView(
             category: picture.category,
             categoryLabel:
               OBRAZOK_CATEGORY_LABELS[picture.category] ?? picture.category,
-            img: obrazokProxyImg(picture.id),
+            img: state.mediaKey ? obrazokFullUrl(code, state.mediaKey) : null,
             byName: state.revealedBy ? nameOf(state.revealedBy) : null,
             points: state.revealedBy ? (state.lastPoints?.[state.revealedBy] ?? 0) : 0,
             revealedPct: state.revealedPct ?? 100,
@@ -11277,7 +11314,9 @@ function obrazokView(
         : null,
     gallery: (state.gallery ?? []).map((g) => ({
       round: g.round,
-      img: g.img,
+      // Nikdy priama Wikimedia URL (názov súboru = odpoveď pre
+      // ďalšie kolá); len proxy s kľúčom galérie.
+      img: state.galleryKey ? obrazokGalleryUrl(code, state.galleryKey, g.round) : null,
       name: g.name,
       categoryLabel: OBRAZOK_CATEGORY_LABELS[g.category] ?? g.category,
       byName: g.byId ? nameOf(g.byId) : null,
@@ -11308,6 +11347,7 @@ async function startObrazokGame(
   state.correctCounts = {}
   state.best = null
   state.gallery = []
+  state.galleryKey = newMediaKey()
   state.winnerIds = []
   state.dailyMs = 0
   // Denná výzva je sólo — s partiou sa hrá bežná hra.

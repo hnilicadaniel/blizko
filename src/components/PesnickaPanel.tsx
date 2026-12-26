@@ -1,8 +1,10 @@
 // Panel hry 🎵 Hádaj pesničku (12. 12. 2026).
-// Ukážka hrá z telefónu hostiteľa (ostatné sú ovládače), dĺžku úseku
-// stráži klient — prehrá sa len 0,5/1/2/5/10/15 s podľa aktuálneho
-// úseku. Tipuje sa vyhľadávaním cez server (iTunes, country=SK),
-// správnosť vyhodnotí server. Po odhalení ukážka dohrá celá.
+// Ukážka hrá z telefónu hostiteľa (ostatné sú ovládače). Dĺžku úseku
+// stráži server — proxy URL s kľúčom kola vydá len orezaných
+// 0,5/1/2/5/10/15 s podľa aktuálneho úseku, klientský stop timer je
+// len poistka. Tipuje sa vyhľadávaním cez server (iTunes,
+// country=SK), správnosť vyhodnotí server. Po odhalení ukážka
+// dohrá celá (audioUrl sa zmení na seg=full).
 import { useEffect, useRef, useState } from 'react'
 import * as game from '../lib/game'
 import type { PlayerView } from '../lib/game'
@@ -174,9 +176,9 @@ export function PesnickaPanel({
   }
 
   const ensureSrc = (audio: HTMLAudioElement): boolean => {
-    if (!view.previewUrl) return false
-    if (audio.getAttribute('src') !== view.previewUrl) {
-      audio.src = view.previewUrl
+    if (!view.audioUrl) return false
+    if (audio.getAttribute('src') !== view.audioUrl) {
+      audio.src = view.audioUrl
       audio.load()
     }
     return true
@@ -211,7 +213,7 @@ export function PesnickaPanel({
         }
         // Ukážka po odhalení dohrá celá (30 s) — len na telefóne
         // hostiteľa / v sólo, aby nehralo osem telefónov naraz.
-        if ((isHost || solo) && view.previewUrl) {
+        if ((isHost || solo) && view.audioUrl) {
           const audio = audioRef.current
           if (audio && ensureSrc(audio)) {
             try {
@@ -245,7 +247,7 @@ export function PesnickaPanel({
       }
     }
     prevPhase.current = view.phase
-  }, [view.phase, view.revealed, view.previewUrl, view.dailyActive, view.dailyDay, isHost, solo, me])
+  }, [view.phase, view.revealed, view.audioUrl, view.dailyActive, view.dailyDay, isHost, solo, me])
 
   useEffect(() => {
     if (view.buzzedByName && view.buzzedByName !== prevBuzzed.current && !view.buzzedByMe) {
@@ -304,7 +306,7 @@ export function PesnickaPanel({
 
   const playSegment = () => {
     const audio = audioRef.current
-    if (!audio || !view.previewUrl) return
+    if (!audio || !view.audioUrl) return
     if (playing) {
       stopAudio()
       return
@@ -319,7 +321,8 @@ export function PesnickaPanel({
       .play()
       .then(() => {
         setPlaying(true)
-        // Klient stráži dĺžku úseku — stop presne po segmente.
+        // Poistka: stop presne po segmente (server aj tak vydá
+        // len orezanú ukážku na povolené sekundy).
         stopTimerRef.current = window.setTimeout(stopAudio, view.segmentSeconds * 1000)
       })
       .catch(() => setPlaying(false))
@@ -327,7 +330,7 @@ export function PesnickaPanel({
 
   const playFull = () => {
     const audio = audioRef.current
-    if (!audio || !view.previewUrl) return
+    if (!audio || !view.audioUrl) return
     if (playing) {
       stopAudio()
       return
@@ -507,7 +510,7 @@ export function PesnickaPanel({
         <p className="muted small">Nemožné: najdlhšia ukážka je 5 s.</p>
       )}
 
-      {view.previewUrl && (
+      {view.audioUrl && (
         <audio ref={audioRef} preload="none" onEnded={stopAudio} />
       )}
 
@@ -521,7 +524,7 @@ export function PesnickaPanel({
               <button
                 type="button"
                 className="pesnicka-play"
-                disabled={!view.previewUrl}
+                disabled={!view.audioUrl}
                 onClick={playSegment}
                 aria-label={`Prehrať ukážku ${segLabel(view.segmentSeconds)}`}
               >
@@ -543,7 +546,7 @@ export function PesnickaPanel({
               <button
                 type="button"
                 className="btn ghost small"
-                disabled={!view.previewUrl}
+                disabled={!view.audioUrl}
                 onClick={playSegment}
               >
                 {playing ? '■ Zastaviť' : '▶ Prehrať aj u mňa'}
@@ -730,7 +733,7 @@ export function PesnickaPanel({
             <button
               type="button"
               className="btn ghost"
-              disabled={!view.previewUrl}
+              disabled={!view.audioUrl}
               onClick={playFull}
             >
               {playing ? '■ Zastaviť ukážku' : '▶ Prehrať ukážku'}

@@ -26,7 +26,7 @@ import {
   CHAMELEON_CATEGORIES,
   CHAMELEON_CATEGORY_LABELS,
   chameleonCategoryParent,
-} from './data/chameleonWords'
+} from './data/chameleonCategories'
 import { describeHadajKtoCharacter, generateHadajKtoRoster, HADAJKTO_SHIRTS } from './data/hadajKtoCharacters'
 import {
   ensurePushRow,
@@ -5905,9 +5905,10 @@ export default function App() {
   const [homeView, setHomeView] = useState<'grid' | 'game'>('grid')
   // Súboj mozgov: overlay z dlaždice na domove / QR ?suboj=KÓD.
   const [subojOpen, setSubojOpen] = useState(false)
-  // Prípad večera: odomknutie PIN-om platí len v pamäti tejto stránky;
-  // PIN ani odomknutie sa nikam neukladajú, po obnovení sa pýta znova.
-  const [pripadUnlocked, setPripadUnlocked] = useState(false)
+  // Prípad večera: po PIN-e server vydá HMAC token; drží ho len pamäť
+  // tejto stránky (PIN ani token sa nikam neukladajú, po obnovení sa
+  // PIN pýta znova) a panel ním sťahuje prípady zo servera.
+  const [pripadToken, setPripadToken] = useState<string | null>(null)
   const [pripadPin, setPripadPin] = useState('')
   const [pripadPinBusy, setPripadPinBusy] = useState(false)
   const [pripadPinError, setPripadPinError] = useState('')
@@ -6037,9 +6038,9 @@ export default function App() {
     setPripadPinBusy(true)
     setPripadPinError('')
     try {
-      await verifyPripadPin(pripadPin)
+      const token = await verifyPripadPin(pripadPin)
       setPripadPin('')
-      setPripadUnlocked(true)
+      setPripadToken(token)
       showIntro('pripad')
     } catch (e) {
       setPripadPinError(e instanceof Error ? e.message : 'Nesprávny PIN.')
@@ -8467,7 +8468,7 @@ export default function App() {
             if (t.mode) {
               setHomeMode(t.mode)
               setHomeView('game')
-              if (t.mode === 'pripad' && !pripadUnlocked) {
+              if (t.mode === 'pripad' && !pripadToken) {
                 setPripadPin('')
                 setPripadPinError('')
               } else {
@@ -9064,7 +9065,7 @@ export default function App() {
                   <SlovneSchody onPlayingChange={setSchodyPlaying} introPaused={introMode === 'schody'} />
                 </Suspense>
               )}
-              {homeView === 'game' && homeMode === 'pripad' && !pripadUnlocked && (
+              {homeView === 'game' && homeMode === 'pripad' && !pripadToken && (
                 <section className="form-card pripad-pin-gate" aria-label="PIN pre Prípad večera">
                   <div className="panel-body">
                     <div className="pripad-pin-dog" aria-hidden="true"><MascotImg mode="pripad" size={130} /></div>
@@ -9100,9 +9101,9 @@ export default function App() {
                   </div>
                 </section>
               )}
-              {homeView === 'game' && homeMode === 'pripad' && pripadUnlocked && (
+              {homeView === 'game' && homeMode === 'pripad' && pripadToken && (
                 <Suspense fallback={<p className="muted"><span className="spinner" aria-hidden="true" /> Otváram dôkazný spis…</p>}>
-                  <PripadPanel />
+                  <PripadPanel token={pripadToken} onTokenExpired={() => setPripadToken(null)} />
                 </Suspense>
               )}
               {homeView === 'game' && homeMode !== 'schody' && homeMode !== 'pripad' && (

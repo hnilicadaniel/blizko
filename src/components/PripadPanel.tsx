@@ -1,457 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import './pripad.css'
-import { PRIPAD_CASES_11_50, PRIPAD_EXTRA_11_50 } from './pripadCasesExtra'
 import { bodWord, skPlural } from '../lib/sk'
+import {
+  getPripadCase,
+  getPripadHint,
+  judgePripad,
+  listPripadCases,
+  type PripadCaseMeta,
+  type PripadCaseView,
+  type PripadJudgeResult,
+} from '../lib/pripad'
 
 /** Prípad večera (20. 12. 2026) — detektívna kooperatívna hra podľa
  *  zaklikanej brožúry brozura-pripad-vecera (50 rozhodnutí).
  *  1–10 hráčov pri jednom telefóne (aj sólo), dôkazy rozdelené medzi
- *  hráčov, ale každý môže nahliadnuť. Dlaždica je zablokovaná ako
- *  Už čoskoro; v test režime (?test=1) sa dá hrať, štatistiky sa nehýbu.
- *  Bez QR, bez rodinného režimu, bez ukladania rozohraného prípadu,
- *  bez kapitol. TV neskôr. */
-
-type CaseDef = {
-  title: string
-  intro: string
-  suspects: string[]
-  culprit: number
-  method: string
-  methods: string[]
-  motive: string
-  motives: string[]
-  place: string
-  places: string[]
-  time: string
-  times: string[]
-  evidence: { icon: string; kind: string; text: string }[]
-  statements: string[]
-  reveal: string
-  premium?: boolean
-}
-
-const ev = (icon: string, kind: string, text: string) => ({ icon, kind, text })
-
-const PRIPAD_CASES_BASE: CaseDef[] = [
-  {
-    title: 'Zmiznutý poklad krčmy',
-    intro: 'Z trezoru v krčme zmizla obálka s tržbou z celého týždňa. Trezor nie je poškodený a kľúč mali len štyria ľudia.',
-    suspects: ['Fero – čašník', 'Zuzka – kuchárka', 'Peťo – údržbár', 'Milan – štamgast'],
-    culprit: 2,
-    method: 'Odomkol trezor náhradným kľúčom',
-    methods: ['Odomkol trezor náhradným kľúčom', 'Vypáčil trezor páčidlom', 'Ukradol obálku z baru', 'Vymenil obálku za prázdnu'],
-    motive: 'Dlh z hazardných hier',
-    motives: ['Dlh z hazardných hier', 'Pomsta majiteľovi', 'Chcel zaplatiť dovolenku', 'Žiarlivosť na kolegu'],
-    place: 'Kancelária za barom',
-    places: ['Kancelária za barom', 'Kuchyňa', 'Sklad sudov', 'Terasa'],
-    time: '23:40',
-    times: ['21:15', '22:30', '23:40', '00:20'],
-    evidence: [
-      ev('📸', 'Fotografia', 'Na fotke z oslavy je v pozadí otvorená kancelária. Na vešiaku visí len pracovná bunda údržbára.'),
-      ev('🖐️', 'Odtlačok', 'Na trezore je čerstvý odtlačok palca s jazvou. Zuzka aj Fero majú ruky bez jaziev.'),
-      ev('💬', 'Správy', 'Správa z neznámeho čísla: „Do piatku vráť, čo dlhuješ, inak bude zle.“ Prišla jednému zo zamestnancov.'),
-      ev('🎥', 'Kamera', 'Kamera nad barom o 23:40 zachytila tieň muža s náradím smerujúceho do kancelárie.'),
-      ev('🧪', 'Laboratórium', 'Na zámke trezoru našli kovový prach z čerstvo vybrúseného kľúča.'),
-      ev('🗺️', 'Mapa', 'Plán krčmy: do kancelárie sa dá dostať len cez bar alebo zadné dvere zo skladu. Zadné dvere boli zamknuté zvnútra.'),
-      ev('📄', 'Dokument', 'Zoznam kľúčov: náhradný kľúč od trezoru si pred týždňom požičal údržbár na „kontrolu zámky“.'),
-      ev('⏱️', 'Časová os', '22:30 záverečná · 23:10 Fero odchádza · 23:40 kamera · 00:05 Zuzka zamyká kuchyňu.'),
-    ],
-    statements: [
-      'Fero: „O 23:10 som odišiel domov, to potvrdí aj taxikár.“',
-      'Zuzka: „Celý večer som bola v kuchyni, kanceláriu som ani nevidela.“',
-      'Peťo: „Po záverečnej som šiel hneď domov, v krčme som už nebol.“',
-      'Milan: „Sedel som pri bare do záverečnej a potom som šiel pešo domov.“',
-    ],
-    reveal: 'Peťo si dal vybrúsiť náhradný kľúč, keď si ho požičal na kontrolu zámky. O 23:40 sa vrátil zadnými dverami, odomkol trezor a obálkou chcel splatiť dlh z hazardu.',
-  },
-  {
-    title: 'Sabotovaný jukebox',
-    intro: 'Pred veľkým koncertným večerom niekto prestrihol káble jukeboxu a ukradol z neho pokladničku s mincami.',
-    suspects: ['Nina – speváčka', 'Oto – zvukár', 'Rado – majiteľ', 'Ema – barmanka'],
-    culprit: 1,
-    method: 'Prestrihol káble a otvoril pokladničku servisným kľúčom',
-    methods: ['Prestrihol káble a otvoril pokladničku servisným kľúčom', 'Rozbil sklo jukeboxu', 'Odpojil jukebox zo zásuvky', 'Vymenil pokladničku'],
-    motive: 'Chcel, aby koncert zrušili',
-    motives: ['Chcel, aby koncert zrušili', 'Potreboval mince na automat', 'Pomsta speváčke', 'Nehoda pri upratovaní'],
-    place: 'Pódium pri jukeboxe',
-    places: ['Pódium pri jukeboxe', 'Bar', 'Šatňa', 'Sklad'],
-    time: '18:05',
-    times: ['16:40', '17:20', '18:05', '19:30'],
-    evidence: [
-      ev('📸', 'Fotografia', 'Fotka pódia z 18:00: pri jukeboxe stojí kufrík s náradím zvukára.'),
-      ev('🖐️', 'Odtlačok', 'Na pokladničke sú odtlačky v rukaviciach, len jeden holý odtlačok na servisnom zámke.'),
-      ev('💬', 'Správy', 'Oto písal kamarátovi: „Dnes ten koncert proste nebude, uvidíš.“'),
-      ev('🎥', 'Kamera', 'Kamera o 18:05 ukazuje postavu pri jukeboxe, tvár zakrýva šiltovka.'),
-      ev('🧪', 'Laboratórium', 'Káble boli prestrihnuté štikacími kliešťami, aké používajú zvukári.'),
-      ev('🗺️', 'Mapa', 'Pódium je vidieť len z baru. Ema bola celý čas za barom a nikoho cudzieho nevidela.'),
-      ev('📄', 'Dokument', 'Servisný kľúč od jukeboxu má len majiteľ a zvukár. Majiteľ bol v tom čase na úrade.'),
-      ev('⏱️', 'Časová os', '16:40 skúška · 17:20 Nina odchádza · 18:05 kamera · 19:30 koncert.'),
-    ],
-    statements: [
-      'Nina: „Po skúške som odišla, vrátila som sa až na koncert.“',
-      'Oto: „Jukeboxu som sa ani nedotkol, riešil som len mikrofóny.“',
-      'Rado: „Bol som na úrade, mám potvrdenie s časom.“',
-      'Ema: „Za barom som bola celý čas, na pódium išiel len jeden človek z personálu.“',
-    ],
-    reveal: 'Oto prestrihol káble a servisným kľúčom vybral mince, aby koncert vyzeral ako sabotáž a zrušili ho. Bál sa, že Nina odhalí jeho chyby v ozvučení.',
-  },
-  {
-    title: 'Falošný lístok do tomboly',
-    intro: 'Hlavnú cenu tomboly – sud piva – si prišiel vyzdvihnúť človek s lístkom, ktorý nikdy nebol predaný.',
-    suspects: ['Igor – organizátor', 'Lena – predavačka lístkov', 'Tomáš – výherca', 'Vera – účtovníčka'],
-    culprit: 1,
-    method: 'Vytlačila si vlastný lístok s výherným číslom',
-    methods: ['Vytlačila si vlastný lístok s výherným číslom', 'Ukradla výherný lístok', 'Prepísala číslo na lístku', 'Podplatila organizátora'],
-    motive: 'Chcela sud pre bratovu oslavu',
-    motives: ['Chcela sud pre bratovu oslavu', 'Dlh v krčme', 'Žart', 'Pomsta organizátorovi'],
-    place: 'Stánok s lístkami',
-    places: ['Stánok s lístkami', 'Pódium', 'Kancelária', 'Sklad cien'],
-    time: '20:15',
-    times: ['18:00', '19:10', '20:15', '21:45'],
-    evidence: [
-      ev('📸', 'Fotografia', 'Výherný lístok má iný odtieň papiera než ostatné lístky z tomboly.'),
-      ev('🖐️', 'Odtlačok', 'Na lístku je odtlačok prsta s modrým atramentom z pečiatky stánku.'),
-      ev('💬', 'Správy', 'Lena písala bratovi: „Sud na oslavu bude, nemusíš nič kupovať.“'),
-      ev('🎥', 'Kamera', 'Kamera pri stánku o 20:15: predavačka je sama a niečo tlačí na malej tlačiarni.'),
-      ev('🧪', 'Laboratórium', 'Atrament na výhernom lístku je z atramentovej tlačiarne, ostatné lístky sú z laserovej.'),
-      ev('🗺️', 'Mapa', 'Výherné číslo bolo vyžrebované na pódiu, ale lístok sa objavil až o hodinu neskôr.'),
-      ev('📄', 'Dokument', 'Zoznam predaných lístkov: výherné číslo v ňom vôbec nie je.'),
-      ev('⏱️', 'Časová os', '19:10 žrebovanie · 20:15 kamera pri stánku · 21:45 Tomáš si pýta sud.'),
-    ],
-    statements: [
-      'Igor: „Číslo som žreboval verejne, lístky som netlačil.“',
-      'Lena: „Lístky som len predávala, tlačiareň v stánku ani nefunguje.“',
-      'Tomáš: „Lístok mi dala kamarátka, myslel som, že je pravý.“',
-      'Vera: „Zoznam predaných čísel som kontrolovala dvakrát.“',
-    ],
-    reveal: 'Lena si po žrebovaní vytlačila lístok s výherným číslom a dala ho Tomášovi, aby sud skončil na bratovej oslave a podozrenie padlo naňho.',
-  },
-  {
-    title: 'Zmiznutý recept',
-    intro: 'Z kuchyne reštaurácie zmizol tajný recept na omáčku, podľa ktorej je podnik známy v celom okrese.',
-    suspects: ['Šéfkuchár Bruno', 'Kuchárka Mia', 'Čašník Denis', 'Majiteľka Sara'],
-    culprit: 3,
-    method: 'Odfotila recept a originál spálila',
-    methods: ['Odfotila recept a originál spálila', 'Ukradla zošit s receptami', 'Prepísala recept s chybou', 'Schovala recept do mrazničky'],
-    motive: 'Chcela recept predať konkurencii',
-    motives: ['Chcela recept predať konkurencii', 'Žiarlivosť na šéfkuchára', 'Chcela zvýšiť plat', 'Nehoda'],
-    place: 'Kancelária majiteľky',
-    places: ['Kancelária majiteľky', 'Kuchyňa', 'Bar', 'Sklad potravín'],
-    time: '14:20',
-    times: ['11:00', '12:30', '14:20', '16:00'],
-    evidence: [
-      ev('📸', 'Fotografia', 'V koši v kancelárii sú zvyšky spáleného papiera s okrajom rukopisu šéfkuchára.'),
-      ev('🖐️', 'Odtlačok', 'Na zásuvke so zošitom je odtlačok s lakom na nechty.'),
-      ev('💬', 'Správy', 'Sara písala majiteľovi konkurenčnej reštaurácie: „Mám niečo, čo vás bude zaujímať. Cena dohodou.“'),
-      ev('🎥', 'Kamera', 'Kamera v chodbe o 14:20: do kancelárie vchádza len majiteľka.'),
-      ev('🧪', 'Laboratórium', 'Popol v koši obsahuje zvyšky papiera rovnakého typu ako zošit s receptami.'),
-      ev('🗺️', 'Mapa', 'Zošit bol v zamknutej zásuvke v kuchyni. Kľúč má šéfkuchár a majiteľka.'),
-      ev('📄', 'Dokument', 'Bruno bol v tom čase na trhu, má účtenky s časmi.'),
-      ev('⏱️', 'Časová os', '11:00 Bruno na trh · 14:20 kamera · 16:00 recept chýba.'),
-    ],
-    statements: [
-      'Bruno: „Recept je môj život, nikdy by som ho nezničil.“',
-      'Mia: „V kuchyni som bola celý deň, do kancelárie nechodím.“',
-      'Denis: „Ja som len nosil taniere, zošit som nikdy nevidel.“',
-      'Sara: „Do kancelárie som išla len pre faktúry, receptu som sa nedotkla.“',
-    ],
-    reveal: 'Sara recept odfotila, originál spálila v kancelárii a kópiu chcela predať konkurencii, lebo reštaurácia bola v strate.',
-  },
-  {
-    title: 'Ukradnutý bicykel',
-    intro: 'Pred krčmou zmizol drahý bicykel zamknutý na stojane. Zámka zostala neporušená na zemi.',
-    suspects: ['Majiteľ bicykla Hugo', 'Kuriérka Bibi', 'Opravár bicyklov Cyro', 'Štamgast Ďuro'],
-    culprit: 2,
-    method: 'Odomkol zámku kódom, ktorý poznal z opravy',
-    methods: ['Odomkol zámku kódom, ktorý poznal z opravy', 'Prestrihol zámku', 'Naložil bicykel do auta', 'Vymenil bicykel za iný'],
-    motive: 'Chcel bicykel predať po častiach',
-    motives: ['Chcel bicykel predať po častiach', 'Chcel sa len previezť', 'Pomsta Hugovi', 'Stávka s kamarátmi'],
-    place: 'Stojan pred krčmou',
-    places: ['Stojan pred krčmou', 'Dvor', 'Garáž', 'Ulica za rohom'],
-    time: '21:50',
-    times: ['20:00', '20:45', '21:50', '22:30'],
-    evidence: [
-      ev('📸', 'Fotografia', 'Zámka na zemi je nepoškodená a otvorená kódom, nie prestrihnutá.'),
-      ev('🖐️', 'Odtlačok', 'Na zámke je mastný odtlačok, aký zostáva po práci s reťazou bicykla.'),
-      ev('💬', 'Správy', 'Cyro ponúkal na internete „takmer nové kolesá a rám“ ešte v ten večer.'),
-      ev('🎥', 'Kamera', 'Kamera o 21:50: muž v montérkach odomyká bicykel bez náhlenia.'),
-      ev('🧪', 'Laboratórium', 'Na stojane je čerstvá kvapka oleja na reťaz.'),
-      ev('🗺️', 'Mapa', 'Bicykel zmizol smerom k dielni opravára, nie k hlavnej ceste.'),
-      ev('📄', 'Dokument', 'Účtenka z opravy: Hugo si u Cyra nechal nastaviť kód zámky a Cyro si ho zapísal.'),
-      ev('⏱️', 'Časová os', '20:00 Hugo zamyká · 21:50 kamera · 22:30 bicykel chýba.'),
-    ],
-    statements: [
-      'Hugo: „Kód poznám len ja… a možno ten, kto mi zámku nastavoval.“',
-      'Bibi: „Ja som len prešla okolo s balíkom, bicyklov sa nedotýkam.“',
-      'Cyro: „Večer som bol doma, dielňa bola zavretá.“',
-      'Ďuro: „Sedel som vnútri, von som vyšiel až po záverečnej.“',
-    ],
-    reveal: 'Cyro poznal kód z opravy, bicykel pokojne odomkol a chcel ho rozpredať po častiach.',
-  },
-  {
-    title: 'Podpálený altánok',
-    intro: 'V záhrade penziónu zhorel altánok. Požiar vznikol na jednom mieste a hasiči našli zvyšky urýchľovača.',
-    suspects: ['Záhradník Emil', 'Hostka Fany', 'Majiteľ penziónu Gustáv', 'Susedia Hana'],
-    culprit: 3,
-    method: 'Poliala drevo benzínom a zapálila',
-    methods: ['Poliala drevo benzínom a zapálila', 'Nechala horieť sviečku', 'Skrat v osvetlení', 'Ohňostroj'],
-    motive: 'Spor o hluk z altánku',
-    motives: ['Spor o hluk z altánku', 'Poistný podvod', 'Pomsta záhradníkovi', 'Nehoda pri grilovaní'],
-    place: 'Altánok v záhrade',
-    places: ['Altánok v záhrade', 'Terasa penziónu', 'Plot susedov', 'Sklad náradia'],
-    time: '02:10',
-    times: ['23:00', '00:30', '02:10', '03:45'],
-    evidence: [
-      ev('📸', 'Fotografia', 'Pri plote je čerstvo pošliapaná tráva smerom od domu susedov k altánku.'),
-      ev('🖐️', 'Odtlačok', 'Na kanistri nájdenom za plotom sú odtlačky v záhradných rukaviciach s kvetinovým vzorom.'),
-      ev('💬', 'Správy', 'Hana písala na obecné fórum: „Ak ten altánok ešte raz bude hučať do noci, postarám sa o to.“'),
-      ev('🎥', 'Kamera', 'Kamera penziónu o 02:10 zachytila postavu prichádzajúcu od plotu susedov.'),
-      ev('🧪', 'Laboratórium', 'Urýchľovač je benzín z kosačky, akú majú susedia. Penzión používa elektrickú kosačku.'),
-      ev('🗺️', 'Mapa', 'Altánok je najbližšie k domu Hany, od penziónu ho delí celý pozemok.'),
-      ev('📄', 'Dokument', 'Sťažnosti na hluk z altánku podala Hana trikrát za mesiac.'),
-      ev('⏱️', 'Časová os', '23:00 hostia odchádzajú · 02:10 kamera · 02:25 požiar hlásený.'),
-    ],
-    statements: [
-      'Emil: „Náradie som zamkol, benzín v penzióne ani nemáme.“',
-      'Fany: „Spala som, zobudil ma až zápach dymu.“',
-      'Gustáv: „Altánok som mal poistený, ale zarábal mi viac, než by dala poistka.“',
-      'Hana: „V noci som spala, o požiari som sa dozvedela ráno.“',
-    ],
-    reveal: 'Hana po mesiacoch sťažností na hluk poliala altánok benzínom z kosačky a zapálila ho o 02:10.',
-  },
-  {
-    title: 'Stratený prsteň',
-    intro: 'Na svadobnej oslave zmizol zásnubný prsteň z tanierika pri umývadle v dámskej toalete.',
-    suspects: ['Družička Kika', 'Fotograf Leo', 'Upratovačka Marta', 'Svedkyňa Nela'],
-    culprit: 0,
-    method: 'Schovala prsteň do kabelky',
-    methods: ['Schovala prsteň do kabelky', 'Spláchla prsteň do odtoku', 'Vymenila prsteň za bižutériu', 'Schovala prsteň do kytice'],
-    motive: 'Žiarlivosť na nevestu',
-    motives: ['Žiarlivosť na nevestu', 'Dlh', 'Žart', 'Chcela prsteň predať'],
-    place: 'Dámska toaleta',
-    places: ['Dámska toaleta', 'Sála', 'Šatňa', 'Terasa'],
-    time: '22:05',
-    times: ['20:30', '21:15', '22:05', '23:00'],
-    evidence: [
-      ev('📸', 'Fotografia', 'Fotka z oslavy o 22:10: Kika drží kabelku pevne pri tele a pozerá do zeme.'),
-      ev('🖐️', 'Odtlačok', 'Na tanieriku je odtlačok s trblietavým lakom, aký mala len družička.'),
-      ev('💬', 'Správy', 'Kika písala kamarátke: „Ona si ho nezaslúži, to mal byť môj večer.“'),
-      ev('🎥', 'Kamera', 'Kamera na chodbe o 22:05: do toalety vchádza Kika, vychádza o tri minúty. Nikto iný tam nebol.'),
-      ev('🧪', 'Laboratórium', 'V odtoku umývadla prsteň nie je, odtok bol čistý.'),
-      ev('🗺️', 'Mapa', 'Tanierik bol len v dámskej toalete, fotograf Leo tam vstúpiť nemohol bez povšimnutia.'),
-      ev('📄', 'Dokument', 'Upratovačka Marta mala v tom čase prestávku, potvrdzuje to dochádzka.'),
-      ev('⏱️', 'Časová os', '21:15 nevesta odkladá prsteň · 22:05 kamera · 22:20 prsteň chýba.'),
-    ],
-    statements: [
-      'Kika: „Na toalete som bola len upraviť si make-up.“',
-      'Leo: „Fotil som sálu, na dámsku toaletu som ani nešiel.“',
-      'Marta: „Mala som prestávku v kuchyni, toalety som upratovala až ráno.“',
-      'Nela: „Celý čas som bola pri neveste v sále.“',
-    ],
-    reveal: 'Kika zo žiarlivosti schovala prsteň do kabelky, keď bola na toalete sama.',
-  },
-  {
-    title: 'Vykradnutá pokladňa kina',
-    intro: 'Z pokladne malého kina zmizla večerná tržba. Dvere neboli poškodené a alarm sa nespustil.',
-    suspects: ['Premietač Ondro', 'Pokladníčka Paula', 'Upratovač Robo', 'Divák Šimon'],
-    culprit: 0,
-    method: 'Vypol alarm kódom a otvoril pokladňu náhradným kľúčom',
-    methods: ['Vypol alarm kódom a otvoril pokladňu náhradným kľúčom', 'Rozbil výkladné okienko', 'Ukradol tržbu z kabelky pokladníčky', 'Schoval sa v sále po zatvorení'],
-    motive: 'Chcel zaplatiť opravu auta',
-    motives: ['Chcel zaplatiť opravu auta', 'Pomsta majiteľovi kina', 'Stávka', 'Dlh z kariet'],
-    place: 'Pokladňa kina',
-    places: ['Pokladňa kina', 'Premietacia kabína', 'Sála', 'Bufet'],
-    time: '23:15',
-    times: ['21:00', '22:00', '23:15', '00:00'],
-    evidence: [
-      ev('📸', 'Fotografia', 'Na podlahe pri pokladni je kúsok filmového pásu.'),
-      ev('🖐️', 'Odtlačok', 'Na klávesnici alarmu je odtlačok prsta s olejom z premietačky.'),
-      ev('💬', 'Správy', 'Ondro písal servisu: „Auto zaplatím zajtra, peniaze už budem mať.“'),
-      ev('🎥', 'Kamera', 'Kamera o 23:15 ukazuje muža vchádzajúceho z premietacej kabíny k pokladni.'),
-      ev('🧪', 'Laboratórium', 'Olej na klávesnici je rovnaký ako olej v premietačke.'),
-      ev('🗺️', 'Mapa', 'Z kabíny vedie chodba priamo k pokladni, mimo kamery v hale.'),
-      ev('📄', 'Dokument', 'Kód alarmu pozná majiteľ, Paula a Ondro. Paula bola v tom čase doma, potvrdzuje to susedka.'),
-      ev('⏱️', 'Časová os', '22:00 koniec filmu · 22:20 Paula odchádza · 23:15 kamera · ráno tržba chýba.'),
-    ],
-    statements: [
-      'Ondro: „Po filme som išiel hneď domov, kabínu som zamkol.“',
-      'Paula: „Tržbu som nechala v pokladni ako vždy a odišla som.“',
-      'Robo: „Upratoval som až ráno, v noci som tam nebol.“',
-      'Šimon: „Po filme som odišiel s ostatnými divákmi.“',
-    ],
-    reveal: 'Ondro po filme zostal v kabíne, kódom vypol alarm a náhradným kľúčom vybral tržbu na opravu auta.',
-    premium: true,
-  },
-  {
-    title: 'Otrava v čajovni',
-    intro: 'Hostka čajovne skončila v nemocnici po čaji, do ktorého niekto primiešal silné lieky na spanie.',
-    suspects: ['Majiteľka čajovne Táňa', 'Čašník Uroš', 'Hostka Vanda', 'Kuchár Viktor'],
-    culprit: 2,
-    method: 'Primiešala lieky do šálky, keď čašník nepozeral',
-    methods: ['Primiešala lieky do šálky, keď čašník nepozeral', 'Podala lieky v koláči', 'Vymenila čajové vrecúško', 'Naliala lieky do kanvice'],
-    motive: 'Spor o dedičstvo',
-    motives: ['Spor o dedičstvo', 'Žiarlivosť', 'Pomsta majiteľke', 'Nehoda'],
-    place: 'Stôl pri okne',
-    places: ['Stôl pri okne', 'Kuchyňa', 'Barový pult', 'Záhrada čajovne'],
-    time: '16:40',
-    times: ['15:00', '15:50', '16:40', '17:30'],
-    evidence: [
-      ev('📸', 'Fotografia', 'Fotka z čajovne: Vanda sedí oproti hostke a ruku má nad jej šálkou.'),
-      ev('🖐️', 'Odtlačok', 'Na šálke sú okrem hostky odtlačky Vandinej ruky.'),
-      ev('💬', 'Správy', 'Vanda písala bratovi: „Ak sestra nebude môcť podpísať, dom zostane mne.“'),
-      ev('🎥', 'Kamera', 'Kamera o 16:40: Vanda sa nakláňa nad stôl, kým je hostka na toalete.'),
-      ev('🧪', 'Laboratórium', 'Lieky v čaji sú rovnaké, aké Vanda berie na predpis.'),
-      ev('🗺️', 'Mapa', 'Čaj sa pripravoval v kuchyni pre celý stôl, lieky boli len v jednej šálke.'),
-      ev('📄', 'Dokument', 'Hostka a Vanda sú sestry a súdia sa o rodičovský dom.'),
-      ev('⏱️', 'Časová os', '15:50 čaj podaný · 16:40 kamera · 17:30 hostke je zle.'),
-    ],
-    statements: [
-      'Táňa: „Čaj pripravujeme v kuchyni, do šálok nič nepridávame.“',
-      'Uroš: „Šálky som niesol na tácke, ničoho som si nevšimol.“',
-      'Vanda: „Sestre som chcela len pomôcť, nič som jej do čaju nedala.“',
-      'Viktor: „Bol som v kuchyni, k stolom nechodím.“',
-    ],
-    reveal: 'Vanda primiešala sestre vlastné lieky na spanie, aby nemohla podpísať dohodu o dedičstve.',
-    premium: true,
-  },
-  {
-    title: 'Ukradnutá trofej',
-    intro: 'Z vitríny športového klubu zmizla zlatá trofej z majstrovstiev. Vitrína bola ráno zamknutá a nepoškodená.',
-    suspects: ['Tréner Xaver', 'Hráč Yvona', 'Správca Zdeno', 'Novinárka Alma'],
-    culprit: 2,
-    method: 'Odomkol vitrínu správcovským kľúčom a trofej schoval do skladu',
-    methods: ['Odomkol vitrínu správcovským kľúčom a trofej schoval do skladu', 'Rozbil sklo vitríny', 'Ukradol trofej počas oslavy', 'Vymenil trofej za kópiu'],
-    motive: 'Chcel trofej predať zberateľovi',
-    motives: ['Chcel trofej predať zberateľovi', 'Pomsta trénerovi', 'Žart', 'Chcel trofej doma'],
-    place: 'Vitrína v hale klubu',
-    places: ['Vitrína v hale klubu', 'Šatňa', 'Sklad náradia', 'Kancelária trénera'],
-    time: '05:30',
-    times: ['22:00', '23:30', '05:30', '07:00'],
-    evidence: [
-      ev('📸', 'Fotografia', 'Na prachu vo vitríne je čerstvý odtlačok trofeje a stopa po rukavici.'),
-      ev('🖐️', 'Odtlačok', 'Na zámke vitríny je odtlačok kľúča, nie poškodenie. Vitrínu niekto odomkol.'),
-      ev('💬', 'Správy', 'Zdeno písal zberateľovi: „Mám kus, o ktorý ste mali záujem. Diskrétne.“'),
-      ev('🎥', 'Kamera', 'Kamera o 05:30: správca vchádza do haly s veľkou taškou, hoci prácu začína o siedmej.'),
-      ev('🧪', 'Laboratórium', 'V sklade náradia našli zlatý prach z leštenia trofeje.'),
-      ev('🗺️', 'Mapa', 'Kľúč od vitríny má tréner a správca. Tréner bol na sústredení mimo mesta.'),
-      ev('📄', 'Dokument', 'Dochádzka: Zdeno prišiel o 05:30, o dve hodiny skôr než zvyčajne.'),
-      ev('⏱️', 'Časová os', '22:00 hala zamknutá · 05:30 kamera · 07:00 trofej chýba.'),
-    ],
-    statements: [
-      'Xaver: „Bol som na sústredení, kľúč mám so sebou.“',
-      'Yvona: „Trofej je aj moja, nikdy by som ju neukradla.“',
-      'Zdeno: „Prišiel som skôr, lebo som chcel upratať halu.“',
-      'Alma: „Písala som článok o klube, do haly som sa nedostala.“',
-    ],
-    reveal: 'Zdeno vitrínu odomkol správcovským kľúčom, trofej schoval do skladu a chcel ju predať zberateľovi.',
-    premium: true,
-  },
-]
-
-/** Doplnky ku každému prípadu: ktorá výpoveď klame, kľúčové dôkazy
- *  (indexy) a doplňujúce otázky pri výsluchu pre každého podozrivého. */
-const CASE_EXTRA_BASE: { lie: number; key: number[]; followups: string[] }[] = [
-  {
-    lie: 2, key: [3, 4, 6],
-    followups: [
-      'Taxikár potvrdil, že Fero nastúpil o 23:12 pred krčmou a vystúpil doma.',
-      'Zuzka ukázala objednávky z kuchyne až do 00:05, kuchyňu neopustila.',
-      'Peťo nevie vysvetliť, prečo má na topánkach prach zo skladu sudov.',
-      'Milanov účet ukazuje posledné pivo o 22:25, potom odišiel.',
-    ],
-  },
-  {
-    lie: 1, key: [2, 4, 6],
-    followups: [
-      'Nina má fotky zo skúšky aj z cesty domov, vrátila sa až o 19:15.',
-      'Oto tvrdí, že štikacie kliešte stratil, ale v kufríku mu žiadne nechýbajú.',
-      'Rado ukázal potvrdenie z úradu s časom 18:02.',
-      'Ema si pamätá, že na pódium išiel muž so šiltovkou a kufríkom.',
-    ],
-  },
-  {
-    lie: 1, key: [0, 3, 4],
-    followups: [
-      'Igor žreboval pred plnou sálou, číslo videlo sto ľudí.',
-      'Lena nevie vysvetliť, prečo bola tlačiareň v stánku teplá.',
-      'Tomáš priznal, že lístok dostal od Leny „ako prekvapenie“.',
-      'Vera ukázala zoznam predaných čísel, výherné v ňom chýba.',
-    ],
-  },
-  {
-    lie: 3, key: [2, 3, 0],
-    followups: [
-      'Bruno má účtenky z trhu z celého dopoludnia.',
-      'Mia bola na kamere v kuchyni bez prestávky.',
-      'Denis nosil taniere, k zásuvke so zošitom sa nedostal.',
-      'Sara nevie vysvetliť popol v koši ani správu konkurencii.',
-    ],
-  },
-  {
-    lie: 2, key: [0, 2, 7],
-    followups: [
-      'Hugo priznal, že kód zámky pozná aj opravár, ktorý ju nastavoval.',
-      'Bibi má záznam o doručení balíka na druhej strane ulice.',
-      'Cyro nevie vysvetliť inzerát na kolesá z toho istého večera.',
-      'Ďuro bol na kamere vnútri krčmy celý večer.',
-    ],
-  },
-  {
-    lie: 3, key: [2, 4, 5],
-    followups: [
-      'Emil ukázal zamknutý sklad náradia, benzín v ňom nie je.',
-      'Fany zobudil až dym, jej izba je na opačnej strane penziónu.',
-      'Gustáv ukázal účtovníctvo – altánok mu zarábal viac než poistka.',
-      'Hana nevie vysvetliť kanister s kvetinovými rukavicami za plotom.',
-    ],
-  },
-  {
-    lie: 0, key: [1, 3, 2],
-    followups: [
-      'Kika tvrdí, že kabelku mala celý večer pri sebe a nikomu ju neukáže.',
-      'Leo fotil sálu, na chodbe pri toaletách ho kamera nezachytila.',
-      'Marta bola na prestávke v kuchyni, potvrdili to kuchári.',
-      'Nela bola pri neveste, vidieť ju na desiatkach fotiek.',
-    ],
-  },
-  {
-    lie: 0, key: [1, 3, 2],
-    followups: [
-      'Ondro nevie vysvetliť olej z premietačky na klávesnici alarmu.',
-      'Paula bola doma, susedka ju videla prísť o 22:35.',
-      'Robo prišiel až ráno, dochádzka to potvrdzuje.',
-      'Šimon odišiel s divákmi, lístok má odložený.',
-    ],
-  },
-  {
-    lie: 2, key: [3, 4, 2],
-    followups: [
-      'Táňa ukázala, že čaj sa varí v jednej kanvici pre celý stôl.',
-      'Uroš niesol šálky na tácke, lieky boli len v jednej.',
-      'Vanda nevie vysvetliť správu bratovi o podpise a dome.',
-      'Viktor bol v kuchyni, k stolom nechodí.',
-    ],
-  },
-  {
-    lie: 2, key: [2, 3, 4],
-    followups: [
-      'Xaver bol na sústredení, kľúč od vitríny má so sebou.',
-      'Yvona trofej sama vyhrala, jej meno je na nej vyryté.',
-      'Zdeno nevie vysvetliť správu zberateľovi ani skorý príchod.',
-      'Alma sa do haly nedostala, písala len z tlačovej miestnosti.',
-    ],
-  },
-]
-
-
-export const PRIPAD_CASES: CaseDef[] = [...PRIPAD_CASES_BASE, ...(PRIPAD_CASES_11_50 as CaseDef[])]
-const CASE_EXTRA = [...CASE_EXTRA_BASE, ...PRIPAD_EXTRA_11_50]
-
-const HINTS = [
-  'Porovnaj časovú os s výpoveďami – jedna výpoveď nesedí s časom.',
-  'Pozri sa na dokument a mapu: kto mal prístup na miesto činu?',
-  'Laboratórium a odtlačok ukazujú na konkrétnu osobu alebo jej prácu.',
-]
+ *  hráčov, ale každý môže nahliadnuť. Bez QR, bez rodinného režimu,
+ *  bez ukladania rozohraného prípadu, bez kapitol. TV neskôr.
+ *  Prípady aj riešenia žijú len na serveri (26. 12. 2026): panel ich
+ *  sťahuje cez game-api s HMAC tokenom z PIN brány (prop token),
+ *  riešenie vydá server až po podaní obvinenia. */
 
 function speak(text: string, pitch = 1, onEnd?: () => void) {
   try {
@@ -503,32 +70,6 @@ function ExhibitImage({ name, alt }: { name: string; alt: string }) {
     : <span className="pripad-exhibit-loading">📷 Vyvolávam fotografiu…</span>
 }
 
-/** Scéna fotografie podľa prostredia prípadu. */
-function sceneFor(hay: string): string {
-  const h = hay.toLowerCase()
-  const rules: [RegExp, string][] = [
-    [/orchide|skleník|botanick/, 'sklenik'],
-    [/vianočn|stromček/, 'trh-vianoce'],
-    [/hotel|kúpeľ|medailón|prsteň|svadb/, 'hotel'],
-    [/škol|vitrín|internát|klubovň|medaila|šatn/, 'skola'],
-    [/vlak|kupé|reštauračn.*voz|jedálensk/, 'vlak'],
-    [/múk|pekár|recept|kuchyn|čajovň/, 'pekaren'],
-    [/divadl|korun|cirkus|husle|koncert|film|kino|jukebox|vstupenk|tombol/, 'divadlo'],
-    [/múze|minc|meteorit|observat|galér|obraz|starožit|váza/, 'muzeum'],
-    [/bedň|prístav|loď|maják|breh/, 'pristav'],
-    [/rukopis|knižnic|knih/, 'kniznica'],
-    [/sneh|chata|lyžiar|jaskyň|vlek/, 'chata'],
-    [/fľaš|víno|pivnic|pivovar/, 'pivnica'],
-    [/pneumatik|servis|bicykel|hangár|tablet|garáž/, 'servis'],
-    [/úľ|farma|vajce|kapor|rybník|altánok|záhrad|zoo/, 'farma'],
-    [/zámok|zbrojnic|prilb|brnen|smaragd|hrad/, 'hrad'],
-    [/rádio|hlas v éteri|štúdi/, 'radio'],
-    [/kazeta|tržnic|trh/, 'trznica'],
-  ]
-  for (const [re, name] of rules) if (re.test(h)) return name
-  return 'krcma'
-}
-
 /** Makro odtlačok podľa toho, na čom sa našiel. */
 function fingerprintFor(text: string): string {
   const h = text.toLowerCase()
@@ -541,7 +82,8 @@ function fingerprintFor(text: string): string {
 }
 
 /** Vizuálny exponát dôkazu podľa druhu – skutočná fotografia miesta,
- *  makro odtlačok, záznam z kamery ako fotka s REC… */
+ *  makro odtlačok, záznam z kamery ako fotka s REC (bez času, aby
+ *  neprezradil čas činu; scéna príde zo servera, nie z miesta činu). */
 function CameraPerson() {
   const [src, setSrc] = useState('')
   useEffect(() => { let alive = true; exhibitUrl('kamera-postava').then((u) => { if (alive) setSrc(u) }).catch(() => {}); return () => { alive = false } }, [])
@@ -556,7 +98,7 @@ function labFor(text: string): string {
   return 'lab-kov'
 }
 
-function Exhibit({ kind, icon, text, scene, time }: { kind: string; icon: string; text: string; scene: string; time: string }) {
+function Exhibit({ kind, icon, text, scene }: { kind: string; icon: string; text: string; scene: string }) {
   if (kind === 'Odtlačok') {
     return (
       <div className="pripad-exhibit fingerprint">
@@ -570,7 +112,7 @@ function Exhibit({ kind, icon, text, scene, time }: { kind: string; icon: string
       <div className={`pripad-exhibit photo${kind === 'Kamera' ? ' camera' : ''}`}>
         <ExhibitImage name={scene} alt={kind === 'Kamera' ? 'Záznam z kamery z miesta činu' : 'Fotografia z miesta činu'} />
         {kind === 'Kamera' && <>
-          <span className="rec">● REC {time}</span>
+          <span className="rec">● REC</span>
           <span className="camera-cam">CAM 01</span>
           <span className="camera-person" aria-hidden="true">
             <CameraPerson />
@@ -695,21 +237,36 @@ function defaultDetectiveName(): string {
   }
 }
 
-export default function PripadPanel() {
+export default function PripadPanel({ token, onTokenExpired }: {
+  /** HMAC token z PIN brány (len v pamäti stránky, pozri App.tsx). */
+  token: string
+  /** Token vypršal/neplatí — App znova ukáže PIN bránu. */
+  onTokenExpired: () => void
+}) {
   const [names, setNames] = useState(defaultDetectiveName)
   const [minutes, setMinutes] = useState(60)
   const [difficulty, setDifficulty] = useState<'ľahká' | 'stredná' | 'ťažká'>('stredná')
+  const [cases, setCases] = useState<PripadCaseMeta[] | null>(null)
+  const [listError, setListError] = useState('')
+  const [listReload, setListReload] = useState(0)
   const [caseIdx, setCaseIdx] = useState<number | null>(null)
+  const [caseData, setCaseData] = useState<PripadCaseView | null>(null)
+  const [loadingCase, setLoadingCase] = useState<number | null>(null)
+  const [caseError, setCaseError] = useState('')
   const [tab, setTab] = useState<'spis' | 'dokazy' | 'vypovede' | 'os' | 'nastenka' | 'obvinit'>('spis')
   const [opened, setOpened] = useState<Set<number>>(new Set())
   const [pinned, setPinned] = useState<Set<number>>(new Set())
   const [notes, setNotes] = useState('')
-  const [hintsUsed, setHintsUsed] = useState(0)
+  const [hints, setHints] = useState<string[]>([])
+  const [hintBusy, setHintBusy] = useState(false)
+  const [hintError, setHintError] = useState('')
   const [left, setLeft] = useState(0)
   const [paused, setPaused] = useState(false)
   const [music, setMusic] = useState(false)
   const [choice, setChoice] = useState({ culprit: '', method: '', motive: '', place: '', time: '' })
-  const [result, setResult] = useState<null | { score: number; parts: [string, boolean][] }>(null)
+  const [result, setResult] = useState<null | { score: number; verdict: PripadJudgeResult }>(null)
+  const [judgeBusy, setJudgeBusy] = useState(false)
+  const [judgeError, setJudgeError] = useState('')
   const [playing, setPlaying] = useState<number | null>(null)
   const [showText, setShowText] = useState<Set<number>>(new Set())
   const [asked, setAsked] = useState<Set<number>>(new Set())
@@ -726,16 +283,35 @@ export default function PripadPanel() {
     () => names.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 10),
     [names],
   )
-  const weekCase = Math.floor(Date.now() / (7 * 24 * 3600 * 1000)) % PRIPAD_CASES.length
-  const c = caseIdx !== null ? PRIPAD_CASES[caseIdx] : null
-  const extra = caseIdx !== null ? CASE_EXTRA[caseIdx] : null
+  const weekCase = cases?.length
+    ? Math.floor(Date.now() / (7 * 24 * 3600 * 1000)) % cases.length
+    : -1
+  const c = caseData
   const hintCost = difficulty === 'ľahká' ? 3 : difficulty === 'ťažká' ? 8 : 5
-  const caseHints = c && extra ? [
-    HINTS[0],
-    `Kľúčové sú dôkazy: ${extra.key.map((i) => c.evidence[i].kind).join(', ')}. Otvorte ich a pripnite na nástenku.`,
-    `Jedna výpoveď klame – pri výsluchu sa pýtajte doplňujúce otázky a porovnajte odpovede s dôkazmi.`,
-  ] : HINTS
-  const keyFound = extra ? extra.key.filter((i) => opened.has(i)).length : 0
+  const hintsUsed = hints.length
+  // Ktoré dôkazy sú kľúčové, vie len server; počet nájdených sa ukáže
+  // až po obvinení, dovtedy „?/3“.
+  const keyFound = result ? result.verdict.key.filter((i) => opened.has(i)).length : null
+
+  const onTokenExpiredRef = useRef(onTokenExpired)
+  onTokenExpiredRef.current = onTokenExpired
+  /** Chyba zo servera: vypršaný token vráti PIN bránu, inak hláška. */
+  const fail = (e: unknown, setError: (msg: string) => void) => {
+    const msg = e instanceof Error ? e.message : 'Niečo sa pokazilo — skús to znova.'
+    if (msg.includes('vypršal')) onTokenExpiredRef.current()
+    else setError(msg)
+  }
+
+  useEffect(() => {
+    let alive = true
+    setListError('')
+    listPripadCases(token)
+      .then((cs) => { if (alive) setCases(cs) })
+      .catch((e) => { if (alive) fail(e, setListError) })
+    return () => { alive = false }
+    // fail číta callback cez ref, závisí len od tokenu a retry počítadla.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, listReload])
 
   useEffect(() => {
     if (!c || paused || result) return
@@ -795,40 +371,77 @@ export default function PripadPanel() {
     }
   }
 
-  const start = (i: number) => {
-    setCaseIdx(i)
-    setTab('spis')
-    setOpened(difficulty === 'ľahká' ? new Set([0, 7]) : new Set())
-    setPinned(new Set())
-    setPlaying(null)
-    setShowText(new Set())
-    setAsked(new Set())
-    setTrust({})
-    setEvFilter('vsetky')
-    setOwnRows([]); setOwnTime(''); setOwnWhat('')
-    setNotes('')
-    setHintsUsed(0)
-    setLeft(minutes * 60)
-    setPaused(false)
-    setChoice({ culprit: '', method: '', motive: '', place: '', time: '' })
-    setResult(null)
-    speak(`Prípad večera. ${PRIPAD_CASES[i].title}. ${PRIPAD_CASES[i].intro}`)
+  const start = async (i: number) => {
+    if (loadingCase !== null) return
+    setLoadingCase(i)
+    setCaseError('')
+    try {
+      const data = await getPripadCase(token, i)
+      setCaseData(data)
+      setCaseIdx(i)
+      setTab('spis')
+      setOpened(difficulty === 'ľahká' ? new Set([0, 7]) : new Set())
+      setPinned(new Set())
+      setPlaying(null)
+      setShowText(new Set())
+      setAsked(new Set())
+      setTrust({})
+      setEvFilter('vsetky')
+      setOwnRows([]); setOwnTime(''); setOwnWhat('')
+      setNotes('')
+      setHints([])
+      setHintError('')
+      setLeft(minutes * 60)
+      setPaused(false)
+      setChoice({ culprit: '', method: '', motive: '', place: '', time: '' })
+      setResult(null)
+      setJudgeError('')
+      speak(`Prípad večera. ${data.title}. ${data.intro}`)
+    } catch (e) {
+      fail(e, setCaseError)
+    } finally {
+      setLoadingCase(null)
+    }
   }
 
-  const accuse = () => {
-    if (!c) return
-    const parts: [string, boolean, number][] = [
-      ['Páchateľ', choice.culprit === c.suspects[c.culprit], 40],
-      ['Spôsob', choice.method === c.method, 20],
-      ['Motív', choice.motive === c.motive, 20],
-      ['Miesto', choice.place === c.place, 10],
-      ['Čas', choice.time === c.time, 10],
-    ]
-    const base = parts.reduce((s, [, ok, pts]) => s + (ok ? pts : -5), 0)
-    const speed = Math.round(20 * (left / (minutes * 60)))
-    const score = Math.max(0, base + speed - hintsUsed * hintCost)
-    setResult({ score, parts: parts.map(([n, ok]) => [n, ok]) })
-    speak(score >= 80 ? 'Výborne, prípad je vyriešený.' : 'Obvinenie je podané. Pozrite si odhalenie prípadu.')
+  const closeCase = () => {
+    setCaseIdx(null)
+    setCaseData(null)
+    setResult(null)
+    setHints([])
+    stopSpeak()
+    setPlaying(null)
+  }
+
+  const openHint = async () => {
+    if (!c || caseIdx === null || hintBusy || hints.length >= c.hintCount) return
+    setHintBusy(true)
+    setHintError('')
+    try {
+      const hintText = await getPripadHint(token, caseIdx, hints.length + 1)
+      setHints((h) => [...h, hintText])
+    } catch (e) {
+      fail(e, setHintError)
+    } finally {
+      setHintBusy(false)
+    }
+  }
+
+  const accuse = async () => {
+    if (!c || caseIdx === null || judgeBusy) return
+    setJudgeBusy(true)
+    setJudgeError('')
+    try {
+      const verdict = await judgePripad(token, caseIdx, choice)
+      const speed = Math.round(20 * (left / (minutes * 60)))
+      const score = Math.max(0, verdict.baseScore + speed - hintsUsed * hintCost)
+      setResult({ score, verdict })
+      speak(score >= 80 ? 'Výborne, prípad je vyriešený.' : 'Obvinenie je podané. Pozrite si odhalenie prípadu.')
+    } catch (e) {
+      fail(e, setJudgeError)
+    } finally {
+      setJudgeBusy(false)
+    }
   }
 
   const mm = String(Math.floor(left / 60)).padStart(2, '0')
@@ -861,21 +474,31 @@ export default function PripadPanel() {
             </button>
           ))}
         </div>
-        <p className="label">Vyber prípad (50 prípadov, týždenný prípad je zvýraznený)</p>
+        <p className="label">Vyber prípad ({cases?.length ?? 50} prípadov, týždenný prípad je zvýraznený)</p>
         <label>
           Hľadať prípad
           <input value={caseQuery} onChange={(e) => setCaseQuery(e.target.value)} placeholder="napr. hotel, vlak, trofej…" maxLength={80} />
         </label>
+        {listError ? (
+          <p className="pripad-pause" role="alert">
+            {listError}{' '}
+            <button type="button" className="btn ghost small" onClick={() => setListReload((r) => r + 1)}>Skúsiť znova</button>
+          </p>
+        ) : !cases ? (
+          <p className="muted"><span className="spinner" aria-hidden="true" /> Načítavam spisy zo servera…</p>
+        ) : null}
+        {caseError && <p className="pripad-pause" role="alert">{caseError}</p>}
         <div className="pripad-cases">
-          {PRIPAD_CASES.map((k, i) => ({ k, i })).filter(({ k }) => !caseQuery.trim() || `${k.title} ${k.intro}`.toLocaleLowerCase('sk').includes(caseQuery.trim().toLocaleLowerCase('sk'))).map(({ k, i }) => (
-            <button key={k.title} type="button" className={`pripad-case${i === weekCase ? ' weekly' : ''}`} onClick={() => start(i)}>
+          {(cases ?? []).filter((k) => !caseQuery.trim() || `${k.title} ${k.intro}`.toLocaleLowerCase('sk').includes(caseQuery.trim().toLocaleLowerCase('sk'))).map((k) => { const i = k.index; return (
+            <button key={k.title} type="button" className={`pripad-case${i === weekCase ? ' weekly' : ''}`} disabled={loadingCase !== null} aria-busy={loadingCase === i} onClick={() => void start(i)}>
               <span className="case-cover-top"><span>SPIS · PRÍPAD {String(i + 1).padStart(2, '0')}{i === weekCase ? ' · 📅 TÝŽDENNÝ' : ''}{k.premium ? ' · ⭐ PRÉMIOVÝ' : ''}</span><span className="case-stamp">PRÍSNE TAJNÉ</span></span>
               <strong>{k.title}</strong>
-              <span className="case-photo"><ExhibitImage name={sceneFor(`${k.title} ${k.place} ${k.intro}`)} alt="" /></span>
+              <span className="case-photo"><ExhibitImage name={k.scene} alt="" /></span>
               <small>{k.intro}</small>
               <span className="case-meta"><span>👥 1–10</span><span>⏱️ 30–90 min</span><span>🔎 8 dôkazov</span><span>🎙️ 4 výpovede</span></span>
+              {loadingCase === i && <span className="muted small">Otváram spis…</span>}
             </button>
-          ))}
+          )})}
         </div>
         <p className="muted small">Testovacia verzia je zadarmo vrátane prémiových prípadov. Prémiové prípady sú označené hviezdičkou.</p>
       </section>
@@ -894,7 +517,7 @@ export default function PripadPanel() {
         <button type="button" className="btn ghost small" onClick={toggleMusic}>
           {music ? '🔇 Hudba' : '🎵 Hudba'}
         </button>
-        <button type="button" className="btn ghost small" onClick={() => setCaseIdx(null)}>← Spisy</button>
+        <button type="button" className="btn ghost small" onClick={closeCase}>← Spisy</button>
       </div>
       {paused && <p className="pripad-pause">☕ Prestávka – časomiera stojí.</p>}
       {left === 0 && !result && <p className="pripad-pause">⏰ Tvrdý limit vypršal – podajte obvinenie.</p>}
@@ -927,7 +550,7 @@ export default function PripadPanel() {
           <div className="pripad-meta">
             <span>👥 {players.length || 1} {skPlural(players.length || 1, 'detektív', 'detektívi', 'detektívov')}</span>
             <span>🔎 dôkazy {opened.size}/8</span>
-            <span>🗝️ kľúčové {keyFound}/{extra?.key.length ?? 0}</span>
+            <span>🗝️ kľúčové {keyFound ?? '?'}/{c.keyCount}</span>
             <span>📌 pripnuté {pinned.size}</span>
           </div>
           <p className="label">Podozriví</p>
@@ -960,11 +583,12 @@ export default function PripadPanel() {
           <div className="pripad-hint">
             <Envelope
               label="NÁPOVEDA"
-              sub={hintsUsed >= caseHints.length ? 'obálka je prázdna' : `otvoriť za ${hintCost} ${bodWord(hintCost)} (${hintsUsed}/${caseHints.length})`}
-              disabled={hintsUsed >= caseHints.length}
-              onClick={() => setHintsUsed((h) => h + 1)}
+              sub={hintsUsed >= c.hintCount ? 'obálka je prázdna' : hintBusy ? 'otváram obálku…' : `otvoriť za ${hintCost} ${bodWord(hintCost)} (${hintsUsed}/${c.hintCount})`}
+              disabled={hintBusy || hintsUsed >= c.hintCount}
+              onClick={() => void openHint()}
             />
-            {caseHints.slice(0, hintsUsed).map((h) => <p key={h} className="hint-letter">✉️ {h}</p>)}
+            {hintError && <p className="pripad-pause" role="alert">{hintError}</p>}
+            {hints.map((h) => <p key={h} className="hint-letter">✉️ {h}</p>)}
           </div>
         </div>
       )}
@@ -974,7 +598,7 @@ export default function PripadPanel() {
           <div className="pripad-progress" role="progressbar" aria-valuenow={opened.size} aria-valuemax={8}>
             <span style={{ width: `${(opened.size / 8) * 100}%` }} />
           </div>
-          <p className="muted small">Otvorené dôkazy {opened.size}/8 · kľúčové nájdené {keyFound}/{extra?.key.length ?? 0}</p>
+          <p className="muted small">Otvorené dôkazy {opened.size}/8 · kľúčové nájdené {keyFound ?? '?'}/{c.keyCount}</p>
           <div className="pills">
             {([['vsetky', 'Všetky'], ['otvorene', 'Otvorené'], ['pripnute', '📌 Pripnuté']] as const).map(([f, label]) => (
               <button key={f} type="button" className={`pill${evFilter === f ? ' active' : ''}`} onClick={() => setEvFilter(f)}>{label}</button>
@@ -992,7 +616,7 @@ export default function PripadPanel() {
                 {opened.has(i) ? (
                   <>
                     <button type="button" className="exhibit-zoom" onClick={() => setZoom(i)} aria-label={`Zväčšiť dôkaz ${e.kind}`}>
-                      <Exhibit kind={e.kind} icon={e.icon} text={e.text} scene={sceneFor(`${c.title} ${c.place} ${c.intro}`)} time={c.time} />
+                      <Exhibit kind={e.kind} icon={e.icon} text={e.text} scene={c.scene} />
                       <span className="zoom-hint">🔍 ťukni pre zväčšenie</span>
                     </button>
                     <p>{e.text}</p>
@@ -1063,7 +687,7 @@ export default function PripadPanel() {
                   ❓ Doplňujúca otázka
                 </button>
               </div>
-              {asked.has(i) && extra && <p className="pripad-followup">🔎 {extra.followups[i]}</p>}
+              {asked.has(i) && <p className="pripad-followup">🔎 {c.followups[i]}</p>}
               <p className="doc-sign">vypovedal/a vlastnými slovami · podpis: <em>{c.suspects[i].split('–')[0].trim()}</em></p>
               <div className="pripad-actions">
                 <span className="muted small">Komu veriť?</span>
@@ -1114,7 +738,7 @@ export default function PripadPanel() {
 
       {tab === 'nastenka' && (
         <div className="pripad-board">
-          <p><strong>📌 Nástenka</strong> – pripnuté dôkazy spojené červenou niťou. Kľúčové nájdené {keyFound}/{extra?.key.length ?? 0}.</p>
+          <p><strong>📌 Nástenka</strong> – pripnuté dôkazy spojené červenou niťou. Kľúčové nájdené {keyFound ?? '?'}/{c.keyCount}.</p>
           <div className="pripad-board-suspects">
             {c.suspects.map((s, i) => (
               <article key={s} className="pripad-board-suspect">
@@ -1130,7 +754,7 @@ export default function PripadPanel() {
               {pos > 0 && <div className="pripad-string" aria-hidden="true" />}
               <article className="pripad-card pinned">
                 <header><span>{c.evidence[i].icon} {c.evidence[i].kind}</span><span className="pripad-stamp">DÔKAZ</span></header>
-                <Exhibit kind={c.evidence[i].kind} icon={c.evidence[i].icon} text={c.evidence[i].text} scene={sceneFor(`${c.title} ${c.place} ${c.intro}`)} time={c.time} />
+                <Exhibit kind={c.evidence[i].kind} icon={c.evidence[i].icon} text={c.evidence[i].text} scene={c.scene} />
                 <p>{c.evidence[i].text}</p>
               </article>
             </div>
@@ -1174,10 +798,11 @@ export default function PripadPanel() {
           ))}
           <Envelope
             label="RIEŠENIE"
-            sub={!choice.culprit || !choice.method || !choice.motive || !choice.place || !choice.time ? 'vyplňte všetkých 5 častí a obálka sa otvorí' : 'podať obvinenie a otvoriť obálku'}
-            disabled={!choice.culprit || !choice.method || !choice.motive || !choice.place || !choice.time}
-            onClick={accuse}
+            sub={judgeBusy ? 'overujem obvinenie…' : !choice.culprit || !choice.method || !choice.motive || !choice.place || !choice.time ? 'vyplňte všetkých 5 častí a obálka sa otvorí' : 'podať obvinenie a otvoriť obálku'}
+            disabled={judgeBusy || !choice.culprit || !choice.method || !choice.motive || !choice.place || !choice.time}
+            onClick={() => void accuse()}
           />
+          {judgeError && <p className="pripad-pause" role="alert">{judgeError}</p>}
         </div>
       )}
 
@@ -1188,18 +813,16 @@ export default function PripadPanel() {
           <p className="pripad-stars" aria-label={`Hodnotenie ${stars} z 5`}>{'⭐'.repeat(stars)}{'☆'.repeat(5 - stars)}</p>
           <p><strong>{result.score} {bodWord(result.score)}</strong> (vrátane bonusu za rýchlosť a odpočtu nápovedí)</p>
           <ul>
-            {result.parts.map(([n, ok]) => <li key={n}>{ok ? '✅' : '❌'} {n}</li>)}
+            {result.verdict.parts.map((p) => <li key={p.name}>{p.ok ? '✅' : '❌'} {p.name}</li>)}
           </ul>
-          <p><strong>Páchateľ:</strong> {c.suspects[c.culprit]} · {c.method} · {c.motive} · {c.place} · {c.time}</p>
-          {extra && (
-            <p>
-              🤥 Klamala výpoveď: <strong>{c.suspects[extra.lie]}</strong>
-              {trust[extra.lie] === 'neverim' ? ' – správne ste jej/mu neverili! 🚩' : trust[extra.lie] === 'verim' ? ' – a vy ste jej/mu verili…' : ''}
-              <br />🗝️ Kľúčové dôkazy: {extra.key.map((i) => c.evidence[i].kind).join(', ')} (našli ste {keyFound}/{extra.key.length})
-            </p>
-          )}
-          <article className="pripad-doc solution-letter"><header className="doc-head"><span>OBÁLKA S RIEŠENÍM · OTVORENÁ</span></header><p>{c.reveal}</p></article>
-          <button type="button" className="btn primary" onClick={() => setCaseIdx(null)}>Ďalší prípad</button>
+          <p><strong>Páchateľ:</strong> {result.verdict.solution.culprit} · {result.verdict.solution.method} · {result.verdict.solution.motive} · {result.verdict.solution.place} · {result.verdict.solution.time}</p>
+          <p>
+            🤥 Klamala výpoveď: <strong>{c.suspects[result.verdict.lie]}</strong>
+            {trust[result.verdict.lie] === 'neverim' ? ' – správne ste jej/mu neverili! 🚩' : trust[result.verdict.lie] === 'verim' ? ' – a vy ste jej/mu verili…' : ''}
+            <br />🗝️ Kľúčové dôkazy: {result.verdict.key.map((i) => c.evidence[i].kind).join(', ')} (našli ste {keyFound ?? 0}/{result.verdict.key.length})
+          </p>
+          <article className="pripad-doc solution-letter"><header className="doc-head"><span>OBÁLKA S RIEŠENÍM · OTVORENÁ</span></header><p>{result.verdict.reveal}</p></article>
+          <button type="button" className="btn primary" onClick={closeCase}>Ďalší prípad</button>
         </div>
       )}
       {zoom !== null && (
@@ -1209,7 +832,7 @@ export default function PripadPanel() {
               <strong>{c.evidence[zoom].icon} D-{String(zoom + 1).padStart(2, '0')} · {c.evidence[zoom].kind}</strong>
               <button type="button" className="btn ghost small" onClick={() => setZoom(null)}>✕ Zavrieť</button>
             </header>
-            <Exhibit kind={c.evidence[zoom].kind} icon={c.evidence[zoom].icon} text={c.evidence[zoom].text} scene={sceneFor(`${c.title} ${c.place} ${c.intro}`)} time={c.time} />
+            <Exhibit kind={c.evidence[zoom].kind} icon={c.evidence[zoom].icon} text={c.evidence[zoom].text} scene={c.scene} />
             <p>{c.evidence[zoom].text}</p>
           </div>
         </div>

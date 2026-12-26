@@ -40,7 +40,7 @@ import {
   setSoundEnabled,
   unlockAudio,
 } from '../lib/sounds'
-import { submitSchodyDailyResult } from '../lib/game'
+import { schodyDailyHint, startSchodyDaily, submitSchodyDailyResult } from '../lib/game'
 
 /** Meno hráča z profilu (Viac → Profil), záloha posledné použité meno. */
 function profileName(): string {
@@ -70,6 +70,9 @@ interface ActiveTask {
   hintsUsed: number
   startedAt: number
   hintShown: string | null
+  /** Podpísaný serverový token dennej úlohy; null = bez rebríčka
+   *  (offline štart, lokálny fallback nápovedy, starý progress). */
+  dailyToken?: string | null
 }
 
 // Rozrobená úloha sa ukladá do localStorage, aby po obnove stránky
@@ -117,6 +120,7 @@ function loadProgress(): SavedProgress | null {
         ...t,
         hintsUsed: typeof t.hintsUsed === 'number' ? t.hintsUsed : 0,
         hintShown: typeof t.hintShown === 'string' ? t.hintShown : null,
+        dailyToken: typeof t.dailyToken === 'string' ? t.dailyToken : null,
         // Čas strávený mimo stránky sa do úlohy nepočíta.
         startedAt:
           (typeof t.startedAt === 'number' ? t.startedAt : savedAt) +
@@ -196,6 +200,7 @@ export default function SlovneSchody({
   const [freeLength, setFreeLength] = useState<3 | 4 | 5>(4)
   const [expandedHistory, setExpandedHistory] = useState<string | null>(null)
   const [shareState, setShareState] = useState<string | null>(null)
+  const [hintPending, setHintPending] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const prevSoundRef = useRef<boolean | null>(null)
 
@@ -275,7 +280,11 @@ export default function SlovneSchody({
     setSettings((s) => ({ ...s, ...patch }))
   }
 
-  function startTask(ladder: Ladder, mode: ActiveTask['mode']) {
+  function startTask(
+    ladder: Ladder,
+    mode: ActiveTask['mode'],
+    dailyToken: string | null = null,
+  ) {
     setTask({
       ladder,
       mode,
@@ -283,6 +292,7 @@ export default function SlovneSchody({
       hintsUsed: 0,
       startedAt: Date.now(),
       hintShown: null,
+      dailyToken,
     })
     setInput('')
     setError(null)
@@ -311,8 +321,22 @@ export default function SlovneSchody({
     startTask(ladders[0], 'session')
   }
 
-  function startDaily() {
-    startTask(daily.ladder, 'daily')
+  async function startDaily() {
+    // Denný rebríček: najprv podpísaný token zo servera (rebrík dňa
+    // počíta server rovnako ako klient; ak sa líši — iné časové
+    // pásmo telefónu — hrá sa serverový). Offline/bez mena token
+    // nepríde a úloha beží ďalej bez zápisu do rebríčka.
+    const name = profileName()
+    const session = name ? await startSchodyDaily(name) : null
+    if (session && (session.start !== daily.ladder.start || session.goal !== daily.ladder.goal)) {
+      startTask(
+        { start: session.start, goal: session.goal, steps: 0, solution: [], libWords: 0 },
+        'daily',
+        session.token,
+      )
+    } else {
+      startTask(daily.ladder, 'daily', session?.token ?? null)
+    }
   }
 
   function finishTask(completed: boolean, failReason?: string, chainOverride?: string[]) {
@@ -342,18 +366,13 @@ export default function SlovneSchody({
       markDailyDone(todayKey())
       setDailyDoneMap(loadDailyDone())
     }
-    if (task.mode === 'daily') {
-      // Denný rebríček: výsledok dennej úlohy na server (body počíta
-      // server; bez mena v profile / offline sa ticho preskočí).
+    if (task.mode === 'daily' && task.dailyToken) {
+      // Denný rebríček: podpísaný token + celá cesta na server
+      // (body, čas aj hints overuje server). Bez tokenu (offline
+      // štart / lokálny fallback) sa do rebríčka nič nezapíše.
       const name = profileName()
       if (name) {
-        void submitSchodyDailyResult(
-          name,
-          completed,
-          result.stepsUsed,
-          result.hintsUsed,
-          result.seconds,
-        )
+        void submitSchodyDailyResult(name, task.dailyToken, playerPath)
       }
     }
     if (completed) playFinale()
@@ -421,9 +440,40 @@ export default function SlovneSchody({
     setInput('')
   }
 
-  function useHint() {
-    if (!task || task.hintShown) return
+  async function useHint() {
+    if (!task || task.hintShown || hintPending) return
     const cur = task.chain[task.chain.length - 1]
+    if (task.mode === 'daily' && task.dailyToken) {
+      // Nápoveda dennej úlohy cez server — hints sa počítajú
+      // v podpísanom tokene, klient ich nevie zatajiť.
+      setHintPending(true)
+      const res = await schodyDailyHint(task.dailyToken, cur)
+      setHintPending(false)
+      if (res) {
+        setTask((t) =>
+          t && t.mode === 'daily'
+            ? {
+                ...t,
+                dailyToken: res.token,
+                hintsUsed: res.hints,
+                hintShown: t.chain[t.chain.length - 1] === cur ? res.word : t.hintShown,
+              }
+            : t,
+        )
+        return
+      }
+      // Fallback: server nedostupný → lokálna nápoveda, ale token
+      // sa zahodí (hra pokračuje bez rebríčka), aby hints v tokene
+      // nepodhodnotili body.
+      setTask((t) => {
+        if (!t || t.mode !== 'daily' || t.hintShown) return t
+        const next = hintNext(t.chain[t.chain.length - 1], t.ladder.goal)
+        return next
+          ? { ...t, dailyToken: null, hintShown: next, hintsUsed: t.hintsUsed + 1 }
+          : t
+      })
+      return
+    }
     const next = hintNext(cur, task.ladder.goal)
     if (!next) return
     setTask({ ...task, hintShown: next, hintsUsed: task.hintsUsed + 1 })
@@ -702,8 +752,8 @@ export default function SlovneSchody({
             </form>
             {error && <p className="sc-error">{error}</p>}
             <div className="sc-row">
-              <button type="button" className="btn" onClick={useHint}>
-                💡 Nápoveda
+              <button type="button" className="btn" onClick={useHint} disabled={hintPending}>
+                {hintPending ? '💡 Nápoveda…' : '💡 Nápoveda'}
               </button>
               <button type="button" className="btn" onClick={undoStep} disabled={task.chain.length <= 1}>
                 ↩ Krok späť

@@ -7,7 +7,7 @@
 // čisté pomocné funkcie pre UI a broadcast kreslenia Čmáranice.
 import { supabase, type GameMode } from './supabase'
 import { HADAJKTO_THEME_LABELS, type HadajKtoCharacter, type HadajKtoTheme } from '../data/hadajKtoCharacters'
-import type { ChameleonCategory } from '../data/chameleonWords'
+import type { ChameleonCategory } from '../data/chameleonCategories'
 import type { SymbolPreset, SymbolToggles, SymbolView } from './symbolLogic'
 export type { SymbolPreset, SymbolToggles, SymbolView }
 
@@ -1043,7 +1043,8 @@ export interface KvizView {
 
 // ---------------------------------------------------------------------------
 // 🎵 Hádaj pesničku (12. 12. 2026) — banka aj tajná pesnička žijú len
-// na serveri; klient pred odhalením dostane len previewUrl + úsek.
+// na serveri; klient pred odhalením dostane len proxy URL ukážky
+// s kľúčom kola a server vydá len povolený úsek (audioUrl).
 // Stav v games.pesnicka_state (migrácia 0021).
 // ---------------------------------------------------------------------------
 
@@ -1095,7 +1096,8 @@ export interface PesnickaView {
   segmentSeconds: number
   segmentPoints: number
   maxSegmentIdx: number
-  previewUrl: string | null
+  /** Proxy URL ukážky (orezaná na úsek; po odhalení celých 30 s). */
+  audioUrl: string | null
   buzzedByName: string | null
   buzzedByMe: boolean
   /** Koniec 30 s na tip (ISO) — null, keď nikto netipuje. */
@@ -1130,7 +1132,8 @@ export interface PesnickaSearchResult {
 
 // ---------------------------------------------------------------------------
 // 🤖📸 Čo je to? (13. 12. 2026) — banka aj tajný obrázok žijú len na
-// serveri; klient pred odhalením dostane len img, kategóriu a dlaždice.
+// serveri; klient pred odhalením dostane len URL odkrytých dlaždíc
+// (serverové výrezy), kategóriu a časy odkrývania.
 // Stav v games.obrazok_state (migrácia 0025).
 // ---------------------------------------------------------------------------
 
@@ -1181,7 +1184,8 @@ export interface ObrazokView {
   dailyActive: boolean
   dailyDay: string | null
   round: number
-  img: string | null
+  /** URL odkrytých dlaždíc podľa indexu 0..29 (null = zakrytá). */
+  tiles: (string | null)[]
   cols: number
   rows: number
   totalTiles: number
@@ -1211,14 +1215,14 @@ export interface ObrazokView {
     name: string
     category: ObrazokKategoria
     categoryLabel: string
-    img: string
+    img: string | null
     byName: string | null
     points: number
     revealedPct: number
   } | null
   gallery: {
     round: number
-    img: string
+    img: string | null
     name: string
     categoryLabel: string
     byName: string | null
@@ -1660,25 +1664,71 @@ export async function getDailyLeaderboard(): Promise<DailyLeaderboard | null> {
   }
 }
 
+/** Serverová relácia dennej úlohy Slovných schodov (podpísaný token). */
+export interface SchodyDailySession {
+  token: string
+  day: string
+  start: string
+  goal: string
+  length: number
+}
+
+/**
+ * Pri štarte dennej úlohy vyžiada podpísaný token zo servera.
+ * Offline / bez mena / testovací režim → null a hra beží ďalej
+ * bez zápisu do denného rebríčka.
+ */
+export async function startSchodyDaily(
+  name: string,
+): Promise<SchodyDailySession | null> {
+  if (isTestMode() || !name.trim()) return null
+  try {
+    return (await callGameApi('startSchodyDaily', [
+      name.trim(),
+      false,
+    ])) as SchodyDailySession | null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Nápoveda v dennej úlohe cez server: vráti ďalšie slovo a nový
+ * token s navýšenými hints. null = server nedostupný/neplatný
+ * token (klient použije lokálny fallback bez rebríčka).
+ */
+export async function schodyDailyHint(
+  token: string,
+  currentWord: string,
+): Promise<{ word: string; token: string; hints: number } | null> {
+  if (isTestMode() || !token) return null
+  try {
+    return (await callGameApi('schodyDailyHint', [token, currentWord])) as {
+      word: string
+      token: string
+      hints: number
+    } | null
+  } catch {
+    return null
+  }
+}
+
 /**
  * Výsledok dennej úlohy Slovných schodov do rebríčka dennej výzvy.
- * Body počíta server; v testovacom režime sa nič neposiela.
+ * Posiela sa podpísaný token + celá cesta; body, čas aj hints
+ * počíta/overuje server. Bez tokenu sa nič neposiela.
  */
 export async function submitSchodyDailyResult(
   name: string,
-  completed: boolean,
-  stepsUsed: number,
-  hintsUsed: number,
-  seconds: number,
+  token: string,
+  path: string[],
 ): Promise<boolean> {
-  if (isTestMode() || !name.trim()) return false
+  if (isTestMode() || !name.trim() || !token || path.length === 0) return false
   try {
     return (await callGameApi('submitSchodyDailyResult', [
       name.trim(),
-      completed,
-      stepsUsed,
-      hintsUsed,
-      seconds,
+      token,
+      path,
       false,
     ])) as boolean
   } catch {

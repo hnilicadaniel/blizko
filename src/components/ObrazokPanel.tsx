@@ -1,8 +1,11 @@
 // Panel hry 🤖📸 Čo je to? (13. 12. 2026, brožúrka 36× áno).
 // Obrázok sa odkrýva po dlaždiciach mriežky — odkrývanie riadi server
-// časom (startedAt + rýchlosť + pauzy pri „Viem!"), klient len
-// zobrazuje zakryté dlaždice nad obrázkom a počíta odkryté podľa
-// serverových časov (s korekciou hodín telefónu cez serverNow).
+// časom (startedAt + rýchlosť + pauzy pri „Viem!") a klient celý
+// obrázok nikdy nedostane: view nesie len URL už odkrytých dlaždíc
+// (serverové výrezy s kľúčom kola). Ďalšiu dlaždicu si panel vyžiada
+// podľa lokálneho času odkrytia (korekcia hodín cez serverNow),
+// server ju ale vydá až po skutočnom čase odkrytia (403 = ešte nie,
+// skúsi sa znova). Celý obrázok ide až po odhalení.
 // Tipuje sa len písaním, správnosť vyhodnotí server (aj s preklepmi,
 // bez diakritiky, pri osobách stačí priezvisko).
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -114,6 +117,8 @@ export function ObrazokPanel({
   const [wrongMsg, setWrongMsg] = useState('')
   const [sharing, setSharing] = useState(false)
   const [imgError, setImgError] = useState(false)
+  const [failedTiles, setFailedTiles] = useState<ReadonlySet<string>>(new Set())
+  const tileRetryTimer = useRef<number | null>(null)
   const [now, setNow] = useState(Date.now())
   const me = players.find((p) => p.isMe)
   const solo = players.length === 1
@@ -189,6 +194,7 @@ export function ObrazokPanel({
     setGuess('')
     setWrongMsg('')
     setImgError(false)
+    setFailedTiles(new Set())
   }, [view.round])
 
   // Zvuky: odkrytie dlaždice, „Viem!", posledná šanca, odhalenie.
@@ -286,6 +292,34 @@ export function ObrazokPanel({
     </ol>
   )
 
+  // URL dlaždice: zo view (serverom potvrdená odkrytá), alebo
+  // odvodená z známej dlaždice pre práve lokálne odkrytú — server
+  // ju vydá len, keď čas odkrytia naozaj nastal.
+  const knownTileUrl = view.tiles.find((t): t is string => !!t) ?? null
+  const tileUrlFor = (i: number): string | null => {
+    if (view.tiles[i]) return view.tiles[i]
+    if (!knownTileUrl || !revealedSet.has(i)) return null
+    try {
+      const u = new URL(knownTileUrl)
+      u.searchParams.set('t', String(i))
+      return u.toString()
+    } catch {
+      return knownTileUrl.replace(/([?&]t=)\d+/, `$1${i}`)
+    }
+  }
+  const onTileError = (i: number) => {
+    const id = `${view.round}-${i}`
+    setFailedTiles((prev) => new Set(prev).add(id))
+    // Server mohol byť o chvíľu pozadu za lokálnym časom — o 700 ms
+    // sa dlaždice skúsia znova (úspešné idú z cache prehliadača).
+    if (tileRetryTimer.current === null) {
+      tileRetryTimer.current = window.setTimeout(() => {
+        tileRetryTimer.current = null
+        setFailedTiles(new Set())
+      }, 700)
+    }
+  }
+
   const picture = (revealedName: string | null) => (
     <div
       className="obrazok-stage"
@@ -296,45 +330,51 @@ export function ObrazokPanel({
           : `Tajný obrázok, kategória ${view.categoryLabel ?? ''}, odkrytých ${revealedPct} %`
       }
     >
-      {view.img && !imgError ? (
-        <>
-          <img
-            className="obrazok-img-backdrop"
-            src={view.img}
-            alt=""
-            aria-hidden="true"
-            draggable={false}
-          />
-          <img
-            className="obrazok-img"
-            src={view.img}
-            alt=""
-            draggable={false}
-            onError={() => setImgError(true)}
-          />
-        </>
-      ) : (
+      {view.phase === 'reveal' && view.revealed?.img && !imgError ? (
+        <img
+          className="obrazok-img"
+          src={view.revealed.img}
+          alt=""
+          draggable={false}
+          onError={() => setImgError(true)}
+        />
+      ) : view.phase === 'reveal' ? (
         <div className="obrazok-img obrazok-img-fallback" aria-hidden="true">
           🤖📸
         </div>
+      ) : (
+        <div
+          className="obrazok-tiles"
+          style={{
+            gridTemplateColumns: `repeat(${view.cols}, 1fr)`,
+            gridTemplateRows: `repeat(${view.rows}, 1fr)`,
+          }}
+          aria-hidden="true"
+        >
+          {Array.from({ length: view.totalTiles }, (_, i) => {
+            const url = tileUrlFor(i)
+            const show = !!url && !failedTiles.has(`${view.round}-${i}`)
+            return (
+              <span
+                key={`${view.round}-${i}`}
+                className={`obrazok-tile${show ? ' has-img' : ''}`}
+              >
+                {show ? (
+                  <img
+                    className="obrazok-tile-img"
+                    src={url}
+                    alt=""
+                    draggable={false}
+                    onError={() => onTileError(i)}
+                  />
+                ) : (
+                  <span className="obrazok-tile-q">?</span>
+                )}
+              </span>
+            )
+          })}
+        </div>
       )}
-      <div
-        className="obrazok-tiles"
-        style={{
-          gridTemplateColumns: `repeat(${view.cols}, 1fr)`,
-          gridTemplateRows: `repeat(${view.rows}, 1fr)`,
-        }}
-        aria-hidden="true"
-      >
-        {Array.from({ length: view.totalTiles }, (_, i) => (
-          <span
-            key={`${view.round}-${i}`}
-            className={`obrazok-tile${revealedSet.has(i) ? ' revealed' : ''}`}
-          >
-            {!revealedSet.has(i) && <span className="obrazok-tile-q">?</span>}
-          </span>
-        ))}
-      </div>
     </div>
   )
 
@@ -388,7 +428,11 @@ export function ObrazokPanel({
             <div className="obrazok-gallery">
               {view.gallery.map((g) => (
                 <figure key={g.round} className="obrazok-gallery-item">
-                  <img src={g.img} alt={g.name} loading="lazy" draggable={false} />
+                  {g.img ? (
+                    <img src={g.img} alt={g.name} loading="lazy" draggable={false} />
+                  ) : (
+                    <div className="obrazok-gallery-fallback" aria-hidden="true">🤖📸</div>
+                  )}
                   <figcaption>
                     <strong>{g.name}</strong>
                     <span>

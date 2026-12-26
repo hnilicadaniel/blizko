@@ -5626,6 +5626,37 @@ html[data-theme] .app .home-grid-hint, html[data-theme] .app .grid-hint { color:
   opacity: 1;
   transform: scale(1) rotateY(0deg);
   transition: opacity 0.45s ease, transform 0.45s ease;
+  position: relative;
+  overflow: hidden;
+}
+/* Odkrytá dlaždica: serverový výrez obrázka vyplní bunku mriežky. */
+.obrazok-tile.has-img {
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+}
+.obrazok-tile-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+  animation: obrazok-tile-in 0.45s ease;
+}
+@keyframes obrazok-tile-in {
+  from { opacity: 0; transform: scale(0.7) rotateY(70deg); }
+  to { opacity: 1; transform: scale(1) rotateY(0deg); }
+}
+.obrazok-gallery-fallback {
+  aspect-ratio: 4 / 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 40px;
+  background: #164e63;
 }
 .obrazok-tile-q {
   font-weight: 900;

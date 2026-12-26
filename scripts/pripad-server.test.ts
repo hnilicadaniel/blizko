@@ -1,0 +1,139 @@
+// Jednotkové testy serverového Prípadu večera (26. 12. 2026):
+// PIN token, redakcia prípadu bez riešenia, nápovedy, hodnotenie.
+// Spustenie: node scripts/pripad-server.test.ts
+// Beží len nad čistou logikou s vymysleným testovacím PIN-om,
+// bez servera, databázy a štatistík.
+
+// pripad-pin.ts číta secret z Deno.env — v node ho nahradí stub.
+;(globalThis as { Deno?: unknown }).Deno = {
+  env: { get: (k: string) => (k === 'PRIPAD_PIN' ? '1234' : undefined) },
+}
+
+const { pripadVerifyPin } = await import('../supabase/functions/_shared/pripad-pin.ts')
+const { pripadListCases, pripadGetCase, pripadHint, pripadJudge } =
+  await import('../supabase/functions/_shared/pripad.ts')
+const { PRIPAD_CASES_BASE, CASE_EXTRA_BASE } =
+  await import('../supabase/functions/_shared/data/pripadCasesBase.ts')
+const { PRIPAD_CASES_11_50, PRIPAD_EXTRA_11_50 } =
+  await import('../supabase/functions/_shared/data/pripadCasesExtra.ts')
+
+const CASES = [...PRIPAD_CASES_BASE, ...PRIPAD_CASES_11_50] as typeof PRIPAD_CASES_BASE
+const EXTRA = [...CASE_EXTRA_BASE, ...PRIPAD_EXTRA_11_50] as typeof CASE_EXTRA_BASE
+
+let passed = 0
+let failed = 0
+function check(name: string, cond: boolean, detail = ''): void {
+  if (cond) {
+    passed++
+    console.log(`  ✓ ${name}`)
+  } else {
+    failed++
+    console.log(`  ✗ ${name}${detail ? ` — ${detail}` : ''}`)
+  }
+}
+async function throws(name: string, fn: () => Promise<unknown>, part = ''): Promise<void> {
+  try {
+    await fn()
+    check(name, false, 'nevyhodilo chybu')
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e)
+    check(name, !part || msg.includes(part), msg)
+  }
+}
+
+console.log('Dáta prípadov')
+check('50 prípadov a 50 doplnkov', CASES.length === 50 && EXTRA.length === 50,
+  `${CASES.length}/${EXTRA.length}`)
+check('každý prípad: 4 podozriví, 8 dôkazov, 4 výpovede, 4 followups',
+  CASES.every((c, i) => c.suspects.length === 4 && c.evidence.length === 8 &&
+    c.statements.length === 4 && EXTRA[i].followups.length === 4))
+check('riešenie je vždy medzi možnosťami, lie/key v rozsahu',
+  CASES.every((c, i) => c.methods.includes(c.method) && c.motives.includes(c.motive) &&
+    c.places.includes(c.place) && c.times.includes(c.time) &&
+    c.culprit >= 0 && c.culprit < 4 && EXTRA[i].lie >= 0 && EXTRA[i].lie < 4 &&
+    EXTRA[i].key.every((k) => k >= 0 && k < 8)))
+
+console.log('PIN token')
+await throws('nesprávny PIN neprejde', () => pripadVerifyPin('9999'), 'Nesprávny PIN')
+await throws('prázdny PIN neprejde', () => pripadVerifyPin(''), 'Nesprávny PIN')
+const { token } = await pripadVerifyPin('1234')
+const [expRaw, sig] = token.split('.')
+check('token má tvar expiry.podpis', /^\d+$/.test(expRaw) && sig.length > 20, token)
+const ttlH = (Number(expRaw) - Date.now()) / 3600_000
+check('platnosť tokenu je ~12 h', ttlH > 11.9 && ttlH <= 12, `${ttlH} h`)
+await throws('bez tokenu zoznam neprejde', () => pripadListCases(''), 'vypršal')
+await throws('falošný token neprejde', () => pripadListCases(`${expRaw}.AAAA`), 'vypršal')
+// Expirovaný, ale správne podpísaný token (podpis ako v pripad-pin.ts).
+const key = await crypto.subtle.importKey(
+  'raw', new TextEncoder().encode('1234'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+const past = Date.now() - 1000
+const pastSig = btoa(String.fromCharCode(...new Uint8Array(
+  await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`blizko-pripad:${past}`)))))
+  .replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
+await throws('expirovaný token neprejde', () => pripadListCases(`${past}.${pastSig}`), 'vypršal')
+
+console.log('Zoznam a prípad bez riešenia')
+const list = await pripadListCases(token)
+check('zoznam má 50 spisov', list.length === 50)
+check('zoznam nesie len metadata',
+  list.every((m) => Object.keys(m).sort().join(',') === 'index,intro,premium,scene,title'))
+const FORBIDDEN = ['culprit', 'method', 'motive', 'place', 'time', 'reveal', 'lie', 'key']
+let redacted = true
+for (let i = 0; i < 50; i++) {
+  const view = await pripadGetCase(token, i)
+  if (FORBIDDEN.some((f) => f in view)) redacted = false
+  if (view.methods.length !== 4 || view.motives.length !== 4 ||
+    view.places.length !== 4 || view.times.length !== 4 ||
+    view.followups.length !== 4 || view.keyCount !== EXTRA[i].key.length ||
+    view.hintCount !== 3 || !view.scene) redacted = false
+}
+check('getCase všetkých 50: bez riešenia, možnosti aj followups áno', redacted)
+await throws('getCase mimo rozsahu', () => pripadGetCase(token, 50), 'neexistuje')
+await throws('getCase záporný index', () => pripadGetCase(token, -1), 'neexistuje')
+
+console.log('Nápovedy')
+const h1 = await pripadHint(token, 0, 1)
+const h2 = await pripadHint(token, 0, 2)
+const h3 = await pripadHint(token, 0, 3)
+check('nápoveda 1 a 3 sú všeobecné texty zo servera',
+  h1.text.includes('časovú os') && h3.text.includes('klame'))
+check('nápoveda 2 menuje kľúčové dôkazy',
+  EXTRA[0].key.every((k) => h2.text.includes(CASES[0].evidence[k].kind)), h2.text)
+await throws('nápoveda 0 neexistuje', () => pripadHint(token, 0, 0), 'neexistuje')
+await throws('nápoveda 4 neexistuje', () => pripadHint(token, 0, 4), 'neexistuje')
+
+console.log('Hodnotenie')
+let allFull = true
+for (let i = 0; i < 50; i++) {
+  const c = CASES[i]
+  const verdict = await pripadJudge(token, i, {
+    culprit: c.suspects[c.culprit], method: c.method, motive: c.motive,
+    place: c.place, time: c.time,
+  })
+  if (verdict.baseScore !== 100 || !verdict.parts.every((p) => p.ok) ||
+    verdict.reveal !== c.reveal || verdict.lie !== EXTRA[i].lie ||
+    verdict.key.join() !== EXTRA[i].key.join() ||
+    verdict.solution.culprit !== c.suspects[c.culprit]) allFull = false
+}
+check('správne obvinenie všetkých 50: 100 bodov + riešenie/reveal/lie/key', allFull)
+const wrong = await pripadJudge(token, 0, {
+  culprit: 'ZzNikto', method: 'ZzNič', motive: 'ZzNič', place: 'ZzNikde', time: '00:00',
+})
+check('celé zlé obvinenie: −25 bodov, žiadna časť nesedí',
+  wrong.baseScore === -25 && wrong.parts.every((p) => !p.ok), String(wrong.baseScore))
+const c0 = CASES[0]
+const partial = await pripadJudge(token, 0, {
+  culprit: c0.suspects[c0.culprit], method: 'ZzNič', motive: 'ZzNič',
+  place: 'ZzNikde', time: '00:00',
+})
+check('len páchateľ správne: 40 − 4×5 = 20 bodov', partial.baseScore === 20,
+  String(partial.baseScore))
+await throws('neúplné obvinenie neprejde',
+  () => pripadJudge(token, 0, { culprit: 'ZzNikto', method: '', motive: '', place: '', time: '' }),
+  '5 častí')
+await throws('judge bez tokenu neprejde',
+  () => pripadJudge('', 0, { culprit: 'ZzNikto', method: 'x', motive: 'x', place: 'x', time: 'x' }),
+  'vypršal')
+
+console.log(`\n${passed} prešlo, ${failed} zlyhalo`)
+if (failed > 0) process.exit(1)

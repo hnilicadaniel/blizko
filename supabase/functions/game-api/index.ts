@@ -13,6 +13,7 @@
 // deno-lint-ignore-file no-explicit-any
 import * as core from '../_shared/game-core.ts'
 import { supabase, SERVICE_ROLE_KEY } from '../_shared/db.ts'
+import { maintenanceActive, maintenanceTokenValid } from '../_shared/maintenance-pin.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
 
@@ -130,6 +131,8 @@ const ACTIONS: Record<string, (...args: any[]) => Promise<any>> = {
   deletePushSubscriptions: core.deletePushSubscriptions,
   // Prípad večera: vstup len s PIN-om zo serverového secretu.
   pripadVerifyPin: core.pripadVerifyPin,
+  // Údržba celej stránky: vstup len s PIN-om zo serverového secretu.
+  maintenanceVerifyPin: core.maintenanceVerifyPin,
   // Súboj mozgov (16. 12. 2026)
   subojVerifyPin: core.subojVerifyPin,
   subojCreateEvening: core.subojCreateEvening,
@@ -208,6 +211,7 @@ const NO_PING = new Set([
   // Akcie s PIN-om ako prvým argumentom nesmú pingovať — kód pre ping
   // sa berie z prvého argumentu a PIN by skončil v názve kanála.
   'pripadVerifyPin',
+  'maintenanceVerifyPin',
   'subojVerifyPin',
   'subojArchive',
   'subojLeague',
@@ -312,6 +316,15 @@ Deno.serve(async (req: Request) => {
     return Response.json({ error: 'Neznáma akcia.' }, { status: 400, headers: CORS })
   }
 
+  // Údržba (26. 12. 2026): kým je nastavený secret MAINTENANCE_PIN,
+  // všetky akcie okrem overenia PIN-u vyžadujú platný token brány.
+  if (
+    action !== 'maintenanceVerifyPin' && maintenanceActive() &&
+    !(await maintenanceTokenValid(payload?.maintenanceToken))
+  ) {
+    return Response.json({ error: 'Prebieha údržba.' }, { status: 403, headers: CORS })
+  }
+
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown'
   if (
     (action === 'joinGame' || action === 'rejoinGame') &&
@@ -332,7 +345,7 @@ Deno.serve(async (req: Request) => {
     )
   }
   if (
-    (action === 'pripadVerifyPin' || action === 'subojVerifyPin' || action === 'subojCreateEvening' ||
+    (action === 'pripadVerifyPin' || action === 'maintenanceVerifyPin' || action === 'subojVerifyPin' || action === 'subojCreateEvening' ||
       action === 'subojUnlock' || action === 'subojArchive' ||
       action === 'subojSaveCustomQuestion' || action === 'subojDeleteCustomQuestion' ||
       action === 'subojNewSeason' || action === 'getTrafficOverview' ||

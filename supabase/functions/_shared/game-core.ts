@@ -92,6 +92,7 @@ export { REACTION_EMOJIS }
 // so stavom v kviz_state (príznak suboj) — logika v suboj.ts.
 import { assertModeratorPin, isSubojGame } from './suboj.ts'
 export { pripadVerifyPin } from './pripad-pin.ts'
+export { maintenanceVerifyPin } from './maintenance-pin.ts'
 export {
   subojVerifyPin,
   subojCreateEvening,

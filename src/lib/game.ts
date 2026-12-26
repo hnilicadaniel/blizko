@@ -1413,7 +1413,19 @@ async function callGameApiOnce(
   let error: unknown
   try {
     const res = await supabase.functions.invoke('game-api', {
-      body: { action, args },
+      body: {
+        action,
+        args,
+        // Token PIN brány údržby (ak je stránka uzavretá) — bez neho
+        // server počas údržby odmietne všetky herné akcie.
+        maintenanceToken: (() => {
+          try {
+            return sessionStorage.getItem('blizko-maintenance-token')
+          } catch {
+            return null
+          }
+        })(),
+      },
       signal: controller.signal,
     })
     data = res.data

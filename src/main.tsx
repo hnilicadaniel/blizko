@@ -1,17 +1,58 @@
-import { Component, StrictMode, type ReactNode } from 'react'
+import { Component, StrictMode, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 import './index.css'
+import { callGameApi } from './lib/game'
 
 /**
- * Režim údržby — keď je true, celá appka zobrazí len obrazovku údržby
- * a nikto sa nedostane do žiadnej hry.
- * Odblokovanie: nastav MAINTENANCE = false, build a nasaď.
- * Zapnuté 11. decembra 2026 večer na Danielov pokyn.
+ * Režim údržby — keď je true, celá stránka je uzavretá: zobrazí sa
+ * len obrazovka údržby a vstup je možný len s PIN-om, ktorý overuje
+ * server (Supabase secret MAINTENANCE_PIN, hodnota nie je v kóde).
+ * Server počas údržby odmietne aj herné akcie bez tokenu z brány.
+ * Koniec údržby: MAINTENANCE = false, zmazať secret, nasadiť oboje.
+ * Zapnuté 26. decembra 2026 na Danielov pokyn.
  */
-const MAINTENANCE = false
+const MAINTENANCE = true
+const MAINTENANCE_TOKEN_KEY = 'blizko-maintenance-token'
 
-function MaintenanceScreen() {
+function MaintenanceGate({ children }: { children: ReactNode }) {
+  const [unlocked, setUnlocked] = useState(() => {
+    try {
+      const token = sessionStorage.getItem(MAINTENANCE_TOKEN_KEY)
+      const expiresAt = Number(token?.split('.')[0] ?? 0)
+      return Boolean(token) && expiresAt > Date.now()
+    } catch {
+      return false
+    }
+  })
+  const [pin, setPin] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  if (unlocked) return <>{children}</>
+
+  async function submit() {
+    if (busy || !pin.trim()) return
+    setBusy(true)
+    setError('')
+    try {
+      const result = (await callGameApi('maintenanceVerifyPin', [pin.trim()])) as {
+        token?: string
+      }
+      if (!result?.token) throw new Error('Nesprávny PIN.')
+      try {
+        sessionStorage.setItem(MAINTENANCE_TOKEN_KEY, result.token)
+      } catch {
+        /* token platí len pre túto obrazovku */
+      }
+      setUnlocked(true)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Nesprávny PIN.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <div
       className="app"
@@ -38,9 +79,43 @@ function MaintenanceScreen() {
         <span style={{ color: '#facc15' }}>?</span>BLIZKO
         <span style={{ color: '#ec4899' }}>!</span>
       </h1>
-      <p style={{ marginTop: 20, fontSize: 20, lineHeight: 1.5, color: '#fff', maxWidth: 420 }}>
+      <p style={{ marginTop: 20, fontSize: 24, fontWeight: 800, color: '#fff' }}>
+        Prebieha údržba
+      </p>
+      <p style={{ marginTop: 8, fontSize: 18, lineHeight: 1.5, color: '#fff', maxWidth: 420 }}>
         Práve makáme na vylepšeniach, o chvíľu sme späť 🍺
       </p>
+      <form
+        style={{ marginTop: 28, display: 'flex', flexDirection: 'column', gap: 12, width: 'min(320px, 100%)' }}
+        onSubmit={(e) => {
+          e.preventDefault()
+          void submit()
+        }}
+      >
+        <input
+          type="password"
+          inputMode="numeric"
+          autoComplete="off"
+          aria-label="PIN pre vstup"
+          placeholder="PIN pre vstup"
+          value={pin}
+          onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 8))}
+          style={{
+            padding: '14px 16px',
+            fontSize: 20,
+            textAlign: 'center',
+            letterSpacing: 4,
+            borderRadius: 14,
+            border: '2px solid rgba(255,255,255,0.5)',
+            background: 'rgba(0,0,0,0.35)',
+            color: '#fff',
+          }}
+        />
+        {error && <p style={{ margin: 0, color: '#fda4af', fontWeight: 700 }}>{error}</p>}
+        <button type="submit" className="btn primary big" disabled={busy || !pin.trim()}>
+          {busy ? 'Overujem…' : 'Vstúpiť'}
+        </button>
+      </form>
     </div>
   )
 }
@@ -145,7 +220,10 @@ createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>
     <ErrorBoundary>
       {MAINTENANCE ? (
-        <MaintenanceScreen />
+        <MaintenanceGate>
+          <App />
+          <footer className="copyright-footer">© 2026 tím BLIZKO · Všetky práva vyhradené</footer>
+        </MaintenanceGate>
       ) : (
         <>
           <App />

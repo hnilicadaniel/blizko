@@ -114,12 +114,37 @@ export interface SymbolView {
   winnerNames: string[]
 }
 
+export function isSymbolPreset(v: unknown): v is SymbolPreset {
+  return v === 'rychla' || v === 'klasika' || v === 'chaos'
+}
+
+/** Preset = počet kôl + špeciálne symboly. Jediné miesto pravdy —
+ *  používa ho vytvorenie hry aj zmena presetu v lobby, aby sa preset
+ *  vybraný pred vytvorením hry preniesol do lobby presne tak, ako
+ *  keby ho hostiteľ klikol až v lobby. */
+export function applySymbolPreset(state: SymbolState, preset: SymbolPreset): SymbolState {
+  state.preset = preset
+  if (preset === 'rychla') {
+    state.totalRounds = 3
+    state.toggles = { golden: false, joker: false, freeze: false, bomb: true }
+  } else if (preset === 'klasika') {
+    state.totalRounds = 5
+    state.toggles = { golden: true, joker: true, freeze: false, bomb: true }
+  } else {
+    state.totalRounds = 5
+    state.toggles = { golden: true, joker: true, freeze: true, bomb: true }
+  }
+  return state
+}
+
 export function emptySymbolState(): SymbolState {
   return {
     phase: 'lobby',
     preset: 'klasika',
     totalRounds: 5,
-    toggles: { golden: true, joker: true, freeze: true, bomb: true },
+    // Musí sedieť s presetom 'klasika' vyššie (mráz je len v chaose) —
+    // inak lobby ukazovala Klasiku, ale hralo sa so zapnutým mrazom.
+    toggles: { golden: true, joker: true, freeze: false, bomb: true },
     round: 0,
     seed: 0,
     tickMs: 1000,

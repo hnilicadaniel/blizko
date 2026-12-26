@@ -5887,6 +5887,11 @@ export default function App() {
     cmaranica: number | null
     hadajkto: number | null
   }>({ hadaj: 10, chameleon: 10, cmaranica: 10, hadajkto: 10 })
+  // Horúci symbol má vlastné presety (rýchla/klasika/chaos) — všeobecný
+  // preset cieľového skóre vyššie sa doň neprenášal a lobby vždy
+  // začínala na Klasike. Tento výber ide pri vytvorení hry na server.
+  const [symbolPresetCreate, setSymbolPresetCreate] =
+    useState<game.SymbolPreset>('klasika')
   const [createOpen, setCreateOpen] = useState(false)
   // Hádaj pesničku: denná výzva sa dá zapnúť už pri vytvorení hry.
   const [pesnickaDailyCreate, setPesnickaDailyCreate] = useState(false)
@@ -7138,6 +7143,9 @@ export default function App() {
                 : mode === 'classic'
                   ? classicTarget
                   : null,
+        // Len Horúci symbol (asociacie bez podhry) — Kto z nás/Blesk/
+        // Bingo/Faraón si stav inicializujú samé a preset nepotrebujú.
+        homeMode === 'asociacie' ? symbolPresetCreate : null,
       )
       rememberName(cleanName)
       if (mode === 'pesnicka' && pesnickaDailyCreate) {
@@ -7796,7 +7804,9 @@ export default function App() {
     if (!session) return Promise.resolve('Hra práve nebeží.')
     return runAction(
       async () => { await game.bingoDrawControl(session.code, session.token, action) },
-      { silentError: auto, key: action === 'drawNow' ? 'bingoDrawNow' : undefined },
+      // Kľúč pre každú akciu: dvojklik sa nezaradí ako dve akcie
+      // (runAction vráti bežiacu/zaradenú akciu s rovnakým kľúčom).
+      { silentError: auto, key: `bingoDraw:${action}` },
     )
   }
   const markBingoNumber = (n: number) => {
@@ -7811,13 +7821,19 @@ export default function App() {
         const res = await game.claimBingo(session.code, session.token)
         message = res.message
       },
-      { silentError: true },
+      // Dvojklik na BINGO! = jedna akcia, nie dve zaradené za sebou.
+      { silentError: true, key: 'claimBingo' },
     )
     return err ?? message
   }
-  const nextBingoRound = () => {
-    if (!session) return
-    void runAction(async () => { await game.nextBingoRound(session.code, session.token) })
+  const nextBingoRound = (): Promise<string | null> => {
+    if (!session) return Promise.resolve('Hra práve nebeží.')
+    // Kľúč dedupuje dvojklik; panel navyše drží tlačidlo vypnuté do
+    // refreshu, takže ukončenie kola/hry neodíde dvakrát.
+    return runAction(
+      async () => { await game.nextBingoRound(session.code, session.token) },
+      { key: 'nextBingoRound' },
+    )
   }
   const faraonPlay = async (
     cards: game.FaraonCard[],
@@ -8924,9 +8940,17 @@ export default function App() {
                   {homeMode !== 'schody' && homeMode !== 'pripad' && (
                     <div className="quick-start">
                       <div className="pills preset-pills" role="group" aria-label="Preset hry">
-                        {[{label:'⚡ Rýchla hra',v:5},{label:'🍺 Klasika',v:10},{label:'🌙 Dlhý večer',v:15}].map((pr)=>(
-                          <button key={pr.label} type="button" className={`pill${targetScores.hadaj===pr.v?' active':''}`} aria-pressed={targetScores.hadaj===pr.v} onClick={()=>{setTargetScores(()=>({hadaj:pr.v,chameleon:pr.v,cmaranica:pr.v,hadajkto:pr.v}));try{localStorage.setItem('blizko-preset',String(pr.v))}catch{}}}>{pr.label}</button>
-                        ))}
+                        {homeMode === 'asociacie'
+                          ? ([
+                              { label: '⚡ Rýchla · 3 kolá', v: 'rychla' as const },
+                              { label: '🍺 Klasika · 5 kôl', v: 'klasika' as const },
+                              { label: '🌪️ Chaos · 5 kôl', v: 'chaos' as const },
+                            ]).map((pr) => (
+                              <button key={pr.v} type="button" className={`pill${symbolPresetCreate === pr.v ? ' active' : ''}`} aria-pressed={symbolPresetCreate === pr.v} onClick={() => setSymbolPresetCreate(pr.v)}>{pr.label}</button>
+                            ))
+                          : [{label:'⚡ Rýchla hra',v:5},{label:'🍺 Klasika',v:10},{label:'🌙 Dlhý večer',v:15}].map((pr)=>(
+                              <button key={pr.label} type="button" className={`pill${targetScores.hadaj===pr.v?' active':''}`} aria-pressed={targetScores.hadaj===pr.v} onClick={()=>{setTargetScores(()=>({hadaj:pr.v,chameleon:pr.v,cmaranica:pr.v,hadajkto:pr.v}));try{localStorage.setItem('blizko-preset',String(pr.v))}catch{}}}>{pr.label}</button>
+                            ))}
                       </div>
                       <button type="button" className="btn primary big quick-create" disabled={acting} onClick={handleCreate}>▶️ Rýchly štart — vytvoriť hru</button>
                       <button type="button" className="btn ghost big" onClick={() => setJoinOpen(true)}>🔑 Pripojiť sa kódom</button>
@@ -9257,7 +9281,7 @@ export default function App() {
                           homeMode === 'obrazok') && (
                           <p className="muted small">
                             {homeMode === 'asociacie'
-                              ? 'Preset a špeciálne symboly si hostiteľ nastaví v lobby. Treba aspoň 3 hráčov a telefóny na stole.'
+                              ? 'Vybraný preset sa prenesie do lobby, špeciálne symboly si tam hostiteľ vie ešte upraviť. Treba aspoň 3 hráčov a telefóny na stole.'
                               : homeMode === 'neprezrad'
                                 ? 'Tímy, názvy tímov, cieľ a čas ťahu si hostiteľ nastaví v lobby. Treba aspoň 4 hráčov.'
                                 : homeMode === 'pesnicka'
@@ -10469,7 +10493,9 @@ export default function App() {
             </section>
 
             <section className="card">
-              <h2>Pri stole ({state.players.length}/{state.mode === 'hadajkto' ? 2 : 10})</h2>
+              {/* Faraón je pre 1–5 hráčov (sólo proti botom), Hádaj kto
+                  presne pre 2 — menovateľ nesmie ukazovať 1/10. */}
+              <h2>Pri stole ({state.players.length}/{state.mode === 'hadajkto' ? 2 : state.asociacie?.faraon ? 5 : 10})</h2>
               <ul className="players">
                 {state.players.map((p) => (
                   <li key={p.id}>

@@ -1394,7 +1394,10 @@ export function isConnectionError(e: unknown): boolean {
 }
 
 /** Čítacie akcie bez vedľajšieho účinku — bezpečné zopakovať po výpadku.
- *  Akcie s PIN-om tu zámerne nie sú (opakovaný zlý PIN by míňal rate-limit). */
+ *  Akcie s PIN-om tu zámerne nie sú (opakovaný zlý PIN by míňal rate-limit).
+ *  updateSymbolSettings je idempotentné (preset aj prepínače sa zapisujú
+ *  ako absolútne hodnoty), takže opakovanie po výpadku preset v lobby
+ *  prenesie namiesto toho, aby kliknutie ticho zlyhalo. */
 const RETRYABLE_ACTIONS = new Set([
   'getState',
   'getTodayStats',
@@ -1404,6 +1407,7 @@ const RETRYABLE_ACTIONS = new Set([
   'subojGetState',
   'subojLiveStatus',
   'subojHighScores',
+  'updateSymbolSettings',
 ])
 
 async function callGameApiOnce(
@@ -1442,16 +1446,31 @@ async function callGameApiOnce(
   }
   if (error) {
     // Edge Function vracia chyby ako {error: 'hláška'} so statusom 400 —
-    // supabase-js ich balí do FunctionsHttpError, hláška je v tele odpovede.
-    try {
-      const ctx = (error as { context?: Response }).context
-      if (ctx) {
-        const parsed = (await ctx.clone().json()) as { error?: string }
-        if (parsed?.error) throw new Error(parsed.error)
+    // supabase-js ich balí do FunctionsHttpError, hláška je v tele odpovede
+    // a error.context je Response. Pri sieťovej chybe/aborte (timeout)
+    // je to ale FunctionsFetchError a error.context je pôvodná fetch
+    // chyba (Error), ktorá clone()/json() nemá — bez tejto kontroly
+    // volanie ctx.clone() hodilo „u.clone is not a function" a prekrylo
+    // skutočnú príčinu (hlásené pri ukončení Horúceho symbolu).
+    const ctx = (error as { context?: unknown }).context
+    let serverMessage: string | null = null
+    if (
+      ctx != null &&
+      typeof ctx === 'object' &&
+      typeof (ctx as Response).json === 'function'
+    ) {
+      try {
+        const res = ctx as Response
+        const body = typeof res.clone === 'function' ? res.clone() : res
+        const parsed = (await body.json()) as { error?: unknown }
+        if (typeof parsed?.error === 'string' && parsed.error) {
+          serverMessage = parsed.error
+        }
+      } catch {
+        // Telo odpovede sa nedá prečítať — nižšie ConnectionError.
       }
-    } catch (e) {
-      if (e instanceof Error && e.message && !e.message.includes('non-2xx')) throw e
     }
+    if (serverMessage) throw new Error(serverMessage)
     // Bez tela odpovede = server/sieť neodpovedá, nie chyba hry.
     throw new ConnectionError('Server hry neodpovedá — skús to o chvíľu znova.')
   }
@@ -1744,8 +1763,11 @@ export async function reportBug(gameCode: string | null,
 export async function createGame(name: string,
   durationSeconds: number | null,
   mode: GameMode = 'classic',
-  targetScore: number | null = null,): Promise<{ code: string; token: string; playerId: string }> {
-  const result = await callGameApi('createGame', [name, durationSeconds, mode, targetScore, isTestMode()]) as { code: string; token: string; playerId: string }
+  targetScore: number | null = null,
+  // Horúci symbol: preset z obrazovky vytvorenia hry, server ho zapíše
+  // rovno do počiatočného stavu lobby.
+  symbolPreset: SymbolPreset | null = null,): Promise<{ code: string; token: string; playerId: string }> {
+  const result = await callGameApi('createGame', [name, durationSeconds, mode, targetScore, isTestMode(), symbolPreset]) as { code: string; token: string; playerId: string }
   saveSession({ code: result.code, token: result.token })
   return result
 }

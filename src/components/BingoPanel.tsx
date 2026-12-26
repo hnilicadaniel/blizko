@@ -134,10 +134,16 @@ export function BingoPanel({
   ) => Promise<string | null>
   onMark: (n: number) => void
   onClaim: () => Promise<string | null>
-  onNext: () => void
+  onNext: () => Promise<string | null>
   onRematch: () => void
 }) {
   const [claimMsg, setClaimMsg] = useState<string | null>(null)
+  // Jedno odoslanie „Ďalšie kolo / Finále“ na kolo: po úspechu tlačidlo
+  // ostáva vypnuté, kým refresh neprinesie nové kolo/finále (inak by
+  // druhý ťuk na ešte viditeľné tlačidlo ukončenie zopakoval). Pri
+  // chybe sa znova povolí.
+  const [nextSentFor, setNextSentFor] = useState<string | null>(null)
+  const nextKey = `${view.round}:${view.phase}`
   const [shareNote, setShareNote] = useState<string | null>(null)
   const [stats, setStats] = useState<BingoStats>(() => readStats())
   const claimsRef = useRef(view.claims.length)
@@ -437,7 +443,17 @@ export function BingoPanel({
             )}
           </ul>
           {isHost ? (
-            <button type="button" className="btn primary big" disabled={acting} onClick={onNext}>
+            <button
+              type="button"
+              className="btn primary big"
+              disabled={acting || nextSentFor === nextKey}
+              onClick={() => {
+                setNextSentFor(nextKey)
+                void onNext().then((err) => {
+                  if (err) setNextSentFor(null)
+                })
+              }}
+            >
               {view.lengthMode === 'rounds' && view.round >= view.totalRounds
                 ? '🏆 Finále'
                 : '➡️ Ďalšie kolo'}

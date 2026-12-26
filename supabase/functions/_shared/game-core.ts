@@ -29,7 +29,9 @@ import {
 } from './data/chameleonWords.ts'
 import { TIEBREAK_QUESTIONS } from './data/tiebreakQuestions.ts'
 import {
+  applySymbolPreset,
   emptySymbolState,
+  isSymbolPreset,
   symbolAssignments,
   symbolMatchesAssignment,
   symbolModeForRound,
@@ -3067,6 +3069,10 @@ export async function createGame(
   mode: GameMode = 'classic',
   targetScore: number | null = null,
   testMode?: boolean,
+  // Horúci symbol: preset vybraný na obrazovke vytvorenia hry. Zapíše
+  // sa rovno do počiatočného stavu, aby ho lobby ukázala (predtým sa
+  // výber z rýchleho štartu do lobby nepreniesol a ostala Klasika).
+  symbolPreset?: unknown,
 ): Promise<{ code: string; token: string; playerId: string }> {
   const clean = validateName(name)
   if (mode === 'guess' && !(targetScore === null || [5, 10, 15].includes(targetScore))) {
@@ -3128,7 +3134,9 @@ export async function createGame(
         ...(mode === 'hadajkto' ? { hadajkto_state: emptyHadajKtoState() } : {}),
         // Tri nové hry (migrácia 0015): stav hneď pri vytvorení, aby lobby
         // zobrazila nastavenia a nesvietilo falošné varovanie o migrácii.
-        ...(mode === 'asociacie' ? { asociacie_state: emptyAsociacieState() } : {}),
+        ...(mode === 'asociacie'
+          ? { asociacie_state: emptyAsociacieState(isSymbolPreset(symbolPreset) ? symbolPreset : 'klasika') }
+          : {}),
         ...(mode === 'neprezrad' ? { neprezrad_state: emptyNeprezradState() } : {}),
         ...(mode === 'kviz' ? { kviz_state: emptyKvizState() } : {}),
         // Hádaj pesničku (migrácia 0021): stav hneď pri vytvorení,
@@ -7591,7 +7599,7 @@ function nameMap(players: Player[]): Map<string, string> {
 
 // --- 💭 Asociácie ----------------------------------------------------------
 
-function emptyAsociacieState(): AsociacieState {
+function emptyAsociacieState(symbolPreset: SymbolPreset = 'klasika'): AsociacieState {
   return {
     version: 0,
     phase: 'lobby',
@@ -7612,7 +7620,7 @@ function emptyAsociacieState(): AsociacieState {
     tiedIds: [],
     hostAwardedTo: null,
     winnerIds: [],
-    symbol: emptySymbolState(),
+    symbol: applySymbolPreset(emptySymbolState(), symbolPreset),
   }
 }
 
@@ -7805,18 +7813,10 @@ export async function updateSymbolSettings(
   if (prev.kto || prev.blesk || prev.bingo || prev.faraon) throw new Error('Toto nie je režim Horúci symbol.')
   const next = cloneModeState(prev)
   const sym = symbolOf(next)
+  // Neplatný preset z API nesmie ticho spadnúť do chaosu (else vetva).
   if (opts.preset) {
-    sym.preset = opts.preset
-    if (opts.preset === 'rychla') {
-      sym.totalRounds = 3
-      sym.toggles = { golden: false, joker: false, freeze: false, bomb: true }
-    } else if (opts.preset === 'klasika') {
-      sym.totalRounds = 5
-      sym.toggles = { golden: true, joker: true, freeze: false, bomb: true }
-    } else {
-      sym.totalRounds = 5
-      sym.toggles = { golden: true, joker: true, freeze: true, bomb: true }
-    }
+    if (!isSymbolPreset(opts.preset)) throw new Error('Neplatný preset Horúceho symbolu.')
+    applySymbolPreset(sym, opts.preset)
   }
   if (opts.toggles) sym.toggles = { ...sym.toggles, ...opts.toggles }
   next.version = prev.version + 1
@@ -8718,9 +8718,19 @@ export async function claimBingo(code: string, token: string): Promise<{ ok: boo
     points = {}
     result = { ok: false, message: 'BINGO neplatí.' }
     const b = s.bingo
-    if (!b || b.phase !== 'drawing') return null
+    if (!b) return null
+    // Duplicitné BINGO! (dvojklik / súbeh s posledným miestom, ktoré
+    // kolo ukončilo) nesmie skončiť chybou ani druhým ukončením:
+    // vlastné platné BINGO platí aj po konci kola.
     if (b.claims.some((c) => c.playerId === me.id)) {
       result = { ok: true, message: 'Tvoje BINGO už platí.' }
+      return null
+    }
+    if (b.phase !== 'drawing') {
+      result = {
+        ok: false,
+        message: b.phase === 'roundEnd' || b.phase === 'finished' ? 'Kolo už skončilo.' : 'Losovanie ešte nebeží.',
+      }
       return null
     }
     if ((b.penaltyUntil[me.id] ?? 0) > b.drawn.length) {
@@ -8772,13 +8782,32 @@ export async function claimBingo(code: string, token: string): Promise<{ ok: boo
 export async function nextBingoRound(code: string, token: string): Promise<void> {
   const { game, me } = await loadGame(code, token)
   if (!me.is_host) throw new Error('Ďalšie kolo spúšťa hostiteľ.')
-  if (game.status !== 'playing' || game.mode !== 'asociacie') throw new Error('Hra práve nebeží.')
+  if (game.mode !== 'asociacie') throw new Error('Hra práve nebeží.')
+  // Idempotencia: opakované volanie po finále (dvojklik, retry po
+  // výpadku, druhý telefón hostiteľa) hru neukončí druhý raz ani
+  // neskončí chybou — finále už prebehlo.
+  if (game.status === 'finished') {
+    const st = parseModeState<AsociacieState>(game.asociacie_state)
+    if (st?.bingo?.phase === 'finished') return
+    throw new Error('Hra práve nebeží.')
+  }
+  if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
   const players = await fetchPlayers(game.id)
   let finished = false
+  let alreadyAdvanced = false
   const { changed } = await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
     finished = false
+    alreadyAdvanced = false
     const b = s.bingo
-    if (!b || b.phase !== 'roundEnd') return null
+    if (!b) return null
+    // Kolo už posunulo predchádzajúce volanie (ready/drawing ďalšieho
+    // kola, prípadne finished): duplicitné volanie je no-op, nie chyba
+    // a nie druhé ukončenie. CAS v updateModeState zároveň zaručí, že
+    // zo súbežných volaní prejde len jedno.
+    if (b.phase !== 'roundEnd') {
+      alreadyAdvanced = true
+      return null
+    }
     const maxScore = Math.max(0, ...players.map((p) => p.total_points))
     const targetReached = b.lengthMode === 'target' && maxScore >= b.targetScore
     const roundsDone = b.lengthMode === 'rounds' && b.round >= b.totalRounds
@@ -8795,7 +8824,10 @@ export async function nextBingoRound(code: string, token: string): Promise<void>
     }
     return s
   })
-  if (!changed) throw new Error('Kolo ešte neskončilo.')
+  if (!changed) {
+    if (alreadyAdvanced) return
+    throw new Error('Kolo ešte neskončilo.')
+  }
   if (finished) {
     // Remíza na konci → rozstrel ako v ostatných hrách (brožúra d65).
     const freshPlayers = await fetchPlayers(game.id)

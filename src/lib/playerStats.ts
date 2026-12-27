@@ -7,6 +7,7 @@ import type { ArchiveEntry } from './game'
 
 export const STATS_KEY = 'blizko-stats-v1'
 export const BLUR_KEY = 'blizko-blur-secret'
+export const INTRO_KEY = 'blizko-intro-enabled'
 // História Slovných schodov (sólo) — čítame len počty, slovník sa
 // do hlavného bundlu neťahá.
 const SCHODY_HISTORY_KEY = 'blizko.schody.history.v1'
@@ -226,6 +227,27 @@ export function saveBlurLevel(level: BlurLevel): void {
 export function applyBlurLevel(level: BlurLevel): void {
   try {
     document.documentElement.style.setProperty('--secret-blur', BLUR_PX[level])
+  } catch {
+    /* ignore */
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Intrá hier (nastavenie v profile, Daniel 28. 12. 2026) — predvolene zapnuté,
+// vypnuté sa ukladá len na tomto zariadení.
+// ---------------------------------------------------------------------------
+
+export function readIntroEnabled(): boolean {
+  try {
+    return localStorage.getItem(INTRO_KEY) !== 'off'
+  } catch {
+    return true
+  }
+}
+
+export function saveIntroEnabled(on: boolean): void {
+  try {
+    localStorage.setItem(INTRO_KEY, on ? 'on' : 'off')
   } catch {
     /* ignore */
   }

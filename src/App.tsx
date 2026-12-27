@@ -42,11 +42,13 @@ import {
   computeBadges,
   emptyStats,
   readBlurLevel,
+  readIntroEnabled,
   readSchodyCounts,
   readStats,
   recordGameResult,
   resetStats,
   saveBlurLevel,
+  saveIntroEnabled,
   seedStatsFromArchive,
   type BlurLevel,
   type PlayerStats,
@@ -5855,6 +5857,7 @@ export default function App() {
   const refreshQueuedRef = useRef(false)
   const refreshFailuresRef = useRef(0)
   const [soundOn, setSoundOn] = useState(soundEnabled())
+  const [introOn, setIntroOn] = useState(() => readIntroEnabled())
   // Len svetlý dizajn C (Daniel 12. 12. 2026: tmavý režim odstránený).
   // Sezónna téma (dávka 3): automaticky podľa obdobia, vianočná sa dá
   // vypnúť vo Viac → Profil → Sezónna téma.
@@ -6125,6 +6128,9 @@ export default function App() {
   const [introMode, setIntroMode] = useState<HomeMode | null>(null)
   const introShownRef = useRef<{ mode: HomeMode; at: number } | null>(null)
   const showIntro = useCallback((m: HomeMode) => {
+    // Vypnuté v nastaveniach (Viac → Profil → Intrá hier) — číta sa
+    // z úložiska zariadenia, aby platilo hneď po prepnutí.
+    if (!readIntroEnabled()) return
     // Daniel 11. 12. 2026 schválil prerobené intrá Krčmového kvízu
     // aj Chameleóna — obe sú zapnuté.
     try {
@@ -7352,6 +7358,13 @@ export default function App() {
       stopHeartbeatLoop()
       stopTicking()
     }
+  }
+
+  const toggleIntro = () => {
+    const next = !introOn
+    saveIntroEnabled(next)
+    setIntroOn(next)
+    if (!next) setIntroMode(null)
   }
 
   const enablePush = () => {
@@ -9888,6 +9901,22 @@ export default function App() {
                             aria-label="Zvuky"
                             className={soundOn ? 'profile-switch on' : 'profile-switch'}
                             onClick={toggleSound}
+                          >
+                            <span className="profile-switch-knob" aria-hidden="true" />
+                          </button>
+                        </div>
+                        <div className="profile-setting">
+                          <span className="more-text">
+                            <strong>Intrá hier</strong>
+                            <span>Úvodná animácia pri otvorení hry</span>
+                          </span>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={introOn}
+                            aria-label="Intrá hier"
+                            className={introOn ? 'profile-switch on' : 'profile-switch'}
+                            onClick={toggleIntro}
                           >
                             <span className="profile-switch-knob" aria-hidden="true" />
                           </button>

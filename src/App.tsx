@@ -174,6 +174,9 @@ const NeprezradIntro = lazy(() =>
 const ObrazokIntro = lazy(() =>
   import('./components/ObrazokIntro').then((m) => ({ default: m.ObrazokIntro })),
 )
+const FaraonIntro = lazy(() =>
+  import('./components/FaraonIntro').then((m) => ({ default: m.FaraonIntro })),
+)
 
 const panelFallback = (
   <section className="card center">
@@ -505,29 +508,6 @@ function KtoIntro({ onDone }: { onDone: () => void }) {
       <div className="kto-intro-mascot"><MascotImg mode="ktoznas" size={220} /></div>
       <h1 className="kto-intro-title">👉 Kto z nás?</h1>
       <p>Na koho to najviac sedí?</p>
-      <span className="muted small">Ťuknutím preskočiť</span>
-    </div>
-  )
-}
-
-/** Intro Faraóna — maskot nad pyramídami, CSS animácia, ťuknutím preskočí. */
-function FaraonIntro({ onDone }: { onDone: () => void }) {
-  useEffect(() => {
-    const t = window.setTimeout(onDone, 3000)
-    return () => window.clearTimeout(t)
-  }, [onDone])
-  return (
-    <div className="faraon-intro" role="dialog" aria-label="Faraón" onClick={onDone}>
-      <div className="faraon-intro-pyramids" aria-hidden="true">
-        <span />
-        <span />
-        <span />
-      </div>
-      <div className="faraon-intro-mascot" aria-hidden="true">
-        <MascotImg mode="faraon" size={220} fallback="👑" />
-      </div>
-      <h1>👑 Faraón</h1>
-      <p>Slovenský balíček, egyptské zlato — kto prvý zhodí všetky karty?</p>
       <span className="muted small">Ťuknutím preskočiť</span>
     </div>
   )

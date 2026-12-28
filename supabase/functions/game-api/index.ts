@@ -16,7 +16,7 @@ import { supabase, SERVICE_ROLE_KEY } from '../_shared/db.ts'
 import { maintenanceTokenValid } from '../_shared/maintenance-pin.ts'
 import { siteMaintenanceOn } from '../_shared/admin.ts'
 import { handleMediaGet } from '../_shared/media-endpoint.ts'
-import { handleSpravaDownload, handleSpravaUpload } from '../_shared/sprava-download.ts'
+import { handleSpravaDownload, handleSpravaDownloadVseobecne, handleSpravaUpload } from '../_shared/sprava-download.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
 
@@ -538,17 +538,16 @@ Deno.serve(async (req: Request) => {
     if (mediaResponse) return mediaResponse
     // Inštalátor Správy ?BLIZKO! pre automatickú aktualizáciu programu:
     // GET .../game-api/sprava/Blizko-Sprava-<verzia>-Setup.exe
-    const spravaResponse = handleSpravaDownload(req, CORS)
+    const spravaResponse = handleSpravaDownload(req, CORS) ?? await handleSpravaDownloadVseobecne(req, CORS)
     if (spravaResponse) return spravaResponse
     return Response.json({ ok: true, function: 'game-api' }, { headers: CORS })
   }
   if (req.method !== 'POST') {
     return new Response('Method not allowed', { status: 405, headers: CORS })
   }
-
-  // Jednorazové nahrávanie častí inštalátora Správy (token, sprava-download.ts).
-  const spravaUploadResponse = await handleSpravaUpload(req, CORS)
-  if (spravaUploadResponse) return spravaUploadResponse
+  // Nahratie častí inštalátora Správy ?BLIZKO! (token, sprava-download.ts).
+  const uploadResponse = await handleSpravaUpload(req, CORS)
+  if (uploadResponse) return uploadResponse
 
   const body = await readJsonCapped(req)
   if (!body.ok) {

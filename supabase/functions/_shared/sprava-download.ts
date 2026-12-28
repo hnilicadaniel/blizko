@@ -13,12 +13,8 @@
 //
 // Nová verzia programu = nahrať časti do bucketu pod <verzia>/, upraviť
 // zoznam nižšie a prepísať manifest.
-//
-// Nahrávacia cesta nižšie je jednorazová pomôcka na naplnenie bucketu,
-// chránená tokenom (v kóde je len jeho SHA-256 hash). Po nahratí
-// častí sa má z kódu odstrániť a funkcia znovu nasadiť.
 // deno-lint-ignore-file no-explicit-any
-import { supabase } from './db.ts'
+import { resolveServiceKey } from './db.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
 const BUCKET = 'sprava'
@@ -81,55 +77,109 @@ export function handleSpravaDownload(req: Request, cors: Record<string, string>)
   })
 }
 
-// --- Jednorazové nahrávanie častí inštalátora do bucketu (odstrániť po použití) ---
+/* ===== Všeobecná verzia + nahrávanie častí (28. 12. 2026) =====
+   Nová verzia programu už nepotrebuje úpravu servera: časti sa nahrajú
+   cez POST .../game-api/sprava-upload/<verzia>/setup-NN.bin s hlavičkou
+   x-sprava-token (v kóde je len SHA-256 hash tokenu) a sťahovanie
+   Blizko-Sprava-<verzia>-Setup.exe ich poskladá zo zoznamu v buckete.
+   Program si výsledok vždy overí SHA-256 z manifestu, takže ani
+   vymenené časti sa nikdy nenainštalujú. */
 
-const UPLOAD_TOKEN_SHA256 =
-  '0ab3ca7bb15bd2361b9a692db7d91ac373bb2dd5c601c0955365e79b6dc04a31'
+const UPLOAD_TOKEN_SHA256 = '7505abe4e27a96312b0c0cd2c049efe30c65beb68c8f1ece1311adbe79418faa'
 
 async function sha256Hex(text: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
-export async function handleSpravaUpload(
-  req: Request,
-  cors: Record<string, string>,
-): Promise<Response | null> {
+export async function handleSpravaUpload(req: Request, cors: Record<string, string>): Promise<Response | null> {
   const path = new URL(req.url).pathname
   const marker = '/sprava-upload/'
   const at = path.lastIndexOf(marker)
   if (at < 0) return null
-  const part = decodeURIComponent(path.slice(at + marker.length))
-  if (!/^2\.1\.0\/setup-0[1-8]\.bin$/.test(part)) {
-    return Response.json({ error: 'Neplatná časť.' }, { status: 400, headers: cors })
+  const ciel = decodeURIComponent(path.slice(at + marker.length))
+  if (!/^\d+\.\d+\.\d+\/setup-\d{2}\.bin$/.test(ciel)) {
+    return Response.json({ error: 'neplatna cesta' }, { status: 400, headers: cors })
   }
-  const token = req.headers.get('x-sprava-upload-token') ?? ''
-  if (!token || (await sha256Hex(token)) !== UPLOAD_TOKEN_SHA256) {
-    return Response.json({ error: 'Neplatný token.' }, { status: 401, headers: cors })
+  const token = req.headers.get('x-sprava-token') ?? ''
+  if ((await sha256Hex(token)) !== UPLOAD_TOKEN_SHA256) {
+    return Response.json({ error: 'nespravny token' }, { status: 401, headers: cors })
   }
-  const bytes = new Uint8Array(await req.arrayBuffer())
-  if (bytes.length === 0 || bytes.length > 12 * 1024 * 1024) {
-    return Response.json({ error: 'Neplatná veľkosť časti.' }, { status: 400, headers: cors })
+  const body = await req.arrayBuffer()
+  if (!body.byteLength || body.byteLength > 20 * 1024 * 1024) {
+    return Response.json({ error: 'neplatna velkost casti' }, { status: 400, headers: cors })
   }
-  const created = await supabase.storage.createBucket(BUCKET, {
-    public: true,
-    fileSizeLimit: '50MB',
+  const key = resolveServiceKey()
+  const r = await fetch(SUPABASE_URL + '/storage/v1/object/' + BUCKET + '/' + ciel, {
+    method: 'POST',
+    headers: {
+      apikey: key,
+      Authorization: 'Bearer ' + key,
+      'Content-Type': 'application/octet-stream',
+      'x-upsert': 'true',
+    },
+    body,
   })
-  if (created.error && !/already exists/i.test(created.error.message ?? '')) {
-    return Response.json(
-      { error: 'Bucket sa nepodarilo vytvoriť: ' + created.error.message },
-      { status: 500, headers: cors },
-    )
+  if (!r.ok) {
+    return Response.json({ error: 'nahratie zlyhalo: ' + r.status }, { status: 502, headers: cors })
   }
-  const uploaded = await supabase.storage.from(BUCKET).upload(part, bytes, {
-    contentType: 'application/octet-stream',
-    upsert: true,
+  return Response.json({ ok: true, path: ciel, size: body.byteLength }, { headers: cors })
+}
+
+/* Sťahovanie ľubovoľnej verzie: časti nájde v buckete pod <verzia>/. */
+export async function handleSpravaDownloadVseobecne(
+  req: Request,
+  cors: Record<string, string>,
+): Promise<Response | null> {
+  const path = new URL(req.url).pathname
+  const marker = '/sprava/'
+  const at = path.lastIndexOf(marker)
+  if (at < 0) return null
+  const name = decodeURIComponent(path.slice(at + marker.length))
+  const m = name.match(/^Blizko-Sprava-(\d+\.\d+\.\d+)-Setup\.exe$/)
+  if (!m) return null
+  const verzia = m[1]
+  const key = resolveServiceKey()
+  const list = await fetch(SUPABASE_URL + '/storage/v1/object/list/' + BUCKET, {
+    method: 'POST',
+    headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prefix: verzia + '/', limit: 100 }),
   })
-  if (uploaded.error) {
-    return Response.json(
-      { error: 'Nahratie zlyhalo: ' + uploaded.error.message },
-      { status: 500, headers: cors },
-    )
-  }
-  return Response.json({ ok: true, part, size: bytes.length }, { headers: cors })
+  if (!list.ok) return null
+  const objekty = await list.json().catch(() => [])
+  const casti = (Array.isArray(objekty) ? objekty : [])
+    .filter((o: any) => /^setup-\d{2}\.bin$/.test(String(o?.name ?? '')))
+    .sort((a: any, b: any) => String(a.name).localeCompare(String(b.name)))
+  if (!casti.length) return null
+  const size = casti.reduce((s: number, o: any) => s + Number(o?.metadata?.size ?? 0), 0)
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      try {
+        for (const cast of casti) {
+          const r = await fetch(
+            SUPABASE_URL + '/storage/v1/object/public/' + BUCKET + '/' + verzia + '/' + cast.name,
+          )
+          if (!r.ok || !r.body) throw new Error('cast instalatora nedostupna: ' + r.status)
+          const reader = r.body.getReader()
+          for (;;) {
+            const { done, value } = await reader.read()
+            if (done) break
+            if (value) controller.enqueue(value)
+          }
+        }
+        controller.close()
+      } catch (e) {
+        controller.error(e)
+      }
+    },
+  })
+  return new Response(stream, {
+    headers: {
+      ...cors,
+      'Content-Type': 'application/octet-stream',
+      ...(size ? { 'Content-Length': String(size) } : {}),
+      'Content-Disposition': 'attachment; filename="' + name + '"',
+      'Cache-Control': 'no-store',
+    },
+  })
 }

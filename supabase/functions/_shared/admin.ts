@@ -3,12 +3,14 @@
 // poslať push oznam. Všetko chránené PIN-om údržby (secret
 // MAINTENANCE_PIN — hodnota nie je v kóde ani v programe).
 // Nastavenia žijú v samostatnom zázname BLIZKO-ADMIN (vzor záloh),
-// takže netreba migráciu. Predvolený stav = dnešný: údržba podľa
-// secretu (zapnutá), Bingo a Bleskové slová vypnuté.
+// takže netreba migráciu. Daniel 28. 12. 2026 o 14:09 nariadil
+// údržbu ukončiť a stránku otvoriť; Bingo a Bleskové slová majú
+// zostať vypnuté. Staršie nastavenia sa preto jednorazovo prečítajú
+// ako otvorené s týmito dvoma hrami vypnutými. Novšie explicitné
+// zmeny z programu (s novším updatedAt) platia normálne.
 // deno-lint-ignore-file no-explicit-any
 import webpush from 'npm:web-push@3.6.7'
 import { supabase } from './db.ts'
-import { maintenanceActive } from './maintenance-pin.ts'
 
 export const ADMIN_GAME_KEYS = [
   'blizko', 'hadaj', 'chameleon', 'cmaranica', 'hadajkto', 'schody',
@@ -18,12 +20,14 @@ export const ADMIN_GAME_KEYS = [
 
 const ADMIN_CODE = 'BLIZKO-ADMIN'
 const DEFAULT_DISABLED = ['blesk', 'bingo']
+/** Jednorazové znovuotvorenie stránky na Danielov pokyn. */
+const REOPENED_AT_MS = Date.parse('2026-12-28T13:09:00.000Z')
 
 interface AdminSettings {
   blizkoAdmin: true
   version: number
-  /** null = rozhoduje secret MAINTENANCE_PIN (pôvodný stav). */
-  maintenance: boolean | null
+  /** Explicitný stav údržby; secret MAINTENANCE_PIN je už len PIN. */
+  maintenance: boolean
   disabledGames: string[]
   updatedAt: string
 }
@@ -31,17 +35,28 @@ interface AdminSettings {
 let cache: { at: number; settings: AdminSettings } | null = null
 const CACHE_MS = 5_000
 
-function normalize(raw: any): AdminSettings {
+export function normalizeAdminSettings(raw: any): AdminSettings {
+  const updatedAt = typeof raw?.updatedAt === 'string' ? raw.updatedAt : ''
+  const updatedAtMs = Date.parse(updatedAt)
+  const beforeReopen = !Number.isFinite(updatedAtMs) || updatedAtMs < REOPENED_AT_MS
+  const disabledGames = Array.isArray(raw?.disabledGames)
+    ? raw.disabledGames.filter((g: unknown) => typeof g === 'string' && (ADMIN_GAME_KEYS as readonly string[]).includes(g))
+    : [...DEFAULT_DISABLED]
   return {
     blizkoAdmin: true,
     version: typeof raw?.version === 'number' ? raw.version : 1,
-    maintenance: typeof raw?.maintenance === 'boolean' ? raw.maintenance : null,
-    disabledGames: Array.isArray(raw?.disabledGames)
-      ? raw.disabledGames.filter((g: unknown) => typeof g === 'string' && (ADMIN_GAME_KEYS as readonly string[]).includes(g))
-      : [...DEFAULT_DISABLED],
-    updatedAt: typeof raw?.updatedAt === 'string' ? raw.updatedAt : '',
+    // Pred znovuotvorením mohol byť stav null (rozhodoval secret)
+    // alebo true; Danielov pokyn oba stavy ukončuje. Po ňom môže
+    // Daniel údržbu v programe opäť explicitne zapnúť.
+    maintenance: beforeReopen ? false : raw?.maintenance === true,
+    disabledGames: beforeReopen
+      ? [...new Set([...disabledGames, ...DEFAULT_DISABLED])]
+      : disabledGames,
+    updatedAt,
   }
 }
+
+const normalize = normalizeAdminSettings
 
 async function fetchSettings(force = false): Promise<{ id: string; settings: AdminSettings }> {
   if (!force && cache && Date.now() - cache.at < CACHE_MS) {
@@ -123,10 +138,11 @@ export function assertAdminPin(pin: unknown): void {
 export async function siteMaintenanceOn(): Promise<boolean> {
   try {
     const { settings } = await fetchSettings()
-    return settings.maintenance ?? maintenanceActive()
+    return settings.maintenance
   } catch {
-    // Pri chybe DB fail-closed podľa secretu (dnešný stav ostáva).
-    return maintenanceActive()
+    // Pri chybe DB fail-closed: radšej krátko uzavreté než omylom
+    // otvorené počas explicitne zapnutej údržby.
+    return true
   }
 }
 
@@ -134,7 +150,7 @@ export async function siteMaintenanceOn(): Promise<boolean> {
 export async function getSiteStatus(): Promise<{ maintenance: boolean; disabledGames: string[] }> {
   const { settings } = await fetchSettings()
   return {
-    maintenance: settings.maintenance ?? maintenanceActive(),
+    maintenance: settings.maintenance,
     disabledGames: settings.disabledGames,
   }
 }
@@ -143,7 +159,7 @@ export async function adminGetSettings(pin: string) {
   assertAdminPin(pin)
   const { settings } = await fetchSettings(true)
   return {
-    maintenance: settings.maintenance ?? maintenanceActive(),
+    maintenance: settings.maintenance,
     disabledGames: settings.disabledGames,
     games: [...ADMIN_GAME_KEYS],
     updatedAt: settings.updatedAt,
@@ -153,7 +169,7 @@ export async function adminGetSettings(pin: string) {
 export async function adminSetMaintenance(pin: string, on: boolean) {
   assertAdminPin(pin)
   const settings = await saveSettings((s) => { s.maintenance = Boolean(on) })
-  return { maintenance: settings.maintenance ?? maintenanceActive(), disabledGames: settings.disabledGames }
+  return { maintenance: settings.maintenance, disabledGames: settings.disabledGames }
 }
 
 export async function adminSetGameEnabled(pin: string, gameKey: string, enabled: boolean) {
@@ -166,7 +182,7 @@ export async function adminSetGameEnabled(pin: string, gameKey: string, enabled:
       ? s.disabledGames.filter((g) => g !== gameKey)
       : [...new Set([...s.disabledGames, gameKey])]
   })
-  return { maintenance: settings.maintenance ?? maintenanceActive(), disabledGames: settings.disabledGames }
+  return { maintenance: settings.maintenance, disabledGames: settings.disabledGames }
 }
 
 /** Push oznam všetkým zariadeniam s odberom. Text píše Daniel v programe. */

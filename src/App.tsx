@@ -6062,13 +6062,18 @@ export default function App() {
   const [homeView, setHomeView] = useState<'grid' | 'game'>('grid')
   // Súboj mozgov: overlay z dlaždice na domove / QR ?suboj=KÓD /
   // priama adresa blizko.win/subojmozgov.
-  const [subojOpen, setSubojOpen] = useState(isSubojPath)
+  const [subojOpen, setSubojOpen] = useState(false)
+  const [subojEntry, setSubojEntry] = useState<'tim' | 'moderator'>('tim')
   // Špeciálna stránka blizko.win/subojmozgov: kvíz sa otvorí hneď,
   // po jeho zatvorení ostane vlastná stránka Súboja (nie domov hier).
   const [subojPage, setSubojPage] = useState(isSubojPath)
   useEffect(() => {
     if (subojPage) document.title = 'Súboj mozgov | ?BLIZKO!'
   }, [subojPage])
+  // Dopyt / objednanie kvízového večera zo špeciálnej stránky.
+  const [dopyt, setDopyt] = useState({ podnik: '', meno: '', kontakt: '', datum: '', timy: '', sprava: '' })
+  const [dopytBusy, setDopytBusy] = useState(false)
+  const [dopytSent, setDopytSent] = useState(false)
   // Prípad večera: po PIN-e server vydá HMAC token; drží ho len pamäť
   // tejto stránky (PIN ani token sa nikam neukladajú, po obnovení sa
   // PIN pýta znova) a panel ním sťahuje prípady zo servera.
@@ -8815,6 +8820,7 @@ export default function App() {
     <Suspense fallback={null}>
       <SubojMozgov
         initialCode={subojInitialCode}
+        initialTab={subojEntry}
         profile={profile}
         onClose={() => setSubojOpen(false)}
         onPlayGame={(mode) => {
@@ -9032,8 +9038,11 @@ export default function App() {
               </p>
             )}
             <div style={{ display: 'grid', gap: 12, maxWidth: 440, margin: '18px auto 0' }}>
-              <button type="button" className="btn primary big" onClick={() => setSubojOpen(true)}>
-                🧠 Vstúpiť do kvízu
+              <button type="button" className="btn primary big" onClick={() => { setSubojEntry('tim'); setSubojOpen(true) }}>
+                👥 Hráči — pripojiť tím
+              </button>
+              <button type="button" className="btn big" onClick={() => { setSubojEntry('moderator'); setSubojOpen(true) }}>
+                🎤 Moderátor — vstup cez PIN
               </button>
               <button
                 type="button"
@@ -9046,7 +9055,23 @@ export default function App() {
                 🎲 Všetky hry ?BLIZKO!
               </button>
             </div>
-            <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 12, marginTop: 30, textAlign: 'left' }}>
+            <section style={{ marginTop: 34, textAlign: 'left', background: 'rgba(255,255,255,.12)', border: '2px solid rgba(255,255,255,.35)', borderRadius: 20, padding: 20 }}>
+              <h2 style={{ marginTop: 0 }}>🧠 Čo je Súboj mozgov?</h2>
+              <p style={{ lineHeight: 1.6 }}>
+                Živý krčmový vedomostný kvíz pre tímy 2–6 ľudí. Jeden telefón na tím,
+                moderátor číta otázky a spúšťa časomieru, celý podnik sleduje otázky
+                a poradie na TV obrazovke. Nič sa neinštaluje — hrá sa priamo z telefónov.
+              </p>
+              <ul style={{ lineHeight: 1.65, paddingLeft: 20, marginBottom: 0 }}>
+                <li>Predvolene 5 kôl × 10 otázok, bez pevných kategórií.</li>
+                <li>Klasické, obrázkové, hudobné aj zoraďovacie otázky.</li>
+                <li>Možnosti A–D sa ukážu až po spustení časomiery, prvá odpoveď je konečná.</li>
+                <li>Celé body: správna odpoveď 10 b + bonus za rýchlosť, finále 20 b + bonus.</li>
+                <li>Počas čakania a prestávok hráte hry z ?BLIZKO!.</li>
+                <li>TV obrazovku ovláda iba moderátor zo svojej obrazovky.</li>
+              </ul>
+            </section>
+            <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 12, marginTop: 16, textAlign: 'left' }}>
               {[
                 ['👥 Tímy', 'Hrajte v tímoch, jeden telefón na tím.'],
                 ['📺 TV obrazovka', 'Otázky a poradie vidí celý podnik na televízore.'],
@@ -9057,6 +9082,87 @@ export default function App() {
                   <p style={{ margin: 0, lineHeight: 1.45 }}>{text}</p>
                 </article>
               ))}
+            </section>
+            <section style={{ marginTop: 16, textAlign: 'left', background: '#fff', color: '#1e1b4b', borderRadius: 20, padding: 20 }}>
+              <h2 style={{ marginTop: 0 }}>📅 Objednanie / dopyt na kvízový večer</h2>
+              <p style={{ lineHeight: 1.55 }}>
+                Chcete Súboj mozgov vo vašom podniku? Vyplňte tabuľku a ozveme sa vám.
+              </p>
+              {dopytSent ? (
+                <p style={{ fontWeight: 900, fontSize: 18 }}>✅ Dopyt je odoslaný. Ďakujeme, ozveme sa.</p>
+              ) : (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault()
+                    if (dopytBusy) return
+                    setDopytBusy(true)
+                    try {
+                      const msg = [
+                        'DOPYT SÚBOJ MOZGOV (blizko.win/subojmozgov)',
+                        `Podnik: ${dopyt.podnik}`,
+                        `Meno: ${dopyt.meno}`,
+                        `Kontakt: ${dopyt.kontakt}`,
+                        `Termín: ${dopyt.datum || '—'}`,
+                        `Počet tímov: ${dopyt.timy || '—'}`,
+                        `Správa: ${dopyt.sprava || '—'}`,
+                      ].join('\n')
+                      await game.reportBug(null, dopyt.meno || null, msg, dopyt.kontakt.includes('@') ? dopyt.kontakt : null)
+                      setDopytSent(true)
+                    } catch {
+                      showToast('Dopyt sa nepodarilo odoslať — skús to znova.')
+                    } finally {
+                      setDopytBusy(false)
+                    }
+                  }}
+                >
+                  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                    <tbody>
+                      {([
+                        ['podnik', 'Podnik / miesto *', 'Napr. Krčma pod hrádzou, Krpeľany', 'text', true],
+                        ['meno', 'Vaše meno *', 'Meno a priezvisko', 'text', true],
+                        ['kontakt', 'Telefón alebo e-mail *', 'Aby sme sa vedeli ozvať', 'text', true],
+                        ['datum', 'Preferovaný termín', '', 'date', false],
+                        ['timy', 'Očakávaný počet tímov', 'Napr. 8', 'number', false],
+                      ] as const).map(([key, label, ph, type, req]) => (
+                        <tr key={key}>
+                          <th style={{ textAlign: 'left', padding: '8px 10px 8px 0', verticalAlign: 'middle', width: '42%' }}>
+                            <label htmlFor={`dopyt-${key}`}>{label}</label>
+                          </th>
+                          <td style={{ padding: '6px 0' }}>
+                            <input
+                              id={`dopyt-${key}`}
+                              type={type}
+                              required={req}
+                              placeholder={ph}
+                              value={dopyt[key]}
+                              onChange={(e) => setDopyt((d) => ({ ...d, [key]: e.target.value }))}
+                              style={{ width: '100%', boxSizing: 'border-box', padding: '11px 12px', borderRadius: 12, border: '2px solid #c7d2fe', fontSize: 16 }}
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                      <tr>
+                        <th style={{ textAlign: 'left', padding: '8px 10px 8px 0', verticalAlign: 'top' }}>
+                          <label htmlFor="dopyt-sprava">Správa</label>
+                        </th>
+                        <td style={{ padding: '6px 0' }}>
+                          <textarea
+                            id="dopyt-sprava"
+                            rows={3}
+                            placeholder="Čo by ste chceli vedieť alebo dohodnúť?"
+                            value={dopyt.sprava}
+                            onChange={(e) => setDopyt((d) => ({ ...d, sprava: e.target.value }))}
+                            style={{ width: '100%', boxSizing: 'border-box', padding: '11px 12px', borderRadius: 12, border: '2px solid #c7d2fe', fontSize: 16 }}
+                          />
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  <button type="submit" className="btn primary big" disabled={dopytBusy} style={{ width: '100%', marginTop: 12 }}>
+                    {dopytBusy ? 'Odosielam…' : '📨 Odoslať dopyt'}
+                  </button>
+                </form>
+              )}
             </section>
             <p style={{ marginTop: 26, fontWeight: 800, opacity: .92 }}>blizko.win/subojmozgov</p>
           </main>

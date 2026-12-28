@@ -37,6 +37,8 @@ export interface SubojProfile {
 
 interface Props {
   initialCode?: string
+  /** Oddelený vstup zo špeciálnej stránky: hráči / moderátor (PIN). */
+  initialTab?: 'tim' | 'moderator'
   profile: SubojProfile
   onClose: () => void
   /** Otvorí hru z ?BLIZKO! počas čakania/prestávky (návrat cez banner). */
@@ -453,7 +455,7 @@ function SadReveal({ teams, onSkip }: { teams: SubojView['teams']; onSkip?: () =
   )
 }
 
-export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame }: Props) {
+export default function SubojMozgov({ initialCode, initialTab, profile, onClose, onPlayGame }: Props) {
   const [session, setSession] = useState<SubojSession | null>(() => loadSubojSession())
   const [view, setView] = useState<SubojView | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -927,6 +929,7 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
         {!session && (
           <EntryScreen
             initialCode={initialCode ?? ''}
+            initialTab={initialTab ?? 'tim'}
             profile={profile}
             onSession={startSession}
             showToast={showToast}
@@ -1198,16 +1201,18 @@ function ThemePicker({
 
 function EntryScreen({
   initialCode,
+  initialTab,
   profile,
   onSession,
   showToast,
 }: {
   initialCode: string
+  initialTab: 'tim' | 'moderator'
   profile: SubojProfile
   onSession: (s: SubojSession) => void
   showToast: (m: string) => void
 }) {
-  const [tab, setTab] = useState<'tim' | 'moderator' | 'tv'>('tim')
+  const [tab, setTab] = useState<'tim' | 'moderator'>(initialTab)
   const [code, setCode] = useState(initialCode.toUpperCase())
   const [teamName, setTeamName] = useState('')
   const [members, setMembers] = useState(4)
@@ -1216,7 +1221,7 @@ function EntryScreen({
   // Brána pred kartou moderátora aj TV (Daniel, 17. 12. 2026): po
   // stlačení záložky sa hneď pýta PIN a bez správneho PIN-u sa karta
   // vôbec neukáže. Overený PIN sa drží len v pamäti obrazovky.
-  const [gateTab, setGateTab] = useState<'moderator' | 'tv' | null>(null)
+  const [gateTab, setGateTab] = useState<'moderator' | null>(initialTab === 'moderator' ? 'moderator' : null)
   const [gatePin, setGatePin] = useState('')
   const [verifiedPin, setVerifiedPin] = useState('')
   const [venue, setVenue] = useState('')
@@ -1390,14 +1395,11 @@ function EntryScreen({
           <button type="button" className={`suboj-pill ${tab === 'moderator' || gateTab === 'moderator' ? 'active' : ''}`} onClick={() => { setGatePin(''); setGateTab('moderator') }}>
             🎤 Moderátor
           </button>
-          <button type="button" className={`suboj-pill ${tab === 'tv' || gateTab === 'tv' ? 'active' : ''}`} onClick={() => { setGatePin(''); setGateTab('tv') }}>
-            📺 TV obrazovka
-          </button>
         </div>
 
         {gateTab && (
           <>
-            <h3>{gateTab === 'moderator' ? '🎤 Moderátor' : '📺 TV obrazovka'}</h3>
+            <h3>🎤 Moderátor</h3>
             <p className="muted">Sem sa dostane iba osoba s moderátorským PIN-om.</p>
             <label htmlFor="suboj-gate-pin">Moderátorský PIN</label>
             <input
@@ -1603,6 +1605,26 @@ function EntryScreen({
             >
               Odomknúť moderátora PIN-om
             </button>
+            <h3 style={{ marginTop: 22 }}>📺 TV obrazovka</h3>
+            <p className="muted">
+              TV sa ovláda len z moderátorskej obrazovky. Na zariadení pripojenom k telke
+              otvor blizko.win/subojmozgov, vstúp ako moderátor PIN-om a tu odomkni TV
+              kódom večera vyššie. Ovládanie TV (kvíz / poradie / prestávka) je potom
+              v moderátorskom paneli počas večera.
+            </p>
+            <button
+              type="button"
+              className="suboj-btn ghost big"
+              disabled={busy || code.length < 4 || !verifiedPin}
+              onClick={() =>
+                void run(async () => {
+                  const r = await subojApi.unlock(code, verifiedPin, 'tv')
+                  onSession({ code, role: 'tv', token: r.token, at: Date.now() })
+                })
+              }
+            >
+              📺 Odomknúť TV obrazovku
+            </button>
             <ModeratorArchive
               archive={archive}
               archiveError={archiveError}
@@ -1623,45 +1645,6 @@ function EntryScreen({
           </>
         )}
 
-        {!gateTab && tab === 'tv' && (
-          <>
-            <p className="muted">
-              TV obrazovku odomkne moderátor svojím PIN-om. Hráči ju na telefónoch nevidia.
-              Telku pripoj HDMI káblom z notebooku a otvor blizko.win.
-            </p>
-            <label htmlFor="suboj-code3">Kód večera</label>
-            <input
-              id="suboj-code3"
-              type="text"
-              value={code}
-              onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
-              placeholder="XXXXXX"
-              autoCapitalize="characters"
-            />
-            <label htmlFor="suboj-pin3">Moderátorský PIN</label>
-            <input
-              id="suboj-pin3"
-              type="password"
-              inputMode="numeric"
-              value={pin}
-              onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 8))}
-              placeholder="Zadaj moderátorský PIN"
-            />
-            <button
-              type="button"
-              className="suboj-btn big"
-              disabled={busy || code.length < 4 || pin.length < 4}
-              onClick={() =>
-                void run(async () => {
-                  const r = await subojApi.unlock(code, pin, 'tv')
-                  onSession({ code, role: 'tv', token: r.token, at: Date.now() })
-                })
-              }
-            >
-              📺 Odomknúť TV obrazovku
-            </button>
-          </>
-        )}
       </div>
 
       <div className="suboj-card">

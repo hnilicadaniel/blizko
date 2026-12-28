@@ -183,6 +183,9 @@ const BingoIntro = lazy(() =>
 const PripadIntro = lazy(() =>
   import('./components/PripadIntro').then((m) => ({ default: m.PripadIntro })),
 )
+const HoruciSymbolIntro = lazy(() =>
+  import('./components/HoruciSymbolIntro').then((m) => ({ default: m.HoruciSymbolIntro })),
+)
 
 const panelFallback = (
   <section className="card center">
@@ -538,6 +541,7 @@ function GameIntro({ mode, onDone }: { mode: HomeMode; onDone: () => void }) {
   if (mode === 'pripad') return <PripadIntro onDone={onDone} />
   if (mode === 'faraon') return <FaraonIntro onDone={onDone} />
   if (mode === 'bingo') return <BingoIntro onDone={onDone} />
+  if (mode === 'asociacie') return <HoruciSymbolIntro onDone={onDone} />
   return null
 }
 

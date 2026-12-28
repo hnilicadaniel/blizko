@@ -3,6 +3,49 @@ import { shareGameResult } from '../lib/shareResult'
 import type { KtoView, PlayerView } from '../lib/game'
 import { playFinale, playKtoReveal, playKtoVote } from '../lib/sounds'
 
+let bottlePromise: Promise<string> | null = null
+function loadBottleUrl() {
+  if (!bottlePromise) {
+    bottlePromise = fetch('/maskoti/flaska.b64.txt')
+      .then((r) => {
+        if (!r.ok) throw new Error('flaska')
+        return r.text()
+      })
+      .then((t) => `data:image/webp;base64,${t.replace(/\s/g, '')}`)
+    bottlePromise.catch(() => {
+      bottlePromise = null
+    })
+  }
+  return bottlePromise
+}
+
+/** Maskot Kto z nás? — zelená fľaša ukazujúca prstom (28. 12. 2026). */
+function BottleMascot({ size = 92 }: { size?: number }) {
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    let alive = true
+    loadBottleUrl()
+      .then((u) => {
+        if (alive) setUrl(u)
+      })
+      .catch(() => undefined)
+    return () => {
+      alive = false
+    }
+  }, [])
+  if (!url) return null
+  return (
+    <img
+      className="kto-mascot"
+      src={url}
+      alt=""
+      aria-hidden="true"
+      draggable={false}
+      style={{ height: size, width: 'auto' }}
+    />
+  )
+}
+
 export function KtoPanel({ view, players, acting, isHost, onVote, onNext, onRematch }: {
   view: KtoView
   players: PlayerView[]
@@ -25,17 +68,20 @@ export function KtoPanel({ view, players, acting, isHost, onVote, onNext, onRema
   const shareResult = async () => {
     const medals = ['🥇', '🥈', '🥉']
     const r = await shareGameResult({
-      title: '👉 Kto z nás?',
+      title: '🍾 Kto z nás?',
       subtitle: view.winnerNames.length ? `Vyhráva ${view.winnerNames.join(' a ')}!` : 'Koniec hry!',
       lines: sorted.map((pl, i) => `${medals[i] ?? `${i + 1}.`} ${pl.name} — ${pl.score} b`),
-      bg: ['#92400e', '#1c0a00'],
+      bg: ['#15803d', '#052e16'],
       fileName: 'kto-z-nas-vysledky.png',
     })
     setShareNote(r === 'downloaded' ? 'Obrázok stiahnutý a text skopírovaný ✓' : r === 'copied' ? 'Text výsledku skopírovaný ✓' : null)
   }
   return (
     <section className="card kto-panel">
-      <p className="muted">👉 Kto z nás? · kolo {view.round}/{view.totalRounds}</p>
+      <div className="kto-panel-head">
+        <BottleMascot size={76} />
+        <p className="muted">🍾 Kto z nás? · kolo {view.round}/{view.totalRounds}</p>
+      </div>
       {view.phase === 'voting' && (
         <>
           <h2 className="kto-question">{view.question}</h2>
@@ -44,7 +90,7 @@ export function KtoPanel({ view, players, acting, isHost, onVote, onNext, onRema
             {players.filter((p) => !p.isMe).map((p) => (
               <button key={p.id} type="button" className="kto-player" disabled={acting || !!view.myVoteName}
                 onClick={() => { playKtoVote(); onVote(p.id) }}>
-                <span className="kto-avatar">👉</span>
+                <span className="kto-avatar">🍾</span>
                 <span>{p.name}{p.isMe ? ' (ty)' : ''}</span>
               </button>
             ))}
@@ -65,7 +111,7 @@ export function KtoPanel({ view, players, acting, isHost, onVote, onNext, onRema
         <>
           <h2 className="kto-question">{view.question}</h2>
           {view.topNames.length > 0 && (
-            <p className="kto-top">🔦 Reflektor svieti na: <strong>{view.topNames.join(' a ')}</strong></p>
+            <p className="kto-top">🍾 Fľaša ukazuje na: <strong>{view.topNames.join(' a ')}</strong></p>
           )}
           <ul className="players kto-results">
             {view.results.map((r) => (
@@ -89,7 +135,7 @@ export function KtoPanel({ view, players, acting, isHost, onVote, onNext, onRema
       {view.phase === 'finished' && (
         <>
           <h2>🎉 {view.winnerNames.length ? `Vyhráva ${view.winnerNames.join(' a ')}!` : 'Koniec hry!'}</h2>
-          {view.mostTitlesName && <p className="muted">🔦 Najčastejšie v reflektore: {view.mostTitlesName} ({view.mostTitlesCount}×)</p>}
+          {view.mostTitlesName && <p className="muted">🍾 Fľaša najčastejšie ukázala na: {view.mostTitlesName} ({view.mostTitlesCount}×)</p>}
           <ul className="players">
             {sorted.map((p, i) => (
               <li key={p.id}><span>{i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}.`} {p.name}</span><strong>{p.score} b.</strong></li>

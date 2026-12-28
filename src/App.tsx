@@ -97,7 +97,6 @@ const SubojMozgov = lazy(() => import('./components/SubojMozgov'))
 const PripadPanel = lazy(() => import('./components/PripadPanel'))
 
 import { LockEyesSvg, OwlBeerSvg } from './components/gameIcons'
-import { playKtoIntro } from './lib/sounds'
 import {
   autoLocalBackup,
   autoRestoreIfMissing,
@@ -185,6 +184,9 @@ const PripadIntro = lazy(() =>
 )
 const HoruciSymbolIntro = lazy(() =>
   import('./components/HoruciSymbolIntro').then((m) => ({ default: m.HoruciSymbolIntro })),
+)
+const KtoZnasIntro = lazy(() =>
+  import('./components/KtoZnasIntro').then((m) => ({ default: m.KtoZnasIntro })),
 )
 
 const panelFallback = (
@@ -289,7 +291,7 @@ const PESNICKA_DOODLE_CHARS = [
 const OBRAZOK_DOODLE_CHARS = [
   '📸', '🤖', '❓', '🖼️', '🔍', '⭐', '✨', '👀', '🎯', '💡', '🧩', '❔',
 ]
-const KTO_DOODLE_CHARS = ['👉', '🔦', '⭐', '✨', '👀', '❓', '🎭', '👑', '💡', '🎯', '😂', '🍺']
+const KTO_DOODLE_CHARS = ['👉', '🍾', '⭐', '✨', '👀', '❓', '🎭', '👑', '💡', '🎯', '😂', '🍺']
 const BLESK_DOODLE_CHARS = ['⚡', '🦊', '✨', '🔤', '💡', '⭐', '🍺', '🎯', '💬', '🏆']
 const BINGO_DOODLE_CHARS = ['🎱', '⭐', '✨', '🍀', '🏆', '🎲', '💗', '🔴', '🟡', '🍺']
 // Faraón: pyramídy, hieroglyfy a zlato (egyptský dizajn, brožúra brozura-faraon).
@@ -504,24 +506,6 @@ function ChameleonSvg({ variant = 0, size = 40 }: { variant?: number; size?: num
   )
 }
 
-/** Intro Kto z nás? — reflektor + maskot, fanfára, ťuknutím preskočí. */
-function KtoIntro({ onDone }: { onDone: () => void }) {
-  useEffect(() => {
-    playKtoIntro()
-    const t = window.setTimeout(onDone, 3600)
-    return () => window.clearTimeout(t)
-  }, [onDone])
-  return (
-    <div className="kto-intro" role="dialog" aria-label="Kto z nás?" onClick={onDone}>
-      <div className="kto-intro-beam" />
-      <div className="kto-intro-mascot"><MascotImg mode="ktoznas" size={220} /></div>
-      <h1 className="kto-intro-title">👉 Kto z nás?</h1>
-      <p>Na koho to najviac sedí?</p>
-      <span className="muted small">Ťuknutím preskočiť</span>
-    </div>
-  )
-}
-
 /** Úvodná animácia pri otvorení stránky hry z domova (Daniel 13. 12. 2026); pri štarte hry sa už neprehráva (Daniel 11. 12. 2026): celá obrazovka
  *  v téme hry, maskot v pohybe, nápis s odrazom, asi 3,6 s, ťuknutím sa
  *  preskočí. Len vizuálna vrstva nad hrou — hra pod ňou už beží. */
@@ -537,7 +521,7 @@ function GameIntro({ mode, onDone }: { mode: HomeMode; onDone: () => void }) {
   if (mode === 'chameleon') return <ChameleonIntro onDone={onDone} />
   if (mode === 'cmaranica') return <CmaranicaIntro onDone={onDone} />
   if (mode === 'obrazok') return <ObrazokIntro onDone={onDone} />
-  if (mode === 'ktoznas') return <KtoIntro onDone={onDone} />
+  if (mode === 'ktoznas') return <KtoZnasIntro onDone={onDone} />
   if (mode === 'pripad') return <PripadIntro onDone={onDone} />
   if (mode === 'faraon') return <FaraonIntro onDone={onDone} />
   if (mode === 'bingo') return <BingoIntro onDone={onDone} />
@@ -785,7 +769,7 @@ const MASCOT_FILES: Partial<Record<HomeMode, string>> = {
   kviz: 'sova',
   pesnicka: 'vinyl',
   obrazok: 'robot-objektiv',
-  ktoznas: 'reflektor',
+  ktoznas: 'flaska',
   blesk: 'liska',
   bingo: 'bingo-lopticka',
   faraon: 'faraon',
@@ -797,6 +781,8 @@ function loadMascotUrl(name: string): Promise<string> {
   if (name === 'robot') name = 'robot-objektiv'
   // Staré Pivko (uložené v profile) → Pivko v plášti s obálkou (13. 12. 2026).
   if (name === 'pivko') name = 'pivko-plast'
+  // Starý reflektor Kto z nás? (uložený v profile) → fľaša (28. 12. 2026).
+  if (name === 'reflektor') name = 'flaska'
   let pr = mascotUrlCache.get(name)
   if (!pr) {
     pr = fetch(`/maskoti/${name}.b64.txt`)
@@ -1101,7 +1087,7 @@ const PROFILE_MASCOT_AVATARS = [
   { id: 'maskot:vinyl', file: 'vinyl', label: 'Vinyl' },
   { id: 'maskot:pivko-plast', file: 'pivko-plast', label: 'Pivko v plášti' },
   { id: 'maskot:robot-objektiv', file: 'robot-objektiv', label: 'Robot' },
-  { id: 'maskot:reflektor', file: 'reflektor', label: 'Reflektor' },
+  { id: 'maskot:flaska', file: 'flaska', label: 'Fľaša' },
 ]
 const PROFILE_AVATARS = [
   '🦎', '🦉', '🍺', '🕵️', '🎨', '🧠', '🔒', '✏️', '💭', '🤐', '⭐', '🎲',
@@ -1550,9 +1536,9 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
   ktoznas: [
     { title: 'Otázka o vašej partii', text: 'Appka ukáže otázku typu „Kto z nás najčastejšie mešká?“' },
     { title: 'Tajne hlasuj za hráča', text: 'Ťukni na hráča, na ktorého to podľa teba najviac sedí. Za seba sa hlasovať nedá.' },
-    { title: 'Reflektor a body', text: 'Hráč s najviac hlasmi je v reflektore a dostane +2 body. Kto za neho hlasoval, má +1 bod.' },
+    { title: 'Fľaša a body', text: 'Hráč s najviac hlasmi je ten, na koho fľaša ukazuje, a dostane +2 body. Kto za neho hlasoval, má +1 bod.' },
     { title: '5, 10 alebo 15 kôl', text: 'Hostiteľ v lobby zvolí počet kôl. Otázky sa neopakujú.' },
-    { title: 'Víťaz večera', text: 'Po poslednom kole vyhráva hráč s najviac bodmi. Appka ukáže aj to, kto bol najčastejšie v reflektore.' },
+    { title: 'Víťaz večera', text: 'Po poslednom kole vyhráva hráč s najviac bodmi. Appka ukáže aj to, na koho fľaša najčastejšie ukázala.' },
   ],
   blesk: [
     { title: 'Kategória a písmeno', text: 'Appka ukáže kategóriu (napr. Zviera) a písmeno (napr. P).' },
@@ -1653,7 +1639,7 @@ const RULES_META: Record<HomeMode, { title: string; players: string; icon: strin
   kviz: { title: 'Krčmový kvíz', players: '1–10 hráčov', icon: '🧠' },
   pesnicka: { title: 'Hádaj pesničku', players: '1–10 hráčov', icon: '🎵' },
   obrazok: { title: 'Čo je to?', players: '1–10 hráčov', icon: '🤖📸' },
-  ktoznas: { title: 'Kto z nás?', players: '2–10 hráčov', icon: '👉' },
+  ktoznas: { title: 'Kto z nás?', players: '2–10 hráčov', icon: '🍾' },
   blesk: { title: 'Bleskové slová', players: '2–10 hráčov', icon: '⚡' },
   pripad: { title: 'Prípad večera', players: '1–10 hráčov', icon: '🗂️' },
   bingo: { title: 'Bingo', players: '1–10 hráčov', icon: '🎱' },
@@ -9075,7 +9061,7 @@ export default function App() {
                 ) : effMode === 'obrazok' ? (
                   <h1 className="obrazok-logo">🤖📸 Čo je to?</h1>
                 ) : effMode === 'ktoznas' ? (
-                  <h1 className="ktoznas-logo">👉 Kto z nás?</h1>
+                  <h1 className="ktoznas-logo">🍾 Kto z nás?</h1>
                 ) : effMode === 'blesk' ? (
                   <h1 className="blesk-logo">⚡ Bleskové slová</h1>
                 ) : effMode === 'pripad' ? (
@@ -9759,7 +9745,7 @@ export default function App() {
                       <span className="obrazok-logo rules-logo-new">🤖📸 Čo je to?</span>
                     )}
                     {rulesMode === 'ktoznas' && (
-                      <span className="ktoznas-logo rules-logo-new">👉 Kto z nás?</span>
+                      <span className="ktoznas-logo rules-logo-new">🍾 Kto z nás?</span>
                     )}
                     {rulesMode === 'blesk' && (
                       <span className="blesk-logo rules-logo-new">⚡ Bleskové slová</span>
@@ -10712,7 +10698,7 @@ export default function App() {
                             : state.asociacie?.blesk
                             ? '⚡ Režim: Bleskové slová'
                             : state.asociacie?.kto
-                              ? '👉 Režim: Kto z nás?'
+                              ? '🍾 Režim: Kto z nás?'
                               : '🔥 Režim: Horúci symbol'
                           : state.mode === 'neprezrad'
                             ? '🤐 Režim: Neprezraď!'
@@ -11212,7 +11198,7 @@ export default function App() {
 
             {state.mode === 'asociacie' && state.asociacie?.kto && (
               <section className="card">
-                <p className="muted">👉 Otázka o partii, tajné hlasovanie, reflektor na víťaza kola.</p>
+                <p className="muted">🍾 Otázka o partii, tajné hlasovanie, fľaša ukáže na víťaza kola.</p>
                 <div className="chameleon-settings">
                   <p className="label">Počet kôl</p>
                   <div className="pills">

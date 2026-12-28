@@ -462,7 +462,7 @@ export function playObrazokLastChance(): void {
   ;[0, 0.16, 0.32].forEach((d) => tone(1318.5, t + d, 0.1, 'square', 0.14))
 }
 
-// 👉 Kto z nás? — reflektorová fanfára (Web Audio, žiadne súbory)
+// 🍾 Kto z nás? — fanfára fľaše (Web Audio, žiadne súbory)
 export function playKtoVote(): void {
   const c = ensureCtx(); if (!c || !soundEnabled()) return
   const t = c.currentTime + 0.02
@@ -473,11 +473,6 @@ export function playKtoReveal(): void {
   const t = c.currentTime + 0.02
   ;[523.25, 659.25, 783.99, 1046.5].forEach((fr, i) => tone(fr, t + i * 0.13, 0.4, 'triangle', 0.3))
   tone(1567.98, t + 0.55, 0.7, 'sine', 0.26)
-}
-export function playKtoIntro(): void {
-  const c = ensureCtx(); if (!c || !soundEnabled()) return
-  const t = c.currentTime + 0.02
-  ;[392, 523.25, 659.25, 783.99, 1046.5].forEach((fr, i) => tone(fr, t + i * 0.16, 0.45, 'triangle', 0.26))
 }
 
 /** Otočenie karty v Hádaj kto (brožúra 14. 12. 2026 bod 20). */

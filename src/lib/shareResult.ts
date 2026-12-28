@@ -3,7 +3,7 @@
 // súbory, obrázok sa stiahne a text sa skopíruje do schránky.
 
 export interface ShareResultOpts {
-  /** Nadpis obrázka aj zdieľania, napr. „👉 Kto z nás?“. */
+  /** Nadpis obrázka aj zdieľania, napr. „🍾 Kto z nás?“. */
   title: string
   /** Podnadpis, napr. „Vyhráva Zz Alfa!“. */
   subtitle: string

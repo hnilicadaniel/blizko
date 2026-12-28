@@ -22,6 +22,9 @@
 /index.html
   Cache-Control: no-store
 
+/subojmozgov
+  Cache-Control: no-store
+
 /sw.js
   Cache-Control: no-store
 

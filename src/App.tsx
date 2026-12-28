@@ -421,6 +421,18 @@ const BINGO_BLOCKED = true
  *  25. 12. 2026 otvoril verejne. */
 const FARAON_BLOCKED = false
 
+/** Priama adresa Súboja mozgov: blizko.win/subojmozgov (28. 12. 2026).
+ *  Cloudflare Pages pre neznámu cestu vráti index.html (SPA), appka
+ *  podľa cesty otvorí rovno Súboj mozgov. */
+function isSubojPath(): boolean {
+  try {
+    const p = window.location.pathname.replace(/\/+$/, '').toLowerCase()
+    return p === '/subojmozgov' || p === '/suboj-mozgov'
+  } catch {
+    return false
+  }
+}
+
 function readHomeMode(): HomeMode {
   try {
     const v = localStorage.getItem(HOME_MODE_KEY)
@@ -6048,8 +6060,15 @@ export default function App() {
   // aj keď má hráč rozrobenú úlohu Slovných schodov — v nej pokračuje
   // až po ťuknutí na hru (Daniel 13. 12. 2026).
   const [homeView, setHomeView] = useState<'grid' | 'game'>('grid')
-  // Súboj mozgov: overlay z dlaždice na domove / QR ?suboj=KÓD.
-  const [subojOpen, setSubojOpen] = useState(false)
+  // Súboj mozgov: overlay z dlaždice na domove / QR ?suboj=KÓD /
+  // priama adresa blizko.win/subojmozgov.
+  const [subojOpen, setSubojOpen] = useState(isSubojPath)
+  // Špeciálna stránka blizko.win/subojmozgov: kvíz sa otvorí hneď,
+  // po jeho zatvorení ostane vlastná stránka Súboja (nie domov hier).
+  const [subojPage, setSubojPage] = useState(isSubojPath)
+  useEffect(() => {
+    if (subojPage) document.title = 'Súboj mozgov | ?BLIZKO!'
+  }, [subojPage])
   // Prípad večera: po PIN-e server vydá HMAC token; drží ho len pamäť
   // tejto stránky (PIN ani token sa nikam neukladajú, po obnovení sa
   // PIN pýta znova) a panel ním sťahuje prípady zo servera.
@@ -8800,6 +8819,8 @@ export default function App() {
         onClose={() => setSubojOpen(false)}
         onPlayGame={(mode) => {
           setSubojOpen(false)
+          setSubojPage(false)
+          if (isSubojPath()) window.history.replaceState(null, '', '/')
           setHomeTab('domov')
           setHomeMode(mode as HomeMode)
           setHomeView('game')
@@ -8988,6 +9009,60 @@ export default function App() {
                       </div>
                     </section>
                       )
+    if (subojPage && !subojOpen) {
+      return (
+        <div className="app" style={{ background: 'linear-gradient(180deg,#1e1b4b,#312e81 55%,#4c1d95)', minHeight: '100dvh' }}>
+          {connectionBanner}
+          <main className="content" style={{ maxWidth: 720, margin: '0 auto', padding: '32px 18px 48px', textAlign: 'center', color: '#fff' }}>
+            <p style={{ fontWeight: 900, letterSpacing: 2, margin: 0 }}>
+              <span style={{ color: '#facc15' }}>?</span>BLIZKO<span style={{ color: '#ec4899' }}>!</span>
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'center', marginTop: 10 }}>
+              <MascotImg mode="asociacie" file="mozog" size={150} />
+            </div>
+            <h1 style={{ fontSize: 'clamp(42px,11vw,72px)', lineHeight: 1.02, margin: '6px 0 10px', textShadow: '4px 4px 0 #ec4899' }}>
+              SÚBOJ<br />MOZGOV
+            </h1>
+            <p style={{ fontSize: 20, lineHeight: 1.45, fontWeight: 700, margin: '0 auto 22px', maxWidth: 560 }}>
+              Krčmový vedomostný kvíz pre tímy. Stačí telefón, nič neinštaluješ.
+            </p>
+            {subojLive?.live && (
+              <p style={{ display: 'inline-block', background: '#dc2626', border: '3px solid #fff', borderRadius: 999, padding: '7px 16px', fontWeight: 900 }}>
+                ● NAŽIVO{subojLive.teams ? ` · ${subojLive.teams} tímov` : ''}
+              </p>
+            )}
+            <div style={{ display: 'grid', gap: 12, maxWidth: 440, margin: '18px auto 0' }}>
+              <button type="button" className="btn primary big" onClick={() => setSubojOpen(true)}>
+                🧠 Vstúpiť do kvízu
+              </button>
+              <button
+                type="button"
+                className="btn big"
+                onClick={() => {
+                  setSubojPage(false)
+                  window.history.replaceState(null, '', '/')
+                }}
+              >
+                🎲 Všetky hry ?BLIZKO!
+              </button>
+            </div>
+            <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 12, marginTop: 30, textAlign: 'left' }}>
+              {[
+                ['👥 Tímy', 'Hrajte v tímoch, jeden telefón na tím.'],
+                ['📺 TV obrazovka', 'Otázky a poradie vidí celý podnik na televízore.'],
+                ['🎵 Obrázky a hudba', 'Klasické, obrázkové, hudobné aj zoraďovacie otázky.'],
+              ].map(([title, text]) => (
+                <article key={title} style={{ background: 'rgba(255,255,255,.12)', border: '2px solid rgba(255,255,255,.35)', borderRadius: 18, padding: 16 }}>
+                  <h2 style={{ margin: '0 0 6px', fontSize: 19 }}>{title}</h2>
+                  <p style={{ margin: 0, lineHeight: 1.45 }}>{text}</p>
+                </article>
+              ))}
+            </section>
+            <p style={{ marginTop: 26, fontWeight: 800, opacity: .92 }}>blizko.win/subojmozgov</p>
+          </main>
+        </div>
+      )
+    }
     return (
       <div className={homeClass}>
         {subojOverlay}

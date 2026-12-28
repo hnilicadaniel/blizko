@@ -39,6 +39,8 @@ interface Props {
   initialCode?: string
   /** Oddelený vstup zo špeciálnej stránky: hráči / moderátor (PIN). */
   initialTab?: 'tim' | 'moderator'
+  /** Zo špeciálnej stránky: vstup je oddelený, bez prepínača tím/moderátor. */
+  separateEntry?: boolean
   profile: SubojProfile
   onClose: () => void
   /** Otvorí hru z ?BLIZKO! počas čakania/prestávky (návrat cez banner). */
@@ -455,7 +457,7 @@ function SadReveal({ teams, onSkip }: { teams: SubojView['teams']; onSkip?: () =
   )
 }
 
-export default function SubojMozgov({ initialCode, initialTab, profile, onClose, onPlayGame }: Props) {
+export default function SubojMozgov({ initialCode, initialTab, separateEntry, profile, onClose, onPlayGame }: Props) {
   const [session, setSession] = useState<SubojSession | null>(() => loadSubojSession())
   const [view, setView] = useState<SubojView | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -930,6 +932,7 @@ export default function SubojMozgov({ initialCode, initialTab, profile, onClose,
           <EntryScreen
             initialCode={initialCode ?? ''}
             initialTab={initialTab ?? 'tim'}
+            separateEntry={separateEntry}
             profile={profile}
             onSession={startSession}
             showToast={showToast}
@@ -1202,12 +1205,14 @@ function ThemePicker({
 function EntryScreen({
   initialCode,
   initialTab,
+  separateEntry,
   profile,
   onSession,
   showToast,
 }: {
   initialCode: string
   initialTab: 'tim' | 'moderator'
+  separateEntry?: boolean
   profile: SubojProfile
   onSession: (s: SubojSession) => void
   showToast: (m: string) => void
@@ -1388,6 +1393,11 @@ function EntryScreen({
             Tvoje štatistiky: {stats.evenings}× večer · {stats.wins}× výhra · najlepšie {stats.best} b
           </p>
         )}
+        {separateEntry ? (
+          <h3 style={{ margin: '4px 0 12px', fontSize: 24 }}>
+            {initialTab === 'moderator' ? '🎤 Vstup pre moderátora' : '👥 Vstup pre hráčov'}
+          </h3>
+        ) : (
         <div className="suboj-pills" role="tablist" aria-label="Kto si">
           <button type="button" className={`suboj-pill ${tab === 'tim' && !gateTab ? 'active' : ''}`} onClick={() => { setGateTab(null); setTab('tim') }}>
             👥 Sme tím
@@ -1396,6 +1406,7 @@ function EntryScreen({
             🎤 Moderátor
           </button>
         </div>
+        )}
 
         {gateTab && (
           <>

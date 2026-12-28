@@ -8654,7 +8654,7 @@ export default function App() {
         type="button"
         className="game-tile game-tile-suboj"
         aria-label="Súboj mozgov — kvízový večer v krčme"
-        onClick={() => { if (!game.isTestMode() && isGameDisabled('suboj')) { showToast('🧠 Súboj mozgov je momentálne vypnutý.') } else setSubojOpen(true) }}
+        onClick={() => { if (!game.isTestMode() && isGameDisabled('suboj')) { showToast('🧠 Súboj mozgov je momentálne vypnutý.') } else { setSubojPage(true); window.history.replaceState(null, '', '/subojmozgov') } }}
       >
         <span className="game-tile-suboj-mascot" aria-hidden="true">
           {/* Mozog patrí Súboju mozgov; chobotnica len Horúcemu symbolu (Daniel 18. 12. 2026). */}
@@ -8821,6 +8821,7 @@ export default function App() {
       <SubojMozgov
         initialCode={subojInitialCode}
         initialTab={subojEntry}
+        separateEntry={subojPage}
         profile={profile}
         onClose={() => setSubojOpen(false)}
         onPlayGame={(mode) => {

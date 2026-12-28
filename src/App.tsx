@@ -177,6 +177,9 @@ const ObrazokIntro = lazy(() =>
 const FaraonIntro = lazy(() =>
   import('./components/FaraonIntro').then((m) => ({ default: m.FaraonIntro })),
 )
+const BingoIntro = lazy(() =>
+  import('./components/BingoIntro').then((m) => ({ default: m.BingoIntro })),
+)
 
 const panelFallback = (
   <section className="card center">
@@ -546,6 +549,7 @@ function GameIntro({ mode, onDone }: { mode: HomeMode; onDone: () => void }) {
   if (mode === 'ktoznas') return <KtoIntro onDone={onDone} />
   if (mode === 'pripad') return <PripadIntro onDone={onDone} />
   if (mode === 'faraon') return <FaraonIntro onDone={onDone} />
+  if (mode === 'bingo') return <BingoIntro onDone={onDone} />
   return null
 }
 

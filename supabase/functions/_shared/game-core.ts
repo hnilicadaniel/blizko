@@ -160,6 +160,10 @@ export {
   subojHighScores,
   subojArchive, subojLeague, subojSaveCustomQuestion, subojDeleteCustomQuestion,
   subojUseCustomQuestion, subojNewSeason,
+  // Editor balíčkov (Windows program): prepisy pevných + vlastné balíčky.
+  subojEditorPacks, subojEditorGetPack, subojEditorSaveQuestion,
+  subojEditorResetQuestion, subojEditorCreatePack, subojEditorRenamePack,
+  subojEditorDeletePack, subojEditorAddQuestion, subojEditorDeleteQuestion,
 } from './suboj.ts'
 
 const SUBOJ_GUARD_MSG =
@@ -2282,6 +2286,9 @@ interface BackupSnapshot {
     dailyChallengeResults: unknown[]
     bugReports: unknown[]
     subojArchive: unknown
+    /** Editor balíčkov Súboja (prepisy + vlastné balíčky); staré
+     *  snímky ho nemajú a obnova ho vtedy preskočí. */
+    subojEditor?: unknown
   }
 }
 
@@ -2345,6 +2352,8 @@ async function buildBackupSnapshot(): Promise<BackupSnapshot> {
     supabase.from('bug_reports').select('*').order('created_at', { ascending: false }).limit(1000),
     supabase.from('games').select('kviz_state').eq('code', 'SUBOJ-ARCHIV').maybeSingle(),
   ])
+  const editor = await supabase
+    .from('games').select('kviz_state').eq('code', 'BLIZKO-SUBOJ-EDITOR').maybeSingle()
   const visitorsPerDay: Record<string, number> = {}
   for (const row of (visitors.data ?? []) as { day: string }[]) {
     visitorsPerDay[row.day] = (visitorsPerDay[row.day] ?? 0) + 1
@@ -2356,6 +2365,7 @@ async function buildBackupSnapshot(): Promise<BackupSnapshot> {
     dailyChallengeResults: challenges.data ?? [],
     bugReports: bugs.data ?? [],
     subojArchive: archive.data?.kviz_state ?? null,
+    subojEditor: editor.data?.kviz_state ?? null,
   }
   return {
     at: new Date().toISOString(),
@@ -2367,6 +2377,7 @@ async function buildBackupSnapshot(): Promise<BackupSnapshot> {
       dailyChallengeResults: data.dailyChallengeResults.length,
       bugReports: data.bugReports.length,
       subojArchive: data.subojArchive ? 1 : 0,
+      subojEditor: data.subojEditor ? 1 : 0,
     },
     bytes: JSON.stringify(data).length,
     data,
@@ -2609,6 +2620,34 @@ export async function restoreBackup(
       if (error) throw new Error('Obnova archívu Súboja mozgov zlyhala.')
     }
     restored.subojArchive = 1
+  }
+  if (snapshot.data.subojEditor) {
+    const { data: existing } = await supabase
+      .from('games')
+      .select('id')
+      .eq('code', 'BLIZKO-SUBOJ-EDITOR')
+      .maybeSingle()
+    if (existing) {
+      const { error } = await supabase
+        .from('games')
+        .update({ kviz_state: snapshot.data.subojEditor })
+        .eq('id', existing.id)
+      if (error) throw new Error('Obnova editora balíčkov Súboja mozgov zlyhala.')
+    } else {
+      const { error } = await supabase.from('games').insert({
+        code: 'BLIZKO-SUBOJ-EDITOR',
+        status: 'finished',
+        mode: 'kviz',
+        duration_seconds: null,
+        ends_at: null,
+        round: 1,
+        target_score: null,
+        kviz_state: snapshot.data.subojEditor,
+        is_test: true,
+      })
+      if (error) throw new Error('Obnova editora balíčkov Súboja mozgov zlyhala.')
+    }
+    restored.subojEditor = 1
   }
   return { restored }
 }

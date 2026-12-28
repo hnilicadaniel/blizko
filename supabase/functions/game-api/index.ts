@@ -203,6 +203,16 @@ const ACTIONS: Record<string, (...args: any[]) => Promise<any>> = {
   subojDeleteCustomQuestion: core.subojDeleteCustomQuestion,
   subojUseCustomQuestion: core.subojUseCustomQuestion,
   subojNewSeason: core.subojNewSeason,
+  // Editor balíčkov (Windows program, moderátorský PIN ako prvý argument).
+  subojEditorPacks: core.subojEditorPacks,
+  subojEditorGetPack: core.subojEditorGetPack,
+  subojEditorSaveQuestion: core.subojEditorSaveQuestion,
+  subojEditorResetQuestion: core.subojEditorResetQuestion,
+  subojEditorCreatePack: core.subojEditorCreatePack,
+  subojEditorRenamePack: core.subojEditorRenamePack,
+  subojEditorDeletePack: core.subojEditorDeletePack,
+  subojEditorAddQuestion: core.subojEditorAddQuestion,
+  subojEditorDeleteQuestion: core.subojEditorDeleteQuestion,
 }
 
 // Akcie, po ktorých netreba pingovať ostatné telefóny (čítanie / mimo hry).
@@ -249,6 +259,16 @@ const NO_PING = new Set([
   'subojSaveCustomQuestion',
   'subojDeleteCustomQuestion',
   'subojNewSeason',
+  // Editor balíčkov: PIN je prvý argument, nesmie pingovať.
+  'subojEditorPacks',
+  'subojEditorGetPack',
+  'subojEditorSaveQuestion',
+  'subojEditorResetQuestion',
+  'subojEditorCreatePack',
+  'subojEditorRenamePack',
+  'subojEditorDeletePack',
+  'subojEditorAddQuestion',
+  'subojEditorDeleteQuestion',
 ])
 
 // Rate-limit v pamäti izolátu: enumerácia kódov hier, hádanie PIN-u
@@ -403,6 +423,15 @@ const PIN_ACTIONS = new Set([
   'subojSaveCustomQuestion',
   'subojDeleteCustomQuestion',
   'subojNewSeason',
+  'subojEditorPacks',
+  'subojEditorGetPack',
+  'subojEditorSaveQuestion',
+  'subojEditorResetQuestion',
+  'subojEditorCreatePack',
+  'subojEditorRenamePack',
+  'subojEditorDeletePack',
+  'subojEditorAddQuestion',
+  'subojEditorDeleteQuestion',
   'getTrafficOverview',
   'exportBackup',
   'restoreBackup',
@@ -568,6 +597,12 @@ Deno.serve(async (req: Request) => {
   const ADMIN_OR_PUBLIC = new Set([
     'maintenanceVerifyPin', 'getSiteStatus', 'adminGetSettings',
     'adminSetMaintenance', 'adminSetGameEnabled', 'adminSendPush',
+    // Editor balíčkov je chránený moderátorským PIN-om a Daniel ho
+    // používa z Windows programu aj počas údržby stránky.
+    'subojEditorPacks', 'subojEditorGetPack', 'subojEditorSaveQuestion',
+    'subojEditorResetQuestion', 'subojEditorCreatePack',
+    'subojEditorRenamePack', 'subojEditorDeletePack',
+    'subojEditorAddQuestion', 'subojEditorDeleteQuestion',
   ])
   if (
     !ADMIN_OR_PUBLIC.has(action) && (await siteMaintenanceOn()) &&

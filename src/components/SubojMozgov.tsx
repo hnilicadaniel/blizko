@@ -23,6 +23,7 @@ import {
   type SubojArchive,
   type SubojLeague,
   type SubojCustomQuestionInput,
+  type SubojEditorPackMeta,
 } from '../lib/suboj'
 import { isTestMode } from '../lib/game'
 import { soundEnabled } from '../lib/sounds'
@@ -1116,8 +1117,19 @@ export default function SubojMozgov({ initialCode, profile, onClose, onPlayGame 
   )
 }
 
-/** Výber témy/balíka — rovnaký pri vytváraní večera aj pri novej hre. */
-function ThemePicker({ theme, setTheme }: { theme: string; setTheme: (t: string) => void }) {
+/** Výber témy/balíka — rovnaký pri vytváraní večera aj pri novej hre.
+ *  Vlastné balíčky z editora sa ponúkajú len pri vytváraní večera
+ *  (EntryScreen ich načíta po overení PIN-u). */
+function ThemePicker({
+  theme,
+  setTheme,
+  customPacks = [],
+}: {
+  theme: string
+  setTheme: (t: string) => void
+  customPacks?: SubojEditorPackMeta[]
+}) {
+  const selectedCustom = customPacks.find((p) => p.id === theme)
   return (
     <>
       <label>Téma večera</label>
@@ -1139,6 +1151,7 @@ function ThemePicker({ theme, setTheme }: { theme: string; setTheme: (t: string)
           {theme.startsWith('balik') && (
             <span> · vybrané: {SUBOJ_THEMES.find((t) => t.id === theme)?.label.replace('📦 ', '')}</span>
           )}
+          {selectedCustom && <span> · vybrané: {selectedCustom.label}</span>}
         </summary>
         {PACK_GROUPS.map((g) => (
           <div key={g.label} className="suboj-pack-group">
@@ -1157,6 +1170,23 @@ function ThemePicker({ theme, setTheme }: { theme: string; setTheme: (t: string)
             </div>
           </div>
         ))}
+        {customPacks.length > 0 && (
+          <div className="suboj-pack-group">
+            <h4>✏️ Vlastné balíčky</h4>
+            <div className="suboj-pills">
+              {customPacks.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  className={`suboj-pill ${theme === p.id ? 'active' : ''}`}
+                  onClick={() => setTheme(p.id)}
+                >
+                  📦 {p.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </details>
     </>
   )
@@ -1210,6 +1240,22 @@ function EntryScreen({
   const [archive, setArchive] = useState<SubojArchive | null>(null)
   const [archiveError, setArchiveError] = useState<string | null>(null)
   const [archiveBusy, setArchiveBusy] = useState(false)
+  // Vlastné balíčky z editora (Windows program) — ponúknu sa pri
+  // vytváraní večera. Zlyhanie načítania večer neblokuje, len sa
+  // skupina Vlastné balíčky neukáže.
+  const [customPacks, setCustomPacks] = useState<SubojEditorPackMeta[]>([])
+  useEffect(() => {
+    if (tab !== 'moderator' || !verifiedPin) return
+    let alive = true
+    subojApi.editorPacks(verifiedPin)
+      .then((r) => {
+        if (alive) setCustomPacks((r.packs ?? []).filter((p) => p.custom))
+      })
+      .catch(() => {
+        if (alive) setCustomPacks([])
+      })
+    return () => { alive = false }
+  }, [tab, verifiedPin])
   useEffect(() => {
     if (tab !== 'moderator' || !verifiedPin) return
     let alive = true
@@ -1511,7 +1557,7 @@ function EntryScreen({
               onChange={(e) => setVenue(e.target.value.slice(0, 60))}
               placeholder="Napr. Krčma pod hrádzou"
             />
-            <ThemePicker theme={theme} setTheme={setTheme} />
+            <ThemePicker theme={theme} setTheme={setTheme} customPacks={customPacks} />
             <button
               type="button"
               className="suboj-btn big"
@@ -3805,7 +3851,9 @@ Pripojte sa na blizko.win → dlaždica Súboj mozgov na domovskej obrazovke.`
           <p className="muted small">
             {view.theme.startsWith('balik')
               ? `${SUBOJ_THEMES.find((t) => t.id === view.theme)?.label.replace('📦 ', '')} je pevný skontrolovaný set 5 kôl × 10 otázok + 4 cvičné. Otázky sa v ňom nemenia.`
-              : 'Predvolene 5 kôl × 10 otázok bez pevných kategórií; typy otázok sa miešajú kdekoľvek. Zmena kôl/témy pregeneruje set.'}{' '}
+              : view.theme.startsWith('vlastny-')
+                ? `Vlastný balíček „${view.themeLabel ?? ''}“ z editora: ${view.settings.rounds} ${view.settings.rounds === 1 ? 'kolo' : 'kôl'} × 10 otázok. Kolá určuje balíček, otázky sa upravujú v editore.`
+                : 'Predvolene 5 kôl × 10 otázok bez pevných kategórií; typy otázok sa miešajú kdekoľvek. Zmena kôl/témy pregeneruje set.'}{' '}
             Večer trvá do 2 hodín.
           </p>
 
@@ -3859,7 +3907,9 @@ Pripojte sa na blizko.win → dlaždica Súboj mozgov na domovskej obrazovke.`
             <p className="muted small">
               {view.theme.startsWith('balik')
                 ? `${SUBOJ_THEMES.find((t) => t.id === view.theme)?.label.replace('📦 ', '')} je pevný a skontrolovaný; tu si ho moderátor môže celý pozrieť aj so správnymi odpoveďami a zaujímavosťami.`
-                : 'Otázky musí pred večerom skontrolovať moderátor. Nevhodnú vymeň, celý set vieš pregenerovať. Témy sa v rámci večera neopakujú.'}
+                : view.theme.startsWith('vlastny-')
+                  ? `Vlastný balíček „${view.themeLabel ?? ''}“ z editora; tu si ho moderátor môže celý pozrieť aj so správnymi odpoveďami. Pregenerovanie dotiahne aktuálnu podobu z editora.`
+                  : 'Otázky musí pred večerom skontrolovať moderátor. Nevhodnú vymeň, celý set vieš pregenerovať. Témy sa v rámci večera neopakujú.'}
             </p>
             {!view.theme.startsWith('balik') && (
               <button
@@ -3890,7 +3940,7 @@ Pripojte sa na blizko.win → dlaždica Súboj mozgov na domovskej obrazovke.`
                       Hodnotenie tímov: {(hq.rating.sum / hq.rating.count).toFixed(1)} ⭐ ({hq.rating.count}×)
                     </div>
                   )}
-                  {!view.theme.startsWith('balik') && (
+                  {!view.theme.startsWith('balik') && !view.theme.startsWith('vlastny-') && (
                     <button
                       type="button"
                       className="suboj-pill"

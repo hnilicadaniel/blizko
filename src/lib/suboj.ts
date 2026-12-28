@@ -174,6 +174,9 @@ export interface SubojView {
   phase: SubojPhase
   venue: string
   theme: string
+  /** Názov pevného/vlastného balíčka; pri témach null. Starší server
+   *  ho nemusí posielať. */
+  themeLabel?: string | null
   test: boolean
   settings: { rounds: number; perRound: number; breakMinutes: number }
   breakVote: {
@@ -408,8 +411,23 @@ export interface SubojCustomQuestionInput {
   category?: string
 }
 
+/** Balíček z editora (Windows program): pevný aj vlastný. Pri
+ *  vytváraní večera sa ponúkajú vlastné (custom=true), theme = id. */
+export interface SubojEditorPackMeta {
+  id: string
+  label: string
+  category: string
+  custom: boolean
+  questions: number
+  practice: number
+  /** Počet prepísaných otázok pevného balíčka. */
+  edited: number
+}
+
 export const subojApi = {
   verifyPin: (pin: string) => call<{ ok: true }>('subojVerifyPin', [pin]),
+  editorPacks: (pin: string) =>
+    call<{ packs: SubojEditorPackMeta[] }>('subojEditorPacks', [pin]),
   createEvening: (pin: string, venue: string, theme: string) =>
     call<{ code: string; hostToken: string }>('subojCreateEvening', [pin, venue, theme, isTestMode()]),
   unlock: (code: string, pin: string, role: 'host' | 'tv') =>

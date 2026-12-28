@@ -38,6 +38,23 @@ import {
   type Game,
 } from './db.ts'
 import { newMediaKey, subojAudioUrl, subojImageUrl } from './media-proxy.ts'
+import {
+  cleanEditorQuestion,
+  customPackRounds,
+  customPackUnfilled,
+  editorOverrideKey,
+  editorTemplateQuestion,
+  emptyEditorStore,
+  fixedPackCategory,
+  isCustomPackId,
+  normalizeEditorStore,
+  EDITOR_LIMITS,
+  EDITOR_TEMPLATE_MARK,
+  type SubojEditorCustomPack,
+  type SubojEditorQuestion,
+  type SubojEditorStore,
+  type SubojEditorStoredQuestion,
+} from './suboj-editor.ts'
 import { KVIZ_QUESTIONS } from './data/kvizQuestions.ts'
 import { KVIZ_FACT_IMAGES } from './data/kvizFactImages.ts'
 import { OBRAZKY, OBRAZOK_KATEGORIE } from './data/obrazky.ts'
@@ -300,6 +317,11 @@ export interface SubojState {
   lastSkippedAt?: string | null
   venue: string
   theme: string
+  /** Názov balíčka tak, ako ho moderátor pozná (pevný label / názov
+   *  vlastného balíčka z editora); pri témach chýba. Ukladá sa pri
+   *  vytvorení večera, aby premenovanie/zmazanie balíčka v editore
+   *  nezmenilo bežiaci večer ani zápis do histórie. */
+  themeLabel?: string
   settings: { rounds: number; perRound: number; breakMinutes: number }
   breakVote: { open: boolean; votes: Record<string, SubojBreakMode>; result: SubojBreakMode | null }
   teams: SubojTeam[]
@@ -476,7 +498,8 @@ function slimQuestion(q: SubojQuestion): SubojQuestion {
   if (q.type === 'obrazkova') {
     return {
       key: q.key, type: q.type, options: q.options, correct: q.correct,
-      imageId: q.imageId, difficulty: q.difficulty, source: q.source,
+      imageId: q.imageId, imageReveal: q.imageReveal,
+      difficulty: q.difficulty, source: q.source,
     } as SubojQuestion
   }
   // hudobna: možnosti (náhodní distraktori), preview a interpret ostanú
@@ -914,7 +937,17 @@ async function generateQuestion(
   return classicQuestion(difficulty, theme, used)
 }
 
-async function balikQuestion(spec: SubojBalikPolozka, label: string): Promise<SubojQuestion> {
+/**
+ * Rozlíši položku pevného balíčka na plnú otázku z bánk.
+ * `media=false` je pre editor balíčkov: hudobná otázka sa rozlíši
+ * len z banky (text, možnosti, interpret) a NEvolá iTunes — editor
+ * nesmie závisieť od siete a previewUrl nepotrebuje.
+ */
+async function balikQuestion(
+  spec: SubojBalikPolozka,
+  label: string,
+  media = true,
+): Promise<SubojQuestion> {
   if (spec.type === 'klasicka-vlastna') {
     return {
       key: `mv-${label}-${spec.question}`, type: 'klasicka', category: spec.category ?? 'Hudobné kvízy', question: spec.question,
@@ -941,8 +974,8 @@ async function balikQuestion(spec: SubojBalikPolozka, label: string): Promise<Su
   }
   if (spec.type === 'hudobna-vlastna') {
     let previewUrl: string | null = null
-    for (let attempt = 0; attempt < 3 && !previewUrl; attempt++) previewUrl = await musicPreview(spec.id)
-    if (!previewUrl) throw new Error(`${label}: ukážka skladby „${spec.title}“ sa nepodarila načítať. Skús vytvoriť večer znova.`)
+    for (let attempt = 0; media && attempt < 3 && !previewUrl; attempt++) previewUrl = await musicPreview(spec.id)
+    if (media && !previewUrl) throw new Error(`${label}: ukážka skladby „${spec.title}“ sa nepodarila načítať. Skús vytvoriť večer znova.`)
     return {
       key: `hv-${label}-${spec.id}`, type: 'hudobna', category: spec.category, question: 'Ktorá pesnička hrá?',
       options: [...spec.options], correct: 0,
@@ -982,8 +1015,8 @@ async function balikQuestion(spec: SubojBalikPolozka, label: string): Promise<Su
   const song = PESNICKY.find((s) => s.id === spec.id)
   if (!song || spec.options[0] !== song.title) throw new Error(`${label}: pesnička ${spec.id} nesedí.`)
   let previewUrl: string | null = null
-  for (let attempt = 0; attempt < 3 && !previewUrl; attempt++) previewUrl = await musicPreview(song.id)
-  if (!previewUrl) throw new Error(`${label}: ukážka skladby „${song.title}“ sa nepodarila načítať. Skús vytvoriť večer znova.`)
+  for (let attempt = 0; media && attempt < 3 && !previewUrl; attempt++) previewUrl = await musicPreview(song.id)
+  if (media && !previewUrl) throw new Error(`${label}: ukážka skladby „${song.title}“ sa nepodarila načítať. Skús vytvoriť večer znova.`)
   return {
     key: `p${song.id}`, type: 'hudobna', category: song.category, question: 'Ktorá pesnička hrá?',
     options: [...spec.options], correct: 0,
@@ -1069,21 +1102,292 @@ function fixedPackLabel(theme: string): string | null {
   return FIXED_PACKS[theme]?.label ?? null
 }
 
-async function generateFixedPack(theme: string): Promise<{ questions: SubojQuestion[]; practice: SubojQuestion[] }> {
+// ---------------------------------------------------------------------------
+// Editor balíčkov (28. 12. 2026): moderátor vo Windows programe upravuje
+// otázky pevných balíčkov a vytvára vlastné balíčky. Úpravy žijú v
+// samostatnom zázname BLIZKO-SUBOJ-EDITOR (vzor BLIZKO-ADMIN / archív,
+// bez migrácie): {blizkoSubojEditor:true, version, overrides:{},
+// customPacks:[]}. Pevné balíčky v kóde sa nikdy nemenia — prepis
+// (override) sa aplikuje až pri generovaní setu večera. Čistá logika
+// (validácia, šablóny, kategórie) je v suboj-editor.ts.
+// ---------------------------------------------------------------------------
+
+const EDITOR_CODE = 'BLIZKO-SUBOJ-EDITOR'
+const EDITOR_MAX_CUSTOM_PACKS = 50
+const EDITOR_MAX_PRACTICE = 20
+const EDITOR_MAX_QUESTIONS = 200
+const EDITOR_MIN_PRACTICE = 1
+const EDITOR_MIN_QUESTIONS = 10
+
+/**
+ * Načíta úložisko editora. `create=false` je len čítanie pre hru
+ * (prepisy / vlastný balíček pri vytváraní večera) — chýbajúci záznam
+ * znamená prázdny editor a nič sa nezapisuje. Editor akcie používajú
+ * `create=true`, záznam sa vytvorí pri prvom použití.
+ */
+async function fetchEditorStore(
+  create = false,
+): Promise<{ id: string; store: SubojEditorStore }> {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const { data, error } = await supabase
+      .from('games')
+      .select('id, kviz_state')
+      .eq('code', EDITOR_CODE)
+      .maybeSingle()
+    if (!error && data) {
+      return { id: data.id as string, store: normalizeEditorStore(data.kviz_state) }
+    }
+    if (error && (error as { code?: string }).code !== 'PGRST116') {
+      throw new Error('Editor balíčkov sa nepodarilo načítať.')
+    }
+    if (!create) return { id: '', store: emptyEditorStore() }
+    const store = emptyEditorStore()
+    const { data: inserted, error: insertError } = await supabase
+      .from('games')
+      .insert({
+        code: EDITOR_CODE,
+        status: 'finished',
+        mode: 'kviz',
+        duration_seconds: null,
+        ends_at: null,
+        round: 1,
+        target_score: null,
+        kviz_state: store,
+        is_test: true,
+      })
+      .select('id')
+      .maybeSingle()
+    if (!insertError && inserted) return { id: inserted.id as string, store }
+    // Súbežné vytvorenie záznamu — načítaj ten, čo vyhral.
+    if ((insertError as { code?: string } | null)?.code !== '23505') {
+      throw new Error('Editor balíčkov sa nepodarilo vytvoriť.')
+    }
+  }
+  throw new Error('Editor balíčkov sa nepodarilo načítať.')
+}
+
+/** Verziou strážený zápis editora (rovnaký vzor ako updateArchive).
+ *  Mutátor môže vyhodiť validačnú chybu — tá sa propaguje bez opakovania. */
+async function updateEditorStore(
+  mutate: (s: SubojEditorStore) => SubojEditorStore | null,
+): Promise<SubojEditorStore> {
+  for (let attempt = 0; attempt < 30; attempt++) {
+    const { id, store } = await fetchEditorStore(true)
+    const expectedVersion = store.version
+    const next = mutate(store)
+    if (!next) return store
+    next.version = expectedVersion + 1
+    const { data: updated, error } = await supabase
+      .from('games')
+      .update({ kviz_state: next })
+      .eq('id', id)
+      .eq('kviz_state->>version', String(expectedVersion))
+      .select('id')
+      .maybeSingle()
+    if (error) throw new Error('Úpravu balíčka sa nepodarilo uložiť — skús to znova.')
+    if (updated) return next
+    if (attempt + 1 < 30) {
+      await new Promise((r) => setTimeout(r, Math.random() * Math.min(180, 12 * 2 ** attempt)))
+    }
+  }
+  throw new Error('Úpravu balíčka sa nepodarilo uložiť — skús to znova.')
+}
+
+function toEditorQuestion(q: SubojQuestion, edited: boolean): SubojEditorQuestion {
+  return {
+    type: q.type,
+    category: q.category,
+    question: q.question,
+    options: [...(q.options ?? [])],
+    correct: q.correct,
+    items: [...(q.items ?? [])],
+    notes: [...(q.notes ?? [])],
+    fact: q.fact,
+    difficulty: q.difficulty,
+    artist: q.artist ?? '',
+    edited,
+  }
+}
+
+/**
+ * Rozlíšené otázky pevného balíčka pre editor (bez siete — hudobné
+ * bez iTunes) s aplikovanými prepismi. Prepis s iným typom, než má
+ * originál, sa ignoruje (uloženie typ meniť nedovolí; poistka pre
+ * poškodený záznam).
+ */
+async function resolveFixedPackEditor(
+  packId: string,
+  store: SubojEditorStore,
+): Promise<{ practice: SubojEditorQuestion[]; questions: SubojEditorQuestion[] }> {
+  const pack = FIXED_PACKS[packId]
+  const resolveList = async (
+    specs: SubojBalikPolozka[],
+    practice: boolean,
+  ): Promise<SubojEditorQuestion[]> => {
+    const out: SubojEditorQuestion[] = []
+    for (let i = 0; i < specs.length; i++) {
+      const base = await balikQuestion(specs[i], pack.label, false)
+      const override = store.overrides[editorOverrideKey(packId, practice, i)]
+      if (override && override.type === base.type) {
+        out.push({ ...override, options: [...override.options], items: [...override.items], notes: [...override.notes], edited: true })
+      } else {
+        out.push(toEditorQuestion(base, false))
+      }
+    }
+    return out
+  }
+  return {
+    practice: await resolveList(pack.practice, true),
+    questions: await resolveList(pack.questions, false),
+  }
+}
+
+/**
+ * Aplikuje prepis editora na vygenerovanú otázku večera. Prepísané
+ * polia vyhrávajú, médium originálu (imageId / previewUrl /
+ * imageReveal) ostáva — obrázok ani ukážka sa v editore nemenia.
+ * source='moderator' bráni zoštíhleniu na odkaz do banky, takže
+ * upravené texty prežijú uloženie stavu. factImage z banky sa zahodí,
+ * k upravenej zaujímavosti by nemusel sedieť.
+ */
+function applyEditorOverride(
+  q: SubojQuestion,
+  override: SubojEditorStoredQuestion,
+): SubojQuestion {
+  return {
+    ...q,
+    type: override.type,
+    category: override.category,
+    question: override.question,
+    options: [...override.options],
+    correct: override.correct,
+    items: override.type === 'zoradovacka' ? [...override.items] : undefined,
+    notes: override.type === 'zoradovacka' ? [...override.notes] : undefined,
+    fact: override.fact,
+    factImage: null,
+    difficulty: override.difficulty,
+    artist: override.type === 'hudobna' ? override.artist : q.artist,
+    source: 'moderator',
+  }
+}
+
+async function generateFixedPack(
+  theme: string,
+): Promise<{ questions: SubojQuestion[]; practice: SubojQuestion[]; label: string }> {
   const pack = FIXED_PACKS[theme]
   const practice: SubojQuestion[] = []
   for (const spec of pack.practice) practice.push(await balikQuestion(spec, pack.label))
   const questions: SubojQuestion[] = []
   for (const spec of pack.questions) questions.push(await balikQuestion(spec, pack.label))
-  return { questions, practice }
+  // Prepisy editora: pri chybe načítania sa hrá originál (fail-open
+  // len pre prepisy — večer nesmie padnúť kvôli editoru).
+  try {
+    const { store } = await fetchEditorStore(false)
+    const applyList = (list: SubojQuestion[], isPractice: boolean) => {
+      list.forEach((q, i) => {
+        const override = store.overrides[editorOverrideKey(theme, isPractice, i)]
+        if (override && override.type === q.type) list[i] = applyEditorOverride(q, override)
+      })
+    }
+    applyList(practice, true)
+    applyList(questions, false)
+  } catch (e) {
+    console.error('Prepisy editora sa nepodarilo načítať, hrá sa originál:', e)
+  }
+  return { questions, practice, label: pack.label }
+}
+
+/** Otázky vlastného balíčka ako set večera. Balíček nesie len textové
+ *  otázky (klasická / zoraďovačka) — obrázková a hudobná bez média
+ *  sa doň uložiť nedajú a nevyplnená šablóna večer odmietne. */
+function generateCustomPack(pack: SubojEditorCustomPack): {
+  questions: SubojQuestion[]
+  practice: SubojQuestion[]
+  label: string
+} {
+  const unfilled = customPackUnfilled(pack)
+  if (unfilled) {
+    throw new Error(
+      `Vlastný balíček „${pack.label}“ ešte nie je vyplnený: ` +
+        `doplniť treba ${unfilled.count} ${unfilled.count === 1 ? 'otázku' : 'otázok'} ` +
+        `(prvá: ${unfilled.first}). Doplň ich v editore balíčkov a skús znova.`,
+    )
+  }
+  const toQuestion = (
+    q: SubojEditorStoredQuestion,
+    practice: boolean,
+    i: number,
+  ): SubojQuestion => ({
+    key: `vlastny-${pack.id}-${practice ? 'p' : 'q'}-${i}`,
+    type: q.type,
+    category: q.category,
+    question: q.question,
+    options: [...q.options],
+    correct: q.correct,
+    items: q.type === 'zoradovacka' ? [...q.items] : undefined,
+    notes: q.type === 'zoradovacka' ? [...q.notes] : undefined,
+    fact: q.fact,
+    factImage: null,
+    difficulty: q.difficulty,
+    source: 'moderator',
+  })
+  return {
+    questions: pack.questions.map((q, i) => toQuestion(q, false, i)),
+    practice: pack.practice.map((q, i) => toQuestion(q, true, i)),
+    label: pack.label,
+  }
+}
+
+async function lookupCustomPack(packId: string): Promise<SubojEditorCustomPack | null> {
+  const { store } = await fetchEditorStore(false)
+  return store.customPacks.find((p) => p.id === packId) ?? null
+}
+
+/**
+ * Téma z požiadavky na platnú tému večera: pevný balíček / téma
+ * z THEMES, existujúci vlastný balíček (theme = jeho id, kolá podľa
+ * počtu otázok, 10 na kolo), inak 'mix'. `rounds/perRound` null =
+ * rozhodne volajúci (predvolené nastavenie večera).
+ */
+async function resolveSubojTheme(theme: string): Promise<{
+  theme: string
+  label: string | null
+  rounds: number | null
+  perRound: number | null
+}> {
+  if (FIXED_PACKS[theme]) {
+    return { theme, label: FIXED_PACKS[theme].label, rounds: 5, perRound: 10 }
+  }
+  if (THEMES[theme] !== undefined) {
+    return { theme, label: null, rounds: null, perRound: null }
+  }
+  if (isCustomPackId(theme)) {
+    const pack = await lookupCustomPack(theme)
+    if (pack) {
+      return {
+        theme,
+        label: pack.label,
+        rounds: customPackRounds(pack.questions.length),
+        perRound: 10,
+      }
+    }
+  }
+  return { theme: 'mix', label: null, rounds: null, perRound: null }
 }
 
 async function generateSet(
   rounds: number,
   perRound: number,
   theme: string,
-): Promise<{ questions: SubojQuestion[]; practice: SubojQuestion[] }> {
+): Promise<{ questions: SubojQuestion[]; practice: SubojQuestion[]; label: string | null }> {
   if (FIXED_PACKS[theme]) return generateFixedPack(theme)
+  if (isCustomPackId(theme)) {
+    const pack = await lookupCustomPack(theme)
+    if (!pack) {
+      throw new Error('Vlastný balíček už v editore nie je — vyber iný balíček alebo tému.')
+    }
+    return generateCustomPack(pack)
+  }
   const total = rounds * perRound
   const used = new Set<string>()
   // Typy kdekoľvek: ~60 % klasické, 15 % obrázkové, 10 % hudobné, 15 % zoraďovačky.
@@ -1108,7 +1412,7 @@ async function generateSet(
     const q = await generateQuestion(t, 1, theme, used)
     if (q) practice.push(q)
   }
-  return { questions, practice }
+  return { questions, practice, label: null }
 }
 
 // ---------------------------------------------------------------------------
@@ -1315,6 +1619,7 @@ export function subojView(code: string, state: SubojState, role: SubojRole, myTe
     phase: state.phase,
     venue: state.venue,
     theme: state.theme,
+    themeLabel: state.themeLabel ?? null,
     test: state.test,
     settings: state.settings,
     breakVote: {
@@ -1845,8 +2150,11 @@ async function updateArchive(
   throw new Error('Archív moderátora sa nepodarilo aktualizovať — skús to znova.')
 }
 
-/** Názov balíčka/témy do histórie. */
-function packLabel(theme: string): string {
+/** Názov balíčka/témy do histórie. Pri vlastnom balíčku je názov
+ *  uložený vo večeri (themeLabel) — balíček sa medzitým mohol
+ *  premenovať alebo zmazať. */
+function packLabel(theme: string, themeLabel?: string): string {
+  if (themeLabel) return themeLabel
   const fixed = fixedPackLabel(theme)
   if (fixed) return fixed
   if (theme === 'mix') return 'Mix všetkého'
@@ -1944,7 +2252,7 @@ async function archiveFinishedEvening(code: string, state: SubojState): Promise<
         date: prev?.date ?? state.finishedAt ?? new Date().toISOString(),
         venue: state.venue,
         theme: state.theme,
-        pack: packLabel(state.theme),
+        pack: packLabel(state.theme, state.themeLabel),
         seasonId: prev?.seasonId ?? a.season.id,
         teams: teams.map((t, i) => ({
           name: t.name,
@@ -2021,8 +2329,13 @@ export async function subojCreateEvening(
   // 17. 12. 2026) — vlastný PIN sa už nastaviť nedá, inak by si
   // ktokoľvek vytvoril večer s vlastným PIN-om a dostal sa dnu.
   assertModeratorPin(pin)
-  const cleanTheme = THEMES[theme] !== undefined ? theme : 'mix'
-  const { questions, practice } = await generateSet(5, 10, cleanTheme)
+  // Vlastný balíček z editora: theme = jeho id, overí sa existencia
+  // v DB (neexistujúci padne na 'mix'), kolá podľa počtu otázok.
+  const resolved = await resolveSubojTheme(String(theme ?? ''))
+  const cleanTheme = resolved.theme
+  const rounds = resolved.rounds ?? 5
+  const perRound = resolved.perRound ?? 10
+  const { questions, practice, label } = await generateSet(rounds, perRound, cleanTheme)
   const hostToken = generateToken()
   const state: SubojState = {
     suboj: true,
@@ -2037,7 +2350,8 @@ export async function subojCreateEvening(
     tvTokenHashes: [],
     venue: String(venue ?? '').trim().slice(0, 60),
     theme: cleanTheme,
-    settings: { rounds: 5, perRound: 10, breakMinutes: 5 },
+    themeLabel: label ?? resolved.label ?? undefined,
+    settings: { rounds, perRound, breakMinutes: 5 },
     breakVote: { open: false, votes: {}, result: null },
     teams: [],
     questions,
@@ -2322,19 +2636,59 @@ export async function subojUpdateSettings(
   const { state } = initial
   await assertHost(state, hostToken)
   if (state.phase !== 'lobby') throw new Error('Nastavenia sa menia len pred začiatkom večera.')
-  const theme = opts.theme && THEMES[opts.theme] !== undefined ? opts.theme : state.theme
-  // Pevné balíky sú set 5 × 10; iný počet kôl/otázok by ich rozbil.
-  const rounds = FIXED_PACKS[theme] ? 5 : Math.min(7, Math.max(3, Math.round(Number(opts.rounds ?? state.settings.rounds))))
-  const perRound = FIXED_PACKS[theme] ? 10 : Math.min(15, Math.max(5, Math.round(Number(opts.perRound ?? state.settings.perRound))))
+  // Téma: známa téma/pevný balíček, alebo existujúci vlastný balíček
+  // z editora; neznáma hodnota tému nemení (doterajšie správanie).
+  let theme = state.theme
+  let themeLabel = state.themeLabel
+  let customPack: SubojEditorCustomPack | null = null
+  const requested = typeof opts.theme === 'string' ? opts.theme : ''
+  if (requested && requested !== state.theme) {
+    if (THEMES[requested] !== undefined) {
+      theme = requested
+      themeLabel = fixedPackLabel(requested) ?? undefined
+    } else if (isCustomPackId(requested)) {
+      customPack = await lookupCustomPack(requested)
+      if (customPack) {
+        theme = requested
+        themeLabel = customPack.label
+      }
+    }
+  } else if (isCustomPackId(theme)) {
+    // Bežiaci vlastný balíček: názov a počet kôl sa zosúladia
+    // s editorom. Pri chybe načítania (alebo zmazanom balíčku)
+    // ostáva nastavenie večera — prestávka/miesto sa meniť dajú ďalej.
+    try {
+      customPack = await lookupCustomPack(theme)
+    } catch {
+      customPack = null
+    }
+    if (customPack) themeLabel = customPack.label
+  }
+  // Pevné balíky sú set 5 × 10 a vlastný balíček má kolá podľa počtu
+  // otázok (10 na kolo); iný počet kôl/otázok by ich rozbil, preto sa
+  // pri nich opts.rounds/perRound ignorujú.
+  const rounds = FIXED_PACKS[theme]
+    ? 5
+    : isCustomPackId(theme)
+      ? customPack
+        ? customPackRounds(customPack.questions.length)
+        : state.settings.rounds
+      : Math.min(7, Math.max(3, Math.round(Number(opts.rounds ?? state.settings.rounds))))
+  const perRound =
+    FIXED_PACKS[theme] || isCustomPackId(theme)
+      ? 10
+      : Math.min(15, Math.max(5, Math.round(Number(opts.perRound ?? state.settings.perRound))))
   const breakMinutes = Math.min(10, Math.max(3, Math.round(Number(opts.breakMinutes ?? state.settings.breakMinutes))))
   const venue = typeof opts.venue === 'string' ? opts.venue.trim().slice(0, 60) : state.venue
   const needRegen =
     rounds !== state.settings.rounds || perRound !== state.settings.perRound || theme !== state.theme
   const generated = needRegen ? await generateSet(rounds, perRound, theme) : null
+  if (generated?.label) themeLabel = generated.label
   await updateSuboj(code, (s) => {
     if (s.phase !== 'lobby') return null
     s.settings = { rounds, perRound, breakMinutes }
     s.theme = theme
+    s.themeLabel = themeLabel
     s.venue = venue
     if (generated) {
       s.questions = generated.questions
@@ -2351,11 +2705,21 @@ export async function subojRegenerateSet(code: string, hostToken: string): Promi
   const { state } = initial
   await assertHost(state, hostToken)
   if (state.phase !== 'lobby') throw new Error('Set sa dá pregenerovať len pred začiatkom.')
+  // Pri vlastnom balíčku pregenerovanie dotiahne aktuálnu podobu
+  // z editora (vrátane zmien počtu otázok — kolá sa prepočítajú).
   const generated = await generateSet(state.settings.rounds, state.settings.perRound, state.theme)
   await updateSuboj(code, (s) => {
     if (s.phase !== 'lobby') return null
     s.questions = generated.questions
     s.practice = generated.practice
+    if (isCustomPackId(s.theme)) {
+      s.settings = {
+        ...s.settings,
+        rounds: customPackRounds(generated.questions.length),
+        perRound: 10,
+      }
+    }
+    if (generated.label) s.themeLabel = generated.label
     s.nextIndex = 0
     s.log.push('Moderátor pregeneroval celý set otázok.')
     return s
@@ -2368,6 +2732,7 @@ export async function subojReplaceQuestion(code: string, hostToken: string, inde
   await assertHost(state, hostToken)
   if (state.phase !== 'lobby') throw new Error('Otázky sa menia len pred začiatkom večera.')
   if (FIXED_PACKS[state.theme]) throw new Error(`${fixedPackLabel(state.theme)} je pevný skontrolovaný set, otázky sa v ňom nemenia.`)
+  if (isCustomPackId(state.theme)) throw new Error(`Vlastný balíček „${state.themeLabel ?? ''}“ sa upravuje v editore balíčkov, otázky sa v ňom počas večera nemenia.`)
   const old = state.questions[index]
   if (!old) throw new Error('Otázka neexistuje.')
   const used = new Set(state.questions.map((q) => q.key))
@@ -2392,6 +2757,7 @@ export async function subojAddVenueQuestion(
   await assertHost(state, hostToken)
   if (state.phase !== 'lobby') throw new Error('Otázky podniku sa pridávajú pred začiatkom.')
   if (FIXED_PACKS[state.theme]) throw new Error(`Do pevného balíka ${fixedPackLabel(state.theme)} sa otázky podniku nepridávajú.`)
+  if (isCustomPackId(state.theme)) throw new Error(`Do vlastného balíčka „${state.themeLabel ?? ''}“ sa otázky podniku nepridávajú — uprav ho v editore balíčkov.`)
   const question = String(q?.question ?? '').trim()
   const options = (Array.isArray(q?.options) ? q.options : []).map((o) => String(o).trim()).filter(Boolean)
   const correct = Math.round(Number(q?.correct))
@@ -3381,10 +3747,13 @@ export async function subojNewGame(code: string, hostToken: string, theme: strin
   const initial = await fetchSubojGame(code)
   const { state } = initial
   await assertHost(state, hostToken)
-  const cleanTheme = THEMES[theme] !== undefined ? theme : 'mix'
+  // Vlastný balíček z editora: theme = jeho id, overí sa existencia
+  // v DB (neexistujúci padne na 'mix'), kolá podľa počtu otázok.
+  const resolved = await resolveSubojTheme(String(theme ?? ''))
+  const cleanTheme = resolved.theme
   // Pevné balíky sú set 5 × 10; pri témach ostáva nastavenie večera.
-  const rounds = FIXED_PACKS[cleanTheme] ? 5 : state.settings.rounds
-  const perRound = FIXED_PACKS[cleanTheme] ? 10 : state.settings.perRound
+  const rounds = resolved.rounds ?? state.settings.rounds
+  const perRound = resolved.perRound ?? state.settings.perRound
   const generated = await generateSet(rounds, perRound, cleanTheme)
   // Skončená hra patrí do histórie/ligy skôr, než sa body vynulujú.
   if (state.phase === 'finished') await archiveFinishedEvening(code, state)
@@ -3395,6 +3764,7 @@ export async function subojNewGame(code: string, hostToken: string, theme: strin
     // inak by sa nová hra nikdy nezapísala do archívu/ligy.
     s.expired = false
     s.theme = cleanTheme
+    s.themeLabel = generated.label ?? resolved.label ?? undefined
     s.settings = { ...s.settings, rounds, perRound }
     s.questions = generated.questions
     s.practice = generated.practice
@@ -3445,7 +3815,7 @@ export async function subojNewGame(code: string, hostToken: string, theme: strin
       t.fastestMs = null
     }
     s.log.push(
-      `Nová hra: moderátor vybral ${fixedPackLabel(cleanTheme) ?? `tému ${cleanTheme}`}, ` +
+      `Nová hra: moderátor vybral ${generated.label ?? resolved.label ?? `tému ${cleanTheme}`}, ` +
         'body vynulované, tímy a TV ostávajú pripojené.',
     )
     return s
@@ -3648,6 +4018,371 @@ export async function subojNewSeason(
     return a
   })
   return archiveView(archive)
+}
+
+// --- Editor balíčkov: akcie pre Windows program (28. 12. 2026) ---
+// Všetky chránené moderátorským PIN-om ako prvým argumentom; v
+// game-api sú v NO_PING, PIN_ACTIONS aj ADMIN_OR_PUBLIC, takže
+// fungujú aj počas údržby stránky a PIN nikdy neskončí v názve
+// broadcast kanála. Úložisko a generovanie sú vyššie pri FIXED_PACKS.
+
+function cleanEditorPackLabel(label: unknown, fallback: string): string {
+  const clean = String(label ?? '').trim()
+  if (clean.length > EDITOR_LIMITS.label) {
+    throw new Error(`Názov balíčka je príliš dlhý (najviac ${EDITOR_LIMITS.label} znakov).`)
+  }
+  return clean || fallback
+}
+
+function newCustomPackId(): string {
+  const buf = new Uint8Array(6)
+  crypto.getRandomValues(buf)
+  return `vlastny-${[...buf].map((b) => b.toString(16).padStart(2, '0')).join('')}`
+}
+
+function findCustomPackOrThrow(
+  store: SubojEditorStore,
+  packId: string,
+): SubojEditorCustomPack {
+  const pack = store.customPacks.find((p) => p.id === packId)
+  if (!pack) throw new Error('Vlastný balíček sa v editore nenašiel.')
+  return pack
+}
+
+function assertEditorIndex(index: unknown, length: number): number {
+  const idx = Math.round(Number(index))
+  if (!Number.isInteger(idx) || idx < 0 || idx >= length) {
+    throw new Error('Otázka v balíčku neexistuje.')
+  }
+  return idx
+}
+
+/**
+ * Kópia otázky do vlastného balíčka. Obrázková a hudobná otázka sa
+ * skopíruje ako klasická textová BEZ média (obrázok ani ukážka sa do
+ * vlastného balíčka neprenášajú) a text nesie značku šablóny, takže
+ * balíček sa nedá hrať, kým moderátor texty neprepíše — inak by
+ * tímy videli „Čo je na obrázku?“ bez obrázka. Správna odpoveď je
+ * v texte uvedená len pre moderátora v editore.
+ */
+function copiedEditorQuestion(q: SubojEditorQuestion): SubojEditorStoredQuestion {
+  if (q.type === 'obrazkova') {
+    return cleanEditorQuestion({
+      type: 'klasicka',
+      category: q.category,
+      question:
+        `Obrázková otázka bez obrázka ${EDITOR_TEMPLATE_MARK} text otázky ` +
+        `(správna odpoveď: ${q.options[q.correct] ?? ''})`,
+      options: q.options,
+      correct: q.correct,
+      fact: q.fact,
+      difficulty: q.difficulty,
+    })
+  }
+  if (q.type === 'hudobna') {
+    return cleanEditorQuestion({
+      type: 'klasicka',
+      category: q.category,
+      question:
+        `Hudobná otázka bez ukážky ${EDITOR_TEMPLATE_MARK} text otázky ` +
+        `(skladba: ${q.options[q.correct] ?? ''}, interpret: ${q.artist})`,
+      options: q.options,
+      correct: q.correct,
+      fact: q.fact,
+      difficulty: q.difficulty,
+    })
+  }
+  return cleanEditorQuestion(q)
+}
+
+/** Zoznam balíčkov editora: všetkých 70 pevných + vlastné.
+ *  `edited` je počet prepísaných otázok pevného balíčka. */
+export async function subojEditorPacks(pin: string) {
+  assertModeratorPin(pin)
+  const { store } = await fetchEditorStore(true)
+  const categoryOrder = ['Všeobecné', 'Slovensko', 'Vianočné', 'Obrázkové', 'Filmy', 'Hudobné']
+  const fixed = Object.entries(FIXED_PACKS)
+    .map(([id, pack]) => ({
+      id,
+      label: pack.label,
+      category: fixedPackCategory(id) ?? 'Všeobecné',
+      custom: false,
+      questions: pack.questions.length,
+      practice: pack.practice.length,
+      edited: Object.keys(store.overrides).filter((k) => k.startsWith(`${id}:`)).length,
+    }))
+    .sort(
+      (a, b) =>
+        categoryOrder.indexOf(a.category) - categoryOrder.indexOf(b.category) ||
+        a.label.localeCompare(b.label, 'sk'),
+    )
+  const custom = store.customPacks.map((pack) => ({
+    id: pack.id,
+    label: pack.label,
+    category: 'Vlastné',
+    custom: true,
+    questions: pack.questions.length,
+    practice: pack.practice.length,
+    edited: 0,
+  }))
+  return { packs: [...fixed, ...custom] }
+}
+
+/** Celý balíček pre editor: rozlíšené texty z bánk (hudobné bez
+ *  iTunes) s aplikovanými prepismi, resp. uložené otázky vlastného. */
+export async function subojEditorGetPack(pin: string, packId: string) {
+  assertModeratorPin(pin)
+  const id = String(packId ?? '')
+  const { store } = await fetchEditorStore(true)
+  if (FIXED_PACKS[id]) {
+    const resolved = await resolveFixedPackEditor(id, store)
+    return {
+      id,
+      label: FIXED_PACKS[id].label,
+      category: fixedPackCategory(id) ?? 'Všeobecné',
+      custom: false,
+      practice: resolved.practice,
+      questions: resolved.questions,
+    }
+  }
+  const pack = findCustomPackOrThrow(store, id)
+  const withEdited = (list: SubojEditorStoredQuestion[]): SubojEditorQuestion[] =>
+    list.map((q) => ({
+      ...q,
+      options: [...q.options],
+      items: [...q.items],
+      notes: [...q.notes],
+      edited: false,
+    }))
+  return {
+    id: pack.id,
+    label: pack.label,
+    category: 'Vlastné',
+    custom: true,
+    practice: withEdited(pack.practice),
+    questions: withEdited(pack.questions),
+  }
+}
+
+/**
+ * Uloží otázku z editora. Pevný balíček = prepis (override), typ
+ * otázky sa nemení (médium originálu ostáva); vlastný balíček =
+ * zápis priamo do balíčka a nesie len textové typy.
+ */
+export async function subojEditorSaveQuestion(
+  pin: string,
+  packId: string,
+  practice: boolean,
+  index: number,
+  q: unknown,
+): Promise<{ ok: true }> {
+  assertModeratorPin(pin)
+  const id = String(packId ?? '')
+  const isPractice = practice === true
+  if (FIXED_PACKS[id]) {
+    const pack = FIXED_PACKS[id]
+    const specs = isPractice ? pack.practice : pack.questions
+    const idx = assertEditorIndex(index, specs.length)
+    const base = await balikQuestion(specs[idx], pack.label, false)
+    const input = { ...((q ?? {}) as Record<string, unknown>) }
+    if (!String(input.type ?? '').trim()) input.type = base.type
+    if (input.type !== base.type) {
+      throw new Error(
+        'Typ otázky pevného balíčka sa v editore nemení — obrázok ani ukážka by sa stratili. ' +
+          'Ak chceš iný typ, skopíruj balíček ako vlastný.',
+      )
+    }
+    if (!String(input.category ?? '').trim()) input.category = base.category
+    const clean = cleanEditorQuestion(input)
+    await updateEditorStore((s) => {
+      s.overrides[editorOverrideKey(id, isPractice, idx)] = clean
+      return s
+    })
+    return { ok: true }
+  }
+  if (isCustomPackId(id)) {
+    const type = String(((q ?? {}) as Record<string, unknown>).type ?? '')
+    if (type === 'obrazkova' || type === 'hudobna') {
+      throw new Error(
+        'Vlastný balíček nesie len textové otázky (klasická / zoraďovačka) — ' +
+          'obrázok ani hudobnú ukážku doň uložiť nejde.',
+      )
+    }
+    const clean = cleanEditorQuestion(q)
+    await updateEditorStore((s) => {
+      const pack = findCustomPackOrThrow(s, id)
+      const list = isPractice ? pack.practice : pack.questions
+      list[assertEditorIndex(index, list.length)] = clean
+      return s
+    })
+    return { ok: true }
+  }
+  throw new Error('Balíček sa v editore nenašiel.')
+}
+
+/** Zmaže prepis otázky pevného balíčka — vráti sa pôvodná podoba. */
+export async function subojEditorResetQuestion(
+  pin: string,
+  packId: string,
+  practice: boolean,
+  index: number,
+): Promise<{ ok: true }> {
+  assertModeratorPin(pin)
+  const id = String(packId ?? '')
+  if (!FIXED_PACKS[id]) {
+    throw new Error('Pôvodná podoba sa vracia len pri pevnom balíčku — vlastný balíček ju nemá.')
+  }
+  const specs = practice === true ? FIXED_PACKS[id].practice : FIXED_PACKS[id].questions
+  const idx = assertEditorIndex(index, specs.length)
+  await updateEditorStore((s) => {
+    delete s.overrides[editorOverrideKey(id, practice === true, idx)]
+    return s
+  })
+  return { ok: true }
+}
+
+/**
+ * Nový vlastný balíček: bez zdroja 4 cvičné + 50 šablónových
+ * klasických otázok na vyplnenie, so zdrojom kópia rozlíšených
+ * otázok (vrátane prepisov; obrázkové/hudobné ako klasické textové
+ * bez médií, pozri copiedEditorQuestion).
+ */
+export async function subojEditorCreatePack(
+  pin: string,
+  label: string,
+  copyFromId?: string,
+): Promise<{ id: string; label: string }> {
+  assertModeratorPin(pin)
+  const copyId = String(copyFromId ?? '').trim()
+  let practice: SubojEditorStoredQuestion[]
+  let questions: SubojEditorStoredQuestion[]
+  let fallbackLabel = 'Nový vlastný balíček'
+  if (copyId) {
+    const { store } = await fetchEditorStore(true)
+    if (FIXED_PACKS[copyId]) {
+      const resolved = await resolveFixedPackEditor(copyId, store)
+      practice = resolved.practice.map(copiedEditorQuestion)
+      questions = resolved.questions.map(copiedEditorQuestion)
+      fallbackLabel = `${FIXED_PACKS[copyId].label} (kópia)`
+    } else if (isCustomPackId(copyId)) {
+      const source = findCustomPackOrThrow(store, copyId)
+      const copyList = (list: SubojEditorStoredQuestion[]) =>
+        list.map((q) => copiedEditorQuestion({ ...q, edited: false }))
+      practice = copyList(source.practice)
+      questions = copyList(source.questions)
+      fallbackLabel = `${source.label} (kópia)`
+    } else {
+      throw new Error('Zdrojový balíček na kopírovanie sa nenašiel.')
+    }
+  } else {
+    practice = [1, 2, 3, 4].map((n) => editorTemplateQuestion(n))
+    questions = Array.from({ length: 50 }, (_, i) => editorTemplateQuestion(i + 1))
+  }
+  const cleanLabel = cleanEditorPackLabel(label, fallbackLabel.slice(0, EDITOR_LIMITS.label))
+  let id = newCustomPackId()
+  await updateEditorStore((s) => {
+    if (s.customPacks.length >= EDITOR_MAX_CUSTOM_PACKS) {
+      throw new Error(`Vlastných balíčkov môže byť najviac ${EDITOR_MAX_CUSTOM_PACKS}.`)
+    }
+    while (s.customPacks.some((p) => p.id === id)) id = newCustomPackId()
+    s.customPacks.push({ id, label: cleanLabel, practice, questions })
+    return s
+  })
+  return { id, label: cleanLabel }
+}
+
+export async function subojEditorRenamePack(
+  pin: string,
+  packId: string,
+  label: string,
+): Promise<{ ok: true }> {
+  assertModeratorPin(pin)
+  const id = String(packId ?? '')
+  if (FIXED_PACKS[id]) throw new Error('Pevný balíček sa premenovať nedá.')
+  const cleanLabel = cleanEditorPackLabel(label, '')
+  if (!cleanLabel) throw new Error('Balíček potrebuje názov.')
+  await updateEditorStore((s) => {
+    findCustomPackOrThrow(s, id).label = cleanLabel
+    return s
+  })
+  return { ok: true }
+}
+
+export async function subojEditorDeletePack(
+  pin: string,
+  packId: string,
+): Promise<{ ok: true }> {
+  assertModeratorPin(pin)
+  const id = String(packId ?? '')
+  if (FIXED_PACKS[id]) throw new Error('Pevný balíček sa zmazať nedá.')
+  await updateEditorStore((s) => {
+    findCustomPackOrThrow(s, id)
+    s.customPacks = s.customPacks.filter((p) => p.id !== id)
+    return s
+  })
+  return { ok: true }
+}
+
+/** Pridá šablónovú otázku na koniec vlastného balíčka. */
+export async function subojEditorAddQuestion(
+  pin: string,
+  packId: string,
+  practice: boolean,
+): Promise<{ index: number }> {
+  assertModeratorPin(pin)
+  const id = String(packId ?? '')
+  if (FIXED_PACKS[id]) {
+    throw new Error('Do pevného balíčka sa otázky nepridávajú — skopíruj ho ako vlastný.')
+  }
+  const isPractice = practice === true
+  let newIndex = -1
+  await updateEditorStore((s) => {
+    const pack = findCustomPackOrThrow(s, id)
+    const list = isPractice ? pack.practice : pack.questions
+    const max = isPractice ? EDITOR_MAX_PRACTICE : EDITOR_MAX_QUESTIONS
+    if (list.length >= max) {
+      throw new Error(
+        isPractice
+          ? `Cvičných otázok môže byť najviac ${max}.`
+          : `Hlavných otázok môže byť najviac ${max}.`,
+      )
+    }
+    list.push(editorTemplateQuestion(list.length + 1))
+    newIndex = list.length - 1
+    return s
+  })
+  return { index: newIndex }
+}
+
+/** Zmaže otázku vlastného balíčka; minimá (1 cvičná, 10 hlavných) ostávajú. */
+export async function subojEditorDeleteQuestion(
+  pin: string,
+  packId: string,
+  practice: boolean,
+  index: number,
+): Promise<{ ok: true }> {
+  assertModeratorPin(pin)
+  const id = String(packId ?? '')
+  if (FIXED_PACKS[id]) {
+    throw new Error('Z pevného balíčka sa otázky nemažú — skopíruj ho ako vlastný.')
+  }
+  const isPractice = practice === true
+  await updateEditorStore((s) => {
+    const pack = findCustomPackOrThrow(s, id)
+    const list = isPractice ? pack.practice : pack.questions
+    const idx = assertEditorIndex(index, list.length)
+    const min = isPractice ? EDITOR_MIN_PRACTICE : EDITOR_MIN_QUESTIONS
+    if (list.length <= min) {
+      throw new Error(
+        isPractice
+          ? `Balíček musí mať aspoň ${min} cvičnú otázku.`
+          : `Balíček musí mať aspoň ${min} hlavných otázok.`,
+      )
+    }
+    list.splice(idx, 1)
+    return s
+  })
+  return { ok: true }
 }
 
 /** Odznak NAŽIVO na tlačidle Súboj mozgov (bez prezradenia kódu).

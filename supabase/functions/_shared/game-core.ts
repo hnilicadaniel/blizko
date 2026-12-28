@@ -489,6 +489,9 @@ export interface KresliGalleryEntry {
   seconds: number | null
   /** Ťahy po skončení kola (galéria F3); null, kým ich kresliaci nenahrá. */
   strokes: KresliStroke[] | null
+  /** Hlasovanie o najvtipnejšiu kresbu: id hráčov, ktorí dali 😂
+   *  (hlasuje sa po každom kole v reveal, uhádnuté aj neuhádnuté). */
+  funnyVotes?: string[]
 }
 
 /** Stav hry Čmáranica v games.kresli_state (JSONB, migrácia 0013). */
@@ -550,6 +553,12 @@ export interface KresliGalleryView {
   points: number
   seconds: number | null
   strokes: KresliStroke[] | null
+  /** Počet 😂 hlasov za najvtipnejšiu kresbu. */
+  funnyVotes: number
+  /** Dal som tejto kresbe 😂 ja? */
+  myFunnyVote: boolean
+  /** Smiem hlasovať? (nie za vlastnú kresbu) */
+  canVoteFunny: boolean
 }
 
 /** Klientsky pohľad na Čmáranicu — slovo aj ponuku vidí len kresliaci
@@ -6224,6 +6233,9 @@ function kresliView(
       seconds: g.seconds,
       strokes:
         state.phase === 'finished' || i === state.gallery.length - 1 ? g.strokes : null,
+      funnyVotes: (g.funnyVotes ?? []).length,
+      myFunnyVote: (g.funnyVotes ?? []).includes(me.id),
+      canVoteFunny: g.drawerId !== me.id,
     })),
     strokesMissing: !!(
       (isDrawer || me.is_host) &&
@@ -6783,6 +6795,35 @@ export async function saveKresliStrokes(
     const entry = s.gallery.find((g) => g.round === round)
     if (!entry || (entry.drawerId !== me.id && !me.is_host) || entry.strokes !== null) return null
     entry.strokes = clean
+    return s
+  })
+}
+
+/** Hlasovanie o najvtipnejšiu kresbu 😂 — po každom kole v reveal
+ *  (uhádnuté aj neuhádnuté) aj vo finále v galérii. Prepínač:
+ *  druhé ťuknutie hlas zruší. Za vlastnú kresbu sa nehlasuje. */
+export async function voteKresliFunny(
+  code: string,
+  token: string,
+  round: number,
+): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (game.mode !== 'kresli') throw new Error('Toto nie je režim Čmáranica.')
+  const state = await fetchKresliState(game.id)
+  if (!state || (state.phase !== 'reveal' && state.phase !== 'finished')) {
+    throw new Error('Hlasovať sa dá po skončení kola.')
+  }
+  const entry = state.gallery.find((g) => g.round === round)
+  if (!entry) throw new Error('Taká kresba v galérii nie je.')
+  if (entry.drawerId === me.id) throw new Error('Za vlastnú kresbu sa nehlasuje.')
+  await updateKresli(game.id, (s) => {
+    if (s.phase !== 'reveal' && s.phase !== 'finished') return null
+    const e = s.gallery.find((g) => g.round === round)
+    if (!e || e.drawerId === me.id) return null
+    const votes = e.funnyVotes ?? []
+    e.funnyVotes = votes.includes(me.id)
+      ? votes.filter((id) => id !== me.id)
+      : [...votes, me.id]
     return s
   })
 }

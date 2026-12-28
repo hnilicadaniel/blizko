@@ -474,6 +474,9 @@ export interface KresliGalleryEntry {
   seconds: number | null
   /** Ťahy po skončení kola (galéria F3); null, kým ich kresliaci nenahrá. */
   strokes: KresliStroke[] | null
+  /** Hlasovanie o najvtipnejšiu kresbu: id hráčov, ktorí dali 😂
+   *  (hlasuje sa po každom kole v reveal, uhádnuté aj neuhádnuté). */
+  funnyVotes?: string[]
 }
 
 /** Stav hry Čmáranica v games.kresli_state (JSONB, migrácia 0013). */
@@ -532,6 +535,12 @@ export interface KresliGalleryView {
   points: number
   seconds: number | null
   strokes: KresliStroke[] | null
+  /** Počet 😂 hlasov za najvtipnejšiu kresbu. */
+  funnyVotes: number
+  /** Dal som tejto kresbe 😂 ja? */
+  myFunnyVote: boolean
+  /** Smiem hlasovať? (nie za vlastnú kresbu) */
+  canVoteFunny: boolean
 }
 
 /** Klientsky pohľad na Čmáranicu — slovo aj ponuku vidí len kresliaci
@@ -1905,6 +1914,11 @@ export async function saveKresliStrokes(code: string,
   round: number,
   strokes: KresliStroke[],): Promise<void> {
   await callGameApi('saveKresliStrokes', [code, token, round, strokes])
+}
+export async function voteKresliFunny(code: string,
+token: string,
+  round: number,): Promise<void> {
+  await callGameApi('voteKresliFunny', [code, token, round])
 }
 export async function updateHadajKtoSettings(code: string,
   token: string,

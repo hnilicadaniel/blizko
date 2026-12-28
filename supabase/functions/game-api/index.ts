@@ -65,6 +65,7 @@ const ACTIONS: Record<string, (...args: any[]) => Promise<any>> = {
   nextKresliRound: core.nextKresliRound,
   cancelKresliRound: core.cancelKresliRound,
   saveKresliStrokes: core.saveKresliStrokes,
+  voteKresliFunny: core.voteKresliFunny,
   updateHadajKtoSettings: core.updateHadajKtoSettings,
   pickHadajKtoCharacter: core.pickHadajKtoCharacter,
   answerHadajKtoQuestion: core.answerHadajKtoQuestion,

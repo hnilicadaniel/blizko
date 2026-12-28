@@ -1404,6 +1404,10 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
       title: 'Hrá sa do cieľového skóre',
       text: 'Predvolene 10 bodov — pri remíze na cieli rozhodne rozhodujúce kolo kreslenia.',
     },
+    {
+      title: '😂 Najvtipnejšia kresba',
+      text: 'Po každom kole, uhádnutom aj neuhádnutom, môžeš kresbe dať 😂. Vo finále sa vyhlási najvtipnejšia kresba večera.',
+    },
   ],
   hadajkto: [
     {
@@ -3103,6 +3107,7 @@ function KresliPanel({
   onNext,
   onCancel,
   onSaveStrokes,
+  onVoteFunny,
 }: {
   kresli: game.KresliView
   players: PlayerView[]
@@ -3115,6 +3120,7 @@ function KresliPanel({
   onNext: (auto: boolean) => Promise<string | null>
   onCancel: () => void
   onSaveStrokes: (round: number, strokes: game.KresliStroke[]) => void
+  onVoteFunny: (round: number) => void
 }) {
   const [nowMs, setNowMs] = useState(Date.now())
   const [guessInput, setGuessInput] = useState('')
@@ -3561,7 +3567,11 @@ function KresliPanel({
   const maxPts = sorted.length > 0 ? sorted[0].totalPoints : 0
   const winners = sorted.filter((p) => p.totalPoints === maxPts && maxPts > 0)
   const lastGallery = kresli.gallery[kresli.gallery.length - 1]
-  const funniest = [...kresli.gallery].reverse().find((g) => !g.winnerName && g.strokes)
+  const maxFunnyVotes = Math.max(0, ...kresli.gallery.map((g) => g.funnyVotes ?? 0))
+  const funniest =
+    maxFunnyVotes > 0
+      ? kresli.gallery.filter((g) => (g.funnyVotes ?? 0) === maxFunnyVotes)
+      : []
   const opposingTeam =
     kresli.teamsEnabled &&
     !kresli.isDrawer &&
@@ -3614,6 +3624,20 @@ function KresliPanel({
     )
   )
 
+  const funnyVoteBtn = (g: game.KresliGalleryView) =>
+    g.canVoteFunny ? (
+      <button
+        type="button"
+        className={`btn small ${g.myFunnyVote ? 'primary' : 'ghost'}`}
+        disabled={acting}
+        onClick={() => onVoteFunny(g.round)}
+      >
+        😂 {g.myFunnyVote ? 'Tvoj hlas' : 'Najvtipnejšia'} ({g.funnyVotes ?? 0})
+      </button>
+    ) : (
+      <span className="muted small">😂 {g.funnyVotes ?? 0}</span>
+    )
+
   const galleryUi = kresli.gallery.length > 0 && (
     <div className="kresli-gallery">
       <h3>🖼️ Galéria kresieb večera</h3>
@@ -3627,6 +3651,7 @@ function KresliPanel({
                 kreslil/a {g.drawerName}
                 {g.winnerName ? ` · uhádol/la ${g.winnerName}` : ' · nikto neuhádol'}
               </span>
+              {funnyVoteBtn(g)}
               <button type="button" className="link-btn" onClick={() => void shareDrawing(g)}>
                 📤 Zdieľať obrázok
               </button>
@@ -3675,7 +3700,7 @@ function KresliPanel({
             </p>
           </div>
         )}
-        {(kresli.fastest || kresli.bestDrawer || funniest) && (
+        {(kresli.fastest || kresli.bestDrawer || funniest.length > 0) && (
           <div className="kresli-stats">
             <h3>📊 Štatistiky večera</h3>
             {kresli.fastest && (
@@ -3691,14 +3716,15 @@ function KresliPanel({
                 {kresli.bestDrawer.count === 1 ? 'uhádnutá kresba' : 'uhádnutých kresieb'}
               </p>
             )}
-            {funniest && (
-              <>
+            {funniest.map((g) => (
+              <div key={g.round}>
                 <p>
-                  😂 Najvtipnejšia neuhádnutá kresba: „{funniest.word}" od {funniest.drawerName}
+                  😂 Najvtipnejšia kresba večera: „{g.word}" od {g.drawerName} ({g.funnyVotes}{' '}
+                  {g.funnyVotes === 1 ? 'hlas' : g.funnyVotes < 5 ? 'hlasy' : 'hlasov'})
                 </p>
-                <StrokeCanvas strokes={funniest.strokes} className="kresli-paper kresli-paper-small" />
-              </>
-            )}
+                <StrokeCanvas strokes={g.strokes} className="kresli-paper kresli-paper-small" />
+              </div>
+            ))}
           </div>
         )}
         {galleryUi}
@@ -3937,6 +3963,12 @@ function KresliPanel({
           {kresli.lastPoints.length > 0 && (
             <p className="muted">
               Body: {kresli.lastPoints.map((p) => `${p.name} +${p.points}`).join(' · ')}
+            </p>
+          )}
+          {lastGallery && (
+            <p>
+              {funnyVoteBtn(lastGallery)}{' '}
+              <span className="muted small">Hlasuj za najvtipnejšiu kresbu večera</span>
             </p>
           )}
           {kresli.decisive && (
@@ -7779,6 +7811,13 @@ export default function App() {
     if (!session) return
     void runAction(async () => {
       await game.cancelKresliRound(session.code, session.token)
+    })
+  }
+
+  const voteKresliFunny = (round: number) => {
+    if (!session) return
+    void runAction(async () => {
+      await game.voteKresliFunny(session.code, session.token, round)
     })
   }
 
@@ -12148,6 +12187,7 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
                   onNext={nextKresliRound}
                   onCancel={cancelKresliRound}
                   onSaveStrokes={saveKresliStrokes}
+                  onVoteFunny={voteKresliFunny}
                 />
               ) : (
                 <section className="card center">
@@ -12680,6 +12720,7 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
                 onNext={nextKresliRound}
                 onCancel={cancelKresliRound}
                 onSaveStrokes={saveKresliStrokes}
+                onVoteFunny={voteKresliFunny}
               />
             )}
             {state.mode === 'hadajkto' && state.hadajkto?.phase === 'finished' && (

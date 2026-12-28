@@ -477,6 +477,8 @@ export interface KresliGalleryEntry {
   /** Hlasovanie o najvtipnejšiu kresbu: id hráčov, ktorí dali 😂
    *  (hlasuje sa po každom kole v reveal, uhádnuté aj neuhádnuté). */
   funnyVotes?: string[]
+  /** Hlasovanie ❤️ dobre nakreslené: id hráčov. */
+  heartVotes?: string[]
 }
 
 /** Stav hry Čmáranica v games.kresli_state (JSONB, migrácia 0013). */
@@ -539,6 +541,9 @@ export interface KresliGalleryView {
   funnyVotes: number
   /** Dal som tejto kresbe 😂 ja? */
   myFunnyVote: boolean
+  /** Počet ❤️ hlasov za dobre nakreslené. */
+  heartVotes: number
+  myHeartVote: boolean
   /** Smiem hlasovať? (nie za vlastnú kresbu) */
   canVoteFunny: boolean
 }
@@ -1917,8 +1922,9 @@ export async function saveKresliStrokes(code: string,
 }
 export async function voteKresliFunny(code: string,
 token: string,
-  round: number,): Promise<void> {
-  await callGameApi('voteKresliFunny', [code, token, round])
+  round: number,
+  kind: 'funny' | 'heart' = 'funny',): Promise<void> {
+  await callGameApi('voteKresliFunny', [code, token, round, kind])
 }
 export async function updateHadajKtoSettings(code: string,
   token: string,

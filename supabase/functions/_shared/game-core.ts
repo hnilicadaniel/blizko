@@ -492,6 +492,8 @@ export interface KresliGalleryEntry {
   /** Hlasovanie o najvtipnejšiu kresbu: id hráčov, ktorí dali 😂
    *  (hlasuje sa po každom kole v reveal, uhádnuté aj neuhádnuté). */
   funnyVotes?: string[]
+  /** Hlasovanie ❤️ dobre nakreslené: id hráčov. */
+  heartVotes?: string[]
 }
 
 /** Stav hry Čmáranica v games.kresli_state (JSONB, migrácia 0013). */
@@ -557,6 +559,9 @@ export interface KresliGalleryView {
   funnyVotes: number
   /** Dal som tejto kresbe 😂 ja? */
   myFunnyVote: boolean
+  /** Počet ❤️ hlasov za dobre nakreslené. */
+  heartVotes: number
+  myHeartVote: boolean
   /** Smiem hlasovať? (nie za vlastnú kresbu) */
   canVoteFunny: boolean
 }
@@ -6235,6 +6240,8 @@ function kresliView(
         state.phase === 'finished' || i === state.gallery.length - 1 ? g.strokes : null,
       funnyVotes: (g.funnyVotes ?? []).length,
       myFunnyVote: (g.funnyVotes ?? []).includes(me.id),
+      heartVotes: (g.heartVotes ?? []).length,
+      myHeartVote: (g.heartVotes ?? []).includes(me.id),
       canVoteFunny: g.drawerId !== me.id,
     })),
     strokesMissing: !!(
@@ -6806,6 +6813,7 @@ export async function voteKresliFunny(
   code: string,
   token: string,
   round: number,
+  kind: 'funny' | 'heart' = 'funny',
 ): Promise<void> {
   const { game, me } = await loadGame(code, token)
   if (game.mode !== 'kresli') throw new Error('Toto nie je režim Čmáranica.')
@@ -6820,8 +6828,9 @@ export async function voteKresliFunny(
     if (s.phase !== 'reveal' && s.phase !== 'finished') return null
     const e = s.gallery.find((g) => g.round === round)
     if (!e || e.drawerId === me.id) return null
-    const votes = e.funnyVotes ?? []
-    e.funnyVotes = votes.includes(me.id)
+    const key = kind === 'heart' ? 'heartVotes' : 'funnyVotes'
+    const votes = e[key] ?? []
+    e[key] = votes.includes(me.id)
       ? votes.filter((id) => id !== me.id)
       : [...votes, me.id]
     return s

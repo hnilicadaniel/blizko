@@ -1406,7 +1406,7 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
     },
     {
       title: '😂 Najvtipnejšia kresba',
-      text: 'Po každom kole, uhádnutom aj neuhádnutom, môžeš kresbe dať 😂. Vo finále sa vyhlási najvtipnejšia kresba večera.',
+      text: 'Po každom kole, uhádnutom aj neuhádnutom, môžeš kresbe dať ❤️ za dobre nakreslené alebo 😂 za vtipné. Vo finále sa vyhlásia obe kresby večera.',
     },
   ],
   hadajkto: [
@@ -3120,7 +3120,7 @@ function KresliPanel({
   onNext: (auto: boolean) => Promise<string | null>
   onCancel: () => void
   onSaveStrokes: (round: number, strokes: game.KresliStroke[]) => void
-  onVoteFunny: (round: number) => void
+  onVoteFunny: (round: number, kind: 'funny' | 'heart') => void
 }) {
   const [nowMs, setNowMs] = useState(Date.now())
   const [guessInput, setGuessInput] = useState('')
@@ -3572,6 +3572,11 @@ function KresliPanel({
     maxFunnyVotes > 0
       ? kresli.gallery.filter((g) => (g.funnyVotes ?? 0) === maxFunnyVotes)
       : []
+  const maxHeartVotes = Math.max(0, ...kresli.gallery.map((g) => g.heartVotes ?? 0))
+  const bestDrawn =
+    maxHeartVotes > 0
+      ? kresli.gallery.filter((g) => (g.heartVotes ?? 0) === maxHeartVotes)
+      : []
   const opposingTeam =
     kresli.teamsEnabled &&
     !kresli.isDrawer &&
@@ -3624,19 +3629,42 @@ function KresliPanel({
     )
   )
 
-  const funnyVoteBtn = (g: game.KresliGalleryView) =>
-    g.canVoteFunny ? (
+  const funnyVoteBtn = (g: game.KresliGalleryView) => (
+    <span
+      style={{ display: 'inline-flex', alignItems: 'center', gap: 8, justifyContent: 'center' }}
+    >
+      <button
+        type="button"
+        className={`btn small ${g.myHeartVote ? 'primary' : 'ghost'}`}
+        disabled={acting || !g.canVoteFunny}
+        onClick={() => onVoteFunny(g.round, 'heart')}
+        title="Dobre nakreslené"
+      >
+        ❤️ {g.heartVotes ?? 0}
+      </button>
+      <span
+        aria-hidden="true"
+        style={{
+          color: '#facc15',
+          fontWeight: 900,
+          fontSize: 26,
+          lineHeight: 1,
+          textShadow: '2px 2px 0 #ec4899, -1px -1px 0 #1e1b4b, 1px -1px 0 #1e1b4b, -1px 1px 0 #1e1b4b',
+        }}
+      >
+        ?
+      </span>
       <button
         type="button"
         className={`btn small ${g.myFunnyVote ? 'primary' : 'ghost'}`}
-        disabled={acting}
-        onClick={() => onVoteFunny(g.round)}
+        disabled={acting || !g.canVoteFunny}
+        onClick={() => onVoteFunny(g.round, 'funny')}
+        title="Vtipné"
       >
-        😂 {g.myFunnyVote ? 'Tvoj hlas' : 'Najvtipnejšia'} ({g.funnyVotes ?? 0})
+        😂 {g.funnyVotes ?? 0}
       </button>
-    ) : (
-      <span className="muted small">😂 {g.funnyVotes ?? 0}</span>
-    )
+    </span>
+  )
 
   const galleryUi = kresli.gallery.length > 0 && (
     <div className="kresli-gallery">
@@ -3700,7 +3728,7 @@ function KresliPanel({
             </p>
           </div>
         )}
-        {(kresli.fastest || kresli.bestDrawer || funniest.length > 0) && (
+        {(kresli.fastest || kresli.bestDrawer || funniest.length > 0 || bestDrawn.length > 0) && (
           <div className="kresli-stats">
             <h3>📊 Štatistiky večera</h3>
             {kresli.fastest && (
@@ -3716,6 +3744,15 @@ function KresliPanel({
                 {kresli.bestDrawer.count === 1 ? 'uhádnutá kresba' : 'uhádnutých kresieb'}
               </p>
             )}
+            {bestDrawn.map((g) => (
+              <div key={`heart-${g.round}`}>
+                <p>
+                  ❤️ Najlepšie nakreslená kresba večera: „{g.word}" od {g.drawerName} (
+                  {g.heartVotes} {g.heartVotes === 1 ? 'hlas' : g.heartVotes < 5 ? 'hlasy' : 'hlasov'})
+                </p>
+                <StrokeCanvas strokes={g.strokes} className="kresli-paper kresli-paper-small" />
+              </div>
+            ))}
             {funniest.map((g) => (
               <div key={g.round}>
                 <p>
@@ -3968,7 +4005,7 @@ function KresliPanel({
           {lastGallery && (
             <p>
               {funnyVoteBtn(lastGallery)}{' '}
-              <span className="muted small">Hlasuj za najvtipnejšiu kresbu večera</span>
+              <span className="muted small">❤️ dobre nakreslené · 😂 vtipné</span>
             </p>
           )}
           {kresli.decisive && (
@@ -7814,10 +7851,10 @@ export default function App() {
     })
   }
 
-  const voteKresliFunny = (round: number) => {
+  const voteKresliFunny = (round: number, kind: 'funny' | 'heart') => {
     if (!session) return
     void runAction(async () => {
-      await game.voteKresliFunny(session.code, session.token, round)
+      await game.voteKresliFunny(session.code, session.token, round, kind)
     })
   }
 

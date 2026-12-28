@@ -9077,6 +9077,7 @@ export default function App() {
                 ['👥 Tímy', 'Hrajte v tímoch, jeden telefón na tím.'],
                 ['📺 TV obrazovka', 'Otázky a poradie vidí celý podnik na televízore.'],
                 ['🎵 Obrázky a hudba', 'Klasické, obrázkové, hudobné aj zoraďovacie otázky.'],
+                ['✨ Kvíz na mieru', 'Chcete špeciálne otázky alebo otázky na mieru na váš večer? Vytvoríme pre vás kvíz na mieru.'],
               ].map(([title, text]) => (
                 <article key={title} style={{ background: 'rgba(255,255,255,.12)', border: '2px solid rgba(255,255,255,.35)', borderRadius: 18, padding: 16 }}>
                   <h2 style={{ margin: '0 0 6px', fontSize: 19 }}>{title}</h2>

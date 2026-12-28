@@ -180,6 +180,9 @@ const FaraonIntro = lazy(() =>
 const BingoIntro = lazy(() =>
   import('./components/BingoIntro').then((m) => ({ default: m.BingoIntro })),
 )
+const PripadIntro = lazy(() =>
+  import('./components/PripadIntro').then((m) => ({ default: m.PripadIntro })),
+)
 
 const panelFallback = (
   <section className="card center">
@@ -511,21 +514,6 @@ function KtoIntro({ onDone }: { onDone: () => void }) {
       <div className="kto-intro-mascot"><MascotImg mode="ktoznas" size={220} /></div>
       <h1 className="kto-intro-title">👉 Kto z nás?</h1>
       <p>Na koho to najviac sedí?</p>
-      <span className="muted small">Ťuknutím preskočiť</span>
-    </div>
-  )
-}
-
-function PripadIntro({ onDone }: { onDone: () => void }) {
-  useEffect(() => {
-    const t = window.setTimeout(onDone, 2600)
-    return () => window.clearTimeout(t)
-  }, [onDone])
-  return (
-    <div className="pripad-intro" role="dialog" aria-label="Prípad večera" onClick={onDone}>
-      <div className="pripad-intro-dog" aria-hidden="true"><MascotImg mode="pripad" size={230} /></div>
-      <h1>🗂️ Prípad večera</h1>
-      <p>Dôkazný spis sa otvára…</p>
       <span className="muted small">Ťuknutím preskočiť</span>
     </div>
   )

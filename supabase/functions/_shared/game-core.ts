@@ -116,7 +116,7 @@ import { assertModeratorPin, isSubojGame } from './suboj.ts'
 export { pripadVerifyPin } from './pripad-pin.ts'
 export { pripadListCases, pripadGetCase, pripadHint, pripadJudge } from './pripad.ts'
 export { maintenanceVerifyPin } from './maintenance-pin.ts'
-export { getSiteStatus, adminGetSettings, adminSetMaintenance, adminSetGameEnabled, adminSendPush } from './admin.ts'
+export { getSiteStatus, adminGetSettings, adminSetMaintenance, adminSetGameEnabled, adminSendPush, adminListSubojDopyty } from './admin.ts'
 import { getSiteStatus as _getSiteStatus } from './admin.ts'
 export {
   subojVerifyPin,

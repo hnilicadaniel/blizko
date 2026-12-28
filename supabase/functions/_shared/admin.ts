@@ -222,3 +222,57 @@ export async function adminSendPush(pin: string, title: string, body: string) {
   }
   return { sent, failed, total: subs.length }
 }
+
+/** Dopyty na kvízový večer z blizko.win/subojmozgov (28. 12. 2026).
+ *  Formulár ich ukladá cez reportBug do bug_reports s hlavičkou
+ *  „DOPYT SÚBOJ MOZGOV“. Windows program Správa ?BLIZKO! si ich
+ *  touto akciou (admin PIN) stiahne a zapíše do Kalendára večerov
+ *  ako čakajúce objednávky — Daniel ich nemusí prepisovať ručne. */
+export interface SubojDopyt {
+  id: string
+  createdAt: string
+  podnik: string
+  meno: string
+  kontakt: string
+  datum: string
+  timy: string
+  sprava: string
+}
+
+export function parseSubojDopyt(row: any): SubojDopyt | null {
+  const message = String(row?.message ?? '')
+  if (!message.startsWith('DOPYT SÚBOJ MOZGOV')) return null
+  const field = (label: string): string => {
+    const m = message.match(new RegExp('^' + label + ': (.*)$', 'm'))
+    const v = (m?.[1] ?? '').trim()
+    return v === '—' ? '' : v
+  }
+  const spravaMatch = message.match(/^Správa: ([\s\S]*)$/m)
+  const sprava = (spravaMatch?.[1] ?? '').trim()
+  const datumRaw = field('Termín')
+  return {
+    id: String(row?.id ?? ''),
+    createdAt: String(row?.created_at ?? ''),
+    podnik: field('Podnik').slice(0, 200),
+    meno: field('Meno').slice(0, 200) || String(row?.player_name ?? '').slice(0, 200),
+    kontakt: field('Kontakt').slice(0, 200) || String(row?.email ?? '').slice(0, 200),
+    datum: /^\d{4}-\d{2}-\d{2}$/.test(datumRaw) ? datumRaw : '',
+    timy: field('Počet tímov').slice(0, 20),
+    sprava: sprava === '—' ? '' : sprava.slice(0, 1000),
+  }
+}
+
+export async function adminListSubojDopyty(pin: string) {
+  assertAdminPin(pin)
+  const { data, error } = await supabase
+    .from('bug_reports')
+    .select('id, created_at, player_name, message, email')
+    .ilike('message', 'DOPYT SÚBOJ MOZGOV%')
+    .order('created_at', { ascending: false })
+    .limit(200)
+  if (error) throw new Error('Dopyty sa nepodarilo načítať.')
+  const dopyty = (data ?? [])
+    .map((row: any) => parseSubojDopyt(row))
+    .filter((d: SubojDopyt | null): d is SubojDopyt => !!d && !!d.id && !!d.podnik)
+  return { dopyty }
+}

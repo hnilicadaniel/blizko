@@ -150,6 +150,8 @@ const ACTIONS: Record<string, (...args: any[]) => Promise<any>> = {
   adminSetMaintenance: core.adminSetMaintenance,
   adminSetGameEnabled: core.adminSetGameEnabled,
   adminSendPush: core.adminSendPush,
+  // Dopyty z blizko.win/subojmozgov do Kalendára večerov v programe.
+  adminListSubojDopyty: core.adminListSubojDopyty,
   // Súboj mozgov (16. 12. 2026)
   subojVerifyPin: core.subojVerifyPin,
   subojCreateEvening: core.subojCreateEvening,
@@ -253,6 +255,7 @@ const NO_PING = new Set([
   'adminSetMaintenance',
   'adminSetGameEnabled',
   'adminSendPush',
+  'adminListSubojDopyty',
   'subojVerifyPin',
   'subojArchive',
   'subojLeague',
@@ -411,11 +414,13 @@ const PIN_ACTIONS = new Set([
   'adminSetMaintenance',
   'adminSetGameEnabled',
   'adminSendPush',
+  'adminListSubojDopyty',
   'getSiteStatus',
   'adminGetSettings',
   'adminSetMaintenance',
   'adminSetGameEnabled',
   'adminSendPush',
+  'adminListSubojDopyty',
   'subojVerifyPin',
   'subojCreateEvening',
   'subojUnlock',
@@ -596,7 +601,7 @@ Deno.serve(async (req: Request) => {
   // všetky akcie okrem overenia PIN-u vyžadujú platný token brány.
   const ADMIN_OR_PUBLIC = new Set([
     'maintenanceVerifyPin', 'getSiteStatus', 'adminGetSettings',
-    'adminSetMaintenance', 'adminSetGameEnabled', 'adminSendPush',
+    'adminSetMaintenance', 'adminSetGameEnabled', 'adminSendPush', 'adminListSubojDopyty',
     // Editor balíčkov je chránený moderátorským PIN-om a Daniel ho
     // používa z Windows programu aj počas údržby stránky.
     'subojEditorPacks', 'subojEditorGetPack', 'subojEditorSaveQuestion',

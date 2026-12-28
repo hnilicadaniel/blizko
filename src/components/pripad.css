@@ -314,3 +314,36 @@
 .accuse-step .label{color:#7f1d1d}
 .accuse-progress span{background:#fdf6e3;border-color:#a5824f}
 .lightbox-card{background:#f7ecd2;color:#292524;border-color:#8a6a35;font-family:ui-monospace,'Courier New',monospace}
+
+/* Mobilné zobrazenie (28. 12. 2026): panel je flex položka v .content a
+   mriežka spisov mala stĺpce 1fr = minmax(auto,1fr), takže dlhý
+   monospace text a pečiatka PRÍSNE TAJNÉ (nowrap) roztiahli panel
+   za okraj telefónu a stránka vyzerala priblížená/orezaná. */
+.theme-pripad .content>*{min-width:0;max-width:100%}
+.pripad-panel{width:100%;min-width:0;max-width:760px;overflow:hidden}
+.pripad-panel input,.pripad-panel textarea{font-size:16px}
+.pripad-cases{grid-template-columns:repeat(auto-fill,minmax(min(210px,100%),1fr))}
+.pripad-case{min-width:0;max-width:100%;overflow:hidden}
+.pripad-case strong,.pripad-case small{overflow-wrap:break-word}
+.case-cover-top{flex-wrap:wrap}
+.case-cover-top>span{min-width:0;overflow-wrap:break-word}
+.case-stamp{white-space:normal;text-align:center}
+.case-photo{max-width:100%}
+.case-meta{min-width:0}
+.case-meta span{overflow-wrap:break-word}
+.pripad-doc{max-width:100%;overflow-x:auto}
+.pripad-suspect-main,.suspect-main{min-width:0}
+.suspect-fields{min-width:0}
+@media (max-width:560px){
+  .pripad-panel{padding:12px;margin:8px auto}
+  .pripad-cases{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .pripad-case{padding:9px}
+  .pripad-case strong{font-size:.92rem}
+  .case-cover-top{font-size:.6rem}
+  .case-stamp{font-size:.58rem;padding:1px 5px;letter-spacing:.06em}
+  .case-meta{font-size:.66rem;gap:3px 7px}
+  .pripad-panel .pills{flex-wrap:nowrap}
+  .pripad-panel .pill{flex:1 1 0;min-width:0;padding:8px 4px;font-size:13px;white-space:nowrap}
+  .pripad-panel h2{font-size:1.35rem}
+}
+.pripad-case .case-cover-top>span,.pripad-case .case-meta span{color:#5d3a12}

@@ -2,43 +2,41 @@
 // aktualizáciu (28. 12. 2026).
 //
 // Prečo takto: inštalátor má 84 MB. Cloudflare Pages berie súbor max
-// 25 MiB a nahrávanie assetov do GitHub Release cez prehliadač zlyhalo,
-// takže inštalátor je na blizko.win uložený rozdelený na base64 časti
-// (public/sprava-2.1.0/setup-*.b64.txt, rovnaký vzor ako intrá hier)
-// a táto funkcia ich pri sťahovaní poskladá späť do jedného .exe.
-// Program si stiahnutý súbor pred spustením overí SHA-256 odtlačkom
-// z manifestu https://blizko.win/sprava-version.json, takže poškodený
-// alebo vymenený súbor sa nikdy nespustí.
+// 25 MiB, nahrávanie assetov do GitHub Release cez prehliadač zlyhalo
+// a GitHub konektor odmietol aj base64 časti (HTTP 413). Inštalátor je
+// preto v Supabase Storage (verejný bucket „sprava“) rozdelený na
+// binárne časti po 11,25 MB a táto funkcia ich pri sťahovaní poskladá
+// späť do jedného .exe. Program si stiahnutý súbor pred spustením
+// overí SHA-256 odtlačkom z manifestu
+// https://blizko.win/sprava-version.json, takže poškodený alebo
+// vymenený súbor sa nikdy nespustí.
 //
-// Nová verzia programu = nové časti do public/sprava-<verzia>/, úprava
-// zoznamu nižšie a prepísanie manifestu.
+// Nová verzia programu = nahrať časti do bucketu pod <verzia>/, upraviť
+// zoznam nižšie a prepísať manifest.
+//
+// Nahrávacia cesta nižšie je jednorazová pomôcka na naplnenie bucketu,
+// chránená tokenom (v kóde je len jeho SHA-256 hash). Po nahratí
+// častí sa má z kódu odstrániť a funkcia znovu nasadiť.
+// deno-lint-ignore-file no-explicit-any
+import { supabase } from './db.ts'
 
-const SPRAVA_DOWNLOADS: Record<string, { chunks: string[]; size: number }> = {
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
+const BUCKET = 'sprava'
+
+const SPRAVA_DOWNLOADS: Record<string, { parts: string[]; size: number }> = {
   'Blizko-Sprava-2.1.0-Setup.exe': {
     size: 84202332,
-    chunks: [
-      'https://blizko.win/sprava-2.1.0/setup-01.b64.txt',
-      'https://blizko.win/sprava-2.1.0/setup-02.b64.txt',
-      'https://blizko.win/sprava-2.1.0/setup-03.b64.txt',
-      'https://blizko.win/sprava-2.1.0/setup-04.b64.txt',
-      'https://blizko.win/sprava-2.1.0/setup-05.b64.txt',
-      'https://blizko.win/sprava-2.1.0/setup-06.b64.txt',
-      'https://blizko.win/sprava-2.1.0/setup-07.b64.txt',
+    parts: [
+      '2.1.0/setup-01.bin',
+      '2.1.0/setup-02.bin',
+      '2.1.0/setup-03.bin',
+      '2.1.0/setup-04.bin',
+      '2.1.0/setup-05.bin',
+      '2.1.0/setup-06.bin',
+      '2.1.0/setup-07.bin',
+      '2.1.0/setup-08.bin',
     ],
   },
-}
-
-async function decodeBase64(text: string): Promise<Uint8Array> {
-  // Data URL dekóduje runtime natívne a rýchlo; atob + slučka je záloha.
-  try {
-    const r = await fetch('data:application/octet-stream;base64,' + text)
-    return new Uint8Array(await r.arrayBuffer())
-  } catch {
-    const bin = atob(text)
-    const bytes = new Uint8Array(bin.length)
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
-    return bytes
-  }
 }
 
 export function handleSpravaDownload(req: Request, cors: Record<string, string>): Response | null {
@@ -53,10 +51,17 @@ export function handleSpravaDownload(req: Request, cors: Record<string, string>)
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       try {
-        for (const chunkUrl of download.chunks) {
-          const r = await fetch(chunkUrl)
-          if (!r.ok) throw new Error('cast instalatora nedostupna: ' + r.status)
-          controller.enqueue(await decodeBase64(await r.text()))
+        for (const part of download.parts) {
+          const r = await fetch(
+            SUPABASE_URL + '/storage/v1/object/public/' + BUCKET + '/' + part,
+          )
+          if (!r.ok || !r.body) throw new Error('cast instalatora nedostupna: ' + r.status)
+          const reader = r.body.getReader()
+          for (;;) {
+            const { done, value } = await reader.read()
+            if (done) break
+            if (value) controller.enqueue(value)
+          }
         }
         controller.close()
       } catch (e) {
@@ -74,4 +79,57 @@ export function handleSpravaDownload(req: Request, cors: Record<string, string>)
       'Cache-Control': 'no-store',
     },
   })
+}
+
+// --- Jednorazové nahrávanie častí inštalátora do bucketu (odstrániť po použití) ---
+
+const UPLOAD_TOKEN_SHA256 =
+  '0ab3ca7bb15bd2361b9a692db7d91ac373bb2dd5c601c0955365e79b6dc04a31'
+
+async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+export async function handleSpravaUpload(
+  req: Request,
+  cors: Record<string, string>,
+): Promise<Response | null> {
+  const path = new URL(req.url).pathname
+  const marker = '/sprava-upload/'
+  const at = path.lastIndexOf(marker)
+  if (at < 0) return null
+  const part = decodeURIComponent(path.slice(at + marker.length))
+  if (!/^2\.1\.0\/setup-0[1-8]\.bin$/.test(part)) {
+    return Response.json({ error: 'Neplatná časť.' }, { status: 400, headers: cors })
+  }
+  const token = req.headers.get('x-sprava-upload-token') ?? ''
+  if (!token || (await sha256Hex(token)) !== UPLOAD_TOKEN_SHA256) {
+    return Response.json({ error: 'Neplatný token.' }, { status: 401, headers: cors })
+  }
+  const bytes = new Uint8Array(await req.arrayBuffer())
+  if (bytes.length === 0 || bytes.length > 12 * 1024 * 1024) {
+    return Response.json({ error: 'Neplatná veľkosť časti.' }, { status: 400, headers: cors })
+  }
+  const created = await supabase.storage.createBucket(BUCKET, {
+    public: true,
+    fileSizeLimit: '50MB',
+  })
+  if (created.error && !/already exists/i.test(created.error.message ?? '')) {
+    return Response.json(
+      { error: 'Bucket sa nepodarilo vytvoriť: ' + created.error.message },
+      { status: 500, headers: cors },
+    )
+  }
+  const uploaded = await supabase.storage.from(BUCKET).upload(part, bytes, {
+    contentType: 'application/octet-stream',
+    upsert: true,
+  })
+  if (uploaded.error) {
+    return Response.json(
+      { error: 'Nahratie zlyhalo: ' + uploaded.error.message },
+      { status: 500, headers: cors },
+    )
+  }
+  return Response.json({ ok: true, part, size: bytes.length }, { headers: cors })
 }

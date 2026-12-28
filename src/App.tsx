@@ -188,6 +188,9 @@ const HoruciSymbolIntro = lazy(() =>
 const KtoZnasIntro = lazy(() =>
   import('./components/KtoZnasIntro').then((m) => ({ default: m.KtoZnasIntro })),
 )
+const SubojIntro = lazy(() =>
+  import('./components/SubojIntro').then((m) => ({ default: m.SubojIntro })),
+)
 
 const panelFallback = (
   <section className="card center">
@@ -396,6 +399,10 @@ export type HomeMode =
   | 'bingo'
   | 'faraon'
 
+/** Súboj mozgov nie je domovský režim (má vlastnú stránku
+ *  /subojmozgov), intro má ale rovnaké ako ostatné hry. */
+type IntroMode = HomeMode | 'suboj'
+
 const HOME_MODE_KEY = 'blizko-home-mode'
 
 /** 12. hra Kto z nás? — Daniel ju odblokoval 18. 12. 2026. */
@@ -521,7 +528,7 @@ function ChameleonSvg({ variant = 0, size = 40 }: { variant?: number; size?: num
 /** Úvodná animácia pri otvorení stránky hry z domova (Daniel 13. 12. 2026); pri štarte hry sa už neprehráva (Daniel 11. 12. 2026): celá obrazovka
  *  v téme hry, maskot v pohybe, nápis s odrazom, asi 3,6 s, ťuknutím sa
  *  preskočí. Len vizuálna vrstva nad hrou — hra pod ňou už beží. */
-function GameIntro({ mode, onDone }: { mode: HomeMode; onDone: () => void }) {
+function GameIntro({ mode, onDone }: { mode: IntroMode; onDone: () => void }) {
   // Všetky hry majú vlastné prerobené intro v3 (Daniel schválil videá 11. 12. 2026).
   if (mode === 'blizko') return <BlizkoPivkoIntro onDone={onDone} />
   if (mode === 'hadaj') return <HadajSlovoIntro onDone={onDone} />
@@ -538,6 +545,7 @@ function GameIntro({ mode, onDone }: { mode: HomeMode; onDone: () => void }) {
   if (mode === 'faraon') return <FaraonIntro onDone={onDone} />
   if (mode === 'bingo') return <BingoIntro onDone={onDone} />
   if (mode === 'asociacie') return <HoruciSymbolIntro onDone={onDone} />
+  if (mode === 'suboj') return <SubojIntro onDone={onDone} />
   return null
 }
 
@@ -6192,9 +6200,9 @@ export default function App() {
   const [schodyPlaying, setSchodyPlaying] = useState(false)
   // Úvodná animácia pri otvorení stránky hry z domova (Daniel 13. 12. 2026); pri štarte hry sa už neprehráva — len vizuálna vrstva nad hrou,
   // ťuknutím sa preskočí, pri prefers-reduced-motion sa nezobrazí.
-  const [introMode, setIntroMode] = useState<HomeMode | null>(null)
-  const introShownRef = useRef<{ mode: HomeMode; at: number } | null>(null)
-  const showIntro = useCallback((m: HomeMode) => {
+  const [introMode, setIntroMode] = useState<IntroMode | null>(null)
+  const introShownRef = useRef<{ mode: IntroMode; at: number } | null>(null)
+  const showIntro = useCallback((m: IntroMode) => {
     // Vypnuté v nastaveniach (Viac → Profil → Intrá hier) — číta sa
     // z úložiska zariadenia, aby platilo hneď po prepnutí.
     if (!readIntroEnabled()) return
@@ -8654,7 +8662,7 @@ export default function App() {
         type="button"
         className="game-tile game-tile-suboj"
         aria-label="Súboj mozgov — kvízový večer v krčme"
-        onClick={() => { if (!game.isTestMode() && isGameDisabled('suboj')) { showToast('🧠 Súboj mozgov je momentálne vypnutý.') } else { setSubojPage(true); window.history.replaceState(null, '', '/subojmozgov') } }}
+        onClick={() => { if (!game.isTestMode() && isGameDisabled('suboj')) { showToast('🧠 Súboj mozgov je momentálne vypnutý.') } else { setSubojPage(true); window.history.replaceState(null, '', '/subojmozgov'); showIntro('suboj') } }}
       >
         <span className="game-tile-suboj-mascot" aria-hidden="true">
           {/* Mozog patrí Súboju mozgov; chobotnica len Horúcemu symbolu (Daniel 18. 12. 2026). */}
@@ -9020,6 +9028,7 @@ export default function App() {
       return (
         <div className="app" style={{ background: 'linear-gradient(180deg,#1e1b4b,#312e81 55%,#4c1d95)', minHeight: '100dvh' }}>
           {connectionBanner}
+          {introMode === 'suboj' && (<Suspense fallback={null}><GameIntro mode={introMode} onDone={closeIntro} /></Suspense>)}
           <main className="content" style={{ maxWidth: 720, margin: '0 auto', padding: '32px 18px 48px', textAlign: 'center', color: '#fff' }}>
             <p style={{ fontWeight: 900, letterSpacing: 2, margin: 0 }}>
               <span style={{ color: '#facc15' }}>?</span>BLIZKO<span style={{ color: '#ec4899' }}>!</span>

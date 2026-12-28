@@ -6072,6 +6072,10 @@ export default function App() {
   // priama adresa blizko.win/subojmozgov.
   const [subojOpen, setSubojOpen] = useState(false)
   const [subojEntry, setSubojEntry] = useState<'tim' | 'moderator'>('tim')
+  // Či už beží relácia kvízu (tím/moderátor/TV). Kým nie, vstupný
+  // formulár je súčasťou novej špeciálnej stránky; stará samostatná
+  // vstupná stránka bola odstránená (Daniel 28. 12. 2026).
+  const [subojSessionActive, setSubojSessionActive] = useState(false)
   // Špeciálna stránka blizko.win/subojmozgov: kvíz sa otvorí hneď,
   // po jeho zatvorení ostane vlastná stránka Súboja (nie domov hier).
   const [subojPage, setSubojPage] = useState(isSubojPath)
@@ -6147,6 +6151,8 @@ export default function App() {
           v.phase === 'tiebreak' ||
           (v.phase === 'break' && breakLeft != null && breakLeft <= 10_000)
         ) {
+          setSubojPage(true)
+          window.history.replaceState(null, '', '/subojmozgov')
           setSubojOpen(true)
         }
       } catch {
@@ -6474,10 +6480,14 @@ export default function App() {
       const raw = params.get('code')
       // QR kód Súboja mozgov: ?suboj=KÓD pripojí priamo do kvízu v krčme.
       const subojRaw = params.get('suboj')
+      let subojQr = false
       if (subojRaw) {
         const c = subojRaw.toUpperCase().replace(/[^A-Z0-9]/g, '')
         if (c.length >= 4 && c.length <= 6) {
+          subojQr = true
           setSubojInitialCode(c)
+          setSubojEntry('tim')
+          setSubojPage(true)
           setSubojOpen(true)
         }
       }
@@ -6487,7 +6497,7 @@ export default function App() {
       params.delete('test')
       params.delete('suboj')
       const rest = params.toString()
-      window.history.replaceState(null, '', window.location.pathname + (rest ? `?${rest}` : ''))
+      window.history.replaceState(null, '', (subojQr ? '/subojmozgov' : window.location.pathname) + (rest ? `?${rest}` : ''))
       if (raw) {
         const code = raw.toUpperCase().replace(/[^A-Z0-9]/g, '')
         if (code.length >= 4 && code.length <= 6 && !game.loadSession()) {
@@ -8825,15 +8835,17 @@ export default function App() {
 
   // Súboj mozgov overlay + návratový banner (prestávkové hry z ?BLIZKO!).
   const subojOverlay = subojOpen ? (
-    <Suspense fallback={null}>
+    <Suspense key="suboj" fallback={null}>
       <SubojMozgov
         initialCode={subojInitialCode}
         initialTab={subojEntry}
-        separateEntry={subojPage}
+        embedded
+        onSessionChange={setSubojSessionActive}
         profile={profile}
-        onClose={() => setSubojOpen(false)}
+        onClose={() => { setSubojOpen(false); setSubojSessionActive(false) }}
         onPlayGame={(mode) => {
           setSubojOpen(false)
+          setSubojSessionActive(false)
           setSubojPage(false)
           if (isSubojPath()) window.history.replaceState(null, '', '/')
           setHomeTab('domov')
@@ -8851,7 +8863,7 @@ export default function App() {
     !subojOpen && subojBanner ? (
       <button
         type="button"
-        onClick={() => setSubojOpen(true)}
+        onClick={() => { setSubojPage(true); window.history.replaceState(null, '', '/subojmozgov'); setSubojOpen(true) }}
         style={{
           position: 'fixed',
           left: '50%',
@@ -9024,7 +9036,7 @@ export default function App() {
                       </div>
                     </section>
                       )
-    if (subojPage && !subojOpen) {
+    if (subojPage && !(subojOpen && subojSessionActive)) {
       return (
         <div className="app" style={{ background: 'linear-gradient(180deg,#1e1b4b,#312e81 55%,#4c1d95)', minHeight: '100dvh' }}>
           {connectionBanner}
@@ -9047,6 +9059,19 @@ export default function App() {
                 ● NAŽIVO{subojLive.teams ? ` · ${subojLive.teams} tímov` : ''}
               </p>
             )}
+            {subojOpen ? (
+              <div style={{ maxWidth: 560, margin: '18px auto 0' }}>
+                {subojOverlay}
+                <button
+                  type="button"
+                  className="btn big"
+                  style={{ marginTop: 14 }}
+                  onClick={() => { setSubojOpen(false); setSubojSessionActive(false) }}
+                >
+                  ← Späť
+                </button>
+              </div>
+            ) : (
             <div style={{ display: 'grid', gap: 12, maxWidth: 440, margin: '18px auto 0' }}>
               <button type="button" className="btn primary big" onClick={() => { setSubojEntry('tim'); setSubojOpen(true) }}>
                 👥 Hráči — pripojiť tím
@@ -9065,6 +9090,7 @@ export default function App() {
                 🎲 Všetky hry ?BLIZKO!
               </button>
             </div>
+            )}
             <section style={{ marginTop: 34, textAlign: 'left', background: 'rgba(255,255,255,.12)', border: '2px solid rgba(255,255,255,.35)', borderRadius: 20, padding: 20 }}>
               <h2 style={{ marginTop: 0 }}>🧠 Čo je Súboj mozgov?</h2>
               <p style={{ lineHeight: 1.6 }}>

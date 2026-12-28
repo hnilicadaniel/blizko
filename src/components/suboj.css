@@ -815,3 +815,9 @@ button.suboj-order-pick:disabled { cursor: default; opacity: .75; }
 .suboj-option-row { flex-wrap: nowrap; align-items: center; }
 .suboj-option-row .suboj-pill { flex: 0 0 68px; }
 .suboj-option-row input { flex: 1 1 auto; }
+
+/* Vstup vložený do novej špeciálnej stránky /subojmozgov (28. 12. 2026):
+   žiadna stará samostatná vstupná stránka, formulár je súčasťou novej. */
+.suboj.embedded { position: static; inset: auto; z-index: auto; overflow: visible; background: transparent; }
+.suboj.embedded .suboj-inner { max-width: 560px; padding: 0; }
+.suboj.embedded .suboj-card { margin: 0; }

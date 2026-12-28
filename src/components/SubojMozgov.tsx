@@ -12,7 +12,6 @@ import {
   loadSubojSession,
   saveSubojSession,
   clearSubojSession,
-  readSubojStats,
   recordSubojResult,
   SUBOJ_THEMES,
   BREAK_CHOICES,
@@ -39,8 +38,11 @@ interface Props {
   initialCode?: string
   /** Oddelený vstup zo špeciálnej stránky: hráči / moderátor (PIN). */
   initialTab?: 'tim' | 'moderator'
-  /** Zo špeciálnej stránky: vstup je oddelený, bez prepínača tím/moderátor. */
-  separateEntry?: boolean
+  /** Vstupný formulár je vložený priamo do novej špeciálnej stránky
+   *  /subojmozgov — stará samostatná vstupná stránka už neexistuje
+   *  (Daniel 28. 12. 2026). */
+  embedded?: boolean
+  onSessionChange?: (active: boolean) => void
   profile: SubojProfile
   onClose: () => void
   /** Otvorí hru z ?BLIZKO! počas čakania/prestávky (návrat cez banner). */
@@ -457,12 +459,12 @@ function SadReveal({ teams, onSkip }: { teams: SubojView['teams']; onSkip?: () =
   )
 }
 
-export default function SubojMozgov({ initialCode, initialTab, separateEntry, profile, onClose, onPlayGame }: Props) {
+export default function SubojMozgov({ initialCode, initialTab, embedded, onSessionChange, profile, onClose, onPlayGame }: Props) {
   const [session, setSession] = useState<SubojSession | null>(() => loadSubojSession())
   const [view, setView] = useState<SubojView | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
-  const [intro, setIntro] = useState(true)
+  const [intro, setIntro] = useState(!embedded)
   const [lastOkAt, setLastOkAt] = useState(Date.now())
   const [acting, setActing] = useState(false)
   const [celebration, setCelebration] = useState<NonNullable<SubojView['question']>['fastestCorrect']>(null)
@@ -497,6 +499,9 @@ export default function SubojMozgov({ initialCode, initialTab, separateEntry, pr
   const serverNowMs = now + clockOffsetMs
   const sessionRef = useRef(session)
   sessionRef.current = session
+  useEffect(() => {
+    onSessionChange?.(!!session)
+  }, [session, onSessionChange])
   const prevPhaseRef = useRef<string>('')
   const prevTimerRef = useRef<string | null>(null)
   const countdownEndsAt =
@@ -891,8 +896,9 @@ export default function SubojMozgov({ initialCode, initialTab, separateEntry, pr
     (view.phase === 'practice' || view.phase === 'question' || view.phase === 'reveal')
 
   return (
-    <div className={`suboj ${session?.role === 'tv' ? 'tv' : ''} ${compact ? 'compact' : ''} ${session?.role === 'tv' && view && (view.phase === 'question' || view.phase === 'practice' || view.phase === 'reveal') ? 'tv-playing' : ''}`}>
+    <div className={`suboj ${embedded && !session ? 'embedded' : ''} ${session?.role === 'tv' ? 'tv' : ''} ${compact ? 'compact' : ''} ${session?.role === 'tv' && view && (view.phase === 'question' || view.phase === 'practice' || view.phase === 'reveal') ? 'tv-playing' : ''}`}>
       <div className="suboj-inner">
+        {!(embedded && !session) && (
         <div className="suboj-top suboj-noprint">
           {session?.role !== 'tv' && (
             <button type="button" className="suboj-btn ghost" onClick={onClose}>
@@ -904,7 +910,8 @@ export default function SubojMozgov({ initialCode, initialTab, separateEntry, pr
           )}
           {weakSignal && <span className="suboj-chip">📶 Slabý signál — skúšam znova…</span>}
         </div>
-        {session?.role === 'tv' && view && view.phase !== 'lobby' ? (
+        )}
+        {embedded && !session ? null : session?.role === 'tv' && view && view.phase !== 'lobby' ? (
           /* Po začatí hry (Daniel 16. 12. 2026): malý QR vľavo pri mozgu
              a kód večera vpravo od názvu, nech sa neskoré tímy pripoja
              aj počas hry. Malé v hlavičke, otázky to neruší. */
@@ -932,7 +939,6 @@ export default function SubojMozgov({ initialCode, initialTab, separateEntry, pr
           <EntryScreen
             initialCode={initialCode ?? ''}
             initialTab={initialTab ?? 'tim'}
-            separateEntry={separateEntry}
             profile={profile}
             onSession={startSession}
             showToast={showToast}
@@ -1205,14 +1211,12 @@ function ThemePicker({
 function EntryScreen({
   initialCode,
   initialTab,
-  separateEntry,
   profile,
   onSession,
   showToast,
 }: {
   initialCode: string
   initialTab: 'tim' | 'moderator'
-  separateEntry?: boolean
   profile: SubojProfile
   onSession: (s: SubojSession) => void
   showToast: (m: string) => void
@@ -1244,7 +1248,6 @@ function EntryScreen({
     scanStreamRef.current = null
     setScanOpen(false)
   }, [])
-  const [high, setHigh] = useState<{ venue: string; at: string; winners: { name: string; score: number }[] }[]>([])
   // Archív moderátora po overení PIN-u (dávka 2): história, vlastné
   // otázky a liga. Bez PIN-u sa nenačíta ani neukáže.
   const [archive, setArchive] = useState<SubojArchive | null>(null)
@@ -1293,12 +1296,6 @@ function EntryScreen({
       setArchiveBusy(false)
     }
   }
-  const stats = readSubojStats()
-
-  useEffect(() => {
-    subojApi.highScores().then(setHigh).catch(() => {})
-  }, [])
-
   // Foťáčik na QR kód pri vytváraní tímu (Daniel 16. 12. 2026): kamera
   // telefónu naskenuje QR z TV, kód sa vyplní a tím sa pripojí.
   useEffect(() => {
@@ -1379,38 +1376,13 @@ function EntryScreen({
 
   return (
     <>
-      <div style={{ textAlign: 'center' }}>
-        <MascotBrain size={120} />
-      </div>
-      <div className="suboj-card">
-        <p style={{ marginTop: 0 }}>
-          Kvízový večer v krčme: tímy 2–6 ľudí, jeden telefón na tím, moderátor číta otázky
-          a spúšťa časomieru (20 s, hudobná otázka 30 s a ukážka hrá sama). Počas čakania a prestávok hráte hry z ?BLIZKO!.
-          <strong> Štartovné je zatiaľ zadarmo.</strong>
-        </p>
-        {stats && stats.evenings > 0 && (
-          <p className="muted small">
-            Tvoje štatistiky: {stats.evenings}× večer · {stats.wins}× výhra · najlepšie {stats.best} b
-          </p>
-        )}
-        {separateEntry ? (
-          <h3 style={{ margin: '4px 0 12px', fontSize: 24 }}>
-            {initialTab === 'moderator' ? '🎤 Vstup pre moderátora' : '👥 Vstup pre hráčov'}
-          </h3>
-        ) : (
-        <div className="suboj-pills" role="tablist" aria-label="Kto si">
-          <button type="button" className={`suboj-pill ${tab === 'tim' && !gateTab ? 'active' : ''}`} onClick={() => { setGateTab(null); setTab('tim') }}>
-            👥 Sme tím
-          </button>
-          <button type="button" className={`suboj-pill ${tab === 'moderator' || gateTab === 'moderator' ? 'active' : ''}`} onClick={() => { setGatePin(''); setGateTab('moderator') }}>
-            🎤 Moderátor
-          </button>
-        </div>
-        )}
+      <div className="suboj-card" style={{ textAlign: 'left' }}>
+        <h3 style={{ margin: '4px 0 12px', fontSize: 24 }}>
+          {initialTab === 'moderator' ? '🎤 Vstup pre moderátora' : '👥 Vstup pre hráčov'}
+        </h3>
 
         {gateTab && (
           <>
-            <h3>🎤 Moderátor</h3>
             <p className="muted">Sem sa dostane iba osoba s moderátorským PIN-om.</p>
             <label htmlFor="suboj-gate-pin">Moderátorský PIN</label>
             <input
@@ -1658,31 +1630,6 @@ function EntryScreen({
 
       </div>
 
-      <div className="suboj-card">
-        <h3>📖 Ako sa hrá</h3>
-        <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.55 }}>
-          <li>Predvolene 5 kôl × 10 otázok, kategórie nie sú pevné — klasické, obrázkové, hudobné aj zoraďovacie otázky sa miešajú kdekoľvek.</li>
-          <li>Moderátor prečíta otázku a spustí časomieru (20 s, hudobná otázka 30 s a ukážka hrá sama na TV); až vtedy sa zobrazia možnosti A–D.</li>
-          <li>Správna odpoveď 10 b + bonus za rýchlosť podľa poradia správnych odpovedí: najrýchlejší +5, ďalší +4, +3, +2, +1. Finále (posledné kolo): základ 20 b + rovnaký bonus. Maximum 850 b.</li>
-          <li>Prvá odpoveď je konečná. Bez žolíka. Remízu o víťaza rozhodne tipovačka.</li>
-          <li>Počas čakania a prestávok hráte hry z ?BLIZKO!; prestávkové body sa do kvízu nerátajú.</li>
-        </ul>
-      </div>
-
-      {high.length > 0 && (
-        <div className="suboj-card">
-          <h3>🏆 High-scores — víťazi posledných večerov</h3>
-          <div className="suboj-teams">
-            {high.map((h, i) => (
-              <div key={i} className="suboj-team">
-                <span>{h.winners.map((w) => w.name).join(' + ')}</span>
-                <span className="muted small">{h.venue}</span>
-                <span className="score">{fmtPts(h.winners[0]?.score ?? 0)} b</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
     </>
   )
 }

@@ -116,6 +116,8 @@ import { assertModeratorPin, isSubojGame } from './suboj.ts'
 export { pripadVerifyPin } from './pripad-pin.ts'
 export { pripadListCases, pripadGetCase, pripadHint, pripadJudge } from './pripad.ts'
 export { maintenanceVerifyPin } from './maintenance-pin.ts'
+export { getSiteStatus, adminGetSettings, adminSetMaintenance, adminSetGameEnabled, adminSendPush } from './admin.ts'
+import { getSiteStatus as _getSiteStatus } from './admin.ts'
 export {
   subojVerifyPin,
   subojCreateEvening,
@@ -3095,6 +3097,23 @@ export async function createGame(
   symbolPreset?: unknown,
 ): Promise<{ code: string; token: string; playerId: string }> {
   const clean = validateName(name)
+  // Admin vypnutie hry (28. 12. 2026): server odmietne vytvorenie
+  // vypnutej hry (test režim ostáva). Režimy Kto z nás/Blesk/Bingo/
+  // Faraón zdieľajú serverový režim asociacie — tie blokuje klient.
+  if (!testMode) {
+    const modeToKey: Record<string, string> = {
+      classic: 'blizko', guess: 'hadaj', chameleon: 'chameleon',
+      kresli: 'cmaranica', hadajkto: 'hadajkto', neprezrad: 'neprezrad',
+      kviz: 'kviz', pesnicka: 'pesnicka', obrazok: 'obrazok',
+    }
+    const key = modeToKey[mode]
+    if (key) {
+      const status = await _getSiteStatus().catch(() => null)
+      if (status?.disabledGames.includes(key)) {
+        throw new Error('Táto hra je momentálne vypnutá.')
+      }
+    }
+  }
   if (mode === 'guess' && !(targetScore === null || [5, 10, 15].includes(targetScore))) {
     throw new Error('Cieľové skóre Hádaj slovo je 5, 10, 15 alebo bez cieľa.')
   }

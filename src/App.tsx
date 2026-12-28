@@ -6097,6 +6097,18 @@ export default function App() {
   const [pripadPinError, setPripadPinError] = useState('')
   const [subojInitialCode, setSubojInitialCode] = useState('')
   const [subojLive, setSubojLive] = useState<{ live: boolean; teams: number } | null>(null)
+  // Vypnuté hry zo servera (admin z Windows programu, 28. 12. 2026).
+  // Pred načítaním platí pôvodný stav: Bingo a Bleskové slová zatvorené.
+  const [disabledGames, setDisabledGames] = useState<string[] | null>(null)
+  useEffect(() => {
+    let alive = true
+    const load = () => game.getSiteStatus().then((st) => { if (alive) setDisabledGames(st.disabledGames) }).catch(() => {})
+    load()
+    const id = setInterval(load, 30000)
+    return () => { alive = false; clearInterval(id) }
+  }, [])
+  const isGameDisabled = (key: string): boolean =>
+    disabledGames ? disabledGames.includes(key) : key === 'blesk' || key === 'bingo'
   const [subojBanner, setSubojBanner] = useState<{
     code: string
     phase: string
@@ -6159,7 +6171,7 @@ export default function App() {
   const [supportOpen, setSupportOpen] = useState(false)
   const [faqOpen, setFaqOpen] = useState<number | null>(null)
   const rulesOrder: HomeMode[] = RULES_ORDER
-  const carouselOrder: HomeMode[] = homeCarouselOrder()
+  const carouselOrder: HomeMode[] = homeCarouselOrder().filter((m) => game.isTestMode() || !isGameDisabled(m))
   const [homeMode, setHomeModeState] = useState<HomeMode>(readHomeMode)
   // Odznak NAŽIVO na dlaždici Súboj mozgov (domovská obrazovka úplne hore).
   useEffect(() => {
@@ -8639,6 +8651,16 @@ export default function App() {
       blocked: FARAON_BLOCKED && !game.isTestMode(),
     },
   ]
+  // Admin vypnutie prepíše dlaždice (badge Vypnutá / Už čoskoro).
+  for (const t of gameTiles) {
+    if (!game.isTestMode() && isGameDisabled(t.key)) {
+      t.blocked = true
+      t.badge = t.key === 'blesk' || t.key === 'bingo' ? 'Už čoskoro' : 'Vypnutá'
+    } else if (disabledGames && (t.key === 'blesk' || t.key === 'bingo')) {
+      t.blocked = false
+      t.badge = 'Nová hra'
+    }
+  }
   const gameGrid = (
     <div className="game-grid" role="group" aria-label="Hry">
       {/* Súboj mozgov — veľká dlaždica úplne hore nad všetkými hrami (Daniel 18. 12. 2026). */}
@@ -8646,7 +8668,7 @@ export default function App() {
         type="button"
         className="game-tile game-tile-suboj"
         aria-label="Súboj mozgov — kvízový večer v krčme"
-        onClick={() => setSubojOpen(true)}
+        onClick={() => { if (!game.isTestMode() && isGameDisabled('suboj')) { showToast('🧠 Súboj mozgov je momentálne vypnutý.') } else setSubojOpen(true) }}
       >
         <span className="game-tile-suboj-mascot" aria-hidden="true">
           {/* Mozog patrí Súboju mozgov; chobotnica len Horúcemu symbolu (Daniel 18. 12. 2026). */}
@@ -8673,7 +8695,7 @@ export default function App() {
           className={`game-tile ${t.cls}`}
           onClick={() => {
             if (t.blocked) {
-              showToast(t.key === 'blesk' ? '⚡ Bleskové slová — už čoskoro!' : t.key === 'pripad' ? '🗂️ Prípad večera — už čoskoro!' : t.key === 'bingo' ? '🎱 Bingo — už čoskoro!' : t.key === 'faraon' ? '👑 Faraón — už čoskoro!' : '👉 Kto z nás? — už čoskoro!')
+              showToast(t.badge === 'Vypnutá' ? 'Táto hra je momentálne vypnutá.' : 'Už čoskoro!')
               return
             }
             if (t.mode) {

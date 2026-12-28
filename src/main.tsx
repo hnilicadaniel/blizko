@@ -1,18 +1,16 @@
-import { Component, StrictMode, useState, type ReactNode } from 'react'
+import { Component, StrictMode, useEffect, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 import './index.css'
-import { callGameApi } from './lib/game'
+import { callGameApi, getSiteStatus } from './lib/game'
 
 /**
- * Režim údržby — keď je true, celá stránka je uzavretá: zobrazí sa
- * len obrazovka údržby a vstup je možný len s PIN-om, ktorý overuje
- * server (Supabase secret MAINTENANCE_PIN, hodnota nie je v kóde).
- * Server počas údržby odmietne aj herné akcie bez tokenu z brány.
- * Koniec údržby: MAINTENANCE = false, zmazať secret, nasadiť oboje.
- * Zapnuté 26. decembra 2026 na Danielov pokyn.
+ * Režim údržby — riadi ho server (admin akcia z Windows programu,
+ * 28. 12. 2026): klient sa pri štarte opýta getSiteStatus. Kým stav
+ * nevie, ukáže len logo (fail-closed, žiadny záblesk hry). Vstup
+ * počas údržby je len s PIN-om overovaným serverom; server počas
+ * údržby odmietne aj herné akcie bez tokenu z brány.
  */
-const MAINTENANCE = true
 const MAINTENANCE_TOKEN_KEY = 'blizko-maintenance-token'
 
 function MaintenanceGate({ children }: { children: ReactNode }) {
@@ -216,20 +214,37 @@ try {
   /* ignore */
 }
 
+function Root() {
+  const [maintenance, setMaintenance] = useState<boolean | null>(null)
+  useEffect(() => {
+    let alive = true
+    getSiteStatus()
+      .then((st) => { if (alive) setMaintenance(st.maintenance) })
+      .catch(() => { if (alive) setMaintenance(true) })
+    return () => { alive = false }
+  }, [])
+  if (maintenance === null) {
+    return (
+      <div className="app" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh' }}>
+        <h1 style={{ margin: 0, fontSize: 48, fontWeight: 900, color: '#fff', textShadow: '3px 3px 0 #ec4899' }}>
+          <span style={{ color: '#facc15' }}>?</span>BLIZKO<span style={{ color: '#ec4899' }}>!</span>
+        </h1>
+      </div>
+    )
+  }
+  const inner = (
+    <>
+      <App />
+      <footer className="copyright-footer">© 2026 tím BLIZKO · Všetky práva vyhradené</footer>
+    </>
+  )
+  return maintenance ? <MaintenanceGate>{inner}</MaintenanceGate> : inner
+}
+
 createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>
     <ErrorBoundary>
-      {MAINTENANCE ? (
-        <MaintenanceGate>
-          <App />
-          <footer className="copyright-footer">© 2026 tím BLIZKO · Všetky práva vyhradené</footer>
-        </MaintenanceGate>
-      ) : (
-        <>
-          <App />
-          <footer className="copyright-footer">© 2026 tím BLIZKO · Všetky práva vyhradené</footer>
-        </>
-      )}
+      <Root />
     </ErrorBoundary>
   </StrictMode>,
 )

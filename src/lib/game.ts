@@ -1584,6 +1584,14 @@ export function isTestMode(): boolean {
 }
 
 /** Počítadlo návštevníkov: náhodné ID zariadenia z localStorage, zápis robí server. */
+
+/** Stav stránky zo servera: údržba + vypnuté hry (admin, 28. 12. 2026). */
+export interface SiteStatus { maintenance: boolean; disabledGames: string[] }
+export async function getSiteStatus(): Promise<SiteStatus> {
+  const r = (await callGameApi('getSiteStatus', [])) as SiteStatus
+  return { maintenance: Boolean(r?.maintenance), disabledGames: Array.isArray(r?.disabledGames) ? r.disabledGames : [] }
+}
+
 export async function registerVisit(): Promise<number | null> {
   // Testovací režim: návšteva sa vôbec neregistruje.
   if (isTestMode()) return null

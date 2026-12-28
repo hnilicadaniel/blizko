@@ -1,0 +1,208 @@
+// Serverové admin akcie pre Windows program Správa ?BLIZKO! (28. 12. 2026).
+// Daniel jedným klikom: zapnúť/vypnúť údržbu, zapnúť/vypnúť hru,
+// poslať push oznam. Všetko chránené PIN-om údržby (secret
+// MAINTENANCE_PIN — hodnota nie je v kóde ani v programe).
+// Nastavenia žijú v samostatnom zázname BLIZKO-ADMIN (vzor záloh),
+// takže netreba migráciu. Predvolený stav = dnešný: údržba podľa
+// secretu (zapnutá), Bingo a Bleskové slová vypnuté.
+// deno-lint-ignore-file no-explicit-any
+import webpush from 'npm:web-push@3.6.7'
+import { supabase } from './db.ts'
+import { maintenanceActive } from './maintenance-pin.ts'
+
+export const ADMIN_GAME_KEYS = [
+  'blizko', 'hadaj', 'chameleon', 'cmaranica', 'hadajkto', 'schody',
+  'asociacie', 'neprezrad', 'kviz', 'pesnicka', 'obrazok', 'ktoznas',
+  'blesk', 'pripad', 'bingo', 'faraon', 'suboj',
+] as const
+
+const ADMIN_CODE = 'BLIZKO-ADMIN'
+const DEFAULT_DISABLED = ['blesk', 'bingo']
+
+interface AdminSettings {
+  blizkoAdmin: true
+  version: number
+  /** null = rozhoduje secret MAINTENANCE_PIN (pôvodný stav). */
+  maintenance: boolean | null
+  disabledGames: string[]
+  updatedAt: string
+}
+
+let cache: { at: number; settings: AdminSettings } | null = null
+const CACHE_MS = 5_000
+
+function normalize(raw: any): AdminSettings {
+  return {
+    blizkoAdmin: true,
+    version: typeof raw?.version === 'number' ? raw.version : 1,
+    maintenance: typeof raw?.maintenance === 'boolean' ? raw.maintenance : null,
+    disabledGames: Array.isArray(raw?.disabledGames)
+      ? raw.disabledGames.filter((g: unknown) => typeof g === 'string' && (ADMIN_GAME_KEYS as readonly string[]).includes(g))
+      : [...DEFAULT_DISABLED],
+    updatedAt: typeof raw?.updatedAt === 'string' ? raw.updatedAt : '',
+  }
+}
+
+async function fetchSettings(force = false): Promise<{ id: string; settings: AdminSettings }> {
+  if (!force && cache && Date.now() - cache.at < CACHE_MS) {
+    return { id: '', settings: cache.settings }
+  }
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const { data, error } = await supabase
+      .from('games').select('id, kviz_state').eq('code', ADMIN_CODE).maybeSingle()
+    if (!error && data) {
+      const settings = normalize(data.kviz_state)
+      cache = { at: Date.now(), settings }
+      return { id: data.id as string, settings }
+    }
+    if (error && (error as { code?: string }).code !== 'PGRST116') {
+      throw new Error('Admin nastavenia sa nepodarilo načítať.')
+    }
+    const settings = normalize(null)
+    const { data: inserted, error: insertError } = await supabase
+      .from('games')
+      .insert({
+        code: ADMIN_CODE, status: 'finished', mode: 'kviz',
+        duration_seconds: null, ends_at: null, round: 1,
+        target_score: null, kviz_state: settings, is_test: true,
+      })
+      .select('id').maybeSingle()
+    if (!insertError && inserted) {
+      cache = { at: Date.now(), settings }
+      return { id: inserted.id as string, settings }
+    }
+    if ((insertError as { code?: string } | null)?.code !== '23505') {
+      throw new Error('Admin nastavenia sa nepodarilo vytvoriť.')
+    }
+  }
+  throw new Error('Admin nastavenia sa nepodarilo načítať.')
+}
+
+async function saveSettings(mutator: (s: AdminSettings) => void): Promise<AdminSettings> {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const { id, settings } = await fetchSettings(true)
+    const next: AdminSettings = { ...settings, disabledGames: [...settings.disabledGames] }
+    mutator(next)
+    next.version = settings.version + 1
+    next.updatedAt = new Date().toISOString()
+    const { data: updated, error } = await supabase
+      .from('games').update({ kviz_state: next }).eq('id', id)
+      .eq('kviz_state->>version', String(settings.version))
+      .select('id').maybeSingle()
+    if (error) throw new Error('Admin nastavenie sa nepodarilo uložiť.')
+    if (updated) {
+      cache = { at: Date.now(), settings: next }
+      return next
+    }
+  }
+  throw new Error('Admin nastavenie sa nepodarilo uložiť, skús znova.')
+}
+
+function envGet(key: string): string {
+  const g = globalThis as { Deno?: { env?: { get?: (k: string) => string | undefined } } }
+  return g.Deno?.env?.get?.(key) ?? ''
+}
+
+function samePin(a: string, b: string): boolean {
+  let diff = a.length ^ b.length
+  const len = Math.max(a.length, b.length)
+  for (let i = 0; i < len; i++) diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0)
+  return diff === 0
+}
+
+/** Admin PIN = PIN údržby zo secretu. Nikdy sa neukladá ani neloguje. */
+export function assertAdminPin(pin: unknown): void {
+  const expected = envGet('MAINTENANCE_PIN').trim()
+  if (!/^\d{4,8}$/.test(expected)) throw new Error('Admin PIN nie je nastavený na serveri.')
+  const clean = String(pin ?? '').trim()
+  if (!/^\d{4,8}$/.test(clean) || !samePin(clean, expected)) {
+    throw new Error('Nesprávny PIN.')
+  }
+}
+
+export async function siteMaintenanceOn(): Promise<boolean> {
+  try {
+    const { settings } = await fetchSettings()
+    return settings.maintenance ?? maintenanceActive()
+  } catch {
+    // Pri chybe DB fail-closed podľa secretu (dnešný stav ostáva).
+    return maintenanceActive()
+  }
+}
+
+/** Verejný stav pre klient: údržba + vypnuté hry. Žiadne tajné dáta. */
+export async function getSiteStatus(): Promise<{ maintenance: boolean; disabledGames: string[] }> {
+  const { settings } = await fetchSettings()
+  return {
+    maintenance: settings.maintenance ?? maintenanceActive(),
+    disabledGames: settings.disabledGames,
+  }
+}
+
+export async function adminGetSettings(pin: string) {
+  assertAdminPin(pin)
+  const { settings } = await fetchSettings(true)
+  return {
+    maintenance: settings.maintenance ?? maintenanceActive(),
+    disabledGames: settings.disabledGames,
+    games: [...ADMIN_GAME_KEYS],
+    updatedAt: settings.updatedAt,
+  }
+}
+
+export async function adminSetMaintenance(pin: string, on: boolean) {
+  assertAdminPin(pin)
+  const settings = await saveSettings((s) => { s.maintenance = Boolean(on) })
+  return { maintenance: settings.maintenance ?? maintenanceActive(), disabledGames: settings.disabledGames }
+}
+
+export async function adminSetGameEnabled(pin: string, gameKey: string, enabled: boolean) {
+  assertAdminPin(pin)
+  if (!(ADMIN_GAME_KEYS as readonly string[]).includes(gameKey)) {
+    throw new Error('Neznáma hra.')
+  }
+  const settings = await saveSettings((s) => {
+    s.disabledGames = enabled
+      ? s.disabledGames.filter((g) => g !== gameKey)
+      : [...new Set([...s.disabledGames, gameKey])]
+  })
+  return { maintenance: settings.maintenance ?? maintenanceActive(), disabledGames: settings.disabledGames }
+}
+
+/** Push oznam všetkým zariadeniam s odberom. Text píše Daniel v programe. */
+export async function adminSendPush(pin: string, title: string, body: string) {
+  assertAdminPin(pin)
+  const cleanTitle = String(title ?? '').trim().slice(0, 80)
+  const cleanBody = String(body ?? '').trim().slice(0, 240)
+  if (!cleanTitle || !cleanBody) throw new Error('Vyplň nadpis aj text oznamu.')
+  const pub = envGet('VAPID_PUBLIC_KEY')
+  const priv = envGet('VAPID_PRIVATE_KEY')
+  const subject = envGet('VAPID_SUBJECT') || 'mailto:blizko@blizko.win'
+  if (!pub || !priv) throw new Error('Push nie je na serveri nastavený (chýbajú VAPID kľúče).')
+  webpush.setVapidDetails(subject, pub, priv)
+  const { data, error } = await supabase
+    .from('device_push_subscriptions')
+    .select('device_id, endpoint, p256dh, auth')
+    .limit(500)
+  if (error) throw new Error('Odbery sa nepodarilo načítať.')
+  const subs = (data ?? []) as { device_id: string; endpoint: string; p256dh: string; auth: string }[]
+  let sent = 0
+  let failed = 0
+  const payload = JSON.stringify({ kind: 'oznam', title: cleanTitle, body: cleanBody, url: 'https://blizko.win' })
+  for (const sub of subs) {
+    try {
+      await webpush.sendNotification(
+        { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+        payload,
+      )
+      sent++
+    } catch (e: any) {
+      failed++
+      const status = e?.statusCode
+      if (status === 404 || status === 410) {
+        await supabase.from('device_push_subscriptions').delete().eq('device_id', sub.device_id)
+      }
+    }
+  }
+  return { sent, failed, total: subs.length }
+}

@@ -13,7 +13,8 @@
 // deno-lint-ignore-file no-explicit-any
 import * as core from '../_shared/game-core.ts'
 import { supabase, SERVICE_ROLE_KEY } from '../_shared/db.ts'
-import { maintenanceActive, maintenanceTokenValid } from '../_shared/maintenance-pin.ts'
+import { maintenanceTokenValid } from '../_shared/maintenance-pin.ts'
+import { siteMaintenanceOn } from '../_shared/admin.ts'
 import { handleMediaGet } from '../_shared/media-endpoint.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
@@ -143,6 +144,12 @@ const ACTIONS: Record<string, (...args: any[]) => Promise<any>> = {
   pripadJudge: core.pripadJudge,
   // Údržba celej stránky: vstup len s PIN-om zo serverového secretu.
   maintenanceVerifyPin: core.maintenanceVerifyPin,
+  // Admin akcie Windows programu (PIN údržby): údržba, hry, push.
+  getSiteStatus: core.getSiteStatus,
+  adminGetSettings: core.adminGetSettings,
+  adminSetMaintenance: core.adminSetMaintenance,
+  adminSetGameEnabled: core.adminSetGameEnabled,
+  adminSendPush: core.adminSendPush,
   // Súboj mozgov (16. 12. 2026)
   subojVerifyPin: core.subojVerifyPin,
   subojCreateEvening: core.subojCreateEvening,
@@ -231,6 +238,11 @@ const NO_PING = new Set([
   'pripadHint',
   'pripadJudge',
   'maintenanceVerifyPin',
+  'getSiteStatus',
+  'adminGetSettings',
+  'adminSetMaintenance',
+  'adminSetGameEnabled',
+  'adminSendPush',
   'subojVerifyPin',
   'subojArchive',
   'subojLeague',
@@ -375,6 +387,15 @@ const JOIN_ACTIONS = new Set([
 const PIN_ACTIONS = new Set([
   'pripadVerifyPin',
   'maintenanceVerifyPin',
+  'adminGetSettings',
+  'adminSetMaintenance',
+  'adminSetGameEnabled',
+  'adminSendPush',
+  'getSiteStatus',
+  'adminGetSettings',
+  'adminSetMaintenance',
+  'adminSetGameEnabled',
+  'adminSendPush',
   'subojVerifyPin',
   'subojCreateEvening',
   'subojUnlock',
@@ -544,8 +565,12 @@ Deno.serve(async (req: Request) => {
 
   // Údržba (26. 12. 2026): kým je nastavený secret MAINTENANCE_PIN,
   // všetky akcie okrem overenia PIN-u vyžadujú platný token brány.
+  const ADMIN_OR_PUBLIC = new Set([
+    'maintenanceVerifyPin', 'getSiteStatus', 'adminGetSettings',
+    'adminSetMaintenance', 'adminSetGameEnabled', 'adminSendPush',
+  ])
   if (
-    action !== 'maintenanceVerifyPin' && maintenanceActive() &&
+    !ADMIN_OR_PUBLIC.has(action) && (await siteMaintenanceOn()) &&
     !(await maintenanceTokenValid(payload?.maintenanceToken))
   ) {
     return Response.json({ error: 'Prebieha údržba.' }, { status: 403, headers: CORS })

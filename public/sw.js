@@ -26,7 +26,7 @@ const CLAIM_TAG = 'blizko-claim'
 // (HTML SPA fallback sa nesmie uložiť ani vrátiť ako base64 text),
 // ikony/manifest sa obnovujú na pozadí namiesto večného cache-first
 // a push URL sa validuje na vlastný origin.
-const SHELL_CACHE = 'blizko-shell-v7'
+const SHELL_CACHE = 'blizko-shell-v8'
 const SHELL_URLS = [
   '/',
   '/manifest.webmanifest',
@@ -250,17 +250,19 @@ self.addEventListener('push', (event) => {
     data = {}
   }
   if (!data || typeof data !== 'object') data = {}
-  const title = safeText(data.title, '?BLIZKO! — Nachytal ťa?', 120)
-  const body = safeText(data.body, 'Niekto tvrdí, že sa mu podarilo nachytať ťa.', 300)
+  const isOznam = data.kind === 'oznam'
+  const title = safeText(data.title, isOznam ? '?BLIZKO!' : '?BLIZKO! — Nachytal ťa?', 120)
+  const body = safeText(data.body, isOznam ? '' : 'Niekto tvrdí, že sa mu podarilo nachytať ťa.', 300)
   const options = {
     body,
     icon: '/icon-192.png',
     badge: '/icon-192.png',
     vibrate: [200, 100, 200, 100, 400],
-    tag: CLAIM_TAG,
-    requireInteraction: true,
+    tag: isOznam ? 'blizko-oznam' : CLAIM_TAG,
+    requireInteraction: !isOznam,
     renotify: true,
-    actions: [
+    // Oznam od Daniela nemá tlačidlá nároku — len otvorí appku.
+    actions: isOznam ? [] : [
       { action: 'confirm', title: '✅ Nachytal ma' },
       { action: 'deny', title: '❌ Nie' },
     ],

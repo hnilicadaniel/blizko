@@ -25,6 +25,9 @@
 /sw.js
   Cache-Control: no-store
 
+/sprava-version.json
+  Cache-Control: no-store
+
 /manifest.webmanifest
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 

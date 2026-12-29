@@ -1,1 +1,8 @@
-{"notes": "Oprava aktualizácie: nová verzia sa stiahne a nainštaluje sama priamo v programe, bez otvárania súboru. Stará verzia bežiaca v lište sa pred inštaláciou sama ukončí.", "setupSha256": "289f3515ebd00f4df9703921329b89d62ff34951ac9cf80172f2fb44781fa549", "setupUrl": "https://bypdqwpazoehwtzpaokq.supabase.co/functions/v1/game-api/sprava/Blizko-Sprava-2.2.1-Setup.exe?v=221", "sha256": "289f3515ebd00f4df9703921329b89d62ff34951ac9cf80172f2fb44781fa549", "url": "https://bypdqwpazoehwtzpaokq.supabase.co/functions/v1/game-api/sprava/Blizko-Sprava-2.2.1-Setup.exe?v=221", "version": "2.2.1"}
+{
+  "version": "2.2.2",
+  "url": "https://bypdqwpazoehwtzpaokq.supabase.co/functions/v1/game-api/sprava/Blizko-Sprava-2.2.2-Setup.exe?v=222",
+  "sha256": "adc9a98ae7f005a4dadee891ce19d0a0e7a31afbb69b0baf502bc0acaed54bad",
+  "setupUrl": "https://bypdqwpazoehwtzpaokq.supabase.co/functions/v1/game-api/sprava/Blizko-Sprava-2.2.2-Setup.exe?v=222",
+  "setupSha256": "adc9a98ae7f005a4dadee891ce19d0a0e7a31afbb69b0baf502bc0acaed54bad",
+  "notes": "Dopyty zo stránky Súboja mozgov sa načítavajú samé a bez PIN-u."
+}

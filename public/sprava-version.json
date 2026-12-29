@@ -1,10 +1,10 @@
 {
   "version": "2.2.5",
-  "url": "https://bypdqwpazoehwtzpaokq.supabase.co/functions/v1/game-api/sprava/Blizko-Sprava-2.2.5-Setup.exe?v=225",
+  "url": "https://blizko.win/api/game-api/sprava/Blizko-Sprava-2.2.5-Setup.exe?v=225",
   "sha256": "0efe3ee937b018fcd489dad520dd2a94a4cf91086247365531e5f3e77fcac058",
-  "setupUrl": "https://bypdqwpazoehwtzpaokq.supabase.co/functions/v1/game-api/sprava/Blizko-Sprava-2.2.5-Setup.exe?v=225",
+  "setupUrl": "https://blizko.win/api/game-api/sprava/Blizko-Sprava-2.2.5-Setup.exe?v=225",
   "setupSha256": "0efe3ee937b018fcd489dad520dd2a94a4cf91086247365531e5f3e77fcac058",
-  "deltaUrl": "https://bypdqwpazoehwtzpaokq.supabase.co/functions/v1/game-api/sprava/Blizko-Sprava-2.2.5-Setup.exe?v=225",
+  "deltaUrl": "https://blizko.win/api/game-api/sprava/Blizko-Sprava-2.2.5-Setup.exe?v=225",
   "deltaSha256": "0efe3ee937b018fcd489dad520dd2a94a4cf91086247365531e5f3e77fcac058",
   "notes": "Oprava aktualizácie: malá aktualizácia 0,5 MB namiesto 84 MB, inštaluje sa tam, kde program je, a po reštarte ostáva nová verzia."
 }

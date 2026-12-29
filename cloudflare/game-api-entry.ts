@@ -1,6 +1,8 @@
 // Vstupný bod herného servera pre Cloudflare Pages Functions.
 // Pri builde (scripts/build-cloudflare-function.mjs) sa zbalí do
-// functions/api/game-api.js, takže beží na https://blizko.win/api/game-api.
+// catch-all functions/api/game-api/[[path]].js (podcesty
+// /api/game-api/*, napr. sprava/...); presnú cestu /api/game-api
+// obslúži functions/api/game-api/index.js re-exportom odtiaľ.
 // Rovnaký handler ako Supabase Edge Function (game-api/index.ts),
 // len prostredie (D1 binding DB + secrets) príde z kontextu požiadavky.
 // deno-lint-ignore-file no-explicit-any

@@ -477,7 +477,7 @@ nemá. Zmeny:
 
 | Miesto | Dnes | Náhrada |
 |---|---|---|
-| `game-api/index.ts`, `send-claim-push` | `Deno.serve(handler)` | Pages Function `onRequest` / `export default {fetch}` v `functions/api/game-api.ts`; `send-claim-push` zanikne (§5.2) |
+| `game-api/index.ts`, `send-claim-push` | `Deno.serve(handler)` | Pages Function `onRequest` v generovanom catch-all `functions/api/game-api/[[path]].js` (+ `index.js` pre presnú cestu); `send-claim-push` zanikne (§5.2) |
 | `db.ts`, `sprava-download.ts`, `game-api/index.ts` | `Deno.env.get(...)` pri importe (modulové konštanty) | `envGet()` z `_shared/env.ts` — pozor: env je vo Workers dostupné až v request kontexte, nie pri importe modulu; modulové konštanty typu `const SUPABASE_URL = ...` treba zmeniť na čítanie vnútri funkcií |
 | `db.ts` | `jsr:@supabase/supabase-js@2` | D1 vrstva (mimo tejto mapy) |
 | `admin.ts`, `send-claim-push` | `npm:web-push@3.6.7` | WebCrypto push (§5.2) |

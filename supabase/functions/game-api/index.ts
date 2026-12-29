@@ -67,6 +67,7 @@ const ACTIONS: Record<string, (...args: any[]) => Promise<any>> = {
   nextKresliRound: core.nextKresliRound,
   cancelKresliRound: core.cancelKresliRound,
   saveKresliStrokes: core.saveKresliStrokes,
+  saveKresliLiveStrokes: core.saveKresliLiveStrokes,
   voteKresliFunny: core.voteKresliFunny,
   updateHadajKtoSettings: core.updateHadajKtoSettings,
   pickHadajKtoCharacter: core.pickHadajKtoCharacter,
@@ -234,6 +235,10 @@ const NO_PING = new Set([
   'submitSchodyDailyResult',
   'reportBug',
   'getState',
+  // Živé ťahy Čmáranice (Cloudflare záloha): nahrávajú sa ~raz za
+  // 700 ms a hádači ich berú pollingom — ping po každom snapshote
+  // by len vyvolával refresh búrku.
+  'saveKresliLiveStrokes',
   'searchPesnicka',
   'savePushSubscription',
   'saveDevicePushSubscription',
@@ -674,6 +679,7 @@ export async function handleGameApiRequest(req: Request): Promise<Response> {
 }
 
 // Supabase Edge Function vstup; na Cloudflare volá handleGameApiRequest
-// vstupný bod functions/api/game-api.ts (generovaný pri builde).
+// vstupný bod cloudflare/game-api-entry.ts (pri builde zbalený
+// do functions/api/game-api/[[path]].js).
 const denoGlobal = (globalThis as any).Deno
 if (denoGlobal?.serve) denoGlobal.serve(handleGameApiRequest)

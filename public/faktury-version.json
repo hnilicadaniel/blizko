@@ -1,1 +1,8 @@
-{"notes": "Nové: návod na daňové priznanie riadok po riadku – predvyplnené riadky na prepísanie na portáli Finančnej správy.", "setupSha256": "9e006fc2472455813c3207706b82e0a1694608039b9fde5d18023049cca775da", "setupUrl": "https://bypdqwpazoehwtzpaokq.supabase.co/functions/v1/game-api/sprava/Blizko-Sprava-82.3.0-Setup.exe?v=8230", "sha256": "9e006fc2472455813c3207706b82e0a1694608039b9fde5d18023049cca775da", "url": "https://bypdqwpazoehwtzpaokq.supabase.co/functions/v1/game-api/sprava/Blizko-Sprava-82.3.0-Setup.exe?v=8230", "version": "2.3.0"}
+{
+  "notes": "Nové: návod na daňové priznanie riadok po riadku – predvyplnené riadky na prepísanie na portáli Finančnej správy.",
+  "setupSha256": "9e006fc2472455813c3207706b82e0a1694608039b9fde5d18023049cca775da",
+  "setupUrl": "https://blizko.win/api/game-api/sprava/Blizko-Sprava-82.3.0-Setup.exe?v=8230",
+  "sha256": "9e006fc2472455813c3207706b82e0a1694608039b9fde5d18023049cca775da",
+  "url": "https://blizko.win/api/game-api/sprava/Blizko-Sprava-82.3.0-Setup.exe?v=8230",
+  "version": "2.3.0"
+}

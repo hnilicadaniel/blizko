@@ -1,6 +1,7 @@
 // Jednotné čítanie serverových premenných pre Supabase (Deno) aj
 // Cloudflare Workers/Pages Functions (presun 29. 12. 2026).
-// Na Cloudflare vstupný bod (functions/api/game-api.ts) nastaví
+// Na Cloudflare vstupný bod (cloudflare/game-api-entry.ts,
+// zbalený do functions/api/game-api/[[path]].js) nastaví
 // globalThis.__BLIZKO_ENV__ = env z kontextu požiadavky; na Supabase
 // sa číta Deno.env ako doteraz. Hodnoty secretov nikdy nie sú v kóde.
 // deno-lint-ignore-file no-explicit-any

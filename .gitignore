@@ -7,4 +7,4 @@ dist
 # Generovaný Cloudflare bundle (scripts/build-cloudflare-function.mjs).
 # Zátvorky musia byť escapované, inak ich git berie ako character class
 # a vzor literálny súbor [[path]].js nechytí.
-functions/api/game-api/\[\[path\]\].js
+functions/api/\[\[path\]\].js

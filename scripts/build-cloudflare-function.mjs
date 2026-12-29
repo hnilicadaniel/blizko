@@ -1,13 +1,14 @@
-// Zbalí herný server pre Cloudflare Pages Functions do catch-all
-// functions/api/game-api/[[path]].js, takže obslúži podcesty
-// https://blizko.win/api/game-api/* (napr. .../sprava/...).
-// Samotnú presnú cestu /api/game-api (POST akcií aj media GET
-// ?media=...) obslúži functions/api/game-api/index.js, ktorý len
-// re-exportuje onRequest z tohto bundle — [[path]] podľa
-// dokumentácie Pages chytá segmenty až za základnou cestou,
-// takže bez index.js by presná cesta nemusela funkciu trafiť.
-// (Starý výstup functions/api/game-api.js obsluhoval len presnú
-// cestu a podcesty padali do SPA HTML.)
+// Zbalí herný server pre Cloudflare Pages Functions do jediného
+// catch-all functions/api/[[path]].js, takže obslúži presnú cestu
+// https://blizko.win/api/game-api (POST akcií aj media GET
+// ?media=...) aj podcesty /api/game-api/* (napr. .../sprava/...).
+// JEDEN bundle zámerne: predošlé rozdelenie na
+// functions/api/game-api/[[path]].js + index.js re-export bundle
+// v Pages routingu duplikovalo (index.js importoval celý bundle)
+// a pravdepodobne blokovalo deploy. Cesty mimo /api/game-api
+// odmietne guard vo vstupnom bode (cloudflare/game-api-entry.ts)
+// 404 JSON; špecifickejší functions/api/health.ts má prednosť
+// pred catch-all, takže /api/health funguje ďalej.
 // Spúšťa sa ako súčasť `npm run build`, takže Cloudflare Pages ho
 // pri každom nasadení z GitHubu vygeneruje nanovo; vygenerovaný
 // súbor sa do repozitára necommituje.
@@ -26,11 +27,15 @@ import path from 'node:path'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 
-// Zvyšok po starom routingu: keby v pracovnom strome (alebo v
-// build cache) ostal vygenerovaný functions/api/game-api.js,
-// Cloudflare by ho nasadil ako funkciu len pre presnú cestu.
-// Je to len generovaný súbor, takže zmazať ho je bezpečné.
+// Zvyšky po starom routingu: keby v pracovnom strome (alebo v
+// build cache) ostali vygenerovaný functions/api/game-api.js,
+// resp. functions/api/game-api/[[path]].js + index.js re-export,
+// Cloudflare by bundle nasadil duplicitne (a index.js by ho
+// importoval celý znova). Všetko sú to len generované/routovacie
+// súbory starého rozdelenia, takže zmazať ich je bezpečné.
 rmSync(path.join(root, 'functions/api/game-api.js'), { force: true })
+rmSync(path.join(root, 'functions/api/game-api/[[path]].js'), { force: true })
+rmSync(path.join(root, 'functions/api/game-api/index.js'), { force: true })
 
 const stubPlugin = {
   name: 'blizko-cf-stubs',
@@ -49,7 +54,7 @@ const stubPlugin = {
 
 await build({
   entryPoints: [path.join(root, 'cloudflare/game-api-entry.ts')],
-  outfile: path.join(root, 'functions/api/game-api/[[path]].js'),
+  outfile: path.join(root, 'functions/api/[[path]].js'),
   bundle: true,
   format: 'esm',
   platform: 'neutral',

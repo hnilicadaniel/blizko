@@ -53,7 +53,7 @@ class FakeD1 {
   }
 }
 
-const { onRequest } = await import('../functions/api/game-api/[[path]].js')
+const { onRequest } = await import('../functions/api/[[path]].js')
 
 // Testovacie VAPID a odberové kľúče pre claim push (generované,
 // žiadne skutočné secrety).

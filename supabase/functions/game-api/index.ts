@@ -695,6 +695,6 @@ export async function handleGameApiRequest(req: Request): Promise<Response> {
 
 // Supabase Edge Function vstup; na Cloudflare volá handleGameApiRequest
 // vstupný bod cloudflare/game-api-entry.ts (pri builde zbalený
-// do functions/api/game-api/[[path]].js).
+// do functions/api/[[path]].js).
 const denoGlobal = (globalThis as any).Deno
 if (denoGlobal?.serve) denoGlobal.serve(handleGameApiRequest)

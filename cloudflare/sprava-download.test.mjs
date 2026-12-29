@@ -6,7 +6,7 @@
 //   node cloudflare/sprava-download.test.mjs
 // Sieť je nahradená fake fetchom — žiadne skutočné sťahovanie.
 
-const { onRequest } = await import('../functions/api/game-api/[[path]].js')
+const { onRequest } = await import('../functions/api/[[path]].js')
 
 let failed = 0
 function check(name, cond, extra = '') {

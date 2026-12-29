@@ -15,8 +15,10 @@
 // zoznam nižšie a prepísať manifest.
 // deno-lint-ignore-file no-explicit-any
 import { resolveServiceKey } from './db.ts'
+import { envGet } from './env.ts'
 
-const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
+// Inštalátory zatiaľ ostávajú v Supabase Storage aj po presune
+// herného servera na Cloudflare (presun do R2 je ďalší krok).
 const BUCKET = 'sprava'
 
 const SPRAVA_DOWNLOADS: Record<string, { parts: string[]; size: number }> = {
@@ -49,7 +51,7 @@ export function handleSpravaDownload(req: Request, cors: Record<string, string>)
       try {
         for (const part of download.parts) {
           const r = await fetch(
-            SUPABASE_URL + '/storage/v1/object/public/' + BUCKET + '/' + part,
+            envGet('SUPABASE_URL') + '/storage/v1/object/public/' + BUCKET + '/' + part,
           )
           if (!r.ok || !r.body) throw new Error('cast instalatora nedostupna: ' + r.status)
           const reader = r.body.getReader()
@@ -110,7 +112,7 @@ export async function handleSpravaUpload(req: Request, cors: Record<string, stri
     return Response.json({ error: 'neplatna velkost casti' }, { status: 400, headers: cors })
   }
   const key = resolveServiceKey()
-  const r = await fetch(SUPABASE_URL + '/storage/v1/object/' + BUCKET + '/' + ciel, {
+  const r = await fetch(envGet('SUPABASE_URL') + '/storage/v1/object/' + BUCKET + '/' + ciel, {
     method: 'POST',
     headers: {
       apikey: key,
@@ -140,7 +142,7 @@ export async function handleSpravaDownloadVseobecne(
   if (!m) return null
   const verzia = m[1]
   const key = resolveServiceKey()
-  const list = await fetch(SUPABASE_URL + '/storage/v1/object/list/' + BUCKET, {
+  const list = await fetch(envGet('SUPABASE_URL') + '/storage/v1/object/list/' + BUCKET, {
     method: 'POST',
     headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
     body: JSON.stringify({ prefix: verzia + '/', limit: 100 }),
@@ -157,7 +159,7 @@ export async function handleSpravaDownloadVseobecne(
       try {
         for (const cast of casti) {
           const r = await fetch(
-            SUPABASE_URL + '/storage/v1/object/public/' + BUCKET + '/' + verzia + '/' + cast.name,
+            envGet('SUPABASE_URL') + '/storage/v1/object/public/' + BUCKET + '/' + verzia + '/' + cast.name,
           )
           if (!r.ok || !r.body) throw new Error('cast instalatora nedostupna: ' + r.status)
           const reader = r.body.getReader()

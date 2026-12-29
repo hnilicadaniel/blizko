@@ -10,11 +10,8 @@
 // prebrať všetky 4–8-miestne PIN-y a nájsť ten správny. Teraz PIN
 // slúži len na overenie vstupu a token podpisuje serverový secret
 // (vzor signingSecret v schody-daily.ts).
-function envGet(key: string): string {
-  const g = globalThis as { Deno?: { env?: { get?: (k: string) => string | undefined } } }
-  return g.Deno?.env?.get?.(key) ?? ''
-}
 
+import { envGet } from './env.ts'
 function maintenancePin(): string | null {
   const pin = envGet('MAINTENANCE_PIN').trim()
   return /^\d{4,8}$/.test(pin) ? pin : null

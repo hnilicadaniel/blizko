@@ -73,16 +73,19 @@ export function mediaKeyEquals(a: unknown, b: unknown): boolean {
 
 // --- URL pre view ---------------------------------------------------
 
-function mediaBaseUrl(): string {
-  // SUPABASE_URL dodáva Supabase Edge Function automaticky; mimo
-  // Dena (testy) je základ prázdny a URL je relatívna.
-  const deno = (globalThis as { Deno?: { env: { get(k: string): string | undefined } } }).Deno
-  return deno?.env.get('SUPABASE_URL') ?? ''
-}
-
 function mediaUrl(params: Record<string, string>): string {
   const qs = new URLSearchParams(params).toString()
-  return `${mediaBaseUrl()}/functions/v1/game-api?${qs}`
+  // Cloudflare (29. 12. 2026): MEDIA_BASE_URL = https://blizko.win/api/game-api.
+  // Supabase: SUPABASE_URL dodáva Edge Function automaticky.
+  // Mimo servera (testy) je základ prázdny a URL je relatívna.
+  const g = globalThis as {
+    __BLIZKO_ENV__?: Record<string, string>
+    Deno?: { env: { get(k: string): string | undefined } }
+  }
+  const cfBase = g.__BLIZKO_ENV__?.MEDIA_BASE_URL
+  if (cfBase) return `${cfBase}?${qs}`
+  const supabaseUrl = g.Deno?.env.get('SUPABASE_URL') ?? ''
+  return `${supabaseUrl}/functions/v1/game-api?${qs}`
 }
 
 /** URL jednej dlaždice obrázka. Kód hry v URL nie je tajný (hráči ho

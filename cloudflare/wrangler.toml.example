@@ -1,0 +1,20 @@
+# Cloudflare Pages — ?BLIZKO! (presun herného servera 29. 12. 2026)
+# POZOR: database_id treba doplniť po vytvorení D1 databázy
+# v Cloudflare dashboarde (Workers & Pages -> D1 -> Create,
+# názov "blizko"), potom binding pridať aj v nastaveniach Pages
+# projektu (Settings -> Functions -> D1 database bindings, meno DB).
+# Secrets (PIN-y, VAPID) sa sem NEPÍŠU — patria do dashboardu
+# (Settings -> Environment variables / Secrets), pozri
+# cloudflare/MIGRATION-MAP.md §8.
+name = "blizko"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-12-29"
+compatibility_flags = ["nodejs_compat"]
+
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "blizko"
+# database_id = "DOPLNIT-PO-VYTVORENI-D1"
+
+[vars]
+MEDIA_BASE_URL = "https://blizko.win/api/game-api"

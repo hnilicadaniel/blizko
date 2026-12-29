@@ -1431,6 +1431,11 @@ const RETRYABLE_ACTIONS = new Set([
   'updateSymbolSettings',
 ])
 
+// Presun servera na Cloudflare (29. 12. 2026): prepni na 'cloudflare'
+// až keď bude na Cloudflare D1 databáza + secrets a /api/health ich
+// ukáže ako nastavené. Dovtedy beží server na Supabase.
+const GAME_API_TRANSPORT: 'supabase' | 'cloudflare' = 'supabase'
+
 async function callGameApiOnce(
   action: string,
   args: unknown[],
@@ -1440,26 +1445,48 @@ async function callGameApiOnce(
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   let data: unknown
   let error: unknown
+  const requestBody = {
+    action,
+    args,
+    // Token PIN brány údržby (ak je stránka uzavretá) — bez neho
+    // server počas údržby odmietne všetky herné akcie.
+    maintenanceToken: (() => {
+      try {
+        return sessionStorage.getItem('blizko-maintenance-token')
+      } catch {
+        return null
+      }
+    })(),
+  }
   try {
+    if (GAME_API_TRANSPORT === 'cloudflare') {
+      // Cloudflare Pages Functions: rovnaký protokol {action, args}
+      // -> {result} / {error} ako Supabase Edge Function.
+      const res = await fetch('/api/game-api', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(requestBody),
+        signal: controller.signal,
+      })
+      const parsed = (await res.json().catch(() => null)) as
+        | { result?: unknown; error?: string }
+        | null
+      if (!res.ok || parsed?.error) {
+        throw new Error(parsed?.error || 'Server hry neodpovedá — skús to o chvíľu znova.')
+      }
+      return parsed?.result
+    }
     const res = await supabase.functions.invoke('game-api', {
-      body: {
-        action,
-        args,
-        // Token PIN brány údržby (ak je stránka uzavretá) — bez neho
-        // server počas údržby odmietne všetky herné akcie.
-        maintenanceToken: (() => {
-          try {
-            return sessionStorage.getItem('blizko-maintenance-token')
-          } catch {
-            return null
-          }
-        })(),
-      },
+      body: requestBody,
       signal: controller.signal,
     })
     data = res.data
     error = res.error
   } catch (e) {
+    // Chyba hry zo servera (hláška) nie je chyba spojenia.
+    if (GAME_API_TRANSPORT === 'cloudflare' && e instanceof Error && e.message && !controller.signal.aborted) {
+      throw e
+    }
     // Abort (timeout) aj sieťová chyba prídu ako výnimka.
     throw new ConnectionError()
   } finally {

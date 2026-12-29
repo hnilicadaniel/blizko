@@ -10,6 +10,7 @@
 // zmeny z programu (s novším updatedAt) platia normálne.
 // deno-lint-ignore-file no-explicit-any
 import webpush from 'npm:web-push@3.6.7'
+import { envGet } from './env.ts'
 import { supabase } from './db.ts'
 
 export const ADMIN_GAME_KEYS = [
@@ -113,10 +114,6 @@ async function saveSettings(mutator: (s: AdminSettings) => void): Promise<AdminS
   throw new Error('Admin nastavenie sa nepodarilo uložiť, skús znova.')
 }
 
-function envGet(key: string): string {
-  const g = globalThis as { Deno?: { env?: { get?: (k: string) => string | undefined } } }
-  return g.Deno?.env?.get?.(key) ?? ''
-}
 
 function samePin(a: string, b: string): boolean {
   let diff = a.length ^ b.length

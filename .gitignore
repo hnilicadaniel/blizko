@@ -3,3 +3,6 @@ dist
 .env
 .env.local
 *.local
+
+# Generovaný Cloudflare bundle (scripts/build-cloudflare-function.mjs)
+functions/api/game-api.js

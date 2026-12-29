@@ -15,6 +15,7 @@
 // Bez tokenu (offline) hra beží ďalej, len bez zápisu do rebríčka.
 // deno-lint-ignore-file no-explicit-any
 import { DICT_WORDS, LADDERS } from './data/slovneSchody.ts'
+import { envGet } from './env.ts'
 
 export interface SchodyDailyPayload {
   v: 1
@@ -42,11 +43,6 @@ const MAX_STEPS = 200
 
 const DICT_SET: Set<string> = new Set(DICT_WORDS.split(' '))
 
-function envGet(key: string): string {
-  const g = globalThis as any
-  if (typeof g.Deno !== 'undefined' && g.Deno?.env?.get) return g.Deno.env.get(key) ?? ''
-  return g.process?.env?.[key] ?? ''
-}
 
 /**
  * Podpisový kľúč: prednostne vlastný secret SCHODY_DAILY_SECRET,

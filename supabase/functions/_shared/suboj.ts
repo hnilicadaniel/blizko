@@ -38,6 +38,7 @@ import {
   type Game,
 } from './db.ts'
 import { newMediaKey, subojAudioUrl, subojImageUrl } from './media-proxy.ts'
+import { envGet } from './env.ts'
 import {
   cleanEditorQuestion,
   customPackRounds,
@@ -168,7 +169,7 @@ function samePin(a: string, b: string): boolean {
 }
 
 function defaultSubojPin(): string {
-  const pin = typeof Deno !== 'undefined' ? (Deno.env.get('SUBOJ_DEFAULT_PIN') ?? '').trim() : ''
+  const pin = envGet('SUBOJ_DEFAULT_PIN').trim()
   if (!/^\d{4,8}$/.test(pin)) {
     throw new Error('Predvolený PIN nie je nastavený na serveri. Zadaj vlastný PIN.')
   }

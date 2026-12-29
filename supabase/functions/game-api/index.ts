@@ -18,7 +18,7 @@ import { siteMaintenanceOn } from '../_shared/admin.ts'
 import { handleMediaGet } from '../_shared/media-endpoint.ts'
 import { handleSpravaDownload, handleSpravaDownloadVseobecne, handleSpravaUpload } from '../_shared/sprava-download.ts'
 
-const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
+import { envGet } from '../_shared/env.ts'
 
 const ACTIONS: Record<string, (...args: any[]) => Promise<any>> = {
   registerVisit: core.registerVisit,
@@ -503,7 +503,9 @@ async function pingChanged(code: string, action = '', payload: Record<string, un
       if (!data?.id) return
       topics = [`blizko-${data.id}`]
     }
-    await fetch(`${SUPABASE_URL}/realtime/v1/api/broadcast`, {
+    const supabaseUrl = envGet('SUPABASE_URL')
+    if (!supabaseUrl) return // Cloudflare: broadcast zatiaľ nahrádza polling klienta
+    await fetch(`${supabaseUrl}/realtime/v1/api/broadcast`, {
       method: 'POST',
       headers: {
         apikey: SERVICE_ROLE_KEY,
@@ -526,7 +528,7 @@ const CORS = {
   'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
 }
 
-Deno.serve(async (req: Request) => {
+export async function handleGameApiRequest(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method === 'GET') {
     // Médium Čo je to? / Hádaj pesničku: dlaždice a orezaná ukážka
@@ -669,4 +671,9 @@ Deno.serve(async (req: Request) => {
     }
     return Response.json({ error: message }, { status: 400, headers: CORS })
   }
-})
+}
+
+// Supabase Edge Function vstup; na Cloudflare volá handleGameApiRequest
+// vstupný bod functions/api/game-api.ts (generovaný pri builde).
+const denoGlobal = (globalThis as any).Deno
+if (denoGlobal?.serve) denoGlobal.serve(handleGameApiRequest)

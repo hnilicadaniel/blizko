@@ -1,22 +1,20 @@
-// Serverová strana ?BLIZKO! — typy DB riadkov a service-role klient.
-// Tento súbor beží LEN v Edge Function game-api (Deno), nikdy v prehliadači.
-// Service role obchádza RLS; anon prístupy k herným tabuľkám sú po migrácii
-// 0019 zrušené, takže jediná cesta k dátam vedie cez game-api, ktorá
-// overí token hráča a vráti len redigovaný pohľad pre volajúceho.
+// Serverová strana ?BLIZKO! — typy DB riadkov a DB klient.
+// Beží LEN na serveri (Supabase Edge Function / Cloudflare Pages
+// Functions), nikdy v prehliadači. Jediná cesta k dátam vedie cez
+// game-api, ktorá overí token hráča a vráti len redigovaný pohľad.
+// Presun na Cloudflare (29. 12. 2026): ak je v prostredí D1 binding
+// DB, použije sa D1 klient (cloudflare/d1-client.ts) s rovnakým
+// query-builder API ako supabase-js; inak pôvodný Supabase klient.
 // deno-lint-ignore-file no-explicit-any
 import { createClient } from 'jsr:@supabase/supabase-js@2'
+import { envBinding, envGet } from './env.ts'
+import { createD1Client } from '../../../cloudflare/d1-client.ts'
 
-const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
-
-/** Serverový kľúč: prednostne nový SUPABASE_SECRET_KEYS (JSON, sb_secret_…),
- *  SUPABASE_SERVICE_ROLE_KEY je deprecated — len fallback. */
+/** Serverový kľúč Supabase (len Supabase režim / podpisové fallbacky). */
 export function resolveServiceKey(): string {
-  // Legacy JWT service_role kľúč má prednosť: staršie supabase-js posiela
-  // kľúč aj ako Authorization Bearer a nový sb_secret_ formát tam
-  // PostgREST odmieta (insert do games padal, createGame vracalo 400).
-  const legacy = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+  const legacy = envGet('SUPABASE_SERVICE_ROLE_KEY')
   if (legacy.startsWith('eyJ')) return legacy
-  const raw = Deno.env.get('SUPABASE_SECRET_KEYS') ?? ''
+  const raw = envGet('SUPABASE_SECRET_KEYS')
   if (raw) {
     try {
       const parsed = JSON.parse(raw)
@@ -36,14 +34,44 @@ export function resolveServiceKey(): string {
       if (raw.startsWith('sb_secret_')) return raw
     }
   }
-  return Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+  return envGet('SUPABASE_SERVICE_ROLE_KEY')
 }
 
 export const SERVICE_ROLE_KEY = resolveServiceKey()
-if (!SERVICE_ROLE_KEY) console.error('game-api: chýba serverový kľúč (SUPABASE_SECRET_KEYS aj SUPABASE_SERVICE_ROLE_KEY prázdne)')
 
-export const supabase: any = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
-  auth: { persistSession: false, autoRefreshToken: false },
+let cachedClient: any = null
+let cachedBinding: unknown = null
+
+function resolveClient(): any {
+  const binding = envBinding('DB')
+  if (binding) {
+    if (cachedBinding !== binding) {
+      cachedBinding = binding
+      cachedClient = createD1Client(binding)
+    }
+    return cachedClient
+  }
+  if (!cachedClient || cachedBinding) {
+    cachedBinding = null
+    const url = envGet('SUPABASE_URL')
+    if (!url || !SERVICE_ROLE_KEY) {
+      console.error('game-api: chýba DB binding aj Supabase konfigurácia')
+    }
+    cachedClient = createClient(url, SERVICE_ROLE_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    })
+  }
+  return cachedClient
+}
+
+/** DB klient s supabase-js API; backend sa vyberá pri prvom použití
+ *  podľa prostredia (D1 binding na Cloudflare, inak Supabase). */
+export const supabase: any = new Proxy({}, {
+  get(_target, prop) {
+    const client = resolveClient()
+    const value = client[prop]
+    return typeof value === 'function' ? value.bind(client) : value
+  },
 })
 
 export type GameStatus = 'lobby' | 'playing' | 'finished'

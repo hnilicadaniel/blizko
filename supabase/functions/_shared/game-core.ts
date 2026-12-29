@@ -118,6 +118,7 @@ export { pripadListCases, pripadGetCase, pripadHint, pripadJudge } from './pripa
 export { maintenanceVerifyPin } from './maintenance-pin.ts'
 export { getSiteStatus, adminGetSettings, adminSetMaintenance, adminSetGameEnabled, adminSendPush, adminListSubojDopyty } from './admin.ts'
 import { getSiteStatus as _getSiteStatus } from './admin.ts'
+import { sendClaimPushDirect } from './claim-push.ts'
 export {
   subojVerifyPin,
   subojCreateEvening,
@@ -551,6 +552,13 @@ export interface KresliState {
   drawerWins: Record<string, number>
   /** Rodinný režim (dávka 3): bez alkoholu a nevhodného obsahu. */
   familyMode?: boolean
+  /** Živé ťahy bežiaceho kola (záloha bez broadcastu, Cloudflare
+   *  presun 29. 12. 2026): kresliaci ich nahráva akciou
+   *  saveKresliLiveStrokes a view ich hádačom posiela pri pollingu.
+   *  Na Supabase transporte sa nenahrávajú (ťahy idú broadcastom),
+   *  takže pole ostáva prázdne. Platí len pre roundSeq, ktorý
+   *  nesie — staršie kolo sa do view nikdy nedostane. */
+  liveStrokes?: { roundSeq: number; strokes: KresliStroke[]; updatedAt: string } | null
 }
 
 export interface KresliGalleryView {
@@ -622,6 +630,9 @@ export interface KresliView {
   gallery: KresliGalleryView[]
   /** Kresliaci má po kole nahrať ťahy do galérie (chýbajú). */
   strokesMissing: boolean
+  /** Živé ťahy bežiaceho kola zo servera (len fáza drawing a len
+   *  keď ich kresliaci nahral — Cloudflare záloha bez broadcastu). */
+  liveStrokes: KresliStroke[] | null
   fastest: { name: string; seconds: number; word: string } | null
   bestDrawer: { name: string; count: number } | null
   /** Rodinný režim (dávka 3): bez alkoholu a nevhodného obsahu. */
@@ -2553,17 +2564,73 @@ export async function exportBackup(pin: string, at?: string | null): Promise<unk
   }
 }
 
-/** Obnova zo zálohy — prepíše súčasné dáta snímkou. Len s PIN-om.
- *  Počty návštevníkov sa obnoviť nedajú (ID zariadení sa nezálohujú),
- *  ich história ostáva v stiahnutej zálohe. */
-export async function restoreBackup(
-  pin: string,
-  at: string,
+/** Je hodnota obyčajný JSON objekt (nie pole, nie null)? */
+function isBackupRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** Overí tvar snímky zálohy (snapshot z exportBackup, prípadne celý
+ *  export { snapshot: … }) a vráti jej data. Pri zlom tvare vyhodí
+ *  zrozumiteľnú chybu ešte pred zápisom — import nesmie časť dát
+ *  zapísať a až potom zlyhať na tvare zvyšku. */
+function validateBackupSnapshot(snapshot: unknown): BackupSnapshot['data'] {
+  const candidate =
+    isBackupRecord(snapshot) && isBackupRecord(snapshot.snapshot)
+      ? snapshot.snapshot
+      : snapshot
+  if (!isBackupRecord(candidate) || !isBackupRecord(candidate.data)) {
+    throw new Error(
+      'Neplatný tvar zálohy: čakám snapshot z exportBackup s objektom data ' +
+        '(data.dailyStats, data.dailyResults, data.dailyChallengeResults, ' +
+        'data.bugReports, data.subojArchive, data.subojEditor).',
+    )
+  }
+  const data = candidate.data
+  const arrayFields = [
+    'dailyStats',
+    'dailyResults',
+    'dailyChallengeResults',
+    'bugReports',
+  ] as const
+  for (const field of arrayFields) {
+    const rows = data[field]
+    if (!Array.isArray(rows)) {
+      throw new Error(`Neplatný tvar zálohy: data.${field} musí byť pole.`)
+    }
+    for (let i = 0; i < rows.length; i++) {
+      if (!isBackupRecord(rows[i])) {
+        throw new Error(`Neplatný tvar zálohy: data.${field}[${i}] musí byť objekt.`)
+      }
+    }
+  }
+  for (const field of ['subojArchive', 'subojEditor'] as const) {
+    const value = data[field]
+    // undefined = staršia snímka bez archívu/editora — obnova preskočí.
+    if (value !== null && value !== undefined && !isBackupRecord(value)) {
+      throw new Error(`Neplatný tvar zálohy: data.${field} musí byť objekt alebo null.`)
+    }
+  }
+  return {
+    dailyStats: data.dailyStats as unknown[],
+    visitorsPerDay: isBackupRecord(data.visitorsPerDay)
+      ? (data.visitorsPerDay as Record<string, number>)
+      : {},
+    dailyResults: data.dailyResults as unknown[],
+    dailyChallengeResults: data.dailyChallengeResults as unknown[],
+    bugReports: data.bugReports as unknown[],
+    subojArchive: data.subojArchive ?? null,
+    subojEditor: data.subojEditor ?? null,
+  }
+}
+
+/** Zapíše dáta snímky do aktuálnej DB (Supabase aj Cloudflare D1 —
+ *  obe idú cez rovnaké supabase rozhranie). Zdieľa ju restoreBackup
+ *  (snímka zo serverového úložiska) aj importBackup (snímka od
+ *  volajúceho). Počty návštevníkov sa obnoviť nedajú (ID zariadení
+ *  sa nezálohujú), ich história ostáva v stiahnutej zálohe. */
+async function applyBackupData(
+  data: BackupSnapshot['data'],
 ): Promise<{ restored: Record<string, number> }> {
-  assertModeratorPin(pin)
-  const { store } = await fetchBackupStore()
-  const snapshot = store.snapshots.find((s) => s.at === at) ?? store.snapshots[0]
-  if (!snapshot) throw new Error('Záloha sa nenašla.')
   const restored: Record<string, number> = {}
   const upsert = async (
     table: string,
@@ -2580,76 +2647,99 @@ export async function restoreBackup(
       const { id: _id, ...rest } = r
       return rest
     })
-    const { error } = await supabase.from(table).upsert(clean, { onConflict })
-    if (error) throw new Error(`Obnova tabuľky ${table} zlyhala.`)
+    // Po častiach: celá snímka naraz by na D1 znamenala batch
+    // s tisíckami statementov a na Supabase obrovský PostgREST payload.
+    const CHUNK = 200
+    for (let i = 0; i < clean.length; i += CHUNK) {
+      const { error } = await supabase
+        .from(table)
+        .upsert(clean.slice(i, i + CHUNK), { onConflict })
+      if (error) throw new Error(`Obnova tabuľky ${table} zlyhala.`)
+    }
     restored[table] = clean.length
   }
-  await upsert('daily_stats', snapshot.data.dailyStats, 'day')
-  await upsert('daily_results', snapshot.data.dailyResults, 'game_id,player_id,round_no', true)
+  const restoreGameState = async (
+    code: string,
+    value: unknown,
+    restoredKey: string,
+    errorMessage: string,
+  ): Promise<void> => {
+    if (!value) return
+    const { data: existing } = await supabase
+      .from('games')
+      .select('id')
+      .eq('code', code)
+      .maybeSingle()
+    if (existing) {
+      const { error } = await supabase
+        .from('games')
+        .update({ kviz_state: value })
+        .eq('id', existing.id)
+      if (error) throw new Error(errorMessage)
+    } else {
+      const { error } = await supabase.from('games').insert({
+        code,
+        status: 'finished',
+        mode: 'kviz',
+        duration_seconds: null,
+        ends_at: null,
+        round: 1,
+        target_score: null,
+        kviz_state: value,
+        is_test: true,
+      })
+      if (error) throw new Error(errorMessage)
+    }
+    restored[restoredKey] = 1
+  }
+  await upsert('daily_stats', data.dailyStats, 'day')
+  await upsert('daily_results', data.dailyResults, 'game_id,player_id,round_no', true)
   await upsert(
     'daily_challenge_results',
-    snapshot.data.dailyChallengeResults,
+    data.dailyChallengeResults,
     'day,kind,name_key',
     true,
   )
-  await upsert('bug_reports', snapshot.data.bugReports, 'id')
-  if (snapshot.data.subojArchive) {
-    const { data: existing } = await supabase
-      .from('games')
-      .select('id')
-      .eq('code', 'SUBOJ-ARCHIV')
-      .maybeSingle()
-    if (existing) {
-      const { error } = await supabase
-        .from('games')
-        .update({ kviz_state: snapshot.data.subojArchive })
-        .eq('id', existing.id)
-      if (error) throw new Error('Obnova archívu Súboja mozgov zlyhala.')
-    } else {
-      const { error } = await supabase.from('games').insert({
-        code: 'SUBOJ-ARCHIV',
-        status: 'finished',
-        mode: 'kviz',
-        duration_seconds: null,
-        ends_at: null,
-        round: 1,
-        target_score: null,
-        kviz_state: snapshot.data.subojArchive,
-        is_test: true,
-      })
-      if (error) throw new Error('Obnova archívu Súboja mozgov zlyhala.')
-    }
-    restored.subojArchive = 1
-  }
-  if (snapshot.data.subojEditor) {
-    const { data: existing } = await supabase
-      .from('games')
-      .select('id')
-      .eq('code', 'BLIZKO-SUBOJ-EDITOR')
-      .maybeSingle()
-    if (existing) {
-      const { error } = await supabase
-        .from('games')
-        .update({ kviz_state: snapshot.data.subojEditor })
-        .eq('id', existing.id)
-      if (error) throw new Error('Obnova editora balíčkov Súboja mozgov zlyhala.')
-    } else {
-      const { error } = await supabase.from('games').insert({
-        code: 'BLIZKO-SUBOJ-EDITOR',
-        status: 'finished',
-        mode: 'kviz',
-        duration_seconds: null,
-        ends_at: null,
-        round: 1,
-        target_score: null,
-        kviz_state: snapshot.data.subojEditor,
-        is_test: true,
-      })
-      if (error) throw new Error('Obnova editora balíčkov Súboja mozgov zlyhala.')
-    }
-    restored.subojEditor = 1
-  }
+  await upsert('bug_reports', data.bugReports, 'id')
+  await restoreGameState(
+    'SUBOJ-ARCHIV',
+    data.subojArchive,
+    'subojArchive',
+    'Obnova archívu Súboja mozgov zlyhala.',
+  )
+  await restoreGameState(
+    'BLIZKO-SUBOJ-EDITOR',
+    data.subojEditor,
+    'subojEditor',
+    'Obnova editora balíčkov Súboja mozgov zlyhala.',
+  )
   return { restored }
+}
+
+/** Obnova zo zálohy — prepíše súčasné dáta snímkou zo serverového
+ *  úložiska. Len s PIN-om. */
+export async function restoreBackup(
+  pin: string,
+  at: string,
+): Promise<{ restored: Record<string, number> }> {
+  assertModeratorPin(pin)
+  const { store } = await fetchBackupStore()
+  const snapshot = store.snapshots.find((s) => s.at === at) ?? store.snapshots[0]
+  if (!snapshot) throw new Error('Záloha sa nenašla.')
+  return applyBackupData(validateBackupSnapshot(snapshot))
+}
+
+/** Import zálohy od volajúceho (snapshot z exportBackup, prípadne
+ *  celý export { snapshot: … }) do aktuálnej DB — napr. prenos dát
+ *  zo Supabase na Cloudflare D1. Rovnaká obnova ako restoreBackup,
+ *  len snímka nepríde zo serverového úložiska. Len s moderátorským
+ *  PIN-om (rovnaká kontrola ako restoreBackup). */
+export async function importBackup(
+  pin: string,
+  snapshot: unknown,
+): Promise<{ restored: Record<string, number> }> {
+  assertModeratorPin(pin)
+  return applyBackupData(validateBackupSnapshot(snapshot))
 }
 
 // ---------------------------------------------------------------------------
@@ -6309,6 +6399,17 @@ function kresliView(
       lastGallery.round === state.round &&
       lastGallery.strokes === null
     ),
+    // Živé ťahy len počas kreslenia a len z aktuálneho kola —
+    // v picking by prezradili plátno pred štartom, v reveal už
+    // kresbu nesie galéria. Kresliacemu sa neposielajú (má vlastné
+    // plátno), šetrí to polling.
+    liveStrokes:
+      state.phase === 'drawing' &&
+      !isDrawer &&
+      state.liveStrokes &&
+      state.liveStrokes.roundSeq === (state.roundSeq ?? 0)
+        ? state.liveStrokes.strokes
+        : null,
     fastest: state.fastest
       ? {
           name: byId.get(state.fastest.playerId)?.name ?? '???',
@@ -6860,6 +6961,29 @@ export async function saveKresliStrokes(
     const entry = s.gallery.find((g) => g.round === round)
     if (!entry || (entry.drawerId !== me.id && !me.is_host) || entry.strokes !== null) return null
     entry.strokes = clean
+    return s
+  })
+}
+
+/** Živé ťahy bežiaceho kola bez broadcastu (Cloudflare záloha):
+ *  kresliaci nahráva celé plátno (klient najviac raz za ~700 ms),
+ *  hádači ho dostanú vo view pri pollingu getState. Len kresliaci,
+ *  len fáza drawing a len aktuálne kolo (roundSeq) — inak ticho
+ *  nič, aby oneskorený snapshot neprepísal nové kolo a klient
+ *  nemusel riešiť chybu uprostred kreslenia. */
+export async function saveKresliLiveStrokes(
+  code: string,
+  token: string,
+  roundSeq: number,
+  strokes: KresliStroke[],
+): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (game.mode !== 'kresli') throw new Error('Toto nie je režim Čmáranica.')
+  const clean = sanitizeKresliStrokes(strokes)
+  await updateKresli(game.id, (s) => {
+    if (s.phase !== 'drawing' || s.drawerId !== me.id) return null
+    if ((s.roundSeq ?? 0) !== roundSeq) return null
+    s.liveStrokes = { roundSeq, strokes: clean, updatedAt: new Date().toISOString() }
     return s
   })
 }
@@ -12454,6 +12578,11 @@ export async function claimMission(code: string, token: string): Promise<void> {
     .select('id')
     .maybeSingle()
   if (error || !claimed) throw new Error('Nahlásenie sa nepodarilo.')
+  // Cloudflare (D1): push cieľovi priamo, Database Webhook tam nie
+  // je. Na Supabase je to no-op a push pošle webhook ako doteraz,
+  // takže dvojitý push nevznikne. Best-effort — chyba pushu claim
+  // nezhodí; čaká sa naň, aby ho Workers po odpovedi nezabil.
+  await sendClaimPushDirect(mission)
 }
 
 export async function withdrawClaim(code: string, token: string): Promise<void> {

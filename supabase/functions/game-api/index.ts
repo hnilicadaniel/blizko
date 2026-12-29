@@ -27,6 +27,7 @@ const ACTIONS: Record<string, (...args: any[]) => Promise<any>> = {
   getTrafficOverview: core.getTrafficOverview,
   exportBackup: core.exportBackup,
   restoreBackup: core.restoreBackup,
+  importBackup: core.importBackup,
   getStats: core.getStats,
   getDailyLeaderboard: core.getDailyLeaderboard,
   // Slovné schody denná úloha: podpísaný token + serverová nápoveda.
@@ -227,6 +228,7 @@ const NO_PING = new Set([
   'getTrafficOverview',
   'exportBackup',
   'restoreBackup',
+  'importBackup',
   'getStats',
   'getDailyLeaderboard',
   // Schody daily: prvý argument je meno/token — nesmie pingovať.
@@ -291,6 +293,13 @@ const NO_PING = new Set([
 // Limiter je len v pamäti izolátu (Supabase ich vie mať viac),
 // takže je to spomalenie, nie tvrdá hranica — pozri zvyškové riziká.
 const MAX_BODY_BYTES = 512 * 1024
+// importBackup nesie celú snímku zálohy (daily_results až 10 000
+// riadkov + archív Súboja mozgov) — do 512 KB sa zmestiť nemusí,
+// preto má vlastný, väčší strop. Ostatné akcie nad 512 KB dostanú
+// 413 ako doteraz; akcia sa pozná až z prečítaného tela, takže sa
+// strop pre ne kontroluje po prečítaní (čítanie je streamované
+// a tvrdý strop nižšie platí pre všetky).
+const IMPORT_BACKUP_MAX_BODY_BYTES = 8 * 1024 * 1024
 const MAX_BUCKETS = 5000
 
 interface HitBucket {
@@ -363,15 +372,17 @@ function clientIp(req: Request): string {
   return 'unknown'
 }
 
-/** Prečíta JSON telo so stropom MAX_BODY_BYTES (streaming, takže
- *  obrovské telo sa celé nenačíta do pamäte). Najväčšia legitímna
- *  požiadavka sú ťahy Čmáranice (server ich sám capuje na
- *  20 000 čísel), 512 KB je s rezervou. */
+/** Prečíta JSON telo so stropom IMPORT_BACKUP_MAX_BODY_BYTES
+ *  (streaming, takže obrovské telo sa celé nenačíta do pamäte)
+ *  a vráti aj počet bajtov — prísnejší strop MAX_BODY_BYTES pre
+ *  ostatné akcie než importBackup sa kontroluje po prečítaní.
+ *  Najväčšia legitímna bežná požiadavka sú ťahy Čmáranice (server
+ *  ich sám capuje na 20 000 čísel), 512 KB je s rezervou. */
 async function readJsonCapped(
   req: Request,
-): Promise<{ ok: true; value: any } | { ok: false; tooLarge: boolean }> {
+): Promise<{ ok: true; value: any; bytes: number } | { ok: false; tooLarge: boolean }> {
   const declared = Number(req.headers.get('content-length'))
-  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
+  if (Number.isFinite(declared) && declared > IMPORT_BACKUP_MAX_BODY_BYTES) {
     return { ok: false, tooLarge: true }
   }
   if (!req.body) return { ok: false, tooLarge: false }
@@ -382,7 +393,7 @@ async function readJsonCapped(
     const { done, value } = await reader.read()
     if (done) break
     total += value.byteLength
-    if (total > MAX_BODY_BYTES) {
+    if (total > IMPORT_BACKUP_MAX_BODY_BYTES) {
       await reader.cancel().catch(() => {})
       return { ok: false, tooLarge: true }
     }
@@ -395,7 +406,7 @@ async function readJsonCapped(
     offset += chunk.byteLength
   }
   try {
-    return { ok: true, value: JSON.parse(new TextDecoder().decode(bytes)) }
+    return { ok: true, value: JSON.parse(new TextDecoder().decode(bytes)), bytes: total }
   } catch {
     return { ok: false, tooLarge: false }
   }
@@ -444,6 +455,7 @@ const PIN_ACTIONS = new Set([
   'getTrafficOverview',
   'exportBackup',
   'restoreBackup',
+  'importBackup',
 ])
 const SCHODY_DAILY_ACTIONS = new Set([
   'submitSchodyDailyResult',
@@ -562,6 +574,9 @@ export async function handleGameApiRequest(req: Request): Promise<Response> {
   }
   const payload = body.value
   const action = payload?.action as string
+  if (action !== 'importBackup' && body.bytes > MAX_BODY_BYTES) {
+    return Response.json({ error: 'Požiadavka je príliš veľká.' }, { status: 413, headers: CORS })
+  }
   const args = Array.isArray(payload?.args) ? payload.args : null
   const fn = typeof action === 'string' ? ACTIONS[action] : undefined
   if (!fn || !args) {

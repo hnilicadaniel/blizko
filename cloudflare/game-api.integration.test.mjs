@@ -266,5 +266,169 @@ check('adminListSubojDopyty (bez PIN-u)', dopyty.status === 200 && Array.isArray
   }
 }
 
+// Import zálohy (importBackup) na D1: PIN, validácia tvaru,
+// zápis všetkých častí snapshotu, idempotentný re-import celého
+// exportu { snapshot: … }, export/restore round-trip a telo
+// väčšie než bežný 512 KB strop (platí len pre importBackup).
+{
+  const snapshot = {
+    at: '2026-12-21T20:00:00.000Z',
+    day: '2026-12-21',
+    counts: {},
+    bytes: 0,
+    data: {
+      dailyStats: [
+        { day: '2026-12-20', games: 3, players: 7 },
+        { day: '2026-12-21', games: 1, players: 2 },
+      ],
+      visitorsPerDay: { '2026-12-20': 5 },
+      dailyResults: [{
+        id: 123,
+        day: '2026-12-20',
+        game_id: '11111111-1111-4111-8111-111111111111',
+        player_id: '22222222-2222-4222-8222-222222222222',
+        round_no: 1,
+        mode: 'kviz',
+        name: 'ZzImport',
+        name_key: 'zzimport',
+        points: 5,
+        is_winner: true,
+        created_at: '2026-12-20T20:00:00.000Z',
+      }],
+      dailyChallengeResults: [{
+        id: 456,
+        day: '2026-12-20',
+        kind: 'schody',
+        name: 'ZzImport',
+        name_key: 'zzimport',
+        points: 9,
+        seconds: 42,
+        detail: null,
+        created_at: '2026-12-20T20:00:00.000Z',
+        updated_at: '2026-12-20T20:00:00.000Z',
+      }],
+      bugReports: [{
+        id: '33333333-3333-4333-8333-333333333333',
+        message: 'ZzImport test hlásenie',
+        game_code: null,
+        player_name: 'ZzImport',
+        email: null,
+        created_at: '2026-12-20T20:00:00.000Z',
+      }],
+      subojArchive: { zzImportMarker: 'archiv', evenings: [] },
+      subojEditor: { zzImportMarker: 'editor', packs: {} },
+    },
+  }
+  const countWhere = (sql, ...params) =>
+    Number(env.DB.sqlite.prepare(sql).get(...params).n)
+
+  const wrongPin = await call('importBackup', ['9999', snapshot])
+  check('importBackup: zlý PIN odmietnutý',
+    wrongPin.status === 400 && String(wrongPin.body.error).includes('PIN'),
+    JSON.stringify(wrongPin.body).slice(0, 160))
+
+  const badArray = await call('importBackup', ['1234', {
+    data: { ...snapshot.data, dailyStats: {} },
+  }])
+  check('importBackup: data.dailyStats nie je pole',
+    badArray.status === 400 && String(badArray.body.error).includes('data.dailyStats'),
+    JSON.stringify(badArray.body).slice(0, 160))
+  const badArchive = await call('importBackup', ['1234', {
+    data: { ...snapshot.data, subojArchive: 'nie-objekt' },
+  }])
+  check('importBackup: data.subojArchive nie je objekt ani null',
+    badArchive.status === 400 && String(badArchive.body.error).includes('data.subojArchive'),
+    JSON.stringify(badArchive.body).slice(0, 160))
+  const badShape = await call('importBackup', ['1234', { snapshot: 'nie' }])
+  check('importBackup: chýba data',
+    badShape.status === 400 && String(badShape.body.error).includes('Neplatný tvar zálohy'),
+    JSON.stringify(badShape.body).slice(0, 160))
+  check('importBackup: po odmietnutiach nič nezapísané',
+    countWhere("SELECT COUNT(*) AS n FROM daily_stats WHERE day IN ('2026-12-20', '2026-12-21')") === 0)
+
+  const imported = await call('importBackup', ['1234', snapshot])
+  check('importBackup: snapshot importovaný',
+    imported.status === 200 &&
+    imported.body.result?.restored?.daily_stats === 2 &&
+    imported.body.result?.restored?.daily_results === 1 &&
+    imported.body.result?.restored?.daily_challenge_results === 1 &&
+    imported.body.result?.restored?.bug_reports === 1 &&
+    imported.body.result?.restored?.subojArchive === 1 &&
+    imported.body.result?.restored?.subojEditor === 1,
+    JSON.stringify(imported.body).slice(0, 240))
+  const statsRow = env.DB.sqlite
+    .prepare("SELECT games, players FROM daily_stats WHERE day = '2026-12-20'").get()
+  const archiveRow = env.DB.sqlite
+    .prepare("SELECT data FROM games WHERE code = 'SUBOJ-ARCHIV'").get()
+  const editorRow = env.DB.sqlite
+    .prepare("SELECT data FROM games WHERE code = 'BLIZKO-SUBOJ-EDITOR'").get()
+  check('importBackup: dáta v D1 (daily_stats, archív, editor)',
+    Number(statsRow?.games) === 3 && Number(statsRow?.players) === 7 &&
+    JSON.parse(archiveRow.data).kviz_state?.zzImportMarker === 'archiv' &&
+    JSON.parse(editorRow.data).kviz_state?.zzImportMarker === 'editor')
+
+  // Re-import celého exportu { snapshot: … } s pozmenenou hodnotou:
+  // upsert aktualizuje, neduplikuje (vrátane update vetvy archívu).
+  const wrapper = {
+    app: '?BLIZKO!',
+    kind: 'server-backup',
+    exportedAt: '2026-12-21T20:05:00.000Z',
+    snapshot: {
+      ...snapshot,
+      data: {
+        ...snapshot.data,
+        dailyStats: [
+          { day: '2026-12-20', games: 4, players: 7 },
+          { day: '2026-12-21', games: 1, players: 2 },
+        ],
+      },
+    },
+  }
+  const reimported = await call('importBackup', ['1234', wrapper])
+  check('importBackup: re-import celého exportu bez duplicít',
+    reimported.status === 200 &&
+    countWhere("SELECT COUNT(*) AS n FROM daily_stats WHERE day IN ('2026-12-20', '2026-12-21')") === 2 &&
+    countWhere('SELECT COUNT(*) AS n FROM daily_results WHERE game_id = ?',
+      '11111111-1111-4111-8111-111111111111') === 1 &&
+    countWhere('SELECT COUNT(*) AS n FROM bug_reports WHERE id = ?',
+      '33333333-3333-4333-8333-333333333333') === 1 &&
+    Number(env.DB.sqlite
+      .prepare("SELECT games FROM daily_stats WHERE day = '2026-12-20'").get().games) === 4,
+    JSON.stringify(reimported.body).slice(0, 200))
+
+  const exported = await call('exportBackup', ['1234'])
+  const exportedData = exported.body.result?.snapshot?.data
+  check('exportBackup po importe: round-trip dát',
+    exported.status === 200 &&
+    exportedData?.dailyStats?.some((r) => r.day === '2026-12-20' && r.games === 4) &&
+    exportedData?.subojArchive?.zzImportMarker === 'archiv' &&
+    exportedData?.bugReports?.some((r) => r.id === '33333333-3333-4333-8333-333333333333'),
+    JSON.stringify(exported.body).slice(0, 240))
+  const restored = await call('restoreBackup',
+    ['1234', exported.body.result?.snapshot?.at])
+  check('restoreBackup po refaktore: obnova zo serverovej snímky',
+    restored.status === 200 && restored.body.result?.restored?.daily_stats >= 2,
+    JSON.stringify(restored.body).slice(0, 200))
+
+  const bigSnapshot = {
+    data: {
+      dailyStats: [],
+      visitorsPerDay: {},
+      dailyResults: [],
+      dailyChallengeResults: [],
+      bugReports: [],
+      subojArchive: { zzImportMarker: 'archiv', padding: 'x'.repeat(600_000) },
+      subojEditor: null,
+    },
+  }
+  const bigImported = await call('importBackup', ['1234', bigSnapshot])
+  check('importBackup: telo nad 512 KB prejde (vlastný strop)',
+    bigImported.status === 200 && bigImported.body.result?.restored?.subojArchive === 1,
+    `status=${bigImported.status} ${JSON.stringify(bigImported.body).slice(0, 160)}`)
+  const bigOther = await call('getSiteStatus', ['x'.repeat(600_000)])
+  check('ostatné akcie: telo nad 512 KB je 413',
+    bigOther.status === 413, `status=${bigOther.status}`)
+}
+
 console.log(failed === 0 ? '\nVšetky integračné testy prešli.' : `\n${failed} testov zlyhalo.`)
 process.exit(failed === 0 ? 0 : 1)

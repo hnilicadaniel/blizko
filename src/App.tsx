@@ -6083,7 +6083,12 @@ export default function App() {
     if (subojPage) document.title = 'Súboj mozgov | ?BLIZKO!'
   }, [subojPage])
   // Dopyt / objednanie kvízového večera zo špeciálnej stránky.
-  const [dopyt, setDopyt] = useState({ podnik: '', meno: '', kontakt: '', datum: '', timy: '', sprava: '' })
+  const [dopyt, setDopyt] = useState({
+    podnik: '', meno: '', kontakt: '', datum: '', cas: '', timy: '', ludia: '',
+    typ: '', obtiaznost: '', dlzka: '', casto: '', ceny: '', naMieru: '', sprava: '',
+  })
+  const [dopytTemy, setDopytTemy] = useState<string[]>([])
+  const [dopytTechnika, setDopytTechnika] = useState<string[]>([])
   const [dopytBusy, setDopytBusy] = useState(false)
   const [dopytSent, setDopytSent] = useState(false)
   // Prípad večera: po PIN-e server vydá HMAC token; drží ho len pamäť
@@ -9123,7 +9128,7 @@ export default function App() {
             <section style={{ marginTop: 16, textAlign: 'left', background: '#fff', color: '#1e1b4b', borderRadius: 20, padding: 20 }}>
               <h2 style={{ marginTop: 0 }}>📅 Objednanie / dopyt na kvízový večer</h2>
               <p style={{ lineHeight: 1.55 }}>
-                Chcete Súboj mozgov vo vašom podniku? Vyplňte tabuľku a ozveme sa vám.
+                Chcete Súboj mozgov vo vašom podniku? Vyplňte formulár a ozveme sa vám.
               </p>
               {dopytSent ? (
                 <p style={{ fontWeight: 900, fontSize: 18 }}>✅ Dopyt je odoslaný. Ďakujeme, ozveme sa.</p>
@@ -9140,7 +9145,17 @@ export default function App() {
                         `Meno: ${dopyt.meno}`,
                         `Kontakt: ${dopyt.kontakt}`,
                         `Termín: ${dopyt.datum || '—'}`,
+                        `Čas začiatku: ${dopyt.cas || '—'}`,
                         `Počet tímov: ${dopyt.timy || '—'}`,
+                        `Ľudí v tíme: ${dopyt.ludia || '—'}`,
+                        `Typ akcie: ${dopyt.typ || '—'}`,
+                        `Témy: ${dopytTemy.length ? dopytTemy.join(', ') : '—'}`,
+                        `Obtiažnosť: ${dopyt.obtiaznost || '—'}`,
+                        `Dĺžka večera: ${dopyt.dlzka || '—'}`,
+                        `Ako často: ${dopyt.casto || '—'}`,
+                        `Technika v podniku: ${dopytTechnika.length ? dopytTechnika.join(', ') : '—'}`,
+                        `Ceny pre víťazov: ${dopyt.ceny || '—'}`,
+                        `Otázky na mieru: ${dopyt.naMieru || '—'}`,
                         `Správa: ${dopyt.sprava || '—'}`,
                       ].join('\n')
                       await game.reportBug(null, dopyt.meno || null, msg, dopyt.kontakt.includes('@') ? dopyt.kontakt : null)
@@ -9159,6 +9174,7 @@ export default function App() {
                         ['meno', 'Vaše meno *', 'Meno a priezvisko', 'text', true],
                         ['kontakt', 'Telefón alebo e-mail *', 'Aby sme sa vedeli ozvať', 'text', true],
                         ['datum', 'Preferovaný termín', '', 'date', false],
+                        ['cas', 'Čas začiatku', '', 'time', false],
                         ['timy', 'Očakávaný počet tímov', 'Napr. 8', 'number', false],
                       ] as const).map(([key, label, ph, type, req]) => (
                         <tr key={key}>
@@ -9195,6 +9211,80 @@ export default function App() {
                       </tr>
                     </tbody>
                   </table>
+                  <p style={{ lineHeight: 1.55, margin: '18px 0 4px', fontWeight: 800 }}>
+                    🎯 Aký kvíz chcete? Zaklikajte, čo sa hodí — čím viac vieme, tým lepší večer pripravíme.
+                  </p>
+                  {([
+                    ['typ', '🎉 Typ akcie', ['Pravidelný kvízový večer', 'Jednorazová akcia', 'Firemná akcia', 'Oslava / narodeniny', 'Iná akcia']],
+                    ['ludia', '👥 Ľudí v tíme', ['2–3', '4–5', '6', 'Rôzne, podľa záujmu']],
+                    ['obtiaznost', '🧠 Obtiažnosť otázok', ['Ľahká, pre každého', 'Stredná', 'Ťažká, pre znalcov', 'Mix všetkého']],
+                    ['dlzka', '⏱️ Dĺžka večera', ['Asi 1 hodinu', '1,5–2 hodiny', 'Celý večer s prestávkami', 'Dohodneme spolu']],
+                    ['casto', '🔁 Ako často', ['Jednorazovo', 'Každý týždeň', 'Raz mesačne', 'Dohodneme spolu']],
+                    ['ceny', '🏆 Ceny pre víťazov', ['Zabezpečí podnik', 'Dohodneme spolu', 'Bez cien']],
+                  ] as const).map(([key, label, options]) => (
+                    <div key={key} style={{ marginTop: 14 }}>
+                      <p style={{ margin: '0 0 8px', fontWeight: 800 }}>{label}</p>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                        {options.map((opt) => (
+                          <button
+                            key={opt}
+                            type="button"
+                            aria-pressed={dopyt[key] === opt}
+                            onClick={() => setDopyt((d) => ({ ...d, [key]: d[key] === opt ? '' : opt }))}
+                            style={{
+                              padding: '9px 14px', borderRadius: 999, fontSize: 15, fontWeight: 700, cursor: 'pointer',
+                              border: dopyt[key] === opt ? '3px solid #ec4899' : '2px solid #c7d2fe',
+                              background: dopyt[key] === opt ? '#4c1d95' : '#eef2ff',
+                              color: dopyt[key] === opt ? '#fff' : '#1e1b4b',
+                            }}
+                          >
+                            {opt}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                  {([
+                    ['temy', '🧩 Témy otázok (môžete vybrať viac)', dopytTemy, setDopytTemy,
+                      ['🌍 Všeobecné', '🇸🇰 Slovensko', '⚽ Šport', '🎬 Filmy a seriály', '🎵 Hudba', '🏛️ História', '🗺️ Geografia', '🔬 Veda a príroda', '🖼️ Obrázkové otázky', '🎧 Hudobné ukážky', '🎄 Sezónne / vianočné', '✨ Kvíz na mieru', '🎲 Necháme na vás']],
+                    ['technika', '📺 Čo máte v podniku? (môžete vybrať viac)', dopytTechnika, setDopytTechnika,
+                      ['TV / projektor s HDMI', 'Ozvučenie', 'Mikrofón', 'Wi-Fi', 'Neviem / nič z toho']],
+                  ] as const).map(([key, label, selected, setSelected, options]) => (
+                    <div key={key} style={{ marginTop: 14 }}>
+                      <p style={{ margin: '0 0 8px', fontWeight: 800 }}>{label}</p>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                        {options.map((opt) => (
+                          <button
+                            key={opt}
+                            type="button"
+                            aria-pressed={selected.includes(opt)}
+                            onClick={() => setSelected((s) => (s.includes(opt) ? s.filter((x) => x !== opt) : [...s, opt]))}
+                            style={{
+                              padding: '9px 14px', borderRadius: 999, fontSize: 15, fontWeight: 700, cursor: 'pointer',
+                              border: selected.includes(opt) ? '3px solid #ec4899' : '2px solid #c7d2fe',
+                              background: selected.includes(opt) ? '#4c1d95' : '#eef2ff',
+                              color: selected.includes(opt) ? '#fff' : '#1e1b4b',
+                            }}
+                          >
+                            {selected.includes(opt) ? '✓ ' : ''}{opt}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                  <div style={{ marginTop: 14 }}>
+                    <label htmlFor="dopyt-naMieru" style={{ fontWeight: 800, display: 'block', marginBottom: 8 }}>
+                      ✨ Otázky na mieru — o čom majú byť?
+                    </label>
+                    <input
+                      id="dopyt-naMieru"
+                      type="text"
+                      placeholder="Napr. o našom meste, firme, oslávencovi… (nepovinné)"
+                      value={dopyt.naMieru}
+                      onChange={(e) => setDopyt((d) => ({ ...d, naMieru: e.target.value }))}
+                      style={{ width: '100%', boxSizing: 'border-box', padding: '11px 12px', borderRadius: 12, border: '2px solid #c7d2fe', fontSize: 16 }}
+                    />
+                  </div>
                   <button type="submit" className="btn primary big" disabled={dopytBusy} style={{ width: '100%', marginTop: 12 }}>
                     {dopytBusy ? 'Odosielam…' : '📨 Odoslať dopyt'}
                   </button>

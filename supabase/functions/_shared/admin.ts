@@ -235,7 +235,12 @@ export interface SubojDopyt {
   meno: string
   kontakt: string
   datum: string
+  cas: string
   timy: string
+  /** Detaily kvízu z rozšíreného formulára (29. 12. 2026): typ akcie,
+   *  témy, obtiažnosť, dĺžka, technika a pod. ako jeden text do
+   *  poznámky v Kalendári večerov. Staré dopyty ho majú prázdny. */
+  detaily: string
   sprava: string
 }
 
@@ -250,6 +255,22 @@ export function parseSubojDopyt(row: any): SubojDopyt | null {
   const spravaMatch = message.match(/^Správa: ([\s\S]*)$/m)
   const sprava = (spravaMatch?.[1] ?? '').trim()
   const datumRaw = field('Termín')
+  const casRaw = field('Čas začiatku')
+  const detaily = [
+    ['typ akcie', field('Typ akcie')],
+    ['ľudí v tíme', field('Ľudí v tíme')],
+    ['témy', field('Témy')],
+    ['obtiažnosť', field('Obtiažnosť')],
+    ['dĺžka večera', field('Dĺžka večera')],
+    ['ako často', field('Ako často')],
+    ['technika v podniku', field('Technika v podniku')],
+    ['ceny pre víťazov', field('Ceny pre víťazov')],
+    ['otázky na mieru', field('Otázky na mieru')],
+  ]
+    .filter(([, v]) => v)
+    .map(([k, v]) => `${k}: ${v.slice(0, 300)}`)
+    .join(' · ')
+    .slice(0, 1500)
   return {
     id: String(row?.id ?? ''),
     createdAt: String(row?.created_at ?? ''),
@@ -257,7 +278,9 @@ export function parseSubojDopyt(row: any): SubojDopyt | null {
     meno: field('Meno').slice(0, 200) || String(row?.player_name ?? '').slice(0, 200),
     kontakt: field('Kontakt').slice(0, 200) || String(row?.email ?? '').slice(0, 200),
     datum: /^\d{4}-\d{2}-\d{2}$/.test(datumRaw) ? datumRaw : '',
+    cas: /^\d{2}:\d{2}$/.test(casRaw) ? casRaw : '',
     timy: field('Počet tímov').slice(0, 20),
+    detaily,
     sprava: sprava === '—' ? '' : sprava.slice(0, 1000),
   }
 }

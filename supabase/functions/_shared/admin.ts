@@ -262,8 +262,9 @@ export function parseSubojDopyt(row: any): SubojDopyt | null {
   }
 }
 
-export async function adminListSubojDopyty(pin: string) {
-  assertAdminPin(pin)
+// Daniel 29. 12. 2026: dopyty majú ísť bez PIN-u. Starší program
+// môže PIN ešte poslať ako argument, server ho zámerne ignoruje.
+export async function adminListSubojDopyty() {
   const { data, error } = await supabase
     .from('bug_reports')
     .select('id, created_at, player_name, message, email')

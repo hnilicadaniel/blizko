@@ -415,13 +415,11 @@ const PIN_ACTIONS = new Set([
   'adminSetMaintenance',
   'adminSetGameEnabled',
   'adminSendPush',
-  'adminListSubojDopyty',
   'getSiteStatus',
   'adminGetSettings',
   'adminSetMaintenance',
   'adminSetGameEnabled',
   'adminSendPush',
-  'adminListSubojDopyty',
   'subojVerifyPin',
   'subojCreateEvening',
   'subojUnlock',
@@ -587,6 +585,11 @@ Deno.serve(async (req: Request) => {
   }
   if (PIN_ACTIONS.has(action)) {
     limited = rateLimited(`pin:${ip}`, PIN_LIMIT, 60_000) || limited
+  }
+  if (action === 'adminListSubojDopyty') {
+    // Bez PIN-u, ale s vlastným stropom proti hromadnému sťahovaniu.
+    // 120/min je ďaleko nad automatickou synchronizáciou programu.
+    limited = rateLimited(`dopyty:${ip}`, 120, 60_000) || limited
   }
   if (SCHODY_DAILY_ACTIONS.has(action)) {
     limited = rateLimited(`schody-daily:${ip}`, 60, 60_000) || limited

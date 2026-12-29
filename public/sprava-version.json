@@ -1,8 +1,8 @@
 {
-  "version": "2.2.2",
-  "url": "https://bypdqwpazoehwtzpaokq.supabase.co/functions/v1/game-api/sprava/Blizko-Sprava-2.2.2-Setup.exe?v=222",
-  "sha256": "adc9a98ae7f005a4dadee891ce19d0a0e7a31afbb69b0baf502bc0acaed54bad",
-  "setupUrl": "https://bypdqwpazoehwtzpaokq.supabase.co/functions/v1/game-api/sprava/Blizko-Sprava-2.2.2-Setup.exe?v=222",
-  "setupSha256": "adc9a98ae7f005a4dadee891ce19d0a0e7a31afbb69b0baf502bc0acaed54bad",
-  "notes": "Dopyty zo stránky Súboja mozgov sa načítavajú samé a bez PIN-u."
+  "version": "2.2.3",
+  "url": "https://bypdqwpazoehwtzpaokq.supabase.co/functions/v1/game-api/sprava/Blizko-Sprava-2.2.3-Setup.exe?v=223",
+  "sha256": "6dc1a24b5868f2e62a69a2bd4441213d255b432370b2ec2b685dcaf637656e5a",
+  "setupUrl": "https://bypdqwpazoehwtzpaokq.supabase.co/functions/v1/game-api/sprava/Blizko-Sprava-2.2.3-Setup.exe?v=223",
+  "setupSha256": "6dc1a24b5868f2e62a69a2bd4441213d255b432370b2ec2b685dcaf637656e5a",
+  "notes": "Dopyty zo stránky Súboja mozgov sa sťahujú samé do kalendára, bez riadku s PIN-om a bez klikania."
 }

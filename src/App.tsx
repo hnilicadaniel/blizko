@@ -9996,7 +9996,7 @@ export default function App() {
                                               ? 'Číselná klasika pre partiu pri stole.'
                                               : effMode === 'faraon'
                                                 ? 'Kartová klasika so slovenským balíčkom.'
-                                      : 'Tajná párty hra pre partiu pri stole v krčme.'}
+                                      : 'Zábava pre partiu kdekoľvek.'}
                 </p>
               </header>
 

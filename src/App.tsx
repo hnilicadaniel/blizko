@@ -9493,7 +9493,18 @@ export default function App() {
                             ))}
                       </div>
                       <button type="button" className="btn primary big quick-create" disabled={acting} onClick={handleCreate}>▶️ Rýchly štart — vytvoriť hru</button>
-                      <button type="button" className="btn ghost big" onClick={() => setJoinOpen(true)}>🔑 Pripojiť sa kódom</button>
+                      <button
+                        type="button"
+                        className="btn ghost big"
+                        aria-expanded={joinOpen}
+                        onClick={() => {
+                          setQrJoin(false)
+                          setJoinOpen((o) => !o)
+                        }}
+                      >
+                        {joinOpen ? 'Zavrieť pripojenie' : '🔑 Pripojiť sa kódom'}
+                      </button>
+                      {joinOpen && joinForm}
                       <p className="muted small">Nastavenia nižšie sú voliteľné, hra sa vytvorí hneď.</p>
                     </div>
                   )}
@@ -9674,11 +9685,11 @@ export default function App() {
                 <>
                   <button
                     type="button"
-                    className="btn primary big home-cta"
+                    className="btn ghost big home-cta"
                     aria-expanded={createOpen}
                     onClick={() => setCreateOpen((o) => !o)}
                   >
-                    {createOpen ? '－ Nová hra' : '＋ Nová hra'}
+                    {createOpen ? '－ Nastavenia hry' : '⚙️ Nastavenia hry'}
                   </button>
                   {createOpen && (
                     <section className="form-card">
@@ -9939,22 +9950,6 @@ export default function App() {
                       </div>
                     </section>
                   )}
-                </>
-              )}
-              {homeView === 'game' && homeMode !== 'schody' && homeMode !== 'pripad' && (
-                <>
-                  <button
-                    type="button"
-                    className="btn ghost big"
-                    aria-expanded={joinOpen}
-                    onClick={() => {
-                      setQrJoin(false)
-                      setJoinOpen((o) => !o)
-                    }}
-                  >
-                    {joinOpen ? 'Zavrieť pripojenie' : 'Pripojiť sa kódom'}
-                  </button>
-                  {joinOpen && joinForm}
                 </>
               )}
               {homeView === 'game' && (

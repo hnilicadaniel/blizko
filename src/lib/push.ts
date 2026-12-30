@@ -4,12 +4,13 @@ import { callGameApi, loadSession } from './game'
  * Web Push (upozornenia na nárok „ako hovor").
  *
  * VEREJNÝ kľúč VAPID páru. Súkromný kľúč z toho istého páru je uložený LEN
- * ako secret VAPID_PRIVATE_KEY Edge Function send-claim-push v Supabase —
+ * ako secret VAPID_PRIVATE_KEY v Cloudflare Pages (od presunu 30. 12. 2026) —
  * nikdy nepatrí do repozitára, migrácie ani správ. Ak sa pár niekedy vymení,
- * treba vymeniť aj túto konštantu, aj secret funkcie (musia byť z jedného páru).
+ * treba vymeniť aj túto konštantu, aj secret (musia byť z jedného páru);
+ * staré odbery sa potom ticho obnovia (pozri getCurrentSubscription).
  */
 export const VAPID_PUBLIC_KEY =
-  'BPyA1cbKs3v6T8_i6UFsjkyeI-Q2ewGzpI5ZXnKaod4I7u_avY9v55e0IrDguBsBWb8MwhD1uIWDSBMF64kl56w'
+  'BH55rj5Jnp2OghMRqWNX4ti_kqLDl-IoNzgE6iU3ZXTMaQWwYL3YsnuwlF196NXpDI3DtXug1WPE19JIToll5-Q'
 
 export type PushState = 'unsupported' | 'default' | 'denied' | 'subscribed' | 'error'
 
@@ -67,6 +68,32 @@ async function getRegistration(): Promise<ServiceWorkerRegistration | null> {
   } catch {
     return null
   }
+}
+
+/**
+ * Existujúci odber, len ak vznikol s aktuálnym VAPID kľúčom. Odber so
+ * starým kľúčom (po výmene páru) server s novým kľúčom neosloví, preto
+ * ho zrušíme a volajúci vytvorí nový — ticho, povolenie už je udelené.
+ */
+async function getCurrentSubscription(
+  reg: ServiceWorkerRegistration,
+): Promise<PushSubscription | null> {
+  const sub = await reg.pushManager.getSubscription()
+  if (!sub) return null
+  const key = sub.options?.applicationServerKey
+  const expected = urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+  const actual = key ? new Uint8Array(key) : null
+  const matches =
+    actual !== null &&
+    actual.length === expected.length &&
+    actual.every((b, i) => b === expected[i])
+  if (matches) return sub
+  try {
+    await sub.unsubscribe()
+  } catch {
+    /* ignore */
+  }
+  return null
 }
 
 async function saveSubscriptionRow(
@@ -136,7 +163,7 @@ export async function getPushState(): Promise<PushState> {
   if (Notification.permission === 'denied') return 'denied'
   try {
     const reg = await getRegistration()
-    const sub = await reg?.pushManager.getSubscription()
+    const sub = reg ? await getCurrentSubscription(reg) : null
     return sub ? 'subscribed' : 'default'
   } catch {
     return 'error'
@@ -171,7 +198,7 @@ export async function subscribePush(
   if (!reg) return { state: 'error', failStep: 'no-service-worker' }
   let sub: PushSubscription | null
   try {
-    sub = await reg.pushManager.getSubscription()
+    sub = await getCurrentSubscription(reg)
     if (!sub) {
       sub = await reg.pushManager.subscribe({
         userVisibleOnly: true,
@@ -199,7 +226,7 @@ export async function subscribePush(
 export async function ensurePushRow(gameId: string, playerId: string): Promise<void> {
   try {
     const reg = await getRegistration()
-    const sub = await reg?.pushManager.getSubscription()
+    const sub = reg ? await getCurrentSubscription(reg) : null
     if (!sub) return
     await saveDeviceSubscription(sub)
     await saveSubscriptionRow(gameId, playerId, sub)

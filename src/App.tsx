@@ -1966,6 +1966,38 @@ function FamilyModeToggle({
   )
 }
 
+/** Riadok výberu v nastaveniach pred vytvorením hry (30. 12. 2026). */
+function PrePills<T extends string | number | boolean | null>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string
+  options: { v: T; label: string }[]
+  value: T
+  onChange: (v: T) => void
+}) {
+  return (
+    <>
+      <p className="label">{label}</p>
+      <div className="pills">
+        {options.map((opt) => (
+          <button
+            key={opt.label}
+            type="button"
+            className={`pill ${value === opt.v ? 'active' : ''}`}
+            aria-pressed={value === opt.v}
+            onClick={() => onChange(opt.v)}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
+    </>
+  )
+}
+
 function Scoreboard({
   players,
   title,
@@ -6077,11 +6109,67 @@ export default function App() {
   // začínala na Klasike. Tento výber ide pri vytvorení hry na server.
   const [symbolPresetCreate, setSymbolPresetCreate] =
     useState<game.SymbolPreset>('klasika')
-  const [createOpen, setCreateOpen] = useState(false)
+  // Nastavenia pred vytvorením hry sú viditeľné hneď (30. 12. 2026).
+  const [createOpen, setCreateOpen] = useState(true)
   // Hádaj pesničku: denná výzva sa dá zapnúť už pri vytvorení hry.
   const [pesnickaDailyCreate, setPesnickaDailyCreate] = useState(false)
   const [kvizDailyCreate, setKvizDailyCreate] = useState(false)
   const [obrazokDailyCreate, setObrazokDailyCreate] = useState(false)
+  // Nastavenia pred vytvorením hry (30. 12. 2026, Daniel: „Vráť nastavenia
+  // vo všetkých hrách pred vytvorením“ + roky pesničiek). Predvolené hodnoty
+  // sedia so serverom; po vytvorení hry sa zapíšu cez update*Settings,
+  // v lobby ich hostiteľ vie ďalej meniť.
+  const [pre, setPre] = useState({
+    classicCategory: 'krcmove' as game.ClassicCategory,
+    classicNoAlcohol: false,
+    guessDifficulty: 'mix' as game.ChameleonDifficulty,
+    guessCategories: ['zviera', 'vec', 'jedlo', 'miesto', 'osoba'] as string[],
+    guessQuestionSeconds: null as number | null,
+    guessQuestionLimit: null as number | null,
+    guessFamily: false,
+    chamDifficulty: 'mix' as game.ChameleonDifficulty,
+    chamClueSeconds: 0,
+    chamVoteSeconds: 0,
+    chamFamily: false,
+    kresliRoundSeconds: 60,
+    kresliDifficulty: 'mix' as game.ChameleonDifficulty,
+    kresliHint: 'category' as game.KresliHintLevel,
+    kresliTeams: false,
+    kresliFamily: false,
+    hadajktoTheme: 'krcma' as game.HadajKtoTheme,
+    symbolToggles: { golden: true, joker: true, freeze: false, bomb: true } as game.SymbolToggles,
+    neprezradTarget: 20,
+    neprezradTurnSeconds: 60,
+    neprezradDifficulty: 'mix' as game.ChameleonDifficulty,
+    neprezradFamily: false,
+    kvizLengthMode: 'questions' as 'questions' | 'target',
+    kvizTotalQuestions: 15,
+    kvizTarget: 10,
+    kvizQuestionSeconds: 20,
+    kvizDifficulty: 'stupajuca' as game.ChameleonDifficulty | 'stupajuca',
+    kvizFamily: false,
+    pesnickaCategories: [...game.PESNICKA_CATEGORIES] as string[],
+    pesnickaLengthMode: 'rounds' as 'rounds' | 'target',
+    pesnickaTotalRounds: 10,
+    pesnickaTarget: 30,
+    obrazokSpeed: 'stredna' as 'pomala' | 'stredna' | 'rychla',
+    obrazokDifficulty: 'miesane' as 'lahke' | 'stredne' | 'tazke' | 'miesane',
+    obrazokCategories: game.OBRAZOK_CATEGORIES.map((c) => c.id) as game.ObrazokKategoria[],
+    obrazokLengthMode: 'rounds' as 'rounds' | 'target',
+    obrazokTotalRounds: 10,
+    obrazokTarget: 20,
+    ktoRounds: 10,
+    ktoFamily: false,
+    bleskRounds: 8,
+    bingoLengthMode: 'rounds' as 'rounds' | 'target',
+    bingoRounds: 3,
+    bingoTarget: 100,
+    bingoCards: 1 as 1 | 2,
+    bingoTempo: 5,
+    bingoPattern: 'any' as game.BingoPattern,
+  })
+  const setPreField = <K extends keyof typeof pre>(k: K, v: (typeof pre)[K]) =>
+    setPre((cur) => ({ ...cur, [k]: v }))
   const [joinOpen, setJoinOpen] = useState(false)
   // Pripojenie cez QR/deep link: bez uloženého mena sa pýtame len na meno.
   const [qrJoin, setQrJoin] = useState(false)
@@ -7378,16 +7466,6 @@ export default function App() {
         homeMode === 'asociacie' ? symbolPresetCreate : null,
       )
       rememberName(cleanName)
-      if (mode === 'pesnicka' && pesnickaDailyCreate) {
-        await game
-          .updatePesnickaSettings(res.code, res.token, { daily: true })
-          .catch(() => undefined)
-      }
-      if (mode === 'kviz' && kvizDailyCreate) {
-        await game
-          .updateKvizSettings(res.code, res.token, { daily: true })
-          .catch(() => undefined)
-      }
       if (homeMode === 'ktoznas') {
         await game.initKto(res.code, res.token)
       }
@@ -7400,11 +7478,95 @@ export default function App() {
       if (homeMode === 'faraon') {
         await game.initFaraon(res.code, res.token)
       }
-      if (mode === 'obrazok' && obrazokDailyCreate) {
-        await game
-          .updateObrazokSettings(res.code, res.token, { daily: true })
-          .catch(() => undefined)
+      // Nastavenia zvolené pred vytvorením hry (30. 12. 2026) sa zapíšu
+      // hneď po vytvorení/inicializácii; v lobby ich hostiteľ vie meniť ďalej.
+      const applyPre = async () => {
+        if (homeMode === 'blizko') {
+          await game.updateClassicSettings(res.code, res.token, {
+            category: pre.classicCategory,
+            noAlcohol: pre.classicNoAlcohol,
+          })
+        } else if (homeMode === 'hadaj') {
+          await game.updateGuessSettings(res.code, res.token, {
+            difficulty: pre.guessDifficulty,
+            categories: pre.guessCategories,
+            questionSeconds: pre.guessQuestionSeconds,
+            questionLimit: pre.guessQuestionLimit,
+            familyMode: pre.guessFamily,
+          })
+        } else if (homeMode === 'chameleon') {
+          await game.updateChameleonSettings(res.code, res.token, {
+            difficulty: pre.chamDifficulty,
+            clueSeconds: pre.chamClueSeconds,
+            voteSeconds: pre.chamVoteSeconds,
+            familyMode: pre.chamFamily,
+          })
+        } else if (homeMode === 'cmaranica') {
+          await game.updateKresliSettings(res.code, res.token, {
+            roundSeconds: pre.kresliRoundSeconds,
+            difficulty: pre.kresliDifficulty,
+            hintLevel: pre.kresliHint,
+            teamsEnabled: pre.kresliTeams,
+            familyMode: pre.kresliFamily,
+          })
+        } else if (homeMode === 'hadajkto') {
+          await game.updateHadajKtoSettings(res.code, res.token, { theme: pre.hadajktoTheme })
+        } else if (homeMode === 'asociacie') {
+          await game.updateSymbolSettings(res.code, res.token, { toggles: pre.symbolToggles })
+        } else if (homeMode === 'neprezrad') {
+          await game.updateNeprezradSettings(res.code, res.token, {
+            targetScore: pre.neprezradTarget,
+            turnSeconds: pre.neprezradTurnSeconds,
+            difficulty: pre.neprezradDifficulty,
+            familyMode: pre.neprezradFamily,
+          })
+        } else if (homeMode === 'kviz') {
+          await game.updateKvizSettings(res.code, res.token, {
+            lengthMode: pre.kvizLengthMode,
+            totalQuestions: pre.kvizTotalQuestions,
+            targetScore: pre.kvizTarget,
+            questionSeconds: pre.kvizQuestionSeconds,
+            difficulty: pre.kvizDifficulty,
+            daily: kvizDailyCreate,
+            familyMode: pre.kvizFamily,
+          })
+        } else if (homeMode === 'pesnicka') {
+          await game.updatePesnickaSettings(res.code, res.token, {
+            categories: pre.pesnickaCategories,
+            lengthMode: pre.pesnickaLengthMode,
+            totalRounds: pre.pesnickaTotalRounds,
+            targetScore: pre.pesnickaTarget,
+            daily: pesnickaDailyCreate,
+          })
+        } else if (homeMode === 'obrazok') {
+          await game.updateObrazokSettings(res.code, res.token, {
+            speed: pre.obrazokSpeed,
+            difficultyMode: pre.obrazokDifficulty,
+            categories: pre.obrazokCategories,
+            lengthMode: pre.obrazokLengthMode,
+            totalRounds: pre.obrazokTotalRounds,
+            targetScore: pre.obrazokTarget,
+            daily: obrazokDailyCreate,
+          })
+        } else if (homeMode === 'ktoznas') {
+          await game.updateKtoSettings(res.code, res.token, {
+            totalRounds: pre.ktoRounds,
+            familyMode: pre.ktoFamily,
+          })
+        } else if (homeMode === 'blesk') {
+          await game.updateBleskSettings(res.code, res.token, { totalRounds: pre.bleskRounds })
+        } else if (homeMode === 'bingo') {
+          await game.updateBingoSettings(res.code, res.token, {
+            lengthMode: pre.bingoLengthMode,
+            totalRounds: pre.bingoRounds,
+            targetScore: pre.bingoTarget,
+            cardsPerPlayer: pre.bingoCards,
+            tempoSeconds: pre.bingoTempo,
+            pattern: pre.bingoPattern,
+          })
+        }
       }
+      await applyPre().catch(() => undefined)
       enterGame({ code: res.code, token: res.token })
     })
   }
@@ -9479,19 +9641,70 @@ export default function App() {
                   <p className="carousel-hint">‹ Posuň prstom do boku pre ďalšiu hru ›</p>
                   {homeMode !== 'schody' && homeMode !== 'pripad' && (
                     <div className="quick-start">
-                      <div className="pills preset-pills" role="group" aria-label="Preset hry">
-                        {homeMode === 'asociacie'
-                          ? ([
-                              { label: '⚡ Rýchla · 3 kolá', v: 'rychla' as const },
-                              { label: '🍺 Klasika · 5 kôl', v: 'klasika' as const },
-                              { label: '🌪️ Chaos · 5 kôl', v: 'chaos' as const },
-                            ]).map((pr) => (
-                              <button key={pr.v} type="button" className={`pill${symbolPresetCreate === pr.v ? ' active' : ''}`} aria-pressed={symbolPresetCreate === pr.v} onClick={() => setSymbolPresetCreate(pr.v)}>{pr.label}</button>
-                            ))
-                          : [{label:'⚡ Rýchla hra',v:5},{label:'🍺 Klasika',v:10},{label:'🌙 Dlhý večer',v:15}].map((pr)=>(
-                              <button key={pr.label} type="button" className={`pill${targetScores.hadaj===pr.v?' active':''}`} aria-pressed={targetScores.hadaj===pr.v} onClick={()=>{setTargetScores(()=>({hadaj:pr.v,chameleon:pr.v,cmaranica:pr.v,hadajkto:pr.v}));try{localStorage.setItem('blizko-preset',String(pr.v))}catch{}}}>{pr.label}</button>
-                            ))}
-                      </div>
+                      {/* Jediný výber cieľa/dĺžky hry (30. 12. 2026) — predtým
+                          bol duplicitne aj v Nastaveniach hry nižšie a pri
+                          hrách, kde nič nemenil (pesnička, kvíz…), svietil
+                          zbytočne. Body sú priamo v názve tlačidla. */}
+                      {(homeMode === 'asociacie' ||
+                        homeMode === 'blizko' ||
+                        homeMode === 'hadaj' ||
+                        homeMode === 'chameleon' ||
+                        homeMode === 'cmaranica' ||
+                        homeMode === 'hadajkto') && (
+                        <div className="pills preset-pills" role="group" aria-label="Cieľové skóre">
+                          {homeMode === 'asociacie'
+                            ? ([
+                                { label: '⚡ Rýchla · 3 kolá', v: 'rychla' as const },
+                                { label: '🍺 Klasika · 5 kôl', v: 'klasika' as const },
+                                { label: '🌪️ Chaos · 5 kôl', v: 'chaos' as const },
+                              ]).map((pr) => (
+                                <button key={pr.v} type="button" className={`pill${symbolPresetCreate === pr.v ? ' active' : ''}`} aria-pressed={symbolPresetCreate === pr.v} onClick={() => {
+                                  setSymbolPresetCreate(pr.v)
+                                  setPreField(
+                                    'symbolToggles',
+                                    pr.v === 'rychla'
+                                      ? { golden: false, joker: false, freeze: false, bomb: true }
+                                      : pr.v === 'klasika'
+                                        ? { golden: true, joker: true, freeze: false, bomb: true }
+                                        : { golden: true, joker: true, freeze: true, bomb: true },
+                                  )
+                                }}>{pr.label}</button>
+                              ))
+                            : homeMode === 'blizko'
+                              ? ([
+                                  { v: 'kratky' as const, label: '⚡ Krátky večer · cieľ 5', d: '900' },
+                                  { v: 'klasika' as const, label: '🍺 Klasika · cieľ 10', d: 'none' },
+                                  { v: 'cely' as const, label: '🌙 Celý večer · cieľ 15', d: 'none' },
+                                ]).map((pr) => (
+                                  <button key={pr.v} type="button" className={`pill${classicPreset === pr.v ? ' active' : ''}`} aria-pressed={classicPreset === pr.v} onClick={() => { setClassicPreset(pr.v); setDuration(pr.d) }}>{pr.label}</button>
+                                ))
+                              : [
+                                  { label: '⚡ Rýchla hra · 5 bodov', v: 5 as number | null },
+                                  { label: '🍺 Klasika · 10 bodov', v: 10 as number | null },
+                                  { label: '🌙 Dlhý večer · 15 bodov', v: 15 as number | null },
+                                  ...(homeMode === 'chameleon'
+                                    ? [{ label: '20 bodov', v: 20 as number | null }]
+                                    : homeMode === 'hadaj'
+                                      ? [{ label: 'Bez cieľa', v: null as number | null }]
+                                      : []),
+                                ].map((pr) => (
+                                  <button
+                                    key={pr.label}
+                                    type="button"
+                                    className={`pill${targetScores[homeMode] === pr.v ? ' active' : ''}`}
+                                    aria-pressed={targetScores[homeMode] === pr.v}
+                                    onClick={() => {
+                                      setTargetScores((t) => ({ ...t, [homeMode]: pr.v }))
+                                      try {
+                                        if (pr.v !== null) localStorage.setItem('blizko-preset', String(pr.v))
+                                      } catch {}
+                                    }}
+                                  >
+                                    {pr.label}
+                                  </button>
+                                ))}
+                        </div>
+                      )}
                       <button type="button" className="btn primary big quick-create" disabled={acting} onClick={handleCreate}>▶️ Rýchly štart — vytvoriť hru</button>
                       <button
                         type="button"
@@ -9710,21 +9923,35 @@ export default function App() {
                         </label>
                         {homeMode === 'blizko' && (
                           <>
-                            <p className="label">Dĺžka večera</p>
+                            <p className="muted small">Dĺžku večera vyberieš tlačidlami hore. Každých 30 minút príde špeciálne kolo za 2 body.</p>
+                            <PrePills
+                              label="Kategória úloh"
+                              options={[
+                                { v: 'krcmove' as const, label: '🍺 Krčmové' },
+                                { v: 'jemne' as const, label: '🕊️ Jemné' },
+                                { v: 'odvazne' as const, label: '🔥 Odvážne' },
+                                { v: 'rodinne' as const, label: '👨‍👩‍👧 Rodinné' },
+                              ]}
+                              value={pre.classicCategory}
+                              onChange={(v) => setPreField('classicCategory', v)}
+                            />
                             <div className="pills">
-                              {([
-                                { v: 'kratky' as const, label: '⚡ Krátky večer · cieľ 5', d: '900' },
-                                { v: 'klasika' as const, label: '🍺 Klasika · cieľ 10', d: 'none' },
-                                { v: 'cely' as const, label: '🌙 Celý večer · cieľ 15', d: 'none' },
-                              ]).map((opt) => (
-                                <button key={opt.v} type="button" className={`pill ${classicPreset === opt.v ? 'active' : ''}`} aria-pressed={classicPreset === opt.v}
-                                  onClick={() => { setClassicPreset(opt.v); setDuration(opt.d) }}>{opt.label}</button>
-                              ))}
+                              <button type="button" className={`pill ${pre.classicNoAlcohol ? 'active' : ''}`} aria-pressed={pre.classicNoAlcohol} onClick={() => setPreField('classicNoAlcohol', !pre.classicNoAlcohol)}>
+                                🚫🍺 Bez alkoholu
+                              </button>
                             </div>
-                            <p className="muted small">Kategóriu úloh a režim bez alkoholu nastaví hostiteľ v lobby. Každých 30 minút príde špeciálne kolo za 2 body.</p>
+                            <FamilyModeToggle
+                              on={pre.classicCategory === 'rodinne' && pre.classicNoAlcohol}
+                              disabled={false}
+                              note="Rodinné úlohy bez alkoholu a nevhodných úloh — vhodné aj s deťmi. Vypnutím sa vrátia krčmové úlohy."
+                              onToggle={(next) => {
+                                setPreField('classicCategory', next ? 'rodinne' : 'krcmove')
+                                setPreField('classicNoAlcohol', next)
+                              }}
+                            />
                           </>
                         )}
-                        {homeMode !== 'chameleon' && homeMode !== 'cmaranica' && homeMode !== 'hadajkto' && homeMode !== 'asociacie' && homeMode !== 'neprezrad' && homeMode !== 'kviz' && homeMode !== 'pesnicka' && homeMode !== 'obrazok' && (
+                        {(homeMode === 'blizko' || homeMode === 'hadaj') && (
                           <>
                             <p className="label">Dĺžka hry</p>
                             <div className="pills">
@@ -9749,98 +9976,233 @@ export default function App() {
                         )}
                         {homeMode === 'chameleon' && (
                           <>
-                            <p className="label">Cieľové skóre — kto prvý dosiahne cieľ, vyhráva večer</p>
-                            <div className="pills">
-                              {[
-                                { v: 5 as number | null, label: '⚡ Rýchle kolo · 5' },
-                                { v: 10 as number | null, label: '🍺 Klasika · 10' },
-                                { v: 15 as number | null, label: '🌙 Dlhá partia · 15' },
-                                { v: 20 as number | null, label: '20 bodov' },
-                              ].map((opt) => (
-                                <button
-                                  key={opt.label}
-                                  type="button"
-                                  className={`pill ${targetScores.chameleon === opt.v ? 'active' : ''}`}
-                                  aria-pressed={targetScores.chameleon === opt.v}
-                                  onClick={() => setTargetScores((t) => ({ ...t, chameleon: opt.v }))}
-                                >
-                                  {opt.label}
-                                </button>
-                              ))}
-                            </div>
-                            <p className="muted small">
-                              Obtiažnosť slov (krátke slová / všetky / dlhé slová) a počet
-                              chameleónov si hostiteľ nastaví v lobby.
-                            </p>
+                            <PrePills label="Obtiažnosť slov" options={[
+                                { v: 'lahke' as const, label: 'Ľahké' },
+                                { v: 'mix' as const, label: 'Mix' },
+                                { v: 'tazke' as const, label: 'Ťažké' },
+                              ]} value={pre.chamDifficulty} onChange={(v) => setPreField('chamDifficulty', v)} />
+                            <PrePills
+                              label="Čas na nápovedu"
+                              options={[{ v: 0, label: 'Bez limitu' }, { v: 20, label: '20 s' }]}
+                              value={pre.chamClueSeconds}
+                              onChange={(v) => setPreField('chamClueSeconds', v)}
+                            />
+                            <PrePills
+                              label="Čas na hlasovanie"
+                              options={[{ v: 0, label: 'Bez limitu' }, { v: 30, label: '30 s' }]}
+                              value={pre.chamVoteSeconds}
+                              onChange={(v) => setPreField('chamVoteSeconds', v)}
+                            />
+                            <FamilyModeToggle on={pre.chamFamily} disabled={false} note="Bez slov o alkohole a nevhodných slov — vhodné aj s deťmi." onToggle={(next) => setPreField('chamFamily', next)} />
+                            <p className="muted small">Dvaja chameleóni sa dajú zapnúť v lobby, keď je vás aspoň 8.</p>
                           </>
                         )}
                         {homeMode === 'cmaranica' && (
                           <>
-                            <p className="label">Cieľové skóre — kto prvý dosiahne cieľ, vyhráva večer</p>
-                            <div className="pills">
-                              {[
-                                { v: 5 as number | null, label: '5 bodov' },
-                                { v: 10 as number | null, label: '10 bodov' },
-                                { v: 15 as number | null, label: '15 bodov' },
-                              ].map((opt) => (
-                                <button
-                                  key={opt.label}
-                                  type="button"
-                                  className={`pill ${targetScores.cmaranica === opt.v ? 'active' : ''}`}
-                                  aria-pressed={targetScores.cmaranica === opt.v}
-                                  onClick={() => setTargetScores((t) => ({ ...t, cmaranica: opt.v }))}
-                                >
-                                  {opt.label}
-                                </button>
-                              ))}
-                            </div>
-                            <p className="muted small">
-                              Čas na kolo, obtiažnosť, nápovedu a tímy si hostiteľ nastaví v lobby.
-                            </p>
+                            <PrePills label="Čas na kolo" options={[45, 60, 90].map((v) => ({ v, label: `${v} s` }))} value={pre.kresliRoundSeconds} onChange={(v) => setPreField('kresliRoundSeconds', v)} />
+                            <PrePills label="Obtiažnosť slov" options={[
+                                { v: 'lahke' as const, label: 'Ľahké' },
+                                { v: 'mix' as const, label: 'Mix' },
+                                { v: 'tazke' as const, label: 'Ťažké' },
+                              ]} value={pre.kresliDifficulty} onChange={(v) => setPreField('kresliDifficulty', v)} />
+                            <PrePills
+                              label="Nápoveda pre hádajúcich"
+                              options={[
+                                { v: 'none' as const, label: 'Žiadna' },
+                                { v: 'categoryOnly' as const, label: 'Iba kategória' },
+                                { v: 'category' as const, label: 'Kategória + písmená' },
+                                { v: 'letters' as const, label: '+ prvé písmeno' },
+                              ]}
+                              value={pre.kresliHint}
+                              onChange={(v) => setPreField('kresliHint', v)}
+                            />
+                            <PrePills
+                              label="Tímy (od 6 hráčov)"
+                              options={[{ v: false, label: 'Každý za seba' }, { v: true, label: 'Dva tímy' }]}
+                              value={pre.kresliTeams}
+                              onChange={(v) => setPreField('kresliTeams', v)}
+                            />
+                            <FamilyModeToggle on={pre.kresliFamily} disabled={false} note="Bez slov o alkohole a nevhodných slov — vhodné aj s deťmi." onToggle={(next) => setPreField('kresliFamily', next)} />
                           </>
                         )}
                         {homeMode === 'hadajkto' && (
                           <>
-                            <p className="label">Cieľové skóre — kto prvý dosiahne cieľ, vyhráva zápas</p>
-                            <div className="pills">
-                              {[
-                                { v: 5 as number | null, label: '5 bodov' },
-                                { v: 10 as number | null, label: '10 bodov' },
-                                { v: 15 as number | null, label: '15 bodov' },
-                              ].map((opt) => (
-                                <button
-                                  key={opt.label}
-                                  type="button"
-                                  className={`pill ${targetScores.hadajkto === opt.v ? 'active' : ''}`}
-                                  aria-pressed={targetScores.hadajkto === opt.v}
-                                  onClick={() => setTargetScores((t) => ({ ...t, hadajkto: opt.v }))}
-                                >
-                                  {opt.label}
-                                </button>
-                              ))}
-                            </div>
-                            <p className="muted small">
-                              Tematickú sadu postáv (krčmová partia, športovci, rozprávkové
-                              postavy, piráti) si hostiteľ vyberie v lobby. Hrajú presne dvaja.
-                            </p>
+                            <PrePills
+                              label="Sada postáv"
+                              options={[
+                                { v: 'krcma' as const, label: '🍺 Krčmová partia' },
+                                { v: 'sport' as const, label: '🏅 Športovci' },
+                                { v: 'rozpravka' as const, label: '🧚 Rozprávkové' },
+                                { v: 'pirati' as const, label: '🏴‍☠️ Piráti' },
+                              ]}
+                              value={pre.hadajktoTheme}
+                              onChange={(v) => setPreField('hadajktoTheme', v)}
+                            />
+                            <p className="muted small">Hrajú presne dvaja.</p>
                           </>
                         )}
-                        {(homeMode === 'asociacie' ||
-                          homeMode === 'neprezrad' ||
-                          homeMode === 'kviz' ||
-                          homeMode === 'pesnicka' ||
-                          homeMode === 'obrazok') && (
-                          <p className="muted small">
-                            {homeMode === 'asociacie'
-                              ? 'Vybraný preset sa prenesie do lobby, špeciálne symboly si tam hostiteľ vie ešte upraviť. Treba aspoň 3 hráčov a telefóny na stole.'
-                              : homeMode === 'neprezrad'
-                                ? 'Tímy, názvy tímov, cieľ a čas ťahu si hostiteľ nastaví v lobby. Treba aspoň 4 hráčov.'
-                                : homeMode === 'pesnicka'
-                                  ? 'Kategóriu, obtiažnosť a dĺžku hry si hostiteľ nastaví v lobby. Dá sa hrať aj sám.'
-                                  : homeMode === 'obrazok'
-                                    ? 'Rýchlosť odkrývania, obtiažnosť, kategórie a dĺžku hry si hostiteľ nastaví v lobby. Dá sa hrať aj sám.'
-                                    : 'Počet otázok alebo cieľ, čas a obtiažnosť si hostiteľ nastaví v lobby.'}
-                          </p>
+                        {homeMode === 'asociacie' && (
+                          <>
+                            <p className="label">Špeciálne symboly</p>
+                            <div className="pills">
+                              {[
+                                { v: 'golden' as const, label: '⭐ Zlatý +3' },
+                                { v: 'joker' as const, label: '🃏 Žolík +1' },
+                                { v: 'freeze' as const, label: '❄️ Mráz' },
+                                { v: 'bomb' as const, label: '💣 Bomba −3' },
+                              ].map((opt) => {
+                                const on = pre.symbolToggles[opt.v]
+                                return (
+                                  <button key={opt.v} type="button" className={`pill ${on ? 'active' : ''}`} aria-pressed={on} onClick={() => setPreField('symbolToggles', { ...pre.symbolToggles, [opt.v]: !on })}>
+                                    {on ? '✅' : '⬜'} {opt.label}
+                                  </button>
+                                )
+                              })}
+                            </div>
+                            <p className="muted small">Preset vyberieš tlačidlami hore. Treba aspoň 3 hráčov a telefóny na stole.</p>
+                          </>
+                        )}
+                        {homeMode === 'neprezrad' && (
+                          <>
+                            <PrePills label="Cieľové skóre tímu" options={[15, 20, 30].map((v) => ({ v, label: `${v} bodov` }))} value={pre.neprezradTarget} onChange={(v) => setPreField('neprezradTarget', v)} />
+                            <PrePills label="Čas ťahu" options={[45, 60, 90].map((v) => ({ v, label: `${v} s` }))} value={pre.neprezradTurnSeconds} onChange={(v) => setPreField('neprezradTurnSeconds', v)} />
+                            <PrePills label="Obtiažnosť kariet" options={[
+                                { v: 'lahke' as const, label: 'Ľahké' },
+                                { v: 'mix' as const, label: 'Mix' },
+                                { v: 'tazke' as const, label: 'Ťažké' },
+                              ]} value={pre.neprezradDifficulty} onChange={(v) => setPreField('neprezradDifficulty', v)} />
+                            <FamilyModeToggle on={pre.neprezradFamily} disabled={false} note="Bez kariet o alkohole a nevhodných kariet — vhodné aj s deťmi." onToggle={(next) => setPreField('neprezradFamily', next)} />
+                            <p className="muted small">Tímy a názvy tímov sa rozdelia v lobby. Treba aspoň 4 hráčov.</p>
+                          </>
+                        )}
+                        {homeMode === 'kviz' && (
+                          <>
+                            <PrePills
+                              label="Dĺžka hry"
+                              options={[{ v: 'questions' as const, label: 'Počet otázok' }, { v: 'target' as const, label: 'Cieľové skóre' }]}
+                              value={pre.kvizLengthMode}
+                              onChange={(v) => setPreField('kvizLengthMode', v)}
+                            />
+                            {pre.kvizLengthMode === 'questions' ? (
+                              <PrePills label="Počet otázok" options={[10, 15, 20].map((v) => ({ v, label: `${v} otázok` }))} value={pre.kvizTotalQuestions} onChange={(v) => setPreField('kvizTotalQuestions', v)} />
+                            ) : (
+                              <PrePills label="Cieľové skóre" options={[5, 10, 15].map((v) => ({ v, label: `${v} bodov` }))} value={pre.kvizTarget} onChange={(v) => setPreField('kvizTarget', v)} />
+                            )}
+                            <PrePills label="Čas na odpoveď" options={[15, 20, 30].map((v) => ({ v, label: `${v} s` }))} value={pre.kvizQuestionSeconds} onChange={(v) => setPreField('kvizQuestionSeconds', v)} />
+                            <PrePills
+                              label="Obtiažnosť otázok"
+                              options={[
+                                { v: 'stupajuca' as const, label: '📈 Stúpajúca' },
+                                { v: 'lahke' as const, label: 'Ľahké' },
+                                { v: 'mix' as const, label: 'Mix' },
+                                { v: 'tazke' as const, label: 'Ťažké' },
+                              ]}
+                              value={pre.kvizDifficulty}
+                              onChange={(v) => setPreField('kvizDifficulty', v)}
+                            />
+                            <FamilyModeToggle on={pre.kvizFamily} disabled={false} note="Otázky bez alkoholu a nevhodných tém — vhodné aj s deťmi. Denná výzva ostáva rovnaká pre všetkých." onToggle={(next) => setPreField('kvizFamily', next)} />
+                          </>
+                        )}
+                        {homeMode === 'pesnicka' && (
+                          <>
+                            <p className="label">Roky a žánre (vyber aj viac)</p>
+                            <div className="pills">
+                              <button
+                                type="button"
+                                className={`pill ${pre.pesnickaCategories.length >= game.PESNICKA_CATEGORIES.length ? 'active' : ''}`}
+                                aria-pressed={pre.pesnickaCategories.length >= game.PESNICKA_CATEGORIES.length}
+                                onClick={() => setPreField('pesnickaCategories', [...game.PESNICKA_CATEGORIES])}
+                              >
+                                🎲 Mix
+                              </button>
+                              {game.PESNICKA_CATEGORIES.map((c) => {
+                                const on = pre.pesnickaCategories.includes(c)
+                                return (
+                                  <button
+                                    key={c}
+                                    type="button"
+                                    className={`pill ${on ? 'active' : ''}`}
+                                    aria-pressed={on}
+                                    onClick={() => {
+                                      const next = on ? pre.pesnickaCategories.filter((x) => x !== c) : [...pre.pesnickaCategories, c]
+                                      if (next.length) setPreField('pesnickaCategories', next)
+                                    }}
+                                  >
+                                    {c}
+                                  </button>
+                                )
+                              })}
+                            </div>
+                            <p className="muted small">Ťuknutím rok alebo žáner zapneš alebo vypneš — aspoň jeden musí ostať zapnutý. Obtiažnosť rastie sama počas hry.</p>
+                            <PrePills
+                              label="Dĺžka hry"
+                              options={[{ v: 'rounds' as const, label: 'Počet kôl' }, { v: 'target' as const, label: 'Cieľové skóre' }]}
+                              value={pre.pesnickaLengthMode}
+                              onChange={(v) => setPreField('pesnickaLengthMode', v)}
+                            />
+                            {pre.pesnickaLengthMode === 'rounds' ? (
+                              <PrePills label="Počet kôl" options={[10, 15, 20].map((v) => ({ v, label: `${v} kôl` }))} value={pre.pesnickaTotalRounds} onChange={(v) => setPreField('pesnickaTotalRounds', v)} />
+                            ) : (
+                              <PrePills label="Cieľové skóre" options={[20, 30, 50].map((v) => ({ v, label: `${v} bodov` }))} value={pre.pesnickaTarget} onChange={(v) => setPreField('pesnickaTarget', v)} />
+                            )}
+                          </>
+                        )}
+                        {homeMode === 'obrazok' && (
+                          <>
+                            <PrePills
+                              label="Rýchlosť odkrývania"
+                              options={[
+                                { v: 'pomala' as const, label: '🐢 Pomalá' },
+                                { v: 'stredna' as const, label: '🚶 Stredná' },
+                                { v: 'rychla' as const, label: '🚀 Rýchla' },
+                              ]}
+                              value={pre.obrazokSpeed}
+                              onChange={(v) => setPreField('obrazokSpeed', v)}
+                            />
+                            <PrePills
+                              label="Obtiažnosť (rastie počas hry)"
+                              options={[
+                                { v: 'lahke' as const, label: 'Ľahké' },
+                                { v: 'stredne' as const, label: 'Stredné' },
+                                { v: 'tazke' as const, label: 'Ťažké' },
+                                { v: 'miesane' as const, label: 'Miešané' },
+                              ]}
+                              value={pre.obrazokDifficulty}
+                              onChange={(v) => setPreField('obrazokDifficulty', v)}
+                            />
+                            <p className="label">Kategórie</p>
+                            <div className="pills">
+                              {game.OBRAZOK_CATEGORIES.map((c) => {
+                                const on = pre.obrazokCategories.includes(c.id)
+                                return (
+                                  <button
+                                    key={c.id}
+                                    type="button"
+                                    className={`pill ${on ? 'active' : ''}`}
+                                    aria-pressed={on}
+                                    onClick={() => {
+                                      const next = on ? pre.obrazokCategories.filter((x) => x !== c.id) : [...pre.obrazokCategories, c.id]
+                                      if (next.length) setPreField('obrazokCategories', next)
+                                    }}
+                                  >
+                                    {c.icon} {c.label}
+                                  </button>
+                                )
+                              })}
+                            </div>
+                            <p className="muted small">Aspoň jedna kategória musí ostať zapnutá.</p>
+                            <PrePills
+                              label="Dĺžka hry"
+                              options={[{ v: 'rounds' as const, label: 'Počet kôl' }, { v: 'target' as const, label: 'Cieľové skóre' }]}
+                              value={pre.obrazokLengthMode}
+                              onChange={(v) => setPreField('obrazokLengthMode', v)}
+                            />
+                            {pre.obrazokLengthMode === 'rounds' ? (
+                              <PrePills label="Počet kôl" options={[5, 10, 15].map((v) => ({ v, label: `${v} kôl` }))} value={pre.obrazokTotalRounds} onChange={(v) => setPreField('obrazokTotalRounds', v)} />
+                            ) : (
+                              <PrePills label="Cieľové skóre" options={[10, 20, 30].map((v) => ({ v, label: `${v} bodov` }))} value={pre.obrazokTarget} onChange={(v) => setPreField('obrazokTarget', v)} />
+                            )}
+                          </>
                         )}
                         {homeMode === 'pesnicka' && (
                           <>
@@ -9919,29 +10281,87 @@ export default function App() {
                         )}
                         {homeMode === 'hadaj' && (
                           <>
-                            <p className="label">Cieľové skóre — kto prvý dosiahne cieľ, vyhráva večer</p>
+                            <PrePills label="Obtiažnosť slov" options={[
+                                { v: 'lahke' as const, label: 'Ľahké' },
+                                { v: 'mix' as const, label: 'Mix' },
+                                { v: 'tazke' as const, label: 'Ťažké' },
+                              ]} value={pre.guessDifficulty} onChange={(v) => setPreField('guessDifficulty', v)} />
+                            <p className="label">Kategórie slov</p>
                             <div className="pills">
-                              {[
-                                { v: 5 as number | null, label: '5 bodov' },
-                                { v: 10 as number | null, label: '10 bodov' },
-                                { v: 15 as number | null, label: '15 bodov' },
-                                { v: null as number | null, label: 'Bez cieľa' },
-                              ].map((opt) => (
-                                <button
-                                  key={opt.label}
-                                  type="button"
-                                  className={`pill ${targetScores.hadaj === opt.v ? 'active' : ''}`}
-                                  aria-pressed={targetScores.hadaj === opt.v}
-                                  onClick={() => setTargetScores((t) => ({ ...t, hadaj: opt.v }))}
-                                >
-                                  {opt.label}
-                                </button>
-                              ))}
+                              {([['zviera', '🐾 Zviera'], ['vec', '🧰 Vec'], ['jedlo', '🍽️ Jedlo'], ['miesto', '📍 Miesto'], ['osoba', '🧑 Osoba']] as const).map(([v, label]) => {
+                                const on = pre.guessCategories.includes(v)
+                                return (
+                                  <button key={v} type="button" className={`pill ${on ? 'active' : ''}`} aria-pressed={on} onClick={() => {
+                                    const next = on ? pre.guessCategories.filter((c) => c !== v) : [...pre.guessCategories, v]
+                                    if (next.length) setPreField('guessCategories', next)
+                                  }}>{label}</button>
+                                )
+                              })}
                             </div>
-                            <p className="muted small">
-                              Hra skončí, čo príde skôr — cieľ alebo čas.
-                            </p>
+                            <PrePills
+                              label="Čas na otázku"
+                              options={[{ v: null as number | null, label: 'Bez limitu' }, { v: 30 as number | null, label: '30 s' }]}
+                              value={pre.guessQuestionSeconds}
+                              onChange={(v) => setPreField('guessQuestionSeconds', v)}
+                            />
+                            <PrePills
+                              label="Limit otázok na slovo"
+                              options={[
+                                { v: null as number | null, label: 'Bez limitu' },
+                                { v: 10 as number | null, label: '10' },
+                                { v: 20 as number | null, label: '20' },
+                                { v: 30 as number | null, label: '30' },
+                              ]}
+                              value={pre.guessQuestionLimit}
+                              onChange={(v) => setPreField('guessQuestionLimit', v)}
+                            />
+                            <FamilyModeToggle on={pre.guessFamily} disabled={false} note="Bez slov o alkohole a nevhodných slov — vhodné aj s deťmi." onToggle={(next) => setPreField('guessFamily', next)} />
+                            <p className="muted small">Hra skončí, čo príde skôr — cieľ alebo čas.</p>
                           </>
+                        )}
+                        {homeMode === 'ktoznas' && (
+                          <>
+                            <PrePills label="Počet kôl" options={[5, 10, 15].map((v) => ({ v, label: `${v} kôl` }))} value={pre.ktoRounds} onChange={(v) => setPreField('ktoRounds', v)} />
+                            <FamilyModeToggle on={pre.ktoFamily} disabled={false} note="Otázky bez alkoholu a nevhodných tém — vhodné aj s deťmi." onToggle={(next) => setPreField('ktoFamily', next)} />
+                          </>
+                        )}
+                        {homeMode === 'blesk' && (
+                          <PrePills label="Počet kôl" options={[5, 8, 12].map((v) => ({ v, label: `${v} kôl` }))} value={pre.bleskRounds} onChange={(v) => setPreField('bleskRounds', v)} />
+                        )}
+                        {homeMode === 'bingo' && (
+                          <>
+                            <PrePills
+                              label="Dĺžka hry"
+                              options={[{ v: 'rounds' as const, label: 'Na kolá' }, { v: 'target' as const, label: 'Na cieľové skóre' }]}
+                              value={pre.bingoLengthMode}
+                              onChange={(v) => setPreField('bingoLengthMode', v)}
+                            />
+                            {pre.bingoLengthMode === 'rounds' ? (
+                              <PrePills label="Počet kôl" options={[1, 3, 5].map((v) => ({ v, label: v === 1 ? '1 kolo' : `${v} kolá` }))} value={pre.bingoRounds} onChange={(v) => setPreField('bingoRounds', v)} />
+                            ) : (
+                              <PrePills label="Cieľové skóre" options={[50, 100, 150].map((v) => ({ v, label: `Prvý na ${v} b` }))} value={pre.bingoTarget} onChange={(v) => setPreField('bingoTarget', v)} />
+                            )}
+                            <PrePills label="Karty na hráča" options={[{ v: 1 as const, label: '1 karta' }, { v: 2 as const, label: '2 karty' }]} value={pre.bingoCards} onChange={(v) => setPreField('bingoCards', v)} />
+                            <PrePills label="Tempo losovania" options={[3, 5, 8, 12].map((v) => ({ v, label: `každých ${v} s` }))} value={pre.bingoTempo} onChange={(v) => setPreField('bingoTempo', v)} />
+                            <PrePills
+                              label="Víťazný vzor"
+                              options={[
+                                { v: 'any' as const, label: 'Čokoľvek' },
+                                { v: 'row' as const, label: 'Rad' },
+                                { v: 'column' as const, label: 'Stĺpec' },
+                                { v: 'diagonal' as const, label: 'Diagonála' },
+                                { v: 'corners' as const, label: 'Štyri rohy' },
+                                { v: 'x' as const, label: 'X' },
+                                { v: 'frame' as const, label: 'Rámik' },
+                                { v: 'full' as const, label: 'Celá karta' },
+                              ]}
+                              value={pre.bingoPattern}
+                              onChange={(v) => setPreField('bingoPattern', v)}
+                            />
+                          </>
+                        )}
+                        {homeMode === 'faraon' && (
+                          <p className="muted small">Faraón nemá ďalšie nastavenia — hrá sa podľa pravidiel, sám proti 3 botom alebo v partii 2–5 hráčov.</p>
                         )}
                         <button type="button" className="btn primary big" disabled={acting} onClick={handleCreate}>
                           Vytvoriť hru
@@ -11183,7 +11603,7 @@ export default function App() {
                     Režim Hádaj slovo: jeden z vás dostane slovo a ostatní ho budú hádať
                     za pomoci ústnych nápovedí.
                     {state.targetScore != null &&
-                      ` Cieľ: ${state.targetScore} {bodWord(state.targetScore)} — kto prvý dosiahne cieľ, vyhráva večer.`}
+                      ` Cieľ: ${state.targetScore} ${bodWord(state.targetScore)} — kto prvý dosiahne cieľ, vyhráva večer.`}
                   </p>
                   <p className="muted small">
                     <strong>Domáce pravidlá:</strong> opisujúci začne každé slovo tým,
@@ -11238,7 +11658,7 @@ export default function App() {
                     Jeden z vás je chameleón a ako jediný nevie tajné slovo. Ostatní ho musia
                     odhaliť skôr, ako slovo uhádne.
                     {state.targetScore != null &&
-                      ` Cieľ: ${state.targetScore} {bodWord(state.targetScore)} — kto prvý dosiahne cieľ, vyhráva večer.`}
+                      ` Cieľ: ${state.targetScore} ${bodWord(state.targetScore)} — kto prvý dosiahne cieľ, vyhráva večer.`}
                   </p>
                   {state.chameleon ? (
                     <div className="chameleon-settings">
@@ -11339,7 +11759,7 @@ export default function App() {
                   Jeden kreslí tajné slovo prstom na telefóne, kresba sa naživo ukazuje
                   ostatným a tí hádajú písaním v appke.
                   {state.targetScore != null &&
-                    ` Cieľ: ${state.targetScore} {bodWord(state.targetScore)} — kto prvý dosiahne cieľ, vyhráva večer.`}
+                    ` Cieľ: ${state.targetScore} ${bodWord(state.targetScore)} — kto prvý dosiahne cieľ, vyhráva večer.`}
                 </p>
                 {state.kresli ? (
                   <div className="chameleon-settings">

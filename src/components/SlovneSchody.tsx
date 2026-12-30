@@ -175,7 +175,10 @@ export default function SlovneSchody({
   const [settings, setSettings] = useState<Settings>(() => loadSettings())
   // Rozrobená úloha z pred obnovenia stránky (13. 12. 2026).
   const [restored] = useState<SavedProgress | null>(() => loadProgress())
-  const [screen, setScreen] = useState<Screen>(() => (restored ? 'play' : 'home'))
+  // Slovné schody nesmú štartovať hneď — najprv nastavenia (30. 12. 2026).
+  // Aj rozrobená úloha sa len ponúkne na pokračovanie v nastaveniach.
+  const [screen, setScreen] = useState<Screen>('setup')
+  const [setupIntent, setSetupIntent] = useState<'session' | 'daily'>('session')
   const [history, setHistory] = useState<TaskResult[]>(() => loadHistory())
   const [dailyDoneMap, setDailyDoneMap] = useState<Record<string, boolean>>(() =>
     loadDailyDone(),
@@ -579,13 +582,13 @@ export default function SlovneSchody({
               Napríklad: PES → MES → MED
             </p>
             <div className="sc-buttons">
-              <button type="button" className="btn primary big" onClick={() => setScreen('setup')}>
+              <button type="button" className="btn primary big" onClick={() => { setSetupIntent('session'); setScreen('setup') }}>
                 ▶ Hrať
               </button>
               <button
                 type="button"
                 className="btn big"
-                onClick={dailyDoneToday ? () => setScreen('stats') : startDaily}
+                onClick={dailyDoneToday ? () => setScreen('stats') : () => { setSetupIntent('daily'); setScreen('setup') }}
               >
                 📅 Denná úloha{dailyDoneToday ? ' ✓ hotová' : ''}
               </button>
@@ -611,7 +614,20 @@ export default function SlovneSchody({
 
         {screen === 'setup' && (
           <div className="card sc-card">
-            <h1>Nová hra</h1>
+            <h1>{setupIntent === 'daily' ? '📅 Denná úloha' : 'Nová hra'}</h1>
+            <p className="sc-lead">Najprv nastavenia, hra sa začne až tlačidlom nižšie.</p>
+            {setupIntent === 'daily' && (
+              <p className="sc-hint">Denná úloha je rovnaká pre všetkých — dĺžka a obtiažnosť sa nemenia, nastavíš si časový limit, vzhľad a zvuky.</p>
+            )}
+            {restored && task && (
+              <div className="sc-buttons">
+                <button type="button" className="btn big" onClick={() => setScreen('play')}>
+                  ↩ Pokračovať v rozrobenej úlohe
+                </button>
+              </div>
+            )}
+            {setupIntent === 'session' && (
+              <>
             <Picker
               label="Dĺžka slov"
               options={[
@@ -643,6 +659,8 @@ export default function SlovneSchody({
               onChange={(v) => updateSettings({ sessionTasks: v as 1 | 3 | 5 })}
             />
             <p className="sc-hint">Štandardná hra má 5 úloh (asi 15 minút).</p>
+              </>
+            )}
             <Picker
               label="Časový limit"
               options={[
@@ -674,8 +692,12 @@ export default function SlovneSchody({
               </button>
             </div>
             <div className="sc-buttons">
-              <button type="button" className="btn primary big" onClick={startSession}>
-                Začať hru
+              <button
+                type="button"
+                className="btn primary big"
+                onClick={setupIntent === 'daily' ? () => void startDaily() : startSession}
+              >
+                {setupIntent === 'daily' ? 'Začať dennú úlohu' : 'Začať hru'}
               </button>
               <button type="button" className="btn" onClick={() => setScreen('home')}>
                 Späť
@@ -855,7 +877,7 @@ export default function SlovneSchody({
                 📤 Zdieľať výsledok ako obrázok
               </button>
               {shareState && <p className="sc-muted">{shareState}</p>}
-              <button type="button" className="btn big" onClick={startSession}>
+              <button type="button" className="btn big" onClick={() => { setSetupIntent('session'); setScreen('setup') }}>
                 Hrať znova
               </button>
               <button type="button" className="btn" onClick={() => setScreen('home')}>

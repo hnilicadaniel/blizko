@@ -9648,7 +9648,7 @@ export default function App() {
             </section>
             <section style={{ marginTop: 16, textAlign: 'left', background: '#fff', color: '#1e1b4b', borderRadius: 20, padding: 20, position: 'relative', overflow: 'hidden' }}>
               {/* Červený vodoznak cez celý dopytový formulár (30. 12. 2026):
-                  len vizuálny, neblokuje vyplnenie ani odoslanie. */}
+                  celé slovo musí byť viditeľné; odoslanie je zatiaľ vypnuté. */}
               <div
                 aria-hidden="true"
                 style={{
@@ -9661,8 +9661,9 @@ export default function App() {
                   <div
                     key={i}
                     style={{
-                      transform: 'rotate(-18deg) scale(1.4)', textAlign: 'center', whiteSpace: 'nowrap',
-                      fontSize: 'clamp(40px, 10vw, 76px)', fontWeight: 900, letterSpacing: 2,
+                      transform: 'rotate(-18deg)', textAlign: 'center', whiteSpace: 'nowrap',
+                      width: '100%', boxSizing: 'border-box', padding: '0 12px',
+                      fontSize: 'clamp(26px, 6.8vw, 52px)', fontWeight: 900, letterSpacing: 1,
                       color: 'rgba(220, 38, 38, .48)', textTransform: 'uppercase', lineHeight: 1,
                       WebkitTextStroke: '2px rgba(185, 28, 28, .55)',
                       textShadow: '0 2px 0 rgba(255,255,255,.35)',
@@ -9674,7 +9675,7 @@ export default function App() {
               </div>
               <h2 style={{ marginTop: 0 }}>📅 Objednanie / dopyt na kvízový večer</h2>
               <p style={{ lineHeight: 1.55 }}>
-                Chcete Súboj mozgov vo vašom podniku? Vyplňte formulár a ozveme sa vám.
+                Chcete Súboj mozgov vo vašom podniku? Formulár pripravujeme — odoslanie zatiaľ nie je možné.
               </p>
               {dopytSent ? (
                 <p style={{ fontWeight: 900, fontSize: 18 }}>✅ Dopyt je odoslaný. Ďakujeme, ozveme sa.</p>
@@ -9682,6 +9683,9 @@ export default function App() {
                 <form
                   onSubmit={async (e) => {
                     e.preventDefault()
+                    // Formulár sa pripravuje — odoslanie je vypnuté (30. 12. 2026).
+                    showToast('Formulár pripravujeme — odoslanie zatiaľ nie je možné.')
+                    return
                     if (dopytBusy) return
                     setDopytBusy(true)
                     try {
@@ -9831,8 +9835,8 @@ export default function App() {
                       style={{ width: '100%', boxSizing: 'border-box', padding: '11px 12px', borderRadius: 12, border: '2px solid #c7d2fe', fontSize: 16 }}
                     />
                   </div>
-                  <button type="submit" className="btn primary big" disabled={dopytBusy} style={{ width: '100%', marginTop: 12 }}>
-                    {dopytBusy ? 'Odosielam…' : '📨 Odoslať dopyt'}
+                  <button type="submit" className="btn primary big" disabled style={{ width: '100%', marginTop: 12, opacity: .55, cursor: 'not-allowed' }}>
+                    📨 Odoslanie zatiaľ nie je možné
                   </button>
                 </form>
               )}

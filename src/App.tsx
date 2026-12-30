@@ -3649,9 +3649,10 @@ function KresliPanel({
   // Živý WebRTC kanál: spojenie kresliaci ↔ hádači sa nadväzuje
   // už pri výbere slova, aby pri štarte kreslenia bolo hotové
   // a ťahy chodili priamo medzi telefónmi bez serverového pollingu.
+  const rtcPhaseActive = kresli.phase === 'picking' || kresli.phase === 'drawing'
   useEffect(() => {
     if (!game.isCloudflareTransport()) return
-    if (kresli.phase !== 'picking' && kresli.phase !== 'drawing') return
+    if (!rtcPhaseActive) return
     const drawerId =
       typeof kresli.drawerId === 'string' && kresli.drawerId
         ? kresli.drawerId
@@ -3665,8 +3666,10 @@ function KresliPanel({
       drawerId,
       onPeers: setRtcPeers,
     })
+    // Zámerne nie kresli.phase: prechod picking → drawing nesmie
+    // hotové spojenie zhodiť a nadväzovať ho nanovo.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gameId, myId, kresli.phase, kresli.roundSeq, kresli.isDrawer, kresli.drawerId])
+  }, [gameId, myId, rtcPhaseActive, kresli.roundSeq, kresli.isDrawer, kresli.drawerId])
 
   // Reálny čas pre hádačov: ľahký dotaz na chýbajúce segmenty.
   // Cieľový interval je 60 ms pri partii do 5 hráčov; pri väčšej

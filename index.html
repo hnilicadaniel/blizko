@@ -12,6 +12,8 @@
         var ok = ['silvester', 'xmas', 'winter', 'spring', 'summer', 'autumn', 'none']
         var season
         if (ok.indexOf(c) >= 0) season = c
+        var now2 = new Date(), m2 = now2.getMonth() + 1, d2 = now2.getDate()
+        if (season === 'xmas' && ((m2 === 12 && d2 >= 30) || (m2 === 1 && d2 <= 2))) season = 'silvester'
         else {
           var now = new Date(), m = now.getMonth() + 1, d = now.getDate()
           season = (m === 12 && d >= 30) || (m === 1 && d <= 2) ? 'silvester'

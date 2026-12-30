@@ -65,6 +65,8 @@ export function readSeasonChoice(): SeasonChoice {
 }
 
 export function resolveSeason(choice: SeasonChoice, date = new Date()): SeasonTheme {
+  // Okolo Silvestra vianočná téma neplatí ani pri ručnej voľbe (Daniel 30. 12. 2026).
+  if (choice === 'xmas' && seasonForDate(date) === 'silvester') return 'silvester'
   return choice === 'auto' ? seasonForDate(date) : choice
 }
 

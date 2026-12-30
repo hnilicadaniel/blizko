@@ -30,6 +30,13 @@ export function maintenanceActive(): boolean {
 function signingSecret(): string {
   const own = envGet('MAINTENANCE_SIGNING_SECRET').trim()
   if (own) return own
+  // Cloudflare (presun 30. 12. 2026): všeobecné serverové podpisové
+  // secrety — bez nich sign() vracal null a správny PIN neprešiel
+  // (rovnaká oprava ako schody-daily a pripad-pin).
+  const service = envGet('SERVICE_SIGNING_SECRET').trim()
+  if (service) return service
+  const session = envGet('SESSION_SIGNING_SECRET').trim()
+  if (session) return session
   const legacy = envGet('SUPABASE_SERVICE_ROLE_KEY').trim()
   if (legacy) return legacy
   const raw = envGet('SUPABASE_SECRET_KEYS').trim()

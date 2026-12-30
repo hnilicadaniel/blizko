@@ -29,6 +29,13 @@ function pripadPin(): string {
 function signingSecret(): string {
   const own = envGet('PRIPAD_SIGNING_SECRET').trim()
   if (own) return own
+  // Cloudflare (presun 30. 12. 2026): všeobecné serverové podpisové
+  // secrety — bez nich sign() padal a správny PIN hlásil, že PIN
+  // „nie je nastavený na serveri“ (rovnaká oprava ako schody-daily).
+  const service = envGet('SERVICE_SIGNING_SECRET').trim()
+  if (service) return service
+  const session = envGet('SESSION_SIGNING_SECRET').trim()
+  if (session) return session
   const legacy = envGet('SUPABASE_SERVICE_ROLE_KEY').trim()
   if (legacy) return legacy
   const raw = envGet('SUPABASE_SECRET_KEYS').trim()

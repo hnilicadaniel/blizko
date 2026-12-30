@@ -9567,7 +9567,42 @@ export default function App() {
         <div className="app" style={{ background: 'linear-gradient(180deg,#1e1b4b,#312e81 55%,#4c1d95)', minHeight: '100dvh' }}>
           {connectionBanner}
           {introMode === 'suboj' && (<Suspense fallback={null}><GameIntro mode={introMode} onDone={closeIntro} /></Suspense>)}
-          <main className="content" style={{ maxWidth: 720, margin: '0 auto', padding: '32px 18px 48px', textAlign: 'center', color: '#fff' }}>
+          <main className="content" style={{ position: 'relative', maxWidth: 720, margin: '0 auto', padding: '32px 18px 48px', textAlign: 'center', color: '#fff' }}>
+            {!subojOpen && (
+              <details style={{ position: 'absolute', top: 18, right: 18, zIndex: 20, textAlign: 'left' }}>
+                <summary
+                  aria-label="Menu"
+                  title="Menu"
+                  style={{
+                    width: 44, height: 44, display: 'grid', placeItems: 'center', cursor: 'pointer',
+                    listStyle: 'none', borderRadius: 14, border: '2px solid rgba(255,255,255,.35)',
+                    background: 'rgba(255,255,255,.12)', color: '#fff', fontSize: 24, fontWeight: 900,
+                    userSelect: 'none', WebkitTapHighlightColor: 'transparent',
+                  }}
+                >
+                  ☰
+                </summary>
+                <div
+                  style={{
+                    position: 'absolute', top: 52, right: 0, width: 260, maxWidth: 'calc(100vw - 36px)',
+                    padding: 12, borderRadius: 18, border: '2px solid rgba(255,255,255,.35)',
+                    background: '#171233', boxShadow: '0 18px 45px rgba(0,0,0,.45)',
+                  }}
+                >
+                  <button
+                    type="button"
+                    className="btn big"
+                    style={{ width: '100%' }}
+                    onClick={() => { setSubojEntry('moderator'); setSubojOpen(true) }}
+                  >
+                    🎤 Vstup pre moderátora
+                  </button>
+                  <p style={{ margin: '10px 4px 2px', fontSize: 14, lineHeight: 1.4, opacity: .82 }}>
+                    Len pre moderátora, vstup je chránený PIN-om.
+                  </p>
+                </div>
+              </details>
+            )}
             <p style={{ fontWeight: 900, letterSpacing: 2, margin: 0 }}>
               <span style={{ color: '#facc15' }}>?</span>BLIZKO<span style={{ color: '#ec4899' }}>!</span>
             </p>
@@ -9601,9 +9636,6 @@ export default function App() {
             <div style={{ display: 'grid', gap: 12, maxWidth: 440, margin: '18px auto 0' }}>
               <button type="button" className="btn primary big" onClick={() => { setSubojEntry('tim'); setSubojOpen(true) }}>
                 👥 Hráči — pripojiť tím
-              </button>
-              <button type="button" className="btn big" onClick={() => { setSubojEntry('moderator'); setSubojOpen(true) }}>
-                🎤 Moderátor — vstup cez PIN
               </button>
               <button
                 type="button"

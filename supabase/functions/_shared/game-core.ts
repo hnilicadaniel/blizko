@@ -7161,8 +7161,8 @@ async function writeKresliLive(
         String(version + 1),
         live.gameId,
         String(version),
-      ).all()
-      return Array.isArray(updated?.results) && updated.results.length > 0
+      ).run()
+      return Number(updated?.meta?.changes ?? 0) > 0
     } catch {
       // Nižšie všeobecný CAS zápis.
     }

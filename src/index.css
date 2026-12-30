@@ -6509,25 +6509,32 @@ html[data-season='silvester'] .app::after {
   height: 52vmin;
   border-radius: 50%;
   pointer-events: none;
-  opacity: .52;
-  -webkit-mask-image: radial-gradient(circle, transparent 0 16%, #000 20% 56%, transparent 72%);
-  mask-image: radial-gradient(circle, transparent 0 16%, #000 20% 56%, transparent 72%);
-  animation: silvester-firework-pulse 3.8s ease-in-out infinite;
+  opacity: 0;
+  will-change: transform, opacity;
+  -webkit-mask-image: radial-gradient(circle, transparent 0 10%, #000 16% 62%, transparent 74%);
+  mask-image: radial-gradient(circle, transparent 0 10%, #000 16% 62%, transparent 74%);
+  animation: silvester-firework-burst 3.2s ease-out infinite;
 }
 html[data-season='silvester'] .app::before {
-  top: -16vmin;
-  left: -14vmin;
-  background: repeating-conic-gradient(from 4deg, rgba(245,197,66,.95) 0 1.6deg, transparent 1.6deg 11deg);
+  top: -12vmin;
+  left: -12vmin;
+  background: repeating-conic-gradient(from 4deg, rgba(245,197,66,.95) 0 1.8deg, transparent 1.8deg 10deg);
 }
 html[data-season='silvester'] .app::after {
-  top: 2vmin;
-  right: -18vmin;
-  background: repeating-conic-gradient(from 9deg, rgba(236,72,153,.9) 0 1.5deg, transparent 1.5deg 12deg);
-  animation-delay: -1.9s;
+  top: 0;
+  right: -14vmin;
+  background: repeating-conic-gradient(from 9deg, rgba(236,72,153,.9) 0 1.7deg, transparent 1.7deg 11deg);
+  animation-duration: 3.9s;
+  animation-delay: -1.7s;
 }
-@keyframes silvester-firework-pulse {
-  0%, 100% { transform: scale(.88); opacity: .34; }
-  50% { transform: scale(1.04); opacity: .58; }
+/* Viditeľný pohyb: ohňostroj vybuchne z malého bodu, roztiahne sa,
+   pootočí a zhasne — ako skutočný, nie len jemné pulzovanie. */
+@keyframes silvester-firework-burst {
+  0% { transform: scale(.35) rotate(0deg); opacity: 0; }
+  12% { opacity: .85; }
+  55% { transform: scale(1.12) rotate(14deg); opacity: .6; }
+  82% { transform: scale(1.28) rotate(20deg); opacity: .22; }
+  100% { transform: scale(1.38) rotate(24deg); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   html[data-season='silvester'] .app::before,

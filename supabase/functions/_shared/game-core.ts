@@ -7153,8 +7153,7 @@ async function writeKresliLive(
                   '$.kresli_state.version', ?
                 ),
                 kresli_version = ?
-          WHERE id = ? AND kresli_version = ?
-          RETURNING id`,
+          WHERE id = ? AND kresli_version = ?`,
       ).bind(
         JSON.stringify(nextLive),
         version + 1,

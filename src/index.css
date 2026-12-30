@@ -6474,7 +6474,7 @@ html[data-season='autumn'] .app .bottom-nav { border-top: 2px solid rgba(249,115
 /* =====================================================================
    SILVESTROVSKÝ DIZAJN – návrh B čierno-zlatá polnoc (30. 12. 2026)
    Platí pri html[data-season='silvester'] — automaticky 30. 12. – 2. 1.
-   Veľké ohňostroje, padajúce konfety, zlatý banner PF 2027, tmavé
+   Zlatý banner PF 2027, tmavé
    dlaždice so zlatými rámami. Vianočný dizajn týmto končí.
    ===================================================================== */
 :root[data-season='silvester'], :root[data-season='silvester'][data-theme='light'] {
@@ -6498,65 +6498,9 @@ html[data-season='silvester'] .app[class] {
   color: var(--ink);
 }
 html[data-season='silvester'] .doodles, html[data-season='silvester'] .neon-doodles, html[data-season='silvester'] .beer-bg { display: none !important; }
-/* Ohňostroje: farebné výbuchy z lúčov, pulzujú a striedajú sa. */
-html[data-season='silvester'] .app::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 2;
-  pointer-events: none;
-  background-image:
-    radial-gradient(circle, #fff7ae 0 3px, rgba(245,197,66,.9) 4px, transparent 10px),
-    radial-gradient(circle, #fbcfe8 0 3px, rgba(236,72,153,.9) 4px, transparent 10px),
-    radial-gradient(circle, #bae6fd 0 3px, rgba(56,189,248,.9) 4px, transparent 10px),
-    radial-gradient(circle, #ddd6fe 0 3px, rgba(168,85,247,.9) 4px, transparent 10px),
-    repeating-conic-gradient(from 0deg at 16% 14%, rgba(245,197,66,.85) 0deg 2deg, transparent 2deg 18deg),
-    repeating-conic-gradient(from 10deg at 84% 10%, rgba(236,72,153,.8) 0deg 2deg, transparent 2deg 18deg),
-    repeating-conic-gradient(from 5deg at 72% 42%, rgba(56,189,248,.7) 0deg 2deg, transparent 2deg 20deg),
-    repeating-conic-gradient(from 14deg at 24% 58%, rgba(168,85,247,.7) 0deg 2deg, transparent 2deg 20deg);
-  background-size:
-    340px 340px, 300px 300px, 280px 280px, 260px 260px,
-    300px 300px, 260px 260px, 220px 220px, 200px 200px;
-  background-position:
-    2% 2%, 88% 0%, 66% 34%, 12% 50%,
-    2% 2%, 88% 0%, 66% 34%, 12% 50%;
-  background-repeat: no-repeat;
-  -webkit-mask-image:
-    radial-gradient(circle at 16% 14%, #000 0 90px, transparent 150px),
-    radial-gradient(circle at 84% 10%, #000 0 80px, transparent 135px),
-    radial-gradient(circle at 72% 42%, #000 0 65px, transparent 115px),
-    radial-gradient(circle at 24% 58%, #000 0 60px, transparent 105px);
-  mask-image:
-    radial-gradient(circle at 16% 14%, #000 0 90px, transparent 150px),
-    radial-gradient(circle at 84% 10%, #000 0 80px, transparent 135px),
-    radial-gradient(circle at 72% 42%, #000 0 65px, transparent 115px),
-    radial-gradient(circle at 24% 58%, #000 0 60px, transparent 105px);
-  animation: silvester-fireworks 3.2s ease-in-out infinite alternate;
-}
-@keyframes silvester-fireworks {
-  from { opacity: .45; transform: scale(.985); }
-  to { opacity: 1; transform: scale(1.015); }
-}
-/* Padajúce zlaté konfety a hviezdičky. */
-html[data-season='silvester'] .app::after {
-  content: "";
-  position: fixed;
-  inset: -160px 0;
-  z-index: 3;
-  pointer-events: none;
-  background-image:
-    radial-gradient(ellipse 6px 3px, rgba(245,197,66,.95) 0 60%, transparent 72%),
-    radial-gradient(ellipse 5px 3px, rgba(236,72,153,.9) 0 60%, transparent 72%),
-    radial-gradient(circle, rgba(255,255,255,.9) 0 2px, transparent 3px),
-    radial-gradient(ellipse 6px 3px, rgba(56,189,248,.85) 0 60%, transparent 72%);
-  background-size: 140px 140px, 210px 210px, 170px 170px, 260px 260px;
-  background-position: 0 0, 80px 50px, 40px 90px, 130px 30px;
-  animation: xmas-snow 14s linear infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  html[data-season='silvester'] .app::before,
-  html[data-season='silvester'] .app::after { animation: none !important; }
-}
+/* Bez ohňostrojov a padajúcich konfiet — nesmú prekrývať hru ani QR kód. */
+html[data-season='silvester'] .app::before,
+html[data-season='silvester'] .app::after { content: none !important; }
 /* Logo ostáva v pôvodných farbách, pod ním zlatý PF 2027 banner. */
 html[data-season='silvester'] .home-hero { padding-top: 40px; }
 html[data-season='silvester'] .home-hero::after {

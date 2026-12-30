@@ -9474,7 +9474,30 @@ export default function App() {
                 </article>
               ))}
             </section>
-            <section style={{ marginTop: 16, textAlign: 'left', background: '#fff', color: '#1e1b4b', borderRadius: 20, padding: 20 }}>
+            <section style={{ marginTop: 16, textAlign: 'left', background: '#fff', color: '#1e1b4b', borderRadius: 20, padding: 20, position: 'relative', overflow: 'hidden' }}>
+              {/* Červený vodoznak cez celý dopytový formulár (30. 12. 2026):
+                  len vizuálny, neblokuje vyplnenie ani odoslanie. */}
+              <div
+                aria-hidden="true"
+                style={{
+                  position: 'absolute', inset: 0, zIndex: 5, pointerEvents: 'none',
+                  display: 'flex', flexDirection: 'column', justifyContent: 'space-around',
+                  overflow: 'hidden', userSelect: 'none',
+                }}
+              >
+                {[0, 1, 2, 3, 4, 5].map((i) => (
+                  <div
+                    key={i}
+                    style={{
+                      transform: 'rotate(-18deg) scale(1.4)', textAlign: 'center', whiteSpace: 'nowrap',
+                      fontSize: 'clamp(44px, 11vw, 84px)', fontWeight: 900, letterSpacing: 2,
+                      color: 'rgba(220, 38, 38, .20)', textTransform: 'uppercase', lineHeight: 1,
+                    }}
+                  >
+                    Pripravujeme
+                  </div>
+                ))}
+              </div>
               <h2 style={{ marginTop: 0 }}>📅 Objednanie / dopyt na kvízový večer</h2>
               <p style={{ lineHeight: 1.55 }}>
                 Chcete Súboj mozgov vo vašom podniku? Vyplňte formulár a ozveme sa vám.

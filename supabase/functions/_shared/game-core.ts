@@ -5631,7 +5631,9 @@ export async function updateChameleonSettings(
   }
   if (opts.difficulty !== undefined || opts.chameleonCount !== undefined || opts.clueSeconds !== undefined || opts.voteSeconds !== undefined || opts.familyMode !== undefined) {
     const existing = parseChameleon(game.chameleon_state)
-    const next = existing ?? emptyChameleonState()
+    // Klon: next.version++ nesmie prepísať existing.version, inak CAS
+    // podmienka nižšie čaká novú verziu a zápis ticho neprejde (30. 12. 2026).
+    const next = existing ? cloneChameleon(existing) : emptyChameleonState()
     if (opts.difficulty !== undefined) next.difficulty = opts.difficulty
     if (opts.chameleonCount !== undefined) next.chameleonCount = opts.chameleonCount
     if (opts.clueSeconds !== undefined) next.clueSeconds = opts.clueSeconds
@@ -6634,7 +6636,9 @@ export async function updateKresliSettings(
       .eq('id', game.id)
     if (error) throw new Error('Nastavenia sa nepodarilo uložiť.')
   }
-  const next = parseKresli(game.kresli_state) ?? emptyKresliState()
+  // Klon: next.version++ nesmie prepísať prevKresli.version (CAS nižšie).
+  const parsedKresli = parseKresli(game.kresli_state)
+  const next = parsedKresli ? cloneKresli(parsedKresli) : emptyKresliState()
   if (opts.roundSeconds !== undefined) {
     if (![45, 60, 90].includes(opts.roundSeconds)) throw new Error('Čas kola je 45, 60 alebo 90 sekúnd.')
     next.roundSeconds = opts.roundSeconds

@@ -215,16 +215,10 @@ try {
 }
 
 function Root() {
-  // Presun herného servera na Cloudflare (29. 12. 2026): údržba je
-  // zapnutá priamo v klientovi, kým sa server nepresunie. PIN brána
-  // sa overuje ako doteraz; po presune sa tento prepínač odstráni
-  // a údržbu bude opäť riadiť server.
-  const MIGRATION_MAINTENANCE = true
-  const [maintenance, setMaintenance] = useState<boolean | null>(
-    MIGRATION_MAINTENANCE ? true : null,
-  )
+  // Presun na Cloudflare je hotový (30. 12. 2026), údržbu opäť
+  // riadi server (admin akcia z Windows programu).
+  const [maintenance, setMaintenance] = useState<boolean | null>(null)
   useEffect(() => {
-    if (MIGRATION_MAINTENANCE) return
     let alive = true
     getSiteStatus()
       .then((st) => { if (alive) setMaintenance(st.maintenance) })

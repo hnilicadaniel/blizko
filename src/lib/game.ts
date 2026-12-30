@@ -1436,6 +1436,7 @@ export function isConnectionError(e: unknown): boolean {
  *  ako absolútne hodnoty), takže opakovanie po výpadku preset v lobby
  *  prenesie namiesto toho, aby kliknutie ticho zlyhalo. */
 const RETRYABLE_ACTIONS = new Set([
+  'getSiteStatus',
   'getState',
   'getTodayStats',
   'getDailyLeaderboard',

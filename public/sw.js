@@ -26,7 +26,10 @@ const CLAIM_TAG = 'blizko-claim'
 // (HTML SPA fallback sa nesmie uložiť ani vrátiť ako base64 text),
 // ikony/manifest sa obnovujú na pozadí namiesto večného cache-first
 // a push URL sa validuje na vlastný origin.
-const SHELL_CACHE = 'blizko-shell-v9'
+// v10 (30. 12. 2026): vyčisti škrupinu z obdobia migračnej údržby —
+// stará kešovaná vstupná stránka mohla držať bundle s natvrdo
+// zapnutou údržbou a ukazovať ju aj po jej vypnutí.
+const SHELL_CACHE = 'blizko-shell-v10'
 const SHELL_URLS = [
   '/',
   '/manifest.webmanifest',

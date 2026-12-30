@@ -7,7 +7,8 @@ import { callGameApi, getSiteStatus } from './lib/game'
 /**
  * Režim údržby — riadi ho server (admin akcia z Windows programu,
  * 28. 12. 2026): klient sa pri štarte opýta getSiteStatus. Kým stav
- * nevie, ukáže len logo (fail-closed, žiadny záblesk hry). Vstup
+ * nevie, ukáže len logo (žiadny záblesk hry); zlyhané načítanie
+ * stavu ale údržbu nezapína (pozri Root). Vstup
  * počas údržby je len s PIN-om overovaným serverom; server počas
  * údržby odmietne aj herné akcie bez tokenu z brány.
  */
@@ -217,13 +218,58 @@ try {
 function Root() {
   // Presun na Cloudflare je hotový (30. 12. 2026), údržbu opäť
   // riadi server (admin akcia z Windows programu).
+  //
+  // Falošná údržba (30. 12. 2026): jedno zlyhané načítanie stavu
+  // (slabý signál, studený štart servera) natrvalo zaplo bránu
+  // údržby, hoci server hlásil maintenance:false, a klient stav
+  // už nikdy znova neskontroloval. Preto: stav sa skúša opakovane,
+  // po opakovanom zlyhaní sa appka ukáže (server počas skutočnej
+  // údržby herné akcie bez PIN tokenu aj tak odmietne) a stav sa
+  // ďalej kontroluje, kým server neodpovie — resp. kým údržba
+  // neskončí, brána sa potom sama zdvihne bez obnovovania stránky.
   const [maintenance, setMaintenance] = useState<boolean | null>(null)
   useEffect(() => {
     let alive = true
-    getSiteStatus()
-      .then((st) => { if (alive) setMaintenance(st.maintenance) })
-      .catch(() => { if (alive) setMaintenance(true) })
-    return () => { alive = false }
+    let timer: number | undefined
+    let failures = 0
+    let inFlight = false
+    const check = async () => {
+      if (inFlight) return
+      inFlight = true
+      try {
+        const st = await getSiteStatus()
+        if (!alive) return
+        failures = 0
+        setMaintenance(st.maintenance)
+        // Počas údržby kontroluj ďalej, nech sa brána po jej
+        // skončení sama zdvihne. Bez údržby ďalšie kontroly netreba.
+        if (st.maintenance) timer = window.setTimeout(() => void check(), 10_000)
+      } catch {
+        if (!alive) return
+        failures += 1
+        if (failures >= 3) {
+          // Server neodpovedá — neblokuj hráča falošnou údržbou.
+          setMaintenance(false)
+          timer = window.setTimeout(() => void check(), 15_000)
+        } else {
+          timer = window.setTimeout(() => void check(), failures * 1_500)
+        }
+      } finally {
+        inFlight = false
+      }
+    }
+    void check()
+    const recheck = () => {
+      if (document.visibilityState === 'visible') void check()
+    }
+    document.addEventListener('visibilitychange', recheck)
+    window.addEventListener('online', recheck)
+    return () => {
+      alive = false
+      if (timer) window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', recheck)
+      window.removeEventListener('online', recheck)
+    }
   }, [])
   if (maintenance === null) {
     return (

@@ -7379,8 +7379,42 @@ async function saveKresliLiveInternal(
       }
       nextStrokes = applyKresliLiveDelta(current, payload)
       if (!nextStrokes) {
+        // Idempotencia pri neistom D1 potvrdení: predchádzajúci pokus
+        // mohol deltu zapísať, ale overovacie čítanie ešte videlo
+        // starý stav. Ak aktuálne plátno presne zodpovedá výsledku
+        // tejto delty (počty, farby, hrúbky aj posledné body), je
+        // už aplikovaná a klient nemusí posielať reset.
+        const baseCounts = validKresliCounts(payload.baseCounts)
+        const expected = baseCounts ? [...baseCounts] : null
+        let alreadyApplied = Boolean(expected && Array.isArray(payload.segments))
+        if (expected && Array.isArray(payload.segments)) {
+          for (const raw of payload.segments) {
+            const clean = sanitizeKresliStrokes([raw])[0]
+            if (!clean || !Number.isInteger(raw.i) || raw.i < 0 || raw.i > expected.length) {
+              alreadyApplied = false
+              break
+            }
+            const points = Math.floor(clean.p.length / 2)
+            if (raw.i === expected.length) expected.push(points)
+            else expected[raw.i] += Math.max(0, points - 1)
+            const savedStroke = current[raw.i]
+            if (
+              !savedStroke ||
+              savedStroke.c !== clean.c ||
+              savedStroke.w !== clean.w ||
+              savedStroke.p[savedStroke.p.length - 2] !== clean.p[clean.p.length - 2] ||
+              savedStroke.p[savedStroke.p.length - 1] !== clean.p[clean.p.length - 1]
+            ) {
+              alreadyApplied = false
+              break
+            }
+          }
+          if (!sameKresliCounts(expected, kresliPointCounts(current))) {
+            alreadyApplied = false
+          }
+        }
         return {
-          applied: false,
+          applied: alreadyApplied,
           updatedAt: prev?.updatedAt ?? null,
           seq: prevSeq,
           epoch: prevEpoch,
@@ -7583,6 +7617,150 @@ export async function getKresliLiveDelta(
     })
   }
   return { ...base, reset: false, strokes: null, segments }
+}
+
+/* Živý kanál Čmáranice (WebRTC, 30. 12. 2026): ťahy idú priamo
+   z telefónu kresliaceho do telefónov hádačov cez RTCDataChannel
+   (odoZva jednotky ms na spoločnej Wi-Fi), server slúži len ako
+   signalizačná schránka na výmenu offer/answer/ICE pri nadviazaní
+   spojenia. Delta polling vyššie ostáva záloha pre telefóny, kde
+   sa priame spojenie nepodarí (NAT bez TURN) alebo starý klient.
+   Správy žijú v malej D1 tabuľke kresli_signal a po 15 minútach
+   sa mažú; smer je prísne kresliaci ↔ hádač aktuálneho kola. */
+let kresliSignalTableReady: Promise<boolean> | null = null
+function ensureKresliSignalTable(db: {
+  prepare: (sql: string) => { run: () => Promise<unknown> }
+}): Promise<boolean> {
+  if (!kresliSignalTableReady) {
+    kresliSignalTableReady = (async () => {
+      try {
+        await db.prepare(
+          `CREATE TABLE IF NOT EXISTS kresli_signal (
+             id INTEGER PRIMARY KEY AUTOINCREMENT,
+             game_id TEXT,
+             round_seq INTEGER,
+             from_id TEXT,
+             to_id TEXT,
+             kind TEXT,
+             payload TEXT,
+             created_at INTEGER
+           )`,
+        ).run()
+        await db.prepare(
+          `CREATE INDEX IF NOT EXISTS kresli_signal_to
+             ON kresli_signal (game_id, to_id, id)`,
+        ).run()
+        return true
+      } catch {
+        kresliSignalTableReady = null
+        return false
+      }
+    })()
+  }
+  return kresliSignalTableReady
+}
+
+const KRESLI_SIGNAL_KINDS = new Set(['hello', 'offer', 'answer', 'ice'])
+
+/** Signalizačná správa WebRTC. hello/answer posiela hádač
+ *  kresliacemu, offer kresliaci hádačovi, ice oboma smermi.
+ *  Payload je SDP/ICE JSON ako text, strop 24 kB. */
+export async function kresliSignalSend(
+  code: string,
+  token: string,
+  roundSeq: number,
+  toId: string,
+  kind: string,
+  payload: string,
+): Promise<{ ok: boolean }> {
+  const fail = { ok: false }
+  if (!KRESLI_SIGNAL_KINDS.has(kind)) return fail
+  if (typeof toId !== 'string' || !toId || toId.length > 64) return fail
+  if (typeof payload !== 'string' || payload.length > 24000) return fail
+  const live = await loadKresliLive(code, token)
+  if (!live?.state) return fail
+  const state = live.state
+  if (
+    (state.phase !== 'picking' && state.phase !== 'drawing') ||
+    (state.roundSeq ?? 0) !== roundSeq ||
+    !state.drawerId ||
+    toId === live.playerId
+  ) {
+    return fail
+  }
+  const iAmDrawer = state.drawerId === live.playerId
+  if (kind === 'offer' && !iAmDrawer) return fail
+  if ((kind === 'hello' || kind === 'answer') && iAmDrawer) return fail
+  // Jedna strana musí byť kresliaci, druhá konkrétny hádač.
+  if (iAmDrawer ? toId === state.drawerId : toId !== state.drawerId) return fail
+  const db = envBinding('DB')
+  if (!db || typeof db.prepare !== 'function') return fail
+  try {
+    if (!(await ensureKresliSignalTable(db))) return fail
+    const member = await db.prepare(
+      `SELECT id FROM players WHERE id = ? AND game_id = ? AND active = 1 LIMIT 1`,
+    ).bind(toId, live.gameId).first()
+    if (!member) return fail
+    const now = Date.now()
+    await db.prepare(
+      `DELETE FROM kresli_signal WHERE game_id = ? AND created_at < ?`,
+    ).bind(live.gameId, now - 15 * 60_000).run()
+    await db.prepare(
+      `INSERT INTO kresli_signal
+         (game_id, round_seq, from_id, to_id, kind, payload, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    ).bind(live.gameId, roundSeq, live.playerId, toId, kind, payload, now).run()
+    return { ok: true }
+  } catch {
+    return fail
+  }
+}
+
+/** Vyzdvihnutie signalizačných správ adresovaných volajúcemu
+ *  (id > afterId, len aktuálne kolo). Klient polluje len počas
+ *  nadväzovania spojenia, potom zriedka. */
+export async function kresliSignalPoll(
+  code: string,
+  token: string,
+  roundSeq: number,
+  afterId: number,
+): Promise<{
+  messages: { id: number; from: string; kind: string; payload: string }[]
+}> {
+  const empty = { messages: [] }
+  const live = await loadKresliLive(code, token)
+  if (!live?.state) return empty
+  const state = live.state
+  if (
+    (state.phase !== 'picking' && state.phase !== 'drawing') ||
+    (state.roundSeq ?? 0) !== roundSeq
+  ) {
+    return empty
+  }
+  const db = envBinding('DB')
+  if (!db || typeof db.prepare !== 'function') return empty
+  try {
+    if (!(await ensureKresliSignalTable(db))) return empty
+    const after = Number.isFinite(afterId) ? Math.max(0, Math.floor(afterId)) : 0
+    const res = await db.prepare(
+      `SELECT id, from_id, kind, payload FROM kresli_signal
+        WHERE game_id = ? AND to_id = ? AND round_seq = ? AND id > ?
+        ORDER BY id ASC LIMIT 60`,
+    ).bind(live.gameId, live.playerId, roundSeq, after).all()
+    const rows = Array.isArray(res?.results) ? res.results : []
+    return {
+      messages: rows
+        .filter((r: any) => typeof r?.payload === 'string')
+        .map((r: any) => ({
+          id: typeof r.id === 'number' ? r.id : 0,
+          from: String(r.from_id ?? ''),
+          kind: String(r.kind ?? ''),
+          payload: r.payload as string,
+        })),
+    }
+  } catch {
+    return empty
+  }
 }
 
 /** Hlasovanie o najvtipnejšiu kresbu 😂 — po každom kole v reveal

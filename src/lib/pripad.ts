@@ -10,6 +10,8 @@ export type PripadCaseMeta = {
   title: string
   intro: string
   premium: boolean
+  /** Vlajkový Expert prípad s dabingom a tvrdým limitom 60 minút. */
+  expert?: boolean
   /** Názov obrázka scény z public/pripad-dokazy (určuje server). */
   scene: string
 }
@@ -29,6 +31,7 @@ export type PripadCaseView = {
   statements: string[]
   followups: string[]
   premium: boolean
+  expert?: boolean
   scene: string
   /** Len počet kľúčových dôkazov; ktoré to sú, prezradí až judge. */
   keyCount: number

@@ -110,21 +110,21 @@ check('token Prípadu neplatí pre údržbu', !(await maintenanceTokenValid(toke
 
 console.log('Zoznam a prípad bez riešenia')
 const list = await pripadListCases(token)
-check('zoznam má 50 spisov', list.length === 50)
+check('zoznam má 51 spisov (50 archív + Expert)', list.length === 51 && list[50].expert === true)
 check('zoznam nesie len metadata',
-  list.every((m) => Object.keys(m).sort().join(',') === 'index,intro,premium,scene,title'))
+  list.every((m) => Object.keys(m).sort().join(',') === 'expert,index,intro,premium,scene,title'))
 const FORBIDDEN = ['culprit', 'method', 'motive', 'place', 'time', 'reveal', 'lie', 'key']
 let redacted = true
-for (let i = 0; i < 50; i++) {
+for (let i = 0; i < 51; i++) {
   const view = await pripadGetCase(token, i)
   if (FORBIDDEN.some((f) => f in view)) redacted = false
   if (view.methods.length !== 4 || view.motives.length !== 4 ||
     view.places.length !== 4 || view.times.length !== 4 ||
-    view.followups.length !== 4 || view.keyCount !== EXTRA[i].key.length ||
+    view.followups.length !== 4 || view.keyCount !== (i < 50 ? EXTRA[i].key.length : 5) ||
     view.hintCount !== 3 || !view.scene) redacted = false
 }
-check('getCase všetkých 50: bez riešenia, možnosti aj followups áno', redacted)
-await throws('getCase mimo rozsahu', () => pripadGetCase(token, 50), 'neexistuje')
+check('getCase všetkých 51: bez riešenia, možnosti aj followups áno', redacted)
+await throws('getCase mimo rozsahu', () => pripadGetCase(token, 51), 'neexistuje')
 await throws('getCase záporný index', () => pripadGetCase(token, -1), 'neexistuje')
 
 console.log('Nápovedy')

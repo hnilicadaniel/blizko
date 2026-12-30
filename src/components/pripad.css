@@ -1,349 +1,215 @@
-/* Prípad večera — spisová estetika: tmavomodrá, papier, žltá páska, červené značky */
-.app.theme-pripad{background:radial-gradient(circle at 50% -10%,rgba(250,204,21,.35),transparent 55%),linear-gradient(165deg,#0f172a 0%,#1e3a5f 50%,#020617 100%);--m-accent:#facc15}
-.theme-pripad .tagline,.theme-pripad .mode-note,.theme-pripad .mode-players,.theme-pripad .carousel-hint{color:#fef9c3}
+/* Prípad večera — nový dizajn ako počítačová detektívna hra
+   (31. 12. 2026): čierno-zlatá filmová scéna, herný HUD, červená
+   len pre čas, nebezpečenstvo a obvinenie. Papier zostáva iba pri
+   dôkazoch na nástenke. Všetky prechody plynulé. */
+.app.theme-pripad{background:radial-gradient(circle at 50% -10%,rgba(212,175,55,.28),transparent 55%),linear-gradient(165deg,#0a0a12 0%,#14101f 50%,#050508 100%);--m-accent:#d4af37}
+.theme-pripad .tagline,.theme-pripad .mode-note,.theme-pripad .mode-players,.theme-pripad .carousel-hint{color:#f5e6c4}
 .theme-pripad .pill.active{background:#b91c1c;border-color:#7f1d1d;color:#fff}
-.theme-pripad .rule-top{background:#fffbeb;border-color:#facc15}
+.theme-pripad .rule-top{background:#14101f;border-color:#d4af37;color:#f5e6c4}
 .theme-pripad .rule-num{background:#b91c1c;border-color:#7f1d1d;color:#fff}
-.game-tile-pripad{background:linear-gradient(160deg,#1e3a5f 0%,#0f172a 60%,#020617 100%);border-color:rgba(250,204,21,.9);box-shadow:0 8px 22px rgba(2,6,23,.6),0 0 18px rgba(250,204,21,.35);color:#fff}
+.game-tile-pripad{background:linear-gradient(160deg,#1a1428 0%,#0a0a12 60%,#050508 100%);border-color:rgba(212,175,55,.9);box-shadow:0 8px 22px rgba(0,0,0,.6),0 0 18px rgba(212,175,55,.35);color:#fff}
 .game-tile-pripad .game-tile-badge{position:absolute;top:8px;right:8px;margin-top:0;background:rgba(185,28,28,.9)}
-.pripad-logo{color:#fef9c3;text-shadow:0 3px 0 #7f1d1d,0 0 30px rgba(250,204,21,.7)}
-.pripad-intro{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:linear-gradient(165deg,#0f172a,#1e3a5f 55%,#020617);color:#fef9c3;text-align:center;padding:24px}
+.pripad-logo{color:#f5e6c4;text-shadow:0 3px 0 #7f1d1d,0 0 30px rgba(212,175,55,.7)}
+.pripad-intro{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:linear-gradient(165deg,#0a0a12,#1a1428 55%,#050508);color:#f5e6c4;text-align:center;padding:24px}
 .pripad-intro-dog{font-size:5rem;animation:pripad-sniff 1.2s ease-in-out infinite alternate}
 @keyframes pripad-sniff{from{transform:translateX(-14px) rotate(-4deg)}to{transform:translateX(14px) rotate(4deg)}}
-.pripad-panel{background:#fffbeb;color:#1c1917;border:3px solid #facc15;border-radius:18px;padding:16px;margin:12px auto;max-width:760px;box-shadow:0 14px 34px rgba(2,6,23,.45);text-align:left}
-.pripad-panel h2{margin:4px 0 8px}
-.pripad-panel label{display:block;margin:10px 0;font-weight:700}
-.pripad-panel input,.pripad-panel textarea{width:100%;box-sizing:border-box;margin-top:6px;padding:12px;border:2px solid #d6d3d1;border-radius:12px;font:inherit;background:#fff}
-.pripad-tape{display:inline-block;background:#facc15;color:#1c1917;font-weight:900;letter-spacing:.08em;padding:4px 12px;transform:rotate(-1.5deg);border-radius:4px;margin:0}
-.pripad-cases{display:grid;gap:10px;margin:10px 0}
-.pripad-case{display:flex;flex-direction:column;gap:4px;text-align:left;background:#fff;border:2px solid #d6d3d1;border-left:8px solid #b91c1c;border-radius:14px;padding:12px;cursor:pointer;font:inherit}
-.pripad-case.weekly{border-color:#facc15;box-shadow:0 0 0 3px rgba(250,204,21,.45)}
-.pripad-case span{font-size:.8rem;font-weight:800;color:#b91c1c;letter-spacing:.05em}
-.pripad-case small{color:#57534e}
-.pripad-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
-.pripad-timer{font-weight:900;font-size:1.2rem}
-.pripad-timer.low{color:#b91c1c}
-.pripad-pause{background:#fef3c7;border:2px dashed #f59e0b;border-radius:12px;padding:10px;font-weight:700}
-.pripad-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
-.pripad-tabs button{border:2px solid #1e3a5f;background:#fff;color:#1e3a5f;border-radius:999px;padding:8px 12px;font-weight:800;cursor:pointer;font:inherit}
-.pripad-tabs button.active{background:#b91c1c;border-color:#7f1d1d;color:#fff}
-.pripad-evidence{display:grid;gap:10px}
-.pripad-card{background:#fff;border:2px solid #e7e5e4;border-radius:14px;padding:12px;position:relative}
-.pripad-card::before{content:'';position:absolute;top:-7px;left:18px;width:14px;height:14px;border-radius:50%;background:#b91c1c;box-shadow:0 2px 4px rgba(0,0,0,.3)}
-.pripad-card header{display:flex;justify-content:space-between;gap:8px;font-weight:900;color:#1e3a5f}
-.pripad-card header small{color:#78716c;font-weight:600}
-.pripad-wave{color:#b91c1c;font-size:1.4rem;letter-spacing:2px;line-height:1;margin:6px 0}
-.pripad-board{background:linear-gradient(160deg,#b45309,#92400e);border-radius:16px;padding:14px;color:#fff7ed}
-.pripad-board .pripad-card{color:#1c1917;margin-bottom:10px}
-.pripad-board label{color:#fff7ed}
-.pripad-stamp{color:#b91c1c;border:2px solid #b91c1c;border-radius:6px;padding:1px 7px;transform:rotate(-4deg);font-size:.75rem}
-.pripad-hint{margin-top:14px;display:grid;gap:6px;justify-items:start}
-.pripad-accuse .pills{margin-bottom:12px}
-.pripad-result{text-align:center}
-.pripad-result ul{list-style:none;padding:0}
-.pripad-stars{font-size:1.8rem;letter-spacing:4px}
-.pripad-panel{background-image:repeating-linear-gradient(0deg,transparent,transparent 27px,rgba(185,28,28,.06) 28px)}
-.pripad-meta{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
-.pripad-meta span{background:#1e3a5f;color:#fef9c3;border-radius:999px;padding:4px 10px;font-size:.82rem;font-weight:800}
-.pripad-suspects{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:8px 0}
-.pripad-suspect{background:#fff;border:2px solid #d6d3d1;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:2px;align-items:flex-start}
-.pripad-suspect-face{font-size:1.8rem}
-.pripad-suspect.doubted{border-color:#b91c1c;box-shadow:0 0 0 3px rgba(185,28,28,.25)}
-.pripad-suspect.trusted{border-color:#16a34a}
-.pripad-progress{height:12px;background:#e7e5e4;border:2px solid #1e3a5f;border-radius:999px;overflow:hidden;margin:8px 0 4px}
-.pripad-progress span{display:block;height:100%;background:repeating-linear-gradient(45deg,#b91c1c,#b91c1c 10px,#facc15 10px,#facc15 20px);transition:width .4s}
-.pripad-exhibit{position:relative;border:2px solid #1e3a5f;border-radius:12px;min-height:92px;display:flex;align-items:center;justify-content:center;gap:10px;margin:8px 0;overflow:hidden;background:#fef9c3}
+
+.pripad-panel{background:linear-gradient(170deg,#12101c,#0a0a12 60%,#07070d);color:#f3ead2;border:2px solid rgba(212,175,55,.75);border-radius:18px;padding:14px;margin:12px auto;max-width:860px;box-shadow:0 18px 44px rgba(0,0,0,.65),inset 0 0 60px rgba(0,0,0,.5);text-align:left;animation:pripad-fade .45s ease both}
+@keyframes pripad-fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.pripad-panel h2{margin:4px 0 8px;color:#f5e6c4}
+.pripad-panel h3{color:#f5e6c4}
+.pripad-muted{color:#b8ab8a}
+.pripad-muted.small,.small{font-size:.85rem}
+.pripad-alert{background:rgba(185,28,28,.18);border:1px solid rgba(248,113,113,.6);color:#fecaca;border-radius:12px;padding:10px 12px}
+.pripad-field{display:block;margin:12px 0;font-weight:700;color:#f5e6c4}
+.pripad-field input,.pripad-field textarea,.pripad-field select{width:100%;box-sizing:border-box;margin-top:6px;padding:12px;border:1.5px solid rgba(212,175,55,.45);border-radius:12px;font:inherit;background:#0d0b16;color:#f3ead2}
+.pripad-field input:focus,.pripad-field textarea:focus,.pripad-field select:focus{outline:2px solid rgba(212,175,55,.8);outline-offset:1px}
+.pripad-panel .label{font-weight:800;letter-spacing:.04em;color:#e8d5a3;margin:14px 0 6px}
+.pripad-panel .pill{background:#17142a;border:1.5px solid rgba(212,175,55,.4);color:#f3ead2;border-radius:999px;padding:8px 14px;cursor:pointer;font:inherit;transition:all .2s ease}
+.pripad-panel .pill:hover{border-color:#d4af37;transform:translateY(-1px)}
+.pripad-panel .pill.active{background:linear-gradient(180deg,#e8c95a,#c9a227);border-color:#8a6d14;color:#1a1405;font-weight:800}
+.pripad-panel .pills{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.pripad-panel .btn.ghost{background:#17142a;border:1.5px solid rgba(212,175,55,.5);color:#f5e6c4;border-radius:12px;padding:9px 14px;cursor:pointer;font:inherit;transition:all .2s ease}
+.pripad-panel .btn.ghost:hover:not(:disabled){border-color:#d4af37;background:#1f1a38}
+.pripad-panel .btn.ghost:disabled{opacity:.45;cursor:not-allowed}
+.pripad-start{background:linear-gradient(180deg,#e8c95a,#c9a227);border:2px solid #8a6d14;color:#1a1405;font-weight:900;font-size:1.05rem;border-radius:14px;padding:13px 22px;cursor:pointer;box-shadow:0 6px 20px rgba(212,175,55,.35);transition:all .2s ease}
+.pripad-start:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 10px 26px rgba(212,175,55,.5)}
+.pripad-start:disabled{opacity:.5;cursor:not-allowed}
+
+/* Výber prípadu */
+.pripad-hero{position:relative;border-radius:16px;overflow:hidden;border:2px solid rgba(212,175,55,.8);min-height:340px;display:flex;align-items:flex-end}
+.pripad-hero-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pripad-hero-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,5,10,.15) 30%,rgba(5,5,10,.92) 82%)}
+.pripad-hero-text{position:relative;padding:20px;max-width:640px;animation:pripad-fade .6s ease both}
+.pripad-kicker{color:#e8c95a;font-weight:900;letter-spacing:.22em;margin:0 0 4px;font-size:.8rem}
+.pripad-hero-text h2{font-size:2rem;margin:0 0 6px;text-shadow:0 2px 12px rgba(0,0,0,.8)}
+.pripad-hero-text p{color:#e9dfc6;margin:0 0 12px}
+.pripad-hero-meta{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.pripad-hero-meta span{background:rgba(10,10,18,.75);border:1px solid rgba(212,175,55,.55);border-radius:999px;padding:5px 12px;font-size:.85rem;font-weight:700}
+.pripad-archive-title{margin:22px 0 2px}
+.pripad-settings{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:560px){.pripad-settings{grid-template-columns:1fr}}
+.pripad-cases{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin:12px 0}
+.pripad-case{display:flex;flex-direction:column;text-align:left;background:#12101e;border:1.5px solid rgba(212,175,55,.35);border-radius:14px;padding:0;overflow:hidden;cursor:pointer;font:inherit;color:#f3ead2;transition:all .25s ease}
+.pripad-case:hover:not(:disabled){border-color:#d4af37;transform:translateY(-3px);box-shadow:0 12px 26px rgba(0,0,0,.55)}
+.pripad-case:disabled{opacity:.6;cursor:wait}
+.case-photo{display:block;height:120px;background:#0d0b16;overflow:hidden}
+.case-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.case-body{display:flex;flex-direction:column;gap:4px;padding:12px}
+.case-no{color:#e8c95a;font-size:.72rem;font-weight:900;letter-spacing:.14em}
+.case-body small{color:#b8ab8a;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.case-meta{display:flex;flex-wrap:wrap;gap:8px;font-size:.8rem;color:#d8c99a;margin-top:4px}
+
+/* HUD */
+.pripad-hud{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:rgba(10,10,18,.85);border:1.5px solid rgba(212,175,55,.55);border-radius:14px;padding:10px 14px;position:sticky;top:8px;z-index:5;backdrop-filter:blur(6px)}
+.hud-kicker{display:block;color:#e8c95a;font-size:.68rem;font-weight:900;letter-spacing:.2em}
+.hud-title strong{font-size:1.05rem;color:#f5e6c4}
+.hud-stats{display:flex;gap:14px;font-weight:800;flex-wrap:wrap}
+.hud-timer{color:#e8c95a;font-variant-numeric:tabular-nums}
+.hud-timer.low{color:#f87171;animation:pripad-pulse 1s ease-in-out infinite}
+@keyframes pripad-pulse{0%,100%{opacity:1}50%{opacity:.45}}
+.hud-actions{display:flex;gap:8px}
+.hud-objective{margin:10px 2px 4px;color:#e8d5a3;font-weight:700}
+.pripad-timeout{background:rgba(185,28,28,.16);border:2px solid rgba(248,113,113,.7);border-radius:16px;padding:18px;margin:14px 0;text-align:center;animation:pripad-fade .4s ease both}
+.pripad-timeout .btn{margin:6px}
+
+.pripad-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+.pripad-tabs button{flex:1 1 auto;background:#17142a;border:1.5px solid rgba(212,175,55,.35);color:#d8c99a;border-radius:12px;padding:10px 8px;cursor:pointer;font:inherit;font-weight:700;transition:all .2s ease}
+.pripad-tabs button:hover{border-color:#d4af37;color:#f5e6c4}
+.pripad-tabs button.active{background:linear-gradient(180deg,#e8c95a,#c9a227);border-color:#8a6d14;color:#1a1405}
+
+/* Scéna s hotspotmi */
+.pripad-scene{position:relative;border-radius:16px;overflow:hidden;border:2px solid rgba(212,175,55,.6)}
+.pripad-scene-img{width:100%;display:block;aspect-ratio:16/9;object-fit:cover}
+.scene-hotspot{position:absolute;transform:translate(-50%,-50%);background:none;border:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px}
+.hotspot-dot{width:18px;height:18px;border-radius:50%;background:rgba(232,201,90,.95);border:2px solid #fff3c4;box-shadow:0 0 0 0 rgba(232,201,90,.7);animation:hotspot-ping 1.8s ease-out infinite}
+.scene-hotspot.found .hotspot-dot{background:#4ade80;animation:none;box-shadow:0 0 10px rgba(74,222,128,.8)}
+@keyframes hotspot-ping{0%{box-shadow:0 0 0 0 rgba(232,201,90,.7)}70%{box-shadow:0 0 0 16px rgba(232,201,90,0)}100%{box-shadow:0 0 0 0 rgba(232,201,90,0)}}
+.hotspot-label{background:rgba(5,5,10,.82);color:#f5e6c4;border:1px solid rgba(212,175,55,.6);border-radius:999px;padding:2px 10px;font-size:.72rem;font-weight:800;white-space:nowrap}
+.pripad-dialogue{background:rgba(8,8,14,.92);border:1.5px solid rgba(212,175,55,.55);border-left:5px solid #d4af37;border-radius:14px;padding:12px 14px;margin:12px 0;animation:pripad-fade .35s ease both}
+.dialogue-who{color:#e8c95a;font-weight:900;font-size:.8rem;letter-spacing:.08em}
+.pripad-dialogue p{margin:4px 0 8px;color:#f3ead2}
+.pripad-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+
+/* Podozriví */
+.pripad-suspects{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:8px 0}
+.pripad-suspect{display:flex;flex-direction:column;align-items:center;gap:3px;background:#12101e;border:1.5px solid rgba(212,175,55,.35);border-radius:14px;padding:12px;cursor:pointer;font:inherit;color:#f3ead2;transition:all .25s ease}
+.pripad-suspect:hover{border-color:#d4af37;transform:translateY(-3px)}
+.pripad-suspect.doubted{border-color:rgba(248,113,113,.8)}
+.pripad-suspect small{color:#b8ab8a}
+.suspect-photo{display:block;width:84px;height:120px;border-radius:10px;overflow:hidden;border:2px solid rgba(212,175,55,.6);background:#0d0b16}
+.suspect-photo.big{width:110px;height:160px}
+.suspect-photo-img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.suspect-face{position:relative;display:inline-flex;align-items:center;justify-content:center;width:64px;height:64px;border-radius:50%;background:radial-gradient(circle at 50% 32%,#3a3358,#17142a 72%);border:2px solid rgba(212,175,55,.6);overflow:hidden}
+.suspect-face.big{width:96px;height:96px}
+.suspect-silhouette{position:absolute;bottom:-6px;width:52%;height:58%;border-radius:50% 50% 0 0;background:rgba(5,5,10,.75)}
+.suspect-initials{position:relative;font-weight:900;color:#e8c95a;letter-spacing:.06em}
+.pripad-hintbox{margin:16px 0}
+.hint-letter{background:rgba(212,175,55,.12);border:1px dashed rgba(212,175,55,.7);border-radius:12px;padding:10px 12px;color:#f5e6c4}
+
+/* Mapa */
+.pripad-map{position:relative;border-radius:16px;overflow:hidden;border:2px solid rgba(212,175,55,.6)}
+.pripad-map-img{width:100%;display:block}
+.map-room{position:absolute;transform:translate(-50%,-50%);background:rgba(8,8,14,.85);color:#f5e6c4;border:1.5px solid rgba(212,175,55,.75);border-radius:999px;padding:6px 14px;font:inherit;font-weight:800;font-size:.82rem;cursor:pointer;transition:all .2s ease;white-space:nowrap}
+.map-room:hover{background:rgba(40,32,10,.95);transform:translate(-50%,-50%) scale(1.06)}
+.map-room.here{background:linear-gradient(180deg,#e8c95a,#c9a227);color:#1a1405;border-color:#8a6d14}
+.pripad-codebox{background:rgba(185,28,28,.12);border:1.5px solid rgba(248,113,113,.55);border-radius:14px;padding:14px;margin:12px 0}
+.code-row{display:flex;gap:10px;flex-wrap:wrap}
+.code-row input{flex:0 0 140px;padding:12px;border-radius:12px;border:1.5px solid rgba(212,175,55,.6);background:#0d0b16;color:#f5e6c4;font:inherit;font-size:1.3rem;letter-spacing:.5em;text-align:center}
+.room-evidence{display:flex;flex-wrap:wrap;gap:8px}
+
+/* Dôkazy */
+.pripad-progress{height:10px;background:#17142a;border:1px solid rgba(212,175,55,.4);border-radius:999px;overflow:hidden;margin:8px 0}
+.pripad-progress span{display:block;height:100%;background:linear-gradient(90deg,#c9a227,#e8c95a);border-radius:999px;transition:width .5s ease}
+.pripad-evidence{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin:12px 0}
+.pripad-card{background:#12101e;border:1.5px solid rgba(212,175,55,.35);border-radius:14px;padding:12px;animation:pripad-fade .35s ease both}
+.pripad-card header{display:flex;justify-content:space-between;gap:8px;font-weight:800;color:#f5e6c4;margin-bottom:8px}
+.pripad-card header small{color:#b8ab8a;font-weight:600}
+.pripad-card.doubted{border-color:rgba(248,113,113,.8)}
+.pripad-card.pinned{border-color:#d4af37;box-shadow:0 8px 22px rgba(0,0,0,.5)}
+.exhibit-zoom{display:block;width:100%;background:none;border:none;padding:0;cursor:zoom-in;position:relative}
+.zoom-hint{position:absolute;right:8px;bottom:8px;background:rgba(5,5,10,.82);color:#f5e6c4;border-radius:999px;padding:2px 10px;font-size:.72rem;font-weight:700}
+.pripad-exhibit{position:relative;border-radius:12px;overflow:hidden;background:#0d0b16;min-height:150px;display:flex;align-items:center;justify-content:center}
+.pripad-exhibit-img{width:100%;height:190px;object-fit:cover;display:block}
+.pripad-exhibit-tag{position:absolute;left:8px;bottom:8px;background:rgba(5,5,10,.82);color:#e8c95a;border:1px solid rgba(212,175,55,.55);border-radius:999px;padding:2px 10px;font-size:.7rem;font-weight:800;letter-spacing:.06em}
+.pripad-exhibit-loading{color:#b8ab8a;padding:30px 10px}
+.pripad-exhibit.camera .pripad-exhibit-img{filter:grayscale(.55) contrast(1.15) brightness(.9)}
+.rec{position:absolute;top:8px;left:10px;color:#f87171;font-weight:900;animation:pripad-pulse 1.2s ease-in-out infinite}
+.camera-cam{position:absolute;top:8px;right:10px;color:#f5e6c4;font-weight:800;font-size:.78rem}
+.camera-motion{position:absolute;right:10px;bottom:34px;color:#f87171;border:1.5px solid #f87171;border-radius:6px;padding:1px 8px;font-weight:900;font-size:.72rem}
+.phone-frame{width:min(300px,88%);background:#0a0a12;border:2px solid rgba(212,175,55,.5);border-radius:20px;padding:12px;margin:14px}
+.phone-head{color:#b8ab8a;font-size:.8rem;margin-bottom:10px}
+.phone-head small{float:right}
+.bubble{background:#1f1a38;border-radius:14px;padding:10px 12px;color:#f3ead2}
+.bubble.meta{background:none;color:#8f8262;font-size:.75rem;text-align:right;padding:4px 2px}
+.timeline-list{list-style:none;margin:0;padding:16px;width:100%}
+.timeline-list li{display:flex;gap:12px;padding:6px 0;border-bottom:1px dashed rgba(212,175,55,.3)}
+.timeline-list strong{color:#e8c95a;font-variant-numeric:tabular-nums}
+.timeline-note{padding:16px;color:#f3ead2}
 .pripad-exhibit-icon{font-size:3rem}
-.pripad-exhibit-tag{position:absolute;left:8px;bottom:6px;background:#facc15;color:#1c1917;font-size:.68rem;font-weight:900;letter-spacing:.05em;padding:2px 7px;transform:rotate(-1.5deg);border-radius:3px}
-.pripad-exhibit.photo{background:linear-gradient(160deg,#bae6fd,#fef9c3 70%)}
-.pripad-exhibit.camera{background:linear-gradient(160deg,#111827,#1e3a5f);color:#fff}
-.pripad-exhibit.camera .rec{position:absolute;top:8px;left:10px;color:#f87171;font-weight:900;font-size:.8rem;animation:pripad-blink 1.2s steps(2) infinite}
-@keyframes pripad-blink{50%{opacity:.25}}
-.pripad-exhibit.fingerprint svg{height:84px}
-.pripad-exhibit.chat{background:#e0f2fe}
-.pripad-exhibit .bubble{background:#fff;border:2px solid #1e3a5f;border-radius:14px;padding:8px 14px;font-weight:900}
-.pripad-exhibit .bubble.out{background:#b91c1c;color:#fff;border-color:#7f1d1d}
-.pripad-exhibit.map{background:#fef3c7}
-.pripad-exhibit.map svg{height:76px;width:150px}
-.pripad-exhibit.timeline{background:#fff;justify-content:space-around;padding:0 18px}
-.pripad-exhibit.timeline::before{content:'';position:absolute;left:24px;right:24px;top:50%;height:3px;background:#b91c1c}
-.pripad-exhibit.timeline span:not(.pripad-exhibit-tag){width:16px;height:16px;border-radius:50%;background:#facc15;border:3px solid #1e3a5f;z-index:1}
-.pripad-exhibit.lab{background:linear-gradient(160deg,#ecfeff,#fef9c3)}
-.lab-lines{display:grid;gap:6px}
-.lab-lines i{display:block;height:8px;border-radius:4px;background:#a8a29e}
-.lab-lines i:nth-child(1){width:110px}.lab-lines i:nth-child(2){width:84px}.lab-lines i:nth-child(3){width:96px}
-.pripad-card.doubted{border-color:#b91c1c}
-.pripad-rec{color:#b91c1c;font-size:.78rem;animation:pripad-blink 1.2s steps(2) infinite}
-.pripad-wave span{display:inline-block}
-.pripad-wave.playing span{animation:pripad-wave .7s ease-in-out infinite alternate}
-@keyframes pripad-wave{from{transform:scaleY(.55)}to{transform:scaleY(1.25)}}
-.pripad-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
-.pripad-followup{background:#fef3c7;border-left:6px solid #f59e0b;border-radius:10px;padding:10px;font-weight:600}
-.pripad-board-suspects{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:10px 0}
-.pripad-board-suspect{background:#fffbeb;color:#1c1917;border-radius:10px;padding:9px;display:flex;flex-direction:column;gap:2px;transform:rotate(-.6deg)}
-.pripad-board-suspect:nth-child(even){transform:rotate(.7deg)}
-.pripad-string{width:3px;height:26px;margin:-4px auto;background:repeating-linear-gradient(180deg,#dc2626,#dc2626 5px,transparent 5px,transparent 9px)}
-/* Skutočné fotografie dôkazov namiesto ikonky na žltej ploche */
-.pripad-exhibit.photo,.pripad-exhibit.fingerprint{aspect-ratio:16/10;min-height:0;background:#111827;border-color:#1c1917;box-shadow:inset 0 0 0 4px #fffbeb,0 4px 14px rgba(2,6,23,.35)}
-.pripad-exhibit-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
-.pripad-exhibit-loading{color:#fef9c3;font-weight:800}
-.pripad-exhibit.photo .pripad-exhibit-tag,.pripad-exhibit.fingerprint .pripad-exhibit-tag{z-index:2;box-shadow:0 2px 6px rgba(0,0,0,.45)}
-.pripad-exhibit.camera .rec{z-index:2;background:rgba(2,6,23,.65);padding:2px 8px;border-radius:999px}
-.pripad-exhibit.chat,.pripad-exhibit.map,.pripad-exhibit.lab{background:#fff7ed}
-/* Kamerový záznam: nočné videnie, riadky, zachytená postava a detekcia pohybu */
-.pripad-exhibit.camera .pripad-exhibit-img{filter:grayscale(1) contrast(1.25) brightness(.82) sepia(.35) hue-rotate(55deg) saturate(1.7)}
-.pripad-exhibit.camera::after{content:'';position:absolute;inset:0;z-index:1;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.08) 0 1px,transparent 1px 4px),radial-gradient(circle at center,transparent 52%,rgba(0,0,0,.62) 100%);mix-blend-mode:screen}
-.camera-cam{position:absolute;top:8px;right:10px;z-index:3;color:#bbf7d0;background:rgba(2,6,23,.68);border:1px solid rgba(187,247,208,.65);padding:2px 8px;border-radius:4px;font:900 .78rem ui-monospace,monospace;letter-spacing:.12em}
-.camera-person{position:absolute;z-index:2;bottom:5%;left:16%;width:24%;max-width:118px;filter:drop-shadow(0 0 7px rgba(187,247,208,.75));animation:pripad-camera-walk 4.8s ease-in-out infinite alternate}
-.camera-person svg{display:block;width:100%;height:auto;overflow:visible}
-.camera-person::before{content:'';position:absolute;inset:-5% -12%;border:2px solid #4ade80;border-radius:4px;box-shadow:0 0 0 1px rgba(2,6,23,.65),inset 0 0 18px rgba(74,222,128,.18)}
-.camera-motion{position:absolute;z-index:3;right:10px;bottom:8px;color:#052e16;background:#4ade80;padding:2px 7px;border-radius:3px;font:900 .68rem ui-monospace,monospace;letter-spacing:.12em}
-@keyframes pripad-camera-walk{from{transform:translateX(0) translateY(0)}50%{transform:translateX(115%) translateY(-4px)}to{transform:translateX(215%) translateY(0)}}
-@media (prefers-reduced-motion:reduce){.camera-person{animation:none;left:42%}}
-.camera-person{width:19%;max-width:92px}
-.camera-person-img{display:block;width:100%;height:auto;opacity:.92}
+.lab-lines{display:flex;flex-direction:column;gap:6px;margin-left:14px}
+.lab-lines i{display:block;height:8px;width:110px;border-radius:4px;background:rgba(212,175,55,.35)}
+.lab-lines i:nth-child(2){width:80px}.lab-lines i:nth-child(3){width:95px}
+.sealed-evidence{width:100%;min-height:170px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:repeating-linear-gradient(45deg,#141126,#141126 14px,#100e20 14px,#100e20 28px);border:1.5px dashed rgba(212,175,55,.55);border-radius:12px;color:#f3ead2;cursor:pointer;font:inherit;padding:14px;transition:all .2s ease}
+.sealed-evidence:hover{border-color:#d4af37}
+.sealed-stamp{color:#f87171;border:2.5px solid #f87171;border-radius:8px;padding:3px 14px;font-weight:900;letter-spacing:.18em;transform:rotate(-4deg)}
+.sealed-evidence small{color:#b8ab8a}
 
-/* === Prípad večera 2.0 — kvalitná detektívka (20. 12. 2026 večer) === */
-.pripad-panel{background:linear-gradient(180deg,#fffdf4,#f7ecd2);border:3px solid #b45309;border-radius:20px;box-shadow:0 22px 50px rgba(2,6,23,.55),inset 0 0 0 6px rgba(180,83,9,.08)}
-.pripad-panel h2{font-size:1.65rem;letter-spacing:.01em;color:#292524}
-.pripad-case{background:linear-gradient(180deg,#fff,#fff7e0);border-radius:16px;box-shadow:0 4px 14px rgba(120,72,20,.14);transition:transform .15s,box-shadow .15s}
-.pripad-case:hover,.pripad-case:active{transform:translateY(-2px);box-shadow:0 10px 24px rgba(120,72,20,.25)}
-.pripad-tabs{position:sticky;top:6px;z-index:5;background:rgba(255,251,235,.94);backdrop-filter:blur(6px);padding:6px;border-radius:999px;border:2px solid #d6c69a}
-.pripad-tabs button{flex:1;padding:10px 4px;font-size:.86rem}
-.pripad-card{border-radius:16px;box-shadow:0 6px 18px rgba(120,72,20,.13)}
-.sealed-evidence{width:100%;display:flex;flex-direction:column;align-items:center;gap:6px;padding:26px 14px;border:3px dashed #b45309;border-radius:14px;background:repeating-linear-gradient(45deg,#fef3c7,#fef3c7 14px,#fde68a 14px,#fde68a 28px);font:inherit;font-weight:900;color:#78350f;cursor:pointer}
-.sealed-evidence:disabled{opacity:.55;cursor:not-allowed}
-.sealed-stamp{border:3px solid #b91c1c;color:#b91c1c;border-radius:8px;padding:3px 14px;letter-spacing:.22em;transform:rotate(-3deg);background:rgba(255,255,255,.65)}
-.sealed-evidence small{font-weight:700;color:#92400e}
-.exhibit-zoom{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in;font:inherit;text-align:left;position:relative}
-.zoom-hint{position:absolute;right:10px;bottom:16px;background:rgba(2,6,23,.72);color:#fef9c3;font-size:.7rem;font-weight:800;padding:3px 9px;border-radius:999px;pointer-events:none}
-.pripad-exhibit.chat{background:linear-gradient(160deg,#0f172a,#1e3a5f);min-height:170px;padding:16px}
-.phone-frame{width:min(330px,92%);background:#f8fafc;border-radius:22px;padding:12px;box-shadow:0 14px 34px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:8px}
-.phone-head{font-weight:900;color:#1e3a5f;font-size:.85rem;display:flex;gap:6px;align-items:baseline}
-.phone-head span{color:#16a34a}.phone-head small{margin-left:auto;color:#94a3b8;font-weight:700}
-.pripad-exhibit.chat .bubble{border:0;border-radius:16px 16px 16px 4px;background:#e2e8f0;color:#0f172a;padding:10px 13px;font-weight:650;line-height:1.4}
-.pripad-exhibit.chat .bubble.meta{align-self:center;background:none;color:#94a3b8;font-size:.72rem;padding:0}
-.pripad-exhibit.map{background:#f5eeda;padding:10px}
-.pripad-exhibit.map svg{width:100%;height:auto;max-height:210px}
-.plan-wall{fill:none;stroke:#57534e;stroke-width:3}
-.plan-route{fill:none;stroke:#b91c1c;stroke-width:3;stroke-dasharray:8 6;stroke-linecap:round}
-.plan-x{fill:none;stroke:#b91c1c;stroke-width:3}.plan-xline{stroke:#b91c1c;stroke-width:3;stroke-linecap:round}
-.plan-start{fill:#1e3a5f}.plan-label{font:900 11px system-ui;fill:#44403c;letter-spacing:.08em}
-.pripad-exhibit.timeline{background:linear-gradient(180deg,#fff,#fef3c7);padding:16px 14px 30px;justify-content:flex-start}
-.pripad-exhibit.timeline::before{display:none}
-.timeline-list{list-style:none;margin:0;padding:0 0 0 8px;width:100%;display:grid;gap:0}
-.timeline-list li{position:relative;padding:7px 0 7px 22px;border-left:3px solid #b91c1c;display:flex;gap:12px;align-items:baseline}
-.timeline-list li::before{content:'';position:absolute;left:-9px;top:12px;width:13px;height:13px;border-radius:50%;background:#facc15;border:3px solid #1e3a5f}
-.timeline-list strong{font-variant-numeric:tabular-nums;color:#b91c1c;min-width:46px}
-.timeline-note{font-weight:650;line-height:1.5;margin:0}
-.suspect-face{position:relative;width:58px;height:58px;border-radius:14px;display:inline-flex;align-items:flex-end;justify-content:center;overflow:hidden;border:2px solid rgba(0,0,0,.25);flex:none}
-.suspect-face.hue-0{background:linear-gradient(160deg,#fda4af,#881337)}
-.suspect-face.hue-1{background:linear-gradient(160deg,#93c5fd,#1e3a8a)}
-.suspect-face.hue-2{background:linear-gradient(160deg,#6ee7b7,#065f46)}
-.suspect-face.hue-3{background:linear-gradient(160deg,#fcd34d,#92400e)}
-.suspect-silhouette{position:absolute;bottom:-16px;width:38px;height:38px;border-radius:50%;background:rgba(2,6,23,.55);box-shadow:0 -24px 0 -9px rgba(2,6,23,.55)}
-.suspect-initials{position:relative;z-index:1;color:#fff;font-weight:900;font-size:.82rem;letter-spacing:.06em;text-shadow:0 1px 4px rgba(0,0,0,.7);padding-bottom:3px}
-.pripad-suspect{gap:7px}
-.pripad-wave{display:flex;align-items:center;gap:3px;height:44px;background:#111827;border-radius:12px;padding:8px 12px}
-.pripad-wave span{flex:1;background:linear-gradient(180deg,#facc15,#b91c1c);border-radius:3px;min-height:5px}
-.pripad-wave.playing span{animation:pripad-wave .55s ease-in-out infinite alternate}
-.pripad-board{background:radial-gradient(circle at 20% 10%,rgba(255,255,255,.14),transparent 40%),repeating-linear-gradient(45deg,#a16207 0 3px,#92400e 3px 6px),linear-gradient(160deg,#b45309,#78350f);box-shadow:inset 0 0 40px rgba(0,0,0,.4)}
-.pripad-board .pripad-card.pinned{transform:rotate(-.7deg)}
-.pripad-board .pripad-card.pinned:nth-of-type(even){transform:rotate(.8deg)}
-.accuse-progress{display:flex;gap:6px;margin:10px 0 4px}
-.accuse-progress span{flex:1;height:10px;border-radius:999px;background:#e7e5e4;border:2px solid #a8a29e}
-.accuse-progress span.done{background:repeating-linear-gradient(45deg,#b91c1c,#b91c1c 8px,#facc15 8px,#facc15 16px);border-color:#7f1d1d}
-.result-stamp{display:inline-block;font-weight:900;letter-spacing:.28em;border:4px solid;border-radius:10px;padding:6px 20px;transform:rotate(-4deg);font-size:1.25rem;margin:8px 0}
-.result-stamp.solved{color:#15803d;border-color:#15803d;background:rgba(220,252,231,.7)}
-.result-stamp.unsolved{color:#b91c1c;border-color:#b91c1c;background:rgba(254,226,226,.7)}
-.pripad-lightbox{position:fixed;inset:0;z-index:120;background:rgba(2,6,23,.88);display:flex;align-items:center;justify-content:center;padding:16px}
-.lightbox-card{background:#fffbeb;border-radius:18px;border:3px solid #facc15;max-width:720px;width:100%;max-height:92vh;overflow:auto;padding:16px;color:#1c1917}
-.lightbox-card header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
-.lightbox-card .pripad-exhibit{min-height:220px}
-@media (max-width:560px){.pripad-tabs button{font-size:.78rem;padding:9px 2px}.pripad-panel{padding:12px}}
+/* Výsluch */
+.interrogation-main{display:flex;gap:16px}
+.interrogation-body{flex:1;min-width:0}
+@media(max-width:560px){.interrogation-main{flex-direction:column;align-items:center}.interrogation-body{width:100%}}
+.statement-head{align-items:center}
+.pripad-rec{color:#f87171;font-weight:900;animation:pripad-pulse 1s ease-in-out infinite}
+.pripad-wave{display:flex;align-items:center;gap:2px;height:44px;margin:8px 0}
+.pripad-wave span{flex:1;background:rgba(212,175,55,.4);border-radius:2px;min-height:4px}
+.pripad-wave.playing span{background:#e8c95a;animation:wave-bounce .7s ease-in-out infinite alternate}
+@keyframes wave-bounce{from{transform:scaleY(.45)}to{transform:scaleY(1)}}
+.pripad-followup{background:rgba(212,175,55,.12);border-left:4px solid #d4af37;border-radius:10px;padding:10px 12px;color:#f5e6c4}
+.confront-row{margin:10px 0;border-top:1px dashed rgba(212,175,55,.35);padding-top:10px}
+.confront-ok{color:#4ade80;font-weight:800}
 
-/* === Prípad večera 3.0 — noir detektívka (20. 12. 2026) === */
-.app.theme-pripad{background:radial-gradient(ellipse 90% 55% at 50% -5%,rgba(220,38,38,.28),transparent 60%),radial-gradient(ellipse 70% 40% at 85% 100%,rgba(180,83,9,.25),transparent 60%),linear-gradient(170deg,#181410 0%,#0c0a09 55%,#000 100%)}
-.pripad-panel{background:linear-gradient(180deg,#292524,#1c1917 30%,#141210);color:#f5f0e6;border:1px solid rgba(212,175,55,.55);border-radius:22px;box-shadow:0 30px 70px rgba(0,0,0,.75),inset 0 1px 0 rgba(255,255,255,.08);background-image:none}
-.pripad-panel h2{color:#faf3e0;font-size:1.8rem;letter-spacing:.01em}
-.pripad-panel .muted,.pripad-panel .small{color:#c9bda6}
-.pripad-panel .label{color:#e7dcc3}
-.pripad-panel input,.pripad-panel textarea{background:#0c0a09;border:1px solid rgba(212,175,55,.4);color:#faf3e0}
-.pripad-tape{background:linear-gradient(90deg,#b91c1c,#dc2626);color:#fff;box-shadow:0 4px 14px rgba(185,28,28,.5)}
-.pripad-case{background:linear-gradient(160deg,#33302b,#211e1a);border:1px solid rgba(212,175,55,.3);border-left:6px solid #b91c1c;color:#f5f0e6;box-shadow:0 8px 20px rgba(0,0,0,.45)}
-.pripad-case small{color:#c9bda6}.pripad-case span{color:#fca5a5}
-.pripad-case.weekly{border-color:#d4af37;box-shadow:0 0 0 2px rgba(212,175,55,.6),0 10px 26px rgba(0,0,0,.5)}
-.pripad-tabs{background:rgba(12,10,9,.92);border:1px solid rgba(212,175,55,.4);box-shadow:0 10px 26px rgba(0,0,0,.55)}
-.pripad-tabs button{background:transparent;border:0;color:#e7dcc3;border-radius:999px}
-.pripad-tabs button.active{background:linear-gradient(180deg,#dc2626,#991b1b);color:#fff;box-shadow:0 4px 14px rgba(220,38,38,.55)}
-.pripad-card{background:linear-gradient(180deg,#2e2a25,#211e1a);border:1px solid rgba(212,175,55,.28);color:#f5f0e6;box-shadow:0 14px 32px rgba(0,0,0,.55)}
-.pripad-card header{color:#faf3e0}.pripad-card header small{color:#a89a80}
-.pripad-card::before{background:radial-gradient(circle at 35% 30%,#fca5a5,#b91c1c 65%);box-shadow:0 3px 8px rgba(0,0,0,.7)}
-.pripad-card.doubted{border-color:#dc2626;box-shadow:0 0 0 2px rgba(220,38,38,.45),0 14px 32px rgba(0,0,0,.55)}
-.pripad-exhibit{border:1px solid rgba(0,0,0,.8);border-radius:14px;box-shadow:0 10px 28px rgba(0,0,0,.6)}
-.pripad-exhibit.photo,.pripad-exhibit.fingerprint{box-shadow:inset 0 0 0 5px #f5f0e6,0 12px 30px rgba(0,0,0,.65)}
-.pripad-exhibit-tag{background:rgba(12,10,9,.85);color:#facc15;border:1px solid rgba(250,204,21,.6);transform:none;letter-spacing:.1em;text-transform:uppercase}
-.zoom-hint{bottom:auto;top:10px;right:10px;background:rgba(12,10,9,.85);border:1px solid rgba(250,204,21,.55)}
-.sealed-evidence{background:repeating-linear-gradient(45deg,#3a332a,#3a332a 14px,#2c2721 14px,#2c2721 28px);border:2px dashed rgba(212,175,55,.7);color:#faf3e0}
-.sealed-evidence small{color:#c9bda6}
-.pripad-suspect{background:linear-gradient(180deg,#33302b,#211e1a);border:1px solid rgba(212,175,55,.3);color:#f5f0e6;align-items:center;text-align:center;padding:14px 8px}
-.pripad-suspect small{color:#c9bda6}
-.suspect-face{width:72px;height:72px;border-radius:50%;border:2px solid rgba(212,175,55,.65);box-shadow:0 8px 20px rgba(0,0,0,.6)}
-.pripad-meta span{background:#0c0a09;border:1px solid rgba(212,175,55,.45);color:#facc15}
-.pripad-progress{background:#0c0a09;border-color:rgba(212,175,55,.5)}
-.pripad-panel .pill{background:#0c0a09;border:1px solid rgba(212,175,55,.45);color:#e7dcc3}
-.pripad-panel .pill.active{background:linear-gradient(180deg,#dc2626,#991b1b);border-color:#7f1d1d;color:#fff}
-.pripad-panel .btn.ghost{background:rgba(212,175,55,.1);border:1px solid rgba(212,175,55,.55);color:#facc15}
-.pripad-wave{background:#000;border:1px solid rgba(212,175,55,.35);height:52px}
-.pripad-followup{background:rgba(180,83,9,.22);border-left-color:#d4af37;color:#faf3e0}
-.statement-head{display:flex;align-items:center;gap:12px}
-.statement-head .suspect-face{width:52px;height:52px}
-.pripad-board{background:radial-gradient(circle at 50% 0,rgba(255,220,150,.16),transparent 55%),repeating-linear-gradient(45deg,#5b3a17 0 3px,#4a2f12 3px 6px),linear-gradient(160deg,#6b4423,#3f2810);border:1px solid rgba(212,175,55,.4)}
-.pripad-board-suspect{background:#f5f0e6;align-items:center;text-align:center;box-shadow:0 10px 24px rgba(0,0,0,.55)}
-.pripad-board .pripad-card{background:#f5f0e6;color:#1c1917}
-.pripad-board .pripad-card header{color:#1c1917}
-.pripad-board textarea{background:rgba(0,0,0,.55)}
-.accuse-step{background:rgba(0,0,0,.35);border:1px solid rgba(212,175,55,.3);border-radius:16px;padding:12px 14px;margin:10px 0}
-.accuse-step .label{margin-top:0;color:#facc15;letter-spacing:.06em;text-transform:uppercase;font-size:.85rem}
-.accuse-progress span{background:#0c0a09;border-color:rgba(212,175,55,.45)}
-.pripad-result{background:radial-gradient(circle at 50% 0,rgba(212,175,55,.2),transparent 60%)}
-.lightbox-card{background:#1c1917;color:#f5f0e6;border-color:rgba(212,175,55,.6)}
-.pripad-timer{color:#facc15;font-variant-numeric:tabular-nums}
-.pripad-pause{background:rgba(180,83,9,.25);border-color:#d4af37;color:#faf3e0}
-.timeline-list strong{color:#f87171}
-.pripad-exhibit.timeline{background:linear-gradient(180deg,#fffdf4,#f7ecd2);color:#1c1917}
-.pripad-exhibit.map{background:#f5eeda}
-.pripad-panel button.btn.ghost{background:rgba(212,175,55,.12)!important;border:1px solid rgba(212,175,55,.6)!important;color:#facc15!important}
-.pripad-card header.statement-head{justify-content:flex-start}
-.pripad-exhibit.camera ~ .zoom-hint{display:none}
-.pripad-panel .pill{background:#0c0a09!important;border:1px solid rgba(212,175,55,.5)!important;color:#e7dcc3!important}
-.pripad-panel .pill.active{background:linear-gradient(180deg,#dc2626,#991b1b)!important;border-color:#fca5a5!important;color:#fff!important}
+/* Nástenka */
+.board-lineup{width:100%;border-radius:14px;border:2px solid rgba(212,175,55,.55);margin:10px 0;display:block}
+.pripad-board-suspects{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:12px 0}
+.pripad-board-suspect{display:flex;flex-direction:column;align-items:center;gap:4px;background:#12101e;border:1.5px solid rgba(212,175,55,.35);border-radius:14px;padding:12px;text-align:center}
+.pripad-string{height:26px;border-left:3px solid #dc2626;margin-left:50%;transform:rotate(4deg);transform-origin:top}
+.pripad-stamp{color:#f87171;border:2px solid #f87171;border-radius:6px;padding:1px 10px;font-weight:900;letter-spacing:.14em;transform:rotate(-3deg)}
 
-/* === Prípad večera 4.0 — fyzický spis (22. 12. 2026) ===
-   Kraftový obal, papierové dokumenty, písací stroj, červené pečiatky,
-   karty podozrivých, odborná správa, časová os a obálky s pečaťou.
-   Inšpirácia formátom fyzických detektívnych spisov, obsah vlastný. */
-.app.theme-pripad{background:radial-gradient(ellipse 90% 50% at 50% -5%,rgba(180,120,60,.35),transparent 60%),linear-gradient(170deg,#241a10 0%,#140e08 55%,#000 100%)}
-.pripad-panel{background:linear-gradient(180deg,#d9b380,#c9a061 60%,#b98d4f);color:#2b2118;border:1px solid #8a6a35;border-radius:10px 18px 18px 10px;box-shadow:0 30px 70px rgba(0,0,0,.75),inset 6px 0 0 rgba(120,84,40,.55),inset 0 1px 0 rgba(255,255,255,.35);font-family:ui-monospace,'Courier New',monospace}
-.pripad-panel h2{color:#2b2118;text-transform:uppercase;letter-spacing:.04em}
-.pripad-panel .muted,.pripad-panel .small{color:#5d4a2f}
-.pripad-panel .label{color:#4a3a22;text-transform:uppercase;letter-spacing:.08em;font-size:.8rem}
-.pripad-panel input,.pripad-panel textarea{background:#fdf6e3;border:1px solid #a5824f;color:#2b2118;font-family:inherit}
-.pripad-tape{background:#fdf6e3;color:#7f1d1d;border:2px solid #b91c1c;transform:rotate(-1deg)}
-.pripad-tabs{background:rgba(60,42,20,.92);border:1px solid #8a6a35}
-.pripad-tabs button{color:#f3e2c2;font-family:inherit;font-size:.8rem}
-.pripad-tabs button.active{background:#b91c1c;color:#fff;box-shadow:0 4px 14px rgba(185,28,28,.5)}
-.pripad-panel .pill{background:#fdf6e3!important;border:1px solid #a5824f!important;color:#4a3a22!important;font-family:inherit}
-.pripad-panel .pill.active{background:#b91c1c!important;border-color:#7f1d1d!important;color:#fff!important}
-.pripad-panel button.btn.ghost{background:rgba(253,246,227,.85)!important;border:1px solid #8a6a35!important;color:#5d3a12!important;font-family:inherit}
-.pripad-timer{color:#7f1d1d}
-.pripad-pause{background:#fdf6e3;border-color:#b91c1c;color:#7f1d1d}
-.pripad-meta span{background:#3c2a14;border:1px solid #8a6a35;color:#f3e2c2}
-.pripad-progress{background:#fdf6e3;border-color:#8a6a35}
-/* obaly spisov v zozname */
-.pripad-cases{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
-.pripad-case{background:linear-gradient(180deg,#e3c08a,#d0a967);border:1px solid #8a6a35;border-left:6px solid #8a6a35;color:#2b2118;border-radius:6px 12px 12px 6px;box-shadow:0 10px 22px rgba(0,0,0,.4);font-family:inherit}
-.pripad-case:hover,.pripad-case:active{transform:translateY(-3px) rotate(-.4deg)}
-.pripad-case strong{text-transform:uppercase;letter-spacing:.03em;font-size:1.02rem}
-.pripad-case small{color:#5d4a2f}
-.case-cover-top{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:.68rem;font-weight:900;letter-spacing:.06em;color:#5d3a12}
-.case-stamp{border:2px solid #b91c1c;color:#b91c1c;border-radius:4px;padding:1px 7px;transform:rotate(-3deg);font-weight:900;letter-spacing:.12em;font-size:.68rem;background:rgba(253,246,227,.5);white-space:nowrap}
-.case-photo{position:relative;display:block;aspect-ratio:16/9;overflow:hidden;border:4px solid #fdf6e3;box-shadow:0 4px 12px rgba(0,0,0,.35);transform:rotate(-.6deg);background:#1c1917}
-.case-photo .pripad-exhibit-img{filter:grayscale(1) contrast(1.12)}
-.case-meta{display:flex;flex-wrap:wrap;gap:4px 10px;border-top:1px dashed #8a6a35;padding-top:6px;font-size:.72rem;font-weight:800;color:#5d3a12}
-.pripad-case.weekly{border-color:#b91c1c;box-shadow:0 0 0 2px rgba(185,28,28,.55),0 12px 26px rgba(0,0,0,.45)}
-/* papierové dokumenty */
-.pripad-doc{background:linear-gradient(180deg,#fffdf4,#f7ecd2);color:#292524;border:1px solid #cbb27f;border-radius:4px;padding:14px;margin:12px 0;box-shadow:0 10px 24px rgba(60,42,20,.35);transform:rotate(-.25deg)}
-.pripad-doc.report{transform:rotate(.3deg)}
-.doc-head{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:3px double #57534e;padding-bottom:8px;margin-bottom:10px;font-weight:900;letter-spacing:.08em;font-size:.85rem}
-.doc-table{width:100%;border-collapse:collapse;font-size:.9rem}
-.doc-table th,.doc-table td{border:1px solid #b8a888;padding:7px 9px;text-align:left;vertical-align:top}
-.doc-table th{background:#efe3c2;letter-spacing:.06em;font-size:.75rem;white-space:nowrap}
-.doc-intro{line-height:1.65;margin:10px 0 2px}
-.doc-sealed{font-weight:800;color:#7f1d1d}
-.doc-sign{text-align:right;color:#57534e;font-size:.82rem;margin:10px 0 0}
-.timeline-table td strong{color:#b91c1c}
-.own-row td{background:#fff7d6}
-.own-row-form{display:grid;grid-template-columns:110px 1fr auto;gap:8px;margin-top:12px}
-.own-row-form input{margin:0}
-@media (max-width:560px){.own-row-form{grid-template-columns:1fr}.pripad-cases{grid-template-columns:1fr 1fr}}
-/* karty podozrivých ako osobné listy */
-.pripad-suspects{grid-template-columns:1fr}
-.pripad-suspect{background:linear-gradient(180deg,#fffdf4,#f7ecd2);border:1px solid #cbb27f;color:#292524;border-radius:4px;align-items:stretch;text-align:left;padding:0;overflow:hidden;box-shadow:0 8px 20px rgba(60,42,20,.3)}
-.suspect-no{display:block;background:#3c2a14;color:#f3e2c2;font-size:.72rem;font-weight:900;letter-spacing:.14em;padding:5px 12px}
-.suspect-main{display:flex;gap:14px;padding:12px;align-items:center}
-.suspect-main .suspect-face{width:76px;height:92px;border-radius:4px;border:3px solid #fdf6e3;box-shadow:0 4px 12px rgba(0,0,0,.3);filter:grayscale(.35)}
-.suspect-fields{margin:0;flex:1;display:grid;gap:6px}
-.suspect-fields div{display:grid;grid-template-columns:64px 1fr;gap:8px;border-bottom:1px dashed #b8a888;padding-bottom:4px}
-.suspect-fields dt{font-size:.7rem;font-weight:900;letter-spacing:.1em;color:#78716c}
-.suspect-fields dd{margin:0;font-weight:800}
-.pripad-suspect.doubted{border-color:#b91c1c;box-shadow:0 0 0 2px rgba(185,28,28,.5)}
-.pripad-suspect.trusted{border-color:#16a34a}
-/* dôkazné dokumenty a zapečatené obálky dôkazov */
-.pripad-card{background:linear-gradient(180deg,#fffdf4,#f7ecd2);border:1px solid #cbb27f;color:#292524;border-radius:4px;box-shadow:0 10px 24px rgba(60,42,20,.3)}
-.pripad-card header{color:#292524;letter-spacing:.04em}
-.pripad-card header small{color:#78716c}
-.pripad-card.doubted{border-color:#b91c1c}
-.sealed-evidence{background:linear-gradient(180deg,#e3c08a,#cfa55f);border:1px solid #8a6a35;color:#4a3a22;border-radius:6px;position:relative;overflow:hidden}
-.sealed-evidence::before{content:'';position:absolute;inset:0;background:linear-gradient(160deg,transparent 49.6%,rgba(120,84,40,.55) 50%,transparent 50.4%),linear-gradient(-160deg,transparent 49.6%,rgba(120,84,40,.55) 50%,transparent 50.4%);pointer-events:none}
-.sealed-stamp{position:relative;z-index:1;background:rgba(253,246,227,.75)}
-.sealed-evidence small{color:#5d3a12;position:relative;z-index:1}
-.pripad-exhibit{border:1px solid #8a6a35;border-radius:4px}
-.pripad-exhibit.photo,.pripad-exhibit.fingerprint{box-shadow:inset 0 0 0 5px #fdf6e3,0 8px 20px rgba(60,42,20,.4)}
-.pripad-exhibit-tag{background:#fdf6e3;color:#7f1d1d;border:1px solid #b91c1c}
-/* zápisnice výpovedí */
-.statement-head .suspect-face{border-radius:4px;filter:grayscale(.35)}
-.pripad-wave{background:#292524;border:1px solid #8a6a35}
-.pripad-followup{background:#fff7d6;border-left-color:#b91c1c;color:#292524}
-/* obálky nápoveda / riešenie s voskovou pečaťou */
-.pripad-envelope{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;padding:34px 16px 18px;background:linear-gradient(180deg,#e3c08a,#cfa55f);border:1px solid #8a6a35;border-radius:8px;cursor:pointer;font:inherit;color:#4a3a22;box-shadow:0 14px 30px rgba(60,42,20,.45);overflow:hidden}
-.pripad-envelope:disabled{opacity:.55;cursor:not-allowed}
-.envelope-flap{position:absolute;top:0;left:0;right:0;height:52%;background:linear-gradient(180deg,#d9b380,#c9a061);clip-path:polygon(0 0,100% 0,50% 100%);border-bottom:1px solid rgba(120,84,40,.6)}
-.envelope-seal{position:relative;z-index:1;width:52px;height:52px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#e05252,#991b1b 70%);color:#fecaca;display:flex;align-items:center;justify-content:center;font-size:1.5rem;font-weight:900;box-shadow:0 4px 12px rgba(0,0,0,.45),inset 0 0 0 3px rgba(254,202,202,.35);margin-top:-8px}
-.envelope-label{position:relative;z-index:1;font-size:1.35rem;font-weight:900;letter-spacing:.3em;color:#7f1d1d;margin-top:6px}
-.pripad-envelope small{position:relative;z-index:1;font-weight:800;color:#5d3a12}
-.hint-letter{background:#fffdf4;border:1px solid #cbb27f;border-left:6px solid #b91c1c;border-radius:4px;padding:10px 12px;color:#292524;box-shadow:0 6px 16px rgba(60,42,20,.25)}
-.solution-letter{text-align:left;transform:rotate(-.4deg)}
-.solution-letter p{line-height:1.65}
-/* nástenka a obvinenie v spisovom štýle */
-.pripad-board{background:radial-gradient(circle at 50% 0,rgba(255,220,150,.18),transparent 55%),repeating-linear-gradient(45deg,#8a5a2b 0 3px,#74491f 3px 6px),linear-gradient(160deg,#96642f,#5d3a12);border:1px solid #8a6a35;color:#fdf6e3}
-.pripad-board .pripad-card{background:linear-gradient(180deg,#fffdf4,#f7ecd2);color:#292524}
-.pripad-board-suspect{background:#fdf6e3}
-.pripad-board textarea{background:#fdf6e3;color:#292524}
-.accuse-step{background:rgba(253,246,227,.9);border:1px solid #cbb27f;border-radius:4px}
-.accuse-step .label{color:#7f1d1d}
-.accuse-progress span{background:#fdf6e3;border-color:#a5824f}
-.lightbox-card{background:#f7ecd2;color:#292524;border-color:#8a6a35;font-family:ui-monospace,'Courier New',monospace}
+/* Zápisník */
+.deduc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.suspicion-row{display:grid;grid-template-columns:1fr 140px 28px;gap:10px;align-items:center;padding:6px 0}
+.suspicion-bar{height:10px;background:#17142a;border-radius:999px;overflow:hidden;border:1px solid rgba(212,175,55,.35)}
+.suspicion-bar i{display:block;height:100%;background:linear-gradient(90deg,#c9a227,#dc2626);transition:width .5s ease}
+.doc-table{width:100%;border-collapse:collapse;margin:10px 0}
+.doc-table th,.doc-table td{border-bottom:1px dashed rgba(212,175,55,.3);padding:8px;text-align:left}
+.doc-table th{color:#e8c95a}
+.own-row-form{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.own-row-form input{flex:1 1 140px;padding:11px;border-radius:12px;border:1.5px solid rgba(212,175,55,.45);background:#0d0b16;color:#f3ead2;font:inherit}
 
-/* Mobilné zobrazenie (28. 12. 2026): panel je flex položka v .content a
-   mriežka spisov mala stĺpce 1fr = minmax(auto,1fr), takže dlhý
-   monospace text a pečiatka PRÍSNE TAJNÉ (nowrap) roztiahli panel
-   za okraj telefónu a stránka vyzerala priblížená/orezaná. */
-.theme-pripad .content>*{min-width:0;max-width:100%}
-.pripad-panel{width:100%;min-width:0;max-width:760px;overflow:hidden}
-.pripad-panel input,.pripad-panel textarea{font-size:16px}
-.pripad-cases{grid-template-columns:repeat(auto-fill,minmax(min(210px,100%),1fr))}
-.pripad-case{min-width:0;max-width:100%;overflow:hidden}
-.pripad-case strong,.pripad-case small{overflow-wrap:break-word}
-.case-cover-top{flex-wrap:wrap}
-.case-cover-top>span{min-width:0;overflow-wrap:break-word}
-.case-stamp{white-space:normal;text-align:center}
-.case-photo{max-width:100%}
-.case-meta{min-width:0}
-.case-meta span{overflow-wrap:break-word}
-.pripad-doc{max-width:100%;overflow-x:auto}
-.pripad-suspect-main,.suspect-main{min-width:0}
-.suspect-fields{min-width:0}
-@media (max-width:560px){
-  .pripad-panel{padding:12px;margin:8px auto}
-  .pripad-cases{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-  .pripad-case{padding:9px}
-  .pripad-case strong{font-size:.92rem}
-  .case-cover-top{font-size:.6rem}
-  .case-stamp{font-size:.58rem;padding:1px 5px;letter-spacing:.06em}
-  .case-meta{font-size:.66rem;gap:3px 7px}
-  .pripad-panel .pills{flex-wrap:nowrap}
-  .pripad-panel .pill{flex:1 1 0;min-width:0;padding:8px 4px;font-size:13px;white-space:nowrap}
-  .pripad-panel h2{font-size:1.35rem}
+/* Obvinenie a výsledok */
+.accuse-progress{display:flex;gap:6px;margin:12px 0}
+.accuse-progress span{flex:1;height:10px;border-radius:999px;background:#17142a;border:1px solid rgba(212,175,55,.4);transition:all .3s ease}
+.accuse-progress span.done{background:linear-gradient(90deg,#c9a227,#e8c95a)}
+.pripad-accuse-btn{width:100%;background:linear-gradient(180deg,#dc2626,#991b1b);border:2px solid #7f1d1d;color:#fff;font-weight:900;font-size:1.1rem;border-radius:14px;padding:16px;cursor:pointer;margin-top:16px;box-shadow:0 8px 24px rgba(185,28,28,.45);transition:all .2s ease}
+.pripad-accuse-btn:hover:not(:disabled){transform:translateY(-2px)}
+.pripad-accuse-btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+.pripad-result{text-align:center;animation:pripad-fade .5s ease both;padding:10px 0}
+.result-stamp{display:inline-block;font-weight:900;letter-spacing:.24em;border:3px solid;border-radius:10px;padding:6px 22px;transform:rotate(-4deg);font-size:1.2rem}
+.result-stamp.solved{color:#4ade80;border-color:#4ade80}
+.result-stamp.unsolved{color:#f87171;border-color:#f87171}
+.result-grade{font-size:4.5rem;font-weight:900;color:#e8c95a;text-shadow:0 0 34px rgba(212,175,55,.65);line-height:1.1}
+.result-parts{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.result-parts li{background:#17142a;border:1px solid rgba(212,175,55,.4);border-radius:999px;padding:6px 14px;font-weight:700}
+.pripad-doc{background:#17142a;border:1.5px solid rgba(212,175,55,.45);border-radius:14px;padding:14px;margin:14px 0;text-align:left}
+.doc-head{display:flex;justify-content:space-between;color:#e8c95a;font-weight:900;letter-spacing:.1em;font-size:.8rem;margin-bottom:8px}
+.solution-letter p{color:#f3ead2;line-height:1.65}
+
+.pripad-lightbox{position:fixed;inset:0;z-index:95;background:rgba(3,3,6,.9);display:flex;align-items:center;justify-content:center;padding:16px;animation:pripad-fade .25s ease both}
+.lightbox-card{background:#12101e;border:2px solid rgba(212,175,55,.7);border-radius:18px;padding:16px;max-width:720px;width:100%;max-height:90vh;overflow:auto;color:#f3ead2}
+.lightbox-card header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;color:#f5e6c4}
+.lightbox-card .pripad-exhibit-img{height:auto;max-height:55vh}
+@media (prefers-reduced-motion: reduce){
+  .pripad-panel,.pripad-hero-text,.pripad-dialogue,.pripad-card,.pripad-result{animation:none}
+  .hotspot-dot,.hud-timer.low,.rec,.pripad-rec{animation:none}
 }
-.pripad-case .case-cover-top>span,.pripad-case .case-meta span{color:#5d3a12}

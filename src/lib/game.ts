@@ -2569,10 +2569,17 @@ export function queueKresliLiveStrokes(
           const expected = kresliCounts(
             payload.reset ? payload.strokes : snapshot,
           )
+          // D1 vie zápis vykonať, ale potvrdenie vrátiť ako
+          // applied=false (živý test 30. 12. 2026). Keď server
+          // hlási presne očakávané počty bodov v rovnakej epoche,
+          // delta je uložená a netreba posielať celé plátno; ak by
+          // body nesedeli, ďalší segment server odmietne a príde reset.
           if (
-            result?.applied === true &&
             counts.length === expected.length &&
-            counts.every((n, i) => n === expected[i])
+            counts.every((n, i) => n === expected[i]) &&
+            (result?.applied === true ||
+              (typeof result?.epoch === 'number' &&
+                result.epoch === (payload.reset ? payload.epoch + 1 : payload.epoch)))
           ) {
             kresliLiveBase = kresliBaseFrom(
               session.code,

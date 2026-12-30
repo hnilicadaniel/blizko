@@ -7145,7 +7145,7 @@ async function writeKresliLive(
   const db = envBinding('DB')
   if (db && typeof db.prepare === 'function') {
     try {
-      const row = await db.prepare(
+      const updated = await db.prepare(
         `UPDATE games
             SET data = json_set(
                   data,
@@ -7161,8 +7161,8 @@ async function writeKresliLive(
         String(version + 1),
         live.gameId,
         String(version),
-      ).first()
-      return Boolean(row)
+      ).all()
+      return Array.isArray(updated?.results) && updated.results.length > 0
     } catch {
       // Nižšie všeobecný CAS zápis.
     }

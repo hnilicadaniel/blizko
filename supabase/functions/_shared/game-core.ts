@@ -7265,6 +7265,27 @@ async function saveKresliLiveInternal(
         counts: kresliPointCounts(nextStrokes),
       }
     }
+    // D1 vie pri UPDATE vrátiť neisté potvrdenie aj vtedy, keď zápis
+    // prebehol (živý test 30. 12. 2026: seq sa zvýšilo, ale meta
+    // hlásila 0 zmien). Ak je presne tento snapshot už uložený, je
+    // delta aplikovaná — inak by klient zbytočne posielal reset.
+    const verify = await loadKresliLive(code, token)
+    const saved = verify?.state?.liveStrokes
+    if (
+      saved &&
+      saved.roundSeq === roundSeq &&
+      (saved.seq ?? 0) === nextLive.seq &&
+      (saved.epoch ?? 0) === nextLive.epoch &&
+      JSON.stringify(saved.strokes) === JSON.stringify(nextLive.strokes)
+    ) {
+      return {
+        applied: true,
+        updatedAt: saved.updatedAt,
+        seq: nextLive.seq,
+        epoch: nextLive.epoch,
+        counts: kresliPointCounts(nextStrokes),
+      }
+    }
     // Verzia sa medzitým zmenila (napr. tip) — skús na čerstvom stave.
   }
   return empty

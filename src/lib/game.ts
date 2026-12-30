@@ -2301,6 +2301,11 @@ export interface KresliBroadcast {
   /** Id odosielateľa (kresliaci pri ťahoch/snapshote). */
   from: string
   strokes?: KresliStroke[]
+  /** Poradie ťahu v kole a kumulatívny počet jeho bodov po tomto
+   *  segmente — hádač podľa nich zahodí duplicitný segment, keď
+   *  ten istý úsek dorazí aj záložným delta pollingom. */
+  sid?: number
+  pts?: number
 }
 
 type KresliBroadcastHandler = (msg: KresliBroadcast) => void
@@ -2359,15 +2364,445 @@ export function sendChangedPing(gameId: string): void {
   void channel.send({ type: 'broadcast', event: 'changed', payload: {} })
 }
 
-/** Odošle broadcast správu Čmáranice (ťahy v dávkach 50–100 ms).
- *  Na Cloudflare transporte kanál neexistuje a správa sa zahodí —
- *  živé ťahy tam kresliaci posiela ako snapshot cez
- *  queueKresliLiveStrokes a hádači ich dostanú pollingom. */
+/** Odošle správu Čmáranice živým kanálom. Na Cloudflare ide priamo
+ *  cez WebRTC datachannel telefón → telefón (pozri startKresliRtc
+ *  nižšie); keď spojenie ešte nie je / zlyhalo, ťahy doručí záložný
+ *  delta polling (queueKresliLiveStrokes). Na Supabase transporte
+ *  ostáva pôvodný broadcast kanál. */
 export function sendKresliBroadcast(gameId: string, msg: KresliBroadcast): void {
-  if (isCloudflareTransport()) return
+  if (isCloudflareTransport()) {
+    kresliRtcSend(gameId, msg)
+    return
+  }
   const channel = gameChannels.get(gameId)
   if (!channel) return
   void channel.send({ type: 'broadcast', event: 'kresli', payload: msg })
+}
+
+/* Živý kanál Čmáranice cez WebRTC (Cloudflare, 30. 12. 2026):
+   kresliaci má ku každému hádačovi RTCDataChannel a ťahy idú
+   priamo medzi telefónmi — odozva jednotky ms na spoločnej Wi-Fi
+   namiesto ~150–250 ms cez serverový polling. Server (game-api
+   akcie kresliSignalSend/Poll) slúži len ako signalizačná
+   schránka na výmenu offer/answer/ICE pri nadviazaní; STUN je
+   verejný, TURN nemáme — kde priame spojenie cez NAT neprejde,
+   ostáva záložný delta polling a hra beží ako doteraz.
+   Spojenie sa nadväzuje už vo fáze výberu slova, aby pri štarte
+   kreslenia bolo hotové. */
+interface KresliRtcPeer {
+  pc: RTCPeerConnection
+  dc: RTCDataChannel | null
+  open: boolean
+  createdAt: number
+  pendingIce: RTCIceCandidateInit[]
+}
+
+interface KresliRtcSession {
+  gameId: string
+  roundSeq: number
+  myId: string
+  isDrawer: boolean
+  drawerId: string | null
+  peers: Map<string, KresliRtcPeer>
+  lastSignalId: number
+  stopped: boolean
+  pollTimer: ReturnType<typeof setTimeout> | null
+  helloTimer: ReturnType<typeof setTimeout> | null
+  gotOffer: boolean
+  onPeers: (openPeers: number) => void
+}
+
+let kresliRtc: KresliRtcSession | null = null
+
+const KRESLI_RTC_ICE: RTCIceServer[] = [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
+]
+
+function kresliRtcOpenCount(s: KresliRtcSession): number {
+  let n = 0
+  for (const p of s.peers.values()) if (p.open) n++
+  return n
+}
+
+function kresliRtcNotify(s: KresliRtcSession): void {
+  try {
+    s.onPeers(kresliRtcOpenCount(s))
+  } catch {
+    /* callback nesmie pokaziť kanál */
+  }
+}
+
+async function kresliSignalSend(
+  roundSeq: number,
+  toId: string,
+  kind: 'hello' | 'offer' | 'answer' | 'ice',
+  payload: string,
+): Promise<void> {
+  const session = loadSession()
+  if (!session) return
+  try {
+    await callGameApi('kresliSignalSend', [
+      session.code,
+      session.token,
+      roundSeq,
+      toId,
+      kind,
+      payload,
+    ])
+  } catch {
+    /* signalizácia je best-effort, záloha je delta polling */
+  }
+}
+
+function kresliRtcDeliver(s: KresliRtcSession, peerId: string, raw: unknown): void {
+  if (typeof raw !== 'string' || raw.length > 200_000) return
+  let msg: KresliBroadcast
+  try {
+    msg = JSON.parse(raw) as KresliBroadcast
+  } catch {
+    return
+  }
+  if (!msg || typeof msg !== 'object') return
+  // Odosielateľa určuje spojenie, nie obsah správy.
+  msg.from = peerId
+  const handlers = kresliHandlers.get(s.gameId)
+  if (!handlers) return
+  for (const h of [...handlers]) {
+    try {
+      h(msg)
+    } catch {
+      /* handler nesmie pokaziť kanál */
+    }
+  }
+}
+
+function kresliRtcWireChannel(
+  s: KresliRtcSession,
+  peerId: string,
+  peer: KresliRtcPeer,
+  dc: RTCDataChannel,
+): void {
+  peer.dc = dc
+  dc.onopen = () => {
+    peer.open = true
+    kresliRtcNotify(s)
+    // Hádač si hneď po spojení vyžiada snapshot, keby kreslenie
+    // už bežalo (neskorý príchod / obnova stránky).
+    if (!s.isDrawer && s.drawerId) {
+      kresliRtcSend(s.gameId, {
+        kind: 'snapshot-request',
+        round: s.roundSeq,
+        from: s.myId,
+      })
+    }
+  }
+  dc.onclose = () => {
+    peer.open = false
+    kresliRtcNotify(s)
+  }
+  dc.onmessage = (e) => kresliRtcDeliver(s, peerId, e.data)
+}
+
+function kresliRtcDropPeer(s: KresliRtcSession, peerId: string): void {
+  const peer = s.peers.get(peerId)
+  if (!peer) return
+  s.peers.delete(peerId)
+  try {
+    peer.dc?.close()
+  } catch { /* ignore */ }
+  try {
+    peer.pc.close()
+  } catch { /* ignore */ }
+  kresliRtcNotify(s)
+  // Hádač po páde spojenia znova ohlási hello — kresliaci vytvorí
+  // nové spojenie. Kresliaci len čaká na hello.
+  if (!s.isDrawer && !s.stopped && s.drawerId) {
+    s.gotOffer = false
+    kresliRtcHelloLoop(s)
+  }
+}
+
+function kresliRtcNewPeer(s: KresliRtcSession, peerId: string): KresliRtcPeer {
+  const pc = new RTCPeerConnection({ iceServers: KRESLI_RTC_ICE })
+  const peer: KresliRtcPeer = {
+    pc,
+    dc: null,
+    open: false,
+    createdAt: Date.now(),
+    pendingIce: [],
+  }
+  s.peers.set(peerId, peer)
+  pc.onicecandidate = (e) => {
+    if (!e.candidate || s.stopped) return
+    void kresliSignalSend(
+      s.roundSeq,
+      peerId,
+      'ice',
+      JSON.stringify(e.candidate.toJSON()),
+    )
+  }
+  pc.onconnectionstatechange = () => {
+    const st = pc.connectionState
+    if (st === 'failed' || st === 'closed') {
+      kresliRtcDropPeer(s, peerId)
+    } else if (st === 'disconnected') {
+      // Krátky výpadok Wi-Fi sa vie sám zotaviť; až keď trvá,
+      // spojenie zahodíme a nadviažeme nanovo.
+      window.setTimeout(() => {
+        if (!s.stopped && s.peers.get(peerId) === peer &&
+            pc.connectionState === 'disconnected') {
+          kresliRtcDropPeer(s, peerId)
+        }
+      }, 4000)
+    }
+  }
+  if (!s.isDrawer) {
+    pc.ondatachannel = (e) => kresliRtcWireChannel(s, peerId, peer, e.channel)
+  }
+  return peer
+}
+
+async function kresliRtcApplyIce(
+  peer: KresliRtcPeer,
+  payload: string,
+): Promise<void> {
+  let cand: RTCIceCandidateInit
+  try {
+    cand = JSON.parse(payload) as RTCIceCandidateInit
+  } catch {
+    return
+  }
+  if (!peer.pc.remoteDescription) {
+    peer.pendingIce.push(cand)
+    return
+  }
+  try {
+    await peer.pc.addIceCandidate(cand)
+  } catch {
+    /* neplatný kandidát spojenie nepokazí */
+  }
+}
+
+async function kresliRtcFlushIce(peer: KresliRtcPeer): Promise<void> {
+  const pending = peer.pendingIce
+  peer.pendingIce = []
+  for (const cand of pending) {
+    try {
+      await peer.pc.addIceCandidate(cand)
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+/** Kresliaci: hádač sa ohlásil — vytvor spojenie a pošli offer. */
+async function kresliRtcOnHello(s: KresliRtcSession, guesserId: string): Promise<void> {
+  const existing = s.peers.get(guesserId)
+  if (existing) {
+    // Opakované hello počas nadväzovania / pri otvorenom spojení
+    // ignoruj; staré neotvorené spojenie nahraď novým.
+    if (existing.open || Date.now() - existing.createdAt < 10_000) return
+    kresliRtcDropPeer(s, guesserId)
+  }
+  const peer = kresliRtcNewPeer(s, guesserId)
+  const dc = peer.pc.createDataChannel('kresli', { ordered: true })
+  kresliRtcWireChannel(s, guesserId, peer, dc)
+  try {
+    const offer = await peer.pc.createOffer()
+    await peer.pc.setLocalDescription(offer)
+    if (s.stopped) return
+    await kresliSignalSend(s.roundSeq, guesserId, 'offer', JSON.stringify(offer))
+  } catch {
+    kresliRtcDropPeer(s, guesserId)
+  }
+}
+
+/** Hádač: offer od kresliaceho — odpovedz answerom. */
+async function kresliRtcOnOffer(s: KresliRtcSession, payload: string): Promise<void> {
+  if (!s.drawerId) return
+  s.gotOffer = true
+  const existing = s.peers.get(s.drawerId)
+  if (existing?.open) return
+  if (existing) kresliRtcDropPeer(s, s.drawerId)
+  const peer = kresliRtcNewPeer(s, s.drawerId)
+  try {
+    const offer = JSON.parse(payload) as RTCSessionDescriptionInit
+    await peer.pc.setRemoteDescription(offer)
+    await kresliRtcFlushIce(peer)
+    const answer = await peer.pc.createAnswer()
+    await peer.pc.setLocalDescription(answer)
+    if (s.stopped) return
+    await kresliSignalSend(s.roundSeq, s.drawerId, 'answer', JSON.stringify(answer))
+  } catch {
+    kresliRtcDropPeer(s, s.drawerId)
+  }
+}
+
+async function kresliRtcOnSignal(
+  s: KresliRtcSession,
+  msg: { from: string; kind: string; payload: string },
+): Promise<void> {
+  if (s.stopped || !msg.from || msg.from === s.myId) return
+  if (s.isDrawer) {
+    if (msg.kind === 'hello') {
+      await kresliRtcOnHello(s, msg.from)
+    } else if (msg.kind === 'answer') {
+      const peer = s.peers.get(msg.from)
+      if (!peer) return
+      try {
+        await peer.pc.setRemoteDescription(
+          JSON.parse(msg.payload) as RTCSessionDescriptionInit,
+        )
+        await kresliRtcFlushIce(peer)
+      } catch {
+        kresliRtcDropPeer(s, msg.from)
+      }
+    } else if (msg.kind === 'ice') {
+      const peer = s.peers.get(msg.from)
+      if (peer) await kresliRtcApplyIce(peer, msg.payload)
+    }
+  } else {
+    if (msg.from !== s.drawerId) return
+    if (msg.kind === 'offer') {
+      await kresliRtcOnOffer(s, msg.payload)
+    } else if (msg.kind === 'ice') {
+      const peer = s.peers.get(msg.from)
+      if (peer) await kresliRtcApplyIce(peer, msg.payload)
+      else {
+        // ICE pred offerom: podrž ho v dočasnom peerovi bez PC by
+        // nešlo — offer chodí cez tú istú schránku skôr (poradie
+        // id), takže sem sa legitímne nedostaneme.
+      }
+    }
+  }
+}
+
+function kresliRtcHelloLoop(s: KresliRtcSession): void {
+  if (s.stopped || s.isDrawer || !s.drawerId) return
+  if (s.helloTimer) return
+  const tick = () => {
+    s.helloTimer = null
+    if (s.stopped || s.gotOffer || kresliRtcOpenCount(s) > 0) return
+    void kresliSignalSend(s.roundSeq, s.drawerId!, 'hello', '')
+    s.helloTimer = setTimeout(tick, 3000)
+  }
+  tick()
+}
+
+function kresliRtcPollLoop(s: KresliRtcSession): void {
+  const tick = async () => {
+    if (s.stopped) return
+    const session = loadSession()
+    let delay = 600
+    if (session && document.visibilityState === 'visible') {
+      try {
+        const result = (await callGameApi('kresliSignalPoll', [
+          session.code,
+          session.token,
+          s.roundSeq,
+          s.lastSignalId,
+        ])) as {
+          messages?: { id: number; from: string; kind: string; payload: string }[]
+        } | null
+        const messages = Array.isArray(result?.messages) ? result.messages : []
+        for (const msg of messages) {
+          if (typeof msg.id === 'number' && msg.id > s.lastSignalId) {
+            s.lastSignalId = msg.id
+          }
+          await kresliRtcOnSignal(s, msg)
+          if (s.stopped) return
+        }
+      } catch {
+        delay = 2000
+      }
+    }
+    // Keď je spojenie hotové, signalizáciu stačí kontrolovať
+    // zriedka (nový hádač / obnova spojenia); kresliaci polluje
+    // častejšie, lebo nevie, koľko hádačov ešte príde.
+    if (kresliRtcOpenCount(s) > 0) delay = s.isDrawer ? 1500 : 4000
+    s.pollTimer = setTimeout(() => void tick(), delay)
+  }
+  void tick()
+}
+
+/** Spustí živý WebRTC kanál pre aktuálne kolo Čmáranice.
+ *  Vráti funkciu na zastavenie. Len Cloudflare transport; inde
+ *  no-op (Supabase broadcast). onPeers hlási počet otvorených
+ *  spojení, aby klient vedel spomaliť záložný polling. */
+export function startKresliRtc(opts: {
+  gameId: string
+  roundSeq: number
+  myId: string
+  isDrawer: boolean
+  drawerId: string | null
+  onPeers: (openPeers: number) => void
+}): () => void {
+  if (!isCloudflareTransport() || typeof RTCPeerConnection === 'undefined') {
+    return () => {}
+  }
+  if (!opts.isDrawer && !opts.drawerId) return () => {}
+  if (kresliRtc) stopKresliRtcSession(kresliRtc)
+  const s: KresliRtcSession = {
+    gameId: opts.gameId,
+    roundSeq: opts.roundSeq,
+    myId: opts.myId,
+    isDrawer: opts.isDrawer,
+    drawerId: opts.drawerId,
+    peers: new Map(),
+    lastSignalId: 0,
+    stopped: false,
+    pollTimer: null,
+    helloTimer: null,
+    gotOffer: false,
+    onPeers: opts.onPeers,
+  }
+  kresliRtc = s
+  kresliRtcPollLoop(s)
+  kresliRtcHelloLoop(s)
+  return () => stopKresliRtcSession(s)
+}
+
+function stopKresliRtcSession(s: KresliRtcSession): void {
+  if (s.stopped) return
+  s.stopped = true
+  if (s.pollTimer) clearTimeout(s.pollTimer)
+  if (s.helloTimer) clearTimeout(s.helloTimer)
+  for (const peerId of [...s.peers.keys()]) {
+    const peer = s.peers.get(peerId)
+    try {
+      peer?.dc?.close()
+    } catch { /* ignore */ }
+    try {
+      peer?.pc.close()
+    } catch { /* ignore */ }
+  }
+  s.peers.clear()
+  if (kresliRtc === s) kresliRtc = null
+  kresliRtcNotify(s)
+}
+
+/** Pošle správu cez otvorené WebRTC spojenia aktuálneho kola.
+ *  Kresliaci všetkým hádačom, hádač len kresliacemu. */
+function kresliRtcSend(gameId: string, msg: KresliBroadcast): void {
+  const s = kresliRtc
+  if (!s || s.stopped || s.gameId !== gameId || msg.round !== s.roundSeq) return
+  let text: string
+  try {
+    text = JSON.stringify(msg)
+  } catch {
+    return
+  }
+  for (const peer of s.peers.values()) {
+    if (!peer.open || !peer.dc) continue
+    // Pri zahltenom kanáli segment preskoč — ďalší segment nesie
+    // novšie body a záložný polling rozdiel dorovná.
+    if (peer.dc.bufferedAmount > 256_000) continue
+    try {
+      peer.dc.send(text)
+    } catch {
+      /* spojenie medzitým padlo, onclose to uprace */
+    }
+  }
 }
 
 /* Živé ťahy Čmáranice bez broadcastu (Cloudflare):

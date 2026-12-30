@@ -7621,7 +7621,7 @@ export async function getKresliLiveDelta(
 
 /* Živý kanál Čmáranice (WebRTC, 30. 12. 2026): ťahy idú priamo
    z telefónu kresliaceho do telefónov hádačov cez RTCDataChannel
-   (odoZva jednotky ms na spoločnej Wi-Fi), server slúži len ako
+   (odozva jednotky ms na spoločnej Wi-Fi), server slúži len ako
    signalizačná schránka na výmenu offer/answer/ICE pri nadviazaní
    spojenia. Delta polling vyššie ostáva záloha pre telefóny, kde
    sa priame spojenie nepodarí (NAT bez TURN) alebo starý klient.

@@ -3175,6 +3175,9 @@ function KresliPanel({
   const [color, setColor] = useState(KRESLI_COLORS[0])
   const [width, setWidth] = useState(9)
   const [eraser, setEraser] = useState(false)
+  // Počet otvorených WebRTC spojení živého kanála (0 = len záložný
+  // delta polling). Hádač s živým spojením polling spomalí.
+  const [rtcPeers, setRtcPeers] = useState(0)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const strokesRef = useRef<game.KresliStroke[]>([])
   const liveUpdatedAtRef = useRef<string | null>(null)
@@ -3208,6 +3211,11 @@ function KresliPanel({
         : null
   const kresliMsgTimesRef = useRef<number[]>([])
   const lastSnapshotSentRef = useRef(0)
+  // Poradie aktuálneho ťahu kresliaceho (sid v segmente) a koľko
+  // bodov z ktorého ťahu už hádač cez živý kanál prijal — duplicitný
+  // segment sa zahodí, resp. oreže na neprijatú časť.
+  const strokeSidRef = useRef(0)
+  const appliedSegRef = useRef(new Map<number, number>())
 
   const storageKey = `blizko-kresli-strokes-${gameId}-${kresli.roundSeq}`
 
@@ -3287,11 +3295,25 @@ function KresliPanel({
       ) {
         return
       }
+      const next = game.sanitizeKresliStrokes(strokes)
+      const prev = strokesRef.current
+      // Živý WebRTC kanál je pred serverovým snapshotom: snapshot
+      // z rovnakej epochy s menej bodmi, než už plátno má, je starší
+      // a nesmie kresbu vrátiť dozadu. Vymazanie nesie vyššiu epochu,
+      // to prejde vždy.
+      if (
+        epoch != null &&
+        liveEpochRef.current != null &&
+        epoch === liveEpochRef.current &&
+        prev.length > 0
+      ) {
+        const prevPoints = prev.reduce((sum, s) => sum + Math.floor(s.p.length / 2), 0)
+        const nextPoints = next.reduce((sum, s) => sum + Math.floor(s.p.length / 2), 0)
+        if (nextPoints < prevPoints) return
+      }
       if (updatedAt) liveUpdatedAtRef.current = updatedAt
       if (seq != null) liveSeqRef.current = seq
       if (epoch != null) liveEpochRef.current = epoch
-      const next = game.sanitizeKresliStrokes(strokes)
-      const prev = strokesRef.current
       const canvas = canvasRef.current
       let extendsPrev = next.length >= prev.length && prev.length > 0
       if (extendsPrev) {
@@ -3386,6 +3408,8 @@ function KresliPanel({
     liveEpochRef.current = null
     kresliMsgTimesRef.current = []
     lastSnapshotSentRef.current = 0
+    strokeSidRef.current = 0
+    appliedSegRef.current = new Map()
     setGuessInput('')
     setGuessFeedback(null)
     setWordHeld(false)
@@ -3507,6 +3531,7 @@ function KresliPanel({
       kresliMsgTimesRef.current = recent
       if (msg.kind === 'clear') {
         strokesRef.current = []
+        appliedSegRef.current = new Map()
       } else if (msg.kind === 'snapshot') {
         // Plátno je prázdne (kontrola vyššie) a sanitize obmedzí
         // snapshot na 300 ťahov / 2 500 bodov — pod celkovými stropmi.
@@ -3521,8 +3546,32 @@ function KresliPanel({
         let strokeBudget = KRESLI_MAX_STROKES - strokesRef.current.length
         let pointBudget = KRESLI_MAX_POINTS - currentPoints
         if (strokeBudget <= 0 || pointBudget <= 0) return
+        // Deduplikácia segmentu živého kanála: sid = poradie ťahu,
+        // pts = kumulatívne body ťahu po segmente. Už prijatá časť
+        // sa oreže (1 bod prekrytia ostáva kvôli spojitosti čiary).
+        let incomingStrokes = game.sanitizeKresliStrokes(msg.strokes!)
+        if (
+          typeof msg.sid === 'number' &&
+          typeof msg.pts === 'number' &&
+          incomingStrokes.length === 1
+        ) {
+          const applied = appliedSegRef.current.get(msg.sid) ?? 0
+          if (msg.pts <= applied) return
+          const segPoints = Math.floor(incomingStrokes[0].p.length / 2)
+          const firstIndex = msg.pts - segPoints + 1
+          if (applied >= firstIndex) {
+            const trim = applied - firstIndex
+            if (trim > 0) {
+              incomingStrokes = [{
+                ...incomingStrokes[0],
+                p: incomingStrokes[0].p.slice(trim * 2),
+              }]
+            }
+          }
+          appliedSegRef.current.set(msg.sid, msg.pts)
+        }
         const incoming: game.KresliStroke[] = []
-        for (const st of game.sanitizeKresliStrokes(msg.strokes!)) {
+        for (const st of incomingStrokes) {
           if (strokeBudget <= 0 || pointBudget <= 0) break
           const points = Math.floor(st.p.length / 2)
           if (points > pointBudget) {
@@ -3597,6 +3646,28 @@ function KresliPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kresli.liveStrokes, kresli.liveStrokesUpdatedAt, kresli.liveStrokesSeq, kresli.liveStrokesEpoch, kresli.isDrawer, kresli.phase, kresli.roundSeq])
 
+  // Živý WebRTC kanál: spojenie kresliaci ↔ hádači sa nadväzuje
+  // už pri výbere slova, aby pri štarte kreslenia bolo hotové
+  // a ťahy chodili priamo medzi telefónmi bez serverového pollingu.
+  useEffect(() => {
+    if (!game.isCloudflareTransport()) return
+    if (kresli.phase !== 'picking' && kresli.phase !== 'drawing') return
+    const drawerId =
+      typeof kresli.drawerId === 'string' && kresli.drawerId
+        ? kresli.drawerId
+        : drawerIdRef.current
+    if (!kresli.isDrawer && !drawerId) return
+    return game.startKresliRtc({
+      gameId,
+      roundSeq: kresli.roundSeq,
+      myId,
+      isDrawer: kresli.isDrawer,
+      drawerId,
+      onPeers: setRtcPeers,
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gameId, myId, kresli.phase, kresli.roundSeq, kresli.isDrawer, kresli.drawerId])
+
   // Reálny čas pre hádačov: ľahký dotaz na chýbajúce segmenty.
   // Cieľový interval je 60 ms pri partii do 5 hráčov; pri väčšej
   // partii sa predĺži, aby spoločná Wi-Fi a limit požiadaviek
@@ -3607,7 +3678,11 @@ function KresliPanel({
     if (kresli.isDrawer || kresli.phase !== 'drawing') return
     let alive = true
     let timer: number | null = null
-    const targetMs = players.length <= 5 ? 60 : players.length <= 7 ? 90 : 130
+    // So živým WebRTC spojením je polling len poistka raz za
+    // sekundu; bez neho beží rýchly delta kanál ako doteraz.
+    const targetMs = rtcPeers > 0
+      ? 1000
+      : players.length <= 5 ? 60 : players.length <= 7 ? 90 : 130
     const tick = async () => {
       if (!alive) return
       const startedAt = Date.now()
@@ -3636,7 +3711,7 @@ function KresliPanel({
       if (timer != null) window.clearTimeout(timer)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kresli.isDrawer, kresli.phase, kresli.roundSeq, players.length])
+  }, [kresli.isDrawer, kresli.phase, kresli.roundSeq, players.length, rtcPeers])
 
   // Kresliaci po kole nahrá ťahy do galérie (F3).
   useEffect(() => {
@@ -3691,7 +3766,7 @@ function KresliPanel({
       const cur = drawingRef.current
       if (!cur) return
       const now = Date.now()
-      if (!force && now - lastSentRef.current < 70) return
+      if (!force && now - lastSentRef.current < 40) return
       const from = Math.max(0, sentPointsRef.current - 2)
       const segment = cur.p.slice(from)
       if (segment.length < 2) return
@@ -3702,6 +3777,8 @@ function KresliPanel({
         round: roundRef.current,
         from: myId,
         strokes: [{ c: cur.c, w: cur.w, p: segment }],
+        sid: strokeSidRef.current,
+        pts: Math.floor(cur.p.length / 2),
       })
     },
     [gameId, myId],
@@ -3727,6 +3804,7 @@ function KresliPanel({
     }
     drawingRef.current = stroke
     sentPointsRef.current = 0
+    strokeSidRef.current += 1
     strokesRef.current = [...strokesRef.current, stroke]
     drawKresliStrokePart(e.currentTarget, stroke)
     sendSegment(true)

@@ -72,6 +72,8 @@ const ACTIONS: Record<string, (...args: any[]) => Promise<any>> = {
   getKresliLiveStrokes: core.getKresliLiveStrokes,
   saveKresliLiveDelta: core.saveKresliLiveDelta,
   getKresliLiveDelta: core.getKresliLiveDelta,
+  kresliSignalSend: core.kresliSignalSend,
+  kresliSignalPoll: core.kresliSignalPoll,
   voteKresliFunny: core.voteKresliFunny,
   updateHadajKtoSettings: core.updateHadajKtoSettings,
   pickHadajKtoCharacter: core.pickHadajKtoCharacter,
@@ -247,6 +249,8 @@ const NO_PING = new Set([
   'getKresliLiveStrokes',
   'saveKresliLiveDelta',
   'getKresliLiveDelta',
+  'kresliSignalSend',
+  'kresliSignalPoll',
   'searchPesnicka',
   'savePushSubscription',
   'saveDevicePushSubscription',
@@ -490,6 +494,8 @@ const KRESLI_LIVE_ACTIONS = new Set([
   'getKresliLiveStrokes',
   'saveKresliLiveDelta',
   'getKresliLiveDelta',
+  'kresliSignalSend',
+  'kresliSignalPoll',
 ])
 const KRESLI_LIVE_LIMIT = 15000 // živé ťahy / min / IP
 const PUSH_DEVICE_ACTIONS = new Set([

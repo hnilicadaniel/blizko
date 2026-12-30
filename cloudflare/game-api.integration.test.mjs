@@ -229,6 +229,70 @@ check('adminListSubojDopyty (bez PIN-u)', dopyty.status === 200 && Array.isArray
     JSON.stringify(finalView.kresli.liveStrokes))
 }
 
+// Živý WebRTC kanál Čmáranice: signalizačná schránka kresliaci ↔
+// hádač (hello/offer/answer/ICE), cudzie smery a staré kolo odmietne.
+{
+  const sCreated = await call('createGame', ['ZzSignalHost', null, 'kresli', null, true])
+  const sCode = sCreated.body.result?.code
+  const sJoined = await call('joinGame', [sCode, 'ZzSignalHrac', true])
+  await call('startGame', [sCode, sCreated.body.result?.token])
+  const sHostView = (await call('getState', [sCode, sCreated.body.result?.token])).body.result
+  const sDrawerToken = sHostView.kresli.isDrawer
+    ? sCreated.body.result?.token
+    : sJoined.body.result?.token
+  const sGuesserToken = sHostView.kresli.isDrawer
+    ? sJoined.body.result?.token
+    : sCreated.body.result?.token
+  const sDrawerId = sHostView.kresli.drawerId
+  const sRound = sHostView.kresli.roundSeq
+  const guesserId = sHostView.players.find((p) => p.id !== sDrawerId)?.id
+  const hello = await call('kresliSignalSend',
+    [sCode, sGuesserToken, sRound, sDrawerId, 'hello', ''])
+  check('Čmáranica signal: hello hádača kresliacemu prejde',
+    hello.body.result?.ok === true, JSON.stringify(hello.body.result))
+  const drawerInbox = await call('kresliSignalPoll', [sCode, sDrawerToken, sRound, 0])
+  check('Čmáranica signal: kresliaci hello dostane',
+    drawerInbox.body.result?.messages?.length === 1 &&
+      drawerInbox.body.result.messages[0].kind === 'hello' &&
+      drawerInbox.body.result.messages[0].from === guesserId,
+    JSON.stringify(drawerInbox.body.result))
+  const offer = await call('kresliSignalSend',
+    [sCode, sDrawerToken, sRound, guesserId, 'offer', '{"type":"offer","sdp":"x"}'])
+  const answer = await call('kresliSignalSend',
+    [sCode, sGuesserToken, sRound, sDrawerId, 'answer', '{"type":"answer","sdp":"y"}'])
+  const ice = await call('kresliSignalSend',
+    [sCode, sDrawerToken, sRound, guesserId, 'ice', '{"candidate":"c"}'])
+  check('Čmáranica signal: offer/answer/ice prejdú',
+    offer.body.result?.ok === true && answer.body.result?.ok === true &&
+      ice.body.result?.ok === true,
+    JSON.stringify({ offer: offer.body.result, answer: answer.body.result, ice: ice.body.result }))
+  const guesserInbox = await call('kresliSignalPoll', [sCode, sGuesserToken, sRound, 0])
+  check('Čmáranica signal: hádač dostane offer aj ICE v poradí',
+    JSON.stringify(guesserInbox.body.result?.messages?.map((m) => m.kind)) ===
+      JSON.stringify(['offer', 'ice']),
+    JSON.stringify(guesserInbox.body.result))
+  const lastId = guesserInbox.body.result.messages.at(-1).id
+  const emptyInbox = await call('kresliSignalPoll', [sCode, sGuesserToken, sRound, lastId])
+  check('Čmáranica signal: po poslednom id je schránka prázdna',
+    emptyInbox.body.result?.messages?.length === 0,
+    JSON.stringify(emptyInbox.body.result))
+  const badOffer = await call('kresliSignalSend',
+    [sCode, sGuesserToken, sRound, sDrawerId, 'offer', '{}'])
+  const badHello = await call('kresliSignalSend',
+    [sCode, sDrawerToken, sRound, guesserId, 'hello', ''])
+  const badRound = await call('kresliSignalSend',
+    [sCode, sGuesserToken, sRound + 99, sDrawerId, 'hello', ''])
+  const badKind = await call('kresliSignalSend',
+    [sCode, sGuesserToken, sRound, sDrawerId, 'strokes', '[]'])
+  check('Čmáranica signal: opačný smer, staré kolo a cudzí druh odmietne',
+    badOffer.body.result?.ok === false && badHello.body.result?.ok === false &&
+      badRound.body.result?.ok === false && badKind.body.result?.ok === false,
+    JSON.stringify({
+      badOffer: badOffer.body.result, badHello: badHello.body.result,
+      badRound: badRound.body.result, badKind: badKind.body.result,
+    }))
+}
+
 // Claim push priamo z claimMission (Cloudflare/D1, bez Database
 // Webhooku): fetch na push endpoint je zachytený, overí sa priame
 // odoslanie cieľovi, dedupe 120 s aj mazanie odberu pri 410

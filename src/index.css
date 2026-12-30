@@ -6479,11 +6479,12 @@ html[data-season='autumn'] .app .bottom-nav { border-top: 2px solid rgba(249,115
    ===================================================================== */
 :root[data-season='silvester'], :root[data-season='silvester'][data-theme='light'] {
   --bg: #0a0a12; --bg2: #14101f; --bg3: #050508;
-  --surface: #fffaf0; --surface-soft: #fdf0d5;
-  --ink: #2b1a08; --ink-soft: rgba(43,26,8,.74); --muted: rgba(43,26,8,.58);
-  --accent: #f5c542; --pink: #ec4899;
-  --border: rgba(212,175,55,.45);
-  --join: #b8860b; --join-t: #ffffff;
+  --surface: #17122b; --surface-soft: #241d33;
+  --ink: #fff7e6; --ink-soft: rgba(255,247,230,.84); --muted: rgba(255,247,230,.66);
+  --accent: #f5c542; --accent-ink: #241a02; --pink: #ec4899;
+  --border: rgba(212,175,55,.5);
+  --join: #d4af37; --join-t: #241a02;
+  color-scheme: dark;
   --shadow-c: 0 12px 26px rgba(0,0,0,.55);
 }
 html[data-season='silvester'], html[data-season='silvester'] body { background: #050508 !important; }
@@ -6624,3 +6625,478 @@ html[data-season='silvester'] .app .bottom-nav button.active {
 }
 html[data-season='silvester'] .app .more-screen, html[data-season='silvester'] .app .rules-screen { margin-top: 16px; }
 html[data-season='silvester'] .copyright-footer { color: rgba(253,230,138,.85) !important; }
+
+/* =====================================================================
+   TMAVÝ NÁVRH A – čierno-zlatá polnoc pre CELÉ Blizko (30. 12. 2026,
+   Danielov výber). Rozširuje silvestrovskú tému z domovskej stránky na
+   všetky obrazovky: karty, panely, nastavenia, formuláre, vstupy,
+   pilulky, lobby, hry, pravidlá, profil, modálne okná aj Súboj.
+   Ohňostroje ostávajú len v rohoch pozadia pod obsahom, PF 2027 na
+   domove. Svetlé funkčné výnimky: kresliace plátno Čmáranice, biele
+   okolie QR kódov, hracie karty Faraóna, papierové dôkazy Prípadu
+   večera a obrázky/fotky.
+   ===================================================================== */
+html[data-season='silvester'] .app { color: var(--ink); }
+html[data-season='silvester'] .app h1,
+html[data-season='silvester'] .app h2,
+html[data-season='silvester'] .app h3,
+html[data-season='silvester'] .app h4 { color: var(--ink); }
+html[data-season='silvester'] .app .muted,
+html[data-season='silvester'] .app .small,
+html[data-season='silvester'] .app .label { color: var(--muted); }
+html[data-season='silvester'] .app a { color: #f5c542; }
+html[data-season='silvester'] .app .link-btn { color: #f5c542; }
+
+/* Karty, panely, formuláre, riadky a zoznamy – tmavé so zlatým rámom */
+html[data-season='silvester'] .app .card,
+html[data-season='silvester'] .app .panel,
+html[data-season='silvester'] .app .form-card,
+html[data-season='silvester'] .app .more-row,
+html[data-season='silvester'] .app .more-body,
+html[data-season='silvester'] .app .rules-screen,
+html[data-season='silvester'] .app .bug-modal,
+html[data-season='silvester'] .app .archive-item,
+html[data-season='silvester'] .app .players li,
+html[data-season='silvester'] .app .scoreboard li,
+html[data-season='silvester'] .app .rebricek-row,
+html[data-season='silvester'] .app .profile-stat,
+html[data-season='silvester'] .app .stats-strip > div {
+  background: linear-gradient(165deg, #241d33 0%, #17122b 55%, #100d1b 100%) !important;
+  color: var(--ink) !important;
+  border: 2px solid rgba(212,175,55,.65) !important;
+  box-shadow: 0 14px 30px rgba(0,0,0,.55), inset 0 0 22px rgba(212,175,55,.07) !important;
+}
+html[data-season='silvester'] .app .panel-header {
+  background: linear-gradient(140deg, #2a2110, #14101f) !important;
+  color: #fde68a !important;
+}
+html[data-season='silvester'] .app .scoreboard li.me {
+  background: linear-gradient(165deg, #3a2c10, #241a02) !important;
+  border-color: #f5c542 !important;
+}
+html[data-season='silvester'] .app .rebricek-row:nth-child(1) { background: linear-gradient(120deg, #4a3808, #241a02) !important; }
+html[data-season='silvester'] .app .rebricek-row:nth-child(2) { background: linear-gradient(120deg, #334155, #17122b) !important; }
+html[data-season='silvester'] .app .rebricek-row:nth-child(3) { background: linear-gradient(120deg, #431407, #241016) !important; }
+html[data-season='silvester'] .app .rebricek-points,
+html[data-season='silvester'] .app .sb-points { color: #f5c542 !important; }
+html[data-season='silvester'] .app .badge {
+  background: #241d33 !important; color: #fde68a !important;
+  border: 1px solid rgba(212,175,55,.6);
+}
+html[data-season='silvester'] .app .badge.you { background: #d4af37 !important; color: #241a02 !important; }
+
+/* Vstupy */
+html[data-season='silvester'] .app input,
+html[data-season='silvester'] .app textarea,
+html[data-season='silvester'] .app select {
+  background: #100d1b !important;
+  color: var(--ink) !important;
+  border: 1.5px solid rgba(212,175,55,.55) !important;
+  color-scheme: dark;
+}
+html[data-season='silvester'] .app input:focus,
+html[data-season='silvester'] .app textarea:focus,
+html[data-season='silvester'] .app select:focus {
+  border-color: #f5c542 !important;
+  box-shadow: 0 0 0 3px rgba(245,197,66,.22);
+}
+html[data-season='silvester'] .app input::placeholder,
+html[data-season='silvester'] .app textarea::placeholder { color: rgba(255,247,230,.45) !important; }
+html[data-season='silvester'] .app select option { background: #17122b; color: #fff7e6; }
+
+/* Tlačidlá a pilulky */
+html[data-season='silvester'] .app .btn.ghost,
+html[data-season='silvester'] .app .icon-btn,
+html[data-season='silvester'] .app .header-actions .btn.ghost {
+  background: #241d33 !important;
+  color: #fde68a !important;
+  border: 2px solid rgba(212,175,55,.75) !important;
+}
+html[data-season='silvester'] .app .btn:not(.primary):not(.danger):not(.ghost) {
+  background: #241d33;
+  color: var(--ink);
+  border: 2px solid rgba(212,175,55,.6);
+}
+html[data-season='silvester'] .app .pill,
+html[data-season='silvester'] .app .rules-pill,
+html[data-season='silvester'] .app .profile-choice,
+html[data-season='silvester'] .app .profile-opt,
+html[data-season='silvester'] .app .stats-pill {
+  background: #241d33 !important;
+  color: var(--ink) !important;
+  border: 1.5px solid rgba(212,175,55,.5) !important;
+}
+html[data-season='silvester'] .app .pill.active,
+html[data-season='silvester'] .app .rules-pill.active,
+html[data-season='silvester'] .app .profile-choice.active {
+  background: linear-gradient(160deg, #f5c542, #d4af37 60%, #9a7b1e) !important;
+  border-color: #fde68a !important;
+  color: #241a02 !important;
+}
+html[data-season='silvester'] .app .mode-tile {
+  background: rgba(36,29,51,.85) !important;
+  color: var(--ink) !important;
+  border: 2px solid rgba(212,175,55,.45);
+}
+html[data-season='silvester'] .app .mode-tile.active {
+  background: linear-gradient(160deg, #f5c542, #d4af37) !important;
+  color: #241a02 !important;
+}
+html[data-season='silvester'] .app .mode-tile.active .mini-logo-sm { color: #241a02 !important; }
+html[data-season='silvester'] .app .profile-switch { background: #241d33 !important; border-color: rgba(212,175,55,.6) !important; }
+html[data-season='silvester'] .app .profile-badge {
+  background: #241d33 !important; color: var(--ink) !important;
+  border: 1.5px solid rgba(212,175,55,.5);
+}
+html[data-season='silvester'] .app .profile-badge.earned {
+  background: linear-gradient(180deg, #3a2c10, #241a02) !important;
+  border-color: #f5c542;
+}
+html[data-season='silvester'] .app .more-icon {
+  background: linear-gradient(140deg, #d4af37, #14101f) !important;
+  border: 1.5px solid rgba(253,230,138,.7);
+}
+html[data-season='silvester'] .app .toast {
+  background: #14101f !important; color: #fde68a !important;
+  border: 1.5px solid #d4af37 !important;
+}
+
+/* Pravidlá */
+html[data-season='silvester'] .app .rule-top {
+  background: rgba(212,175,55,.10) !important;
+  border-bottom: 1px solid rgba(212,175,55,.45) !important;
+  color: var(--ink) !important;
+}
+html[data-season='silvester'] .app .rule-num {
+  background: linear-gradient(140deg, #f5c542, #9a7b1e) !important;
+  color: #241a02 !important;
+}
+html[data-season='silvester'] .app .rule-text strong,
+html[data-season='silvester'] .app .faq-q { color: var(--ink) !important; }
+html[data-season='silvester'] .app .rule-text span,
+html[data-season='silvester'] .app .faq-a { color: var(--muted) !important; }
+html[data-season='silvester'] .app .faq li { border-bottom-color: rgba(212,175,55,.3) !important; }
+
+/* Hlavičky hier a texty, ktoré mali tmavú farbu na svetlom pozadí */
+html[data-season='silvester'] .app .tagline,
+html[data-season='silvester'] .app .mode-note,
+html[data-season='silvester'] .app .mode-players,
+html[data-season='silvester'] .app .carousel-hint,
+html[data-season='silvester'] .app .hero .muted,
+html[data-season='silvester'] .app .more-screen h2,
+html[data-season='silvester'] .app .more-screen > .muted,
+html[data-season='silvester'] .app .rhyme {
+  color: #fde68a !important;
+  text-shadow: 0 2px 8px rgba(0,0,0,.65);
+}
+html[data-season='silvester'] .app .guess-logo,
+html[data-season='silvester'] .app .chameleon-logo,
+html[data-season='silvester'] .app .cmaranica-logo,
+html[data-season='silvester'] .app .hadajkto-logo,
+html[data-season='silvester'] .app .schody-logo,
+html[data-season='silvester'] .app .asociacie-logo,
+html[data-season='silvester'] .app .neprezrad-logo,
+html[data-season='silvester'] .app .kviz-logo,
+html[data-season='silvester'] .app .bingo-logo,
+html[data-season='silvester'] .app .faraon-logo,
+html[data-season='silvester'] .app .mini-logo,
+html[data-season='silvester'] .app .mini-logo-sm { color: #fff7e6 !important; }
+html[data-season='silvester'] .app .game-tile .mini-logo-sm { color: #fff7e6 !important; }
+html[data-season='silvester'] .app .stats-strip strong { color: #f5c542 !important; }
+
+/* Herné boxy, ktoré boli svetlé */
+html[data-season='silvester'] .app .sticky-mission,
+html[data-season='silvester'] .app .incoming-card,
+html[data-season='silvester'] .app .mission-text,
+html[data-season='silvester'] .app .pending-box,
+html[data-season='silvester'] .app .giveup-box,
+html[data-season='silvester'] .app .last-guesser-box,
+html[data-season='silvester'] .app .judge-box,
+html[data-season='silvester'] .app .reveal-box,
+html[data-season='silvester'] .app .eliminated-box,
+html[data-season='silvester'] .app .reaction,
+html[data-season='silvester'] .app .reaction-btn,
+html[data-season='silvester'] .app .word-list li,
+html[data-season='silvester'] .app .clue-order li,
+html[data-season='silvester'] .app .vote-list .vote-btn,
+html[data-season='silvester'] .app .mode-row,
+html[data-season='silvester'] .app .asociacie-group,
+html[data-season='silvester'] .app .neprezrad-team,
+html[data-season='silvester'] .app .neprezrad-card,
+html[data-season='silvester'] .app .neprezrad-turncards li,
+html[data-season='silvester'] .app .kresli-choice,
+html[data-season='silvester'] .app .kresli-team,
+html[data-season='silvester'] .app .kresli-decisive,
+html[data-season='silvester'] .app .newgame-decisive,
+html[data-season='silvester'] .app .hk-my-char,
+html[data-season='silvester'] .app .hk-turn,
+html[data-season='silvester'] .app .hk-guess-banner,
+html[data-season='silvester'] .app .hk-reaction-btn,
+html[data-season='silvester'] .app .hk-race-track,
+html[data-season='silvester'] .app .guess-category,
+html[data-season='silvester'] .app .traffic-cell {
+  background: linear-gradient(165deg, #241d33, #17122b) !important;
+  color: var(--ink) !important;
+  border-color: rgba(212,175,55,.55) !important;
+}
+html[data-season='silvester'] .app .reaction.mine,
+html[data-season='silvester'] .app .hk-turn.mine,
+html[data-season='silvester'] .app .clue-order li.clue-turn {
+  background: linear-gradient(165deg, #3a2c10, #241a02) !important;
+  border-color: #f5c542 !important;
+}
+html[data-season='silvester'] .app .asociacie-group.matched {
+  background: linear-gradient(165deg, #312e81, #1e1b4b) !important;
+}
+html[data-season='silvester'] .app .asociacie-word,
+html[data-season='silvester'] .app .kresli-timer,
+html[data-season='silvester'] .app .kresli-choice-word,
+html[data-season='silvester'] .app .kresli-secret-word { color: #fde68a !important; }
+html[data-season='silvester'] .app .hk-card-front,
+html[data-season='silvester'] .app .hk-preview-face {
+  background: linear-gradient(165deg, #241d33, #100d1b) !important;
+  color: var(--ink) !important;
+  border-color: rgba(212,175,55,.6) !important;
+}
+html[data-season='silvester'] .app .hk-reaction-bubble {
+  background: #241d33 !important; color: var(--ink) !important;
+  border: 1.5px solid rgba(212,175,55,.6);
+}
+
+/* Kvízové a tipovacie možnosti */
+html[data-season='silvester'] .app .quiz-option,
+html[data-season='silvester'] .app .kviz-option,
+html[data-season='silvester'] .app .ttt-cell {
+  background: #241d33 !important;
+  color: var(--ink) !important;
+  border-color: rgba(212,175,55,.5) !important;
+}
+html[data-season='silvester'] .app .quiz-option:not(:disabled):hover,
+html[data-season='silvester'] .app .kviz-option:not(:disabled):hover,
+html[data-season='silvester'] .app .ttt-cell:not(:disabled):hover {
+  background: #31254a !important;
+}
+html[data-season='silvester'] .app .quiz-option.correct,
+html[data-season='silvester'] .app .kviz-option.correct,
+html[data-season='silvester'] .app .vote-btn.vote-flip {
+  background: linear-gradient(165deg, #14532d, #052e16) !important;
+  color: #dcfce7 !important;
+  border-color: #22c55e !important;
+}
+html[data-season='silvester'] .app .quiz-option.wrong,
+html[data-season='silvester'] .app .kviz-option.wrong {
+  background: linear-gradient(165deg, #7f1d1d, #450a0a) !important;
+  color: #fee2e2 !important;
+  border-color: #ef4444 !important;
+}
+html[data-season='silvester'] .app .kviz-question { color: var(--ink) !important; }
+html[data-season='silvester'] .app .kviz-fact,
+html[data-season='silvester'] .app .kviz-podium-step,
+html[data-season='silvester'] .app .cham-podium-step.step-1 {
+  background: linear-gradient(165deg, #3a2c10, #241a02) !important;
+  color: #fde68a !important;
+  border-color: rgba(212,175,55,.65) !important;
+}
+
+/* Hádaj pesničku / Čo je to? / Bleskové slová / Kto z nás? */
+html[data-season='silvester'] .app .pesnicka-segment,
+html[data-season='silvester'] .app .pesnicka-result,
+html[data-season='silvester'] .app .pesnicka-guesses li,
+html[data-season='silvester'] .app .obrazok-chip,
+html[data-season='silvester'] .app .obrazok-guesses li,
+html[data-season='silvester'] .app .obrazok-gallery-item,
+html[data-season='silvester'] .app .blesk-result-unique,
+html[data-season='silvester'] .app .blesk-reject,
+html[data-season='silvester'] .app .kto-result-top,
+html[data-season='silvester'] .app .neprezrad-turncards li.result-guessed,
+html[data-season='silvester'] .app .neprezrad-turncards li.result-forbidden {
+  background: #241d33 !important;
+  color: var(--ink) !important;
+  border-color: rgba(212,175,55,.5) !important;
+}
+html[data-season='silvester'] .app .pesnicka-guesses li.correct,
+html[data-season='silvester'] .app .obrazok-guesses li.correct,
+html[data-season='silvester'] .app .neprezrad-turncards li.result-guessed {
+  background: linear-gradient(165deg, #14532d, #052e16) !important;
+  color: #dcfce7 !important;
+  border-color: #22c55e !important;
+}
+html[data-season='silvester'] .app .neprezrad-turncards li.result-forbidden,
+html[data-season='silvester'] .app .blesk-reject {
+  background: linear-gradient(165deg, #7f1d1d, #450a0a) !important;
+  color: #fee2e2 !important;
+}
+html[data-season='silvester'] .app .pesnicka-result-text strong,
+html[data-season='silvester'] .app .pesnicka-revealed-title,
+html[data-season='silvester'] .app .obrazok-revealed-name,
+html[data-season='silvester'] .app .obrazok-gallery-title,
+html[data-season='silvester'] .app .obrazok-buzzed,
+html[data-season='silvester'] .app .obrazok-buzz-timer-text { color: #fde68a !important; }
+html[data-season='silvester'] .app .obrazok-revealed-meta,
+html[data-season='silvester'] .app .obrazok-gallery-item figcaption,
+html[data-season='silvester'] .app .obrazok-gallery-item figcaption span { color: var(--muted) !important; }
+html[data-season='silvester'] .app .pesnicka-buzz-timer-track,
+html[data-season='silvester'] .app .obrazok-buzz-timer-track { background: #241d33 !important; }
+
+/* Slovné schody */
+html[data-season='silvester'] .app .sc-card,
+html[data-season='silvester'] .app .sc-history-item,
+html[data-season='silvester'] .app .sc-endpoint,
+html[data-season='silvester'] .app .sc-example,
+html[data-season='silvester'] .app .sc-timer,
+html[data-season='silvester'] .app .sc-solution,
+html[data-season='silvester'] .app .sc-stat,
+html[data-season='silvester'] .app .sc-chain-list li,
+html[data-season='silvester'] .app .sc-stair,
+html[data-season='silvester'] .app .sc-path-step {
+  background: linear-gradient(165deg, #241d33, #17122b) !important;
+  color: var(--ink) !important;
+  border-color: rgba(212,175,55,.55) !important;
+}
+html[data-season='silvester'] .app .sc-chain-list li.sc-current,
+html[data-season='silvester'] .app .sc-stair.sc-current,
+html[data-season='silvester'] .app .sc-path-step.sc-current {
+  background: linear-gradient(165deg, #3a2c10, #241a02) !important;
+  border-color: #f5c542 !important;
+}
+html[data-season='silvester'] .app .sc-input {
+  background: #100d1b !important; color: var(--ink) !important;
+  border-color: rgba(212,175,55,.55) !important;
+}
+html[data-season='silvester'] .app .sc-hint-box {
+  background: linear-gradient(165deg, #3a2c10, #241a02) !important;
+  color: #fde68a !important;
+}
+html[data-season='silvester'] .app .sc-error,
+html[data-season='silvester'] .app .sc-timer-low {
+  background: linear-gradient(165deg, #7f1d1d, #450a0a) !important;
+  color: #fee2e2 !important;
+}
+html[data-season='silvester'] .app .sc-history-head { background: transparent !important; color: var(--ink) !important; }
+html[data-season='silvester'] .app .sc-logo-word { color: var(--ink) !important; }
+
+/* Bingo – bunky tmavé, označené červené, voľné zlaté */
+html[data-season='silvester'] .app .bingo-cell {
+  background: #241d33 !important;
+  color: #fff7e6 !important;
+  border-color: rgba(212,175,55,.55) !important;
+}
+html[data-season='silvester'] .app .bingo-cell-marked {
+  background: radial-gradient(circle at 35% 30%, #fda4af, #e11d48 70%) !important;
+  color: #fff !important;
+}
+html[data-season='silvester'] .app .bingo-cell-free {
+  background: linear-gradient(160deg, #f5c542, #d4af37) !important;
+  color: #241a02 !important;
+}
+html[data-season='silvester'] .app .bingo-history-chip,
+html[data-season='silvester'] .app .bingo-podium-step {
+  background: #241d33 !important;
+  color: var(--ink) !important;
+  border-color: rgba(212,175,55,.55) !important;
+}
+html[data-season='silvester'] .app .bingo-history-golden,
+html[data-season='silvester'] .app .bingo-podium-1 {
+  background: linear-gradient(165deg, #3a2c10, #241a02) !important;
+  color: #fde68a !important;
+  border-color: #f5c542 !important;
+}
+html[data-season='silvester'] .app .bingo-history-current {
+  background: #e11d48 !important; color: #fff !important;
+}
+html[data-season='silvester'] .app .bingo-card-letter { color: #f5c542 !important; }
+html[data-season='silvester'] .app .bingo-penalty { color: #fda4af !important; }
+
+/* Faraón – okolie tmavé, hracie karty ostávajú svetlé */
+html[data-season='silvester'] .app .faraon-suit-picker {
+  background: linear-gradient(165deg, #241d33, #17122b) !important;
+  color: var(--ink) !important;
+  border: 2px solid rgba(212,175,55,.65);
+}
+html[data-season='silvester'] .app .faraon-suit-btn {
+  background: #100d1b !important;
+  color: var(--ink) !important;
+  border-color: rgba(212,175,55,.55) !important;
+}
+html[data-season='silvester'] .app .faraon-pending {
+  background: linear-gradient(165deg, #7f1d1d, #450a0a) !important;
+  color: #fee2e2 !important;
+}
+html[data-season='silvester'] .app .faraon-rules { color: var(--ink-soft) !important; }
+html[data-season='silvester'] .app .faraon-active-suit {
+  background: linear-gradient(160deg, #f5c542, #d4af37) !important;
+  color: #241a02 !important;
+}
+
+/* Horúci symbol */
+html[data-season='silvester'] .app .symbol-stage-frozen {
+  background: linear-gradient(160deg, #164e63, #082f49) !important;
+  color: #e0f2fe !important;
+}
+html[data-season='silvester'] .app .symbol-stage-hint { color: #5eead4 !important; }
+
+/* Prípad večera – panel tmavý, papierové dôkazy ostávajú svetlé */
+html[data-season='silvester'] .app .pripad-panel,
+html[data-season='silvester'] .app .pripad-pin-gate {
+  background: linear-gradient(165deg, #241d33, #17122b 60%, #100d1b) !important;
+  color: var(--ink) !important;
+  border: 2px solid rgba(212,175,55,.65) !important;
+  box-shadow: 0 14px 30px rgba(0,0,0,.55) !important;
+}
+html[data-season='silvester'] .app .pripad-panel h2,
+html[data-season='silvester'] .app .pripad-pin-gate h2 { color: #fde68a !important; }
+html[data-season='silvester'] .app .pripad-panel .label,
+html[data-season='silvester'] .app .pripad-pin-gate label { color: var(--muted) !important; }
+html[data-season='silvester'] .app .pripad-panel input,
+html[data-season='silvester'] .app .pripad-panel textarea {
+  background: #100d1b !important;
+  color: var(--ink) !important;
+  border-color: rgba(212,175,55,.55) !important;
+}
+html[data-season='silvester'] .app .pripad-panel .pill {
+  background: #241d33 !important;
+  color: var(--ink) !important;
+  border-color: rgba(212,175,55,.5) !important;
+}
+html[data-season='silvester'] .app .pripad-panel .pill.active {
+  background: linear-gradient(160deg, #f5c542, #d4af37) !important;
+  color: #241a02 !important;
+  border-color: #fde68a !important;
+}
+html[data-season='silvester'] .app .pripad-tabs button { color: var(--muted) !important; }
+html[data-season='silvester'] .app .pripad-tabs button.active { color: #fff !important; }
+html[data-season='silvester'] .app .pripad-pause,
+html[data-season='silvester'] .app .pripad-progress,
+html[data-season='silvester'] .app .accuse-progress span {
+  background: #241d33 !important;
+  color: var(--ink) !important;
+  border-color: rgba(212,175,55,.5) !important;
+}
+
+/* Súboj mozgov – už tmavý, doladiť svetlé prvky a dopytový formulár */
+html[data-season='silvester'] .app .suboj-fact {
+  background: linear-gradient(165deg, #3a2c10, #241a02) !important;
+  color: #fde68a !important;
+  border: 1.5px solid rgba(212,175,55,.65);
+}
+html[data-season='silvester'] .app .suboj-inquiry-card {
+  background: linear-gradient(165deg, #241d33, #17122b 60%, #100d1b) !important;
+  color: var(--ink) !important;
+  border: 2px solid rgba(212,175,55,.7);
+  box-shadow: 0 14px 30px rgba(0,0,0,.55);
+}
+html[data-season='silvester'] .app .suboj-inquiry-card label,
+html[data-season='silvester'] .app .suboj-inquiry-card p { color: var(--ink-soft) !important; }
+
+/* QR kódy a kresliace plátno ostávajú svetlé (funkčné výnimky) */
+html[data-season='silvester'] .app .qr,
+html[data-season='silvester'] .app .support-qr,
+html[data-season='silvester'] .app .support-qr-fallback,
+html[data-season='silvester'] .app .suboj-qr,
+html[data-season='silvester'] .app .suboj-tv-header-qr,
+html[data-season='silvester'] .app .suboj-break-qr,
+html[data-season='silvester'] .app .kresli-paper,
+html[data-season='silvester'] .app .kresli-mini,
+html[data-season='silvester'] .app .suboj-canvas-wrap {
+  background: #fff !important;
+}

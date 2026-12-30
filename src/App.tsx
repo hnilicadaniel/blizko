@@ -9678,7 +9678,7 @@ export default function App() {
                 </article>
               ))}
             </section>
-            <section style={{ marginTop: 16, textAlign: 'left', background: '#fff', color: '#1e1b4b', borderRadius: 20, padding: 20, position: 'relative', overflow: 'hidden' }}>
+            <section className="suboj-inquiry-card" style={{ marginTop: 16, textAlign: 'left', background: '#fff', color: '#1e1b4b', borderRadius: 20, padding: 20, position: 'relative', overflow: 'hidden' }}>
               {/* Červený vodoznak cez celý dopytový formulár (30. 12. 2026):
                   celé slovo musí byť viditeľné; odoslanie je zatiaľ vypnuté. */}
               <div

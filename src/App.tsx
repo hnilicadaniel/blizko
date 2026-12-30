@@ -891,6 +891,65 @@ function MascotImg({
 }
 
 
+/** Klopajúci avatari na dlaždiciach (Daniel 31. 12. 2026): ceruzka, robot
+ *  a papagáj klopú na sklo, žmurkajú a usmievajú sa. Videá sú bez zvuku
+ *  v public/maskoti/ ako base64 text (snapshot push berie len UTF-8).
+ *  Pri obmedzenom pohybe alebo kým sa video načíta, ostáva pôvodný maskot. */
+const KNOCKING_MASCOTS: Partial<Record<HomeMode, string>> = {
+  hadaj: 'klopanie-papagaj',
+  cmaranica: 'klopanie-ceruzka',
+  obrazok: 'klopanie-robot',
+}
+const knockingUrlCache = new Map<string, Promise<string>>()
+function loadKnockingUrl(name: string): Promise<string> {
+  let pr = knockingUrlCache.get(name)
+  if (!pr) {
+    pr = fetch(`/maskoti/${name}.b64.txt`)
+      .then((r) => {
+        if (!r.ok) throw new Error(name)
+        return r.text()
+      })
+      .then((t) => `data:video/mp4;base64,${t.replace(/\s/g, '')}`)
+    pr.catch(() => knockingUrlCache.delete(name))
+    knockingUrlCache.set(name, pr)
+  }
+  return pr
+}
+function KnockingMascot({ mode, size = 56 }: { mode: HomeMode; size?: number }) {
+  const name = KNOCKING_MASCOTS[mode]
+  const [url, setUrl] = useState<string | null>(null)
+  const [reduced] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  )
+  useEffect(() => {
+    if (!name || reduced) return
+    let alive = true
+    loadKnockingUrl(name)
+      .then((u) => {
+        if (alive) setUrl(u)
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [name, reduced])
+  if (!name || reduced || !url) return <MascotImg mode={mode} size={size} />
+  return (
+    <video
+      className="mascot-knocking"
+      src={url}
+      autoPlay
+      muted
+      loop
+      playsInline
+      preload="auto"
+      aria-hidden="true"
+      tabIndex={-1}
+      style={{ height: size, width: 'auto' }}
+    />
+  )
+}
+
 /** Logo Krčmový kvíz č. 3 — drevené s tabuľou (Daniel vybral 13. 12. 2026). */
 let kvizLogoPromise: Promise<string> | null = null
 function KvizLogoImg() {
@@ -9015,7 +9074,7 @@ export default function App() {
       key: 'hadaj',
       icon: (
         <span className="game-tile-mascot">
-          <MascotImg mode="hadaj" size={56} />
+          <KnockingMascot mode="hadaj" size={56} />
         </span>
       ),
       name: 'Hádaj slovo',
@@ -9063,7 +9122,7 @@ export default function App() {
       key: 'cmaranica',
       icon: (
         <span className="game-tile-mascot">
-          <MascotImg mode="cmaranica" size={56} />
+          <KnockingMascot mode="cmaranica" size={56} />
         </span>
       ),
       name: 'Čmáranica',
@@ -9123,7 +9182,7 @@ export default function App() {
       key: 'obrazok',
       icon: (
         <span className="game-tile-mascot">
-          <MascotImg mode="obrazok" size={56} />
+          <KnockingMascot mode="obrazok" size={56} />
         </span>
       ),
       name: 'Čo je to?',

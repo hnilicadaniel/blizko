@@ -7243,3 +7243,22 @@ html[data-season='silvester'] .app .suboj-canvas-wrap {
   .game-tile-mascot img, .game-tile-mascot svg,
   .game-tile-suboj-mascot img, .game-tile-suboj-mascot svg { animation: none !important; }
 }
+
+/* Klopajúci avatari na dlaždiciach (Daniel 31. 12. 2026): pohyb je vo videu,
+   preto žiadna ďalšia CSS animácia; tmavé sklo so zaoblenými rohmi. */
+.game-tile-mascot video.mascot-knocking {
+  display: block;
+  width: auto;
+  height: 56px;
+  max-width: 100%;
+  object-fit: cover;
+  border-radius: 10px;
+  pointer-events: none;
+  animation: none !important;
+}
+@media (max-width: 899px) {
+  .game-tile-mascot video.mascot-knocking { height: 40px; border-radius: 8px; }
+}
+@media (min-width: 900px) {
+  .game-tile-mascot video.mascot-knocking { height: 84px; border-radius: 14px; }
+}

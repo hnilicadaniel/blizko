@@ -23,6 +23,7 @@
 // Tento modul je čistý (bez DB a siete), aby sa dal testovať mimo
 // Dena; game-core.ts z neho berie konštanty a URL, aby sa hodnoty
 // nerozišli medzi view a endpointom.
+import { envBinding, envGet } from './env.ts'
 
 // --- Konštanty (jediný zdroj pravdy pre core aj endpoint) ----------
 
@@ -75,17 +76,20 @@ export function mediaKeyEquals(a: unknown, b: unknown): boolean {
 
 function mediaUrl(params: Record<string, string>): string {
   const qs = new URLSearchParams(params).toString()
-  // Cloudflare (29. 12. 2026): MEDIA_BASE_URL = https://blizko.win/api/game-api.
+  // Cloudflare (29. 12. 2026): MEDIA_BASE_URL =
+  // https://blizko.win/api/game-api (MIGRATION-MAP §4, nastavené
+  // vo wrangler.toml.example / Pages vars). Keby premenná na
+  // Cloudflare chýbala, D1 binding DB prezradí prostredie a
+  // použije sa tá istá adresa natvrdo — médiá nesmú potichu
+  // ukazovať na Supabase, ktorý tam už nebeží.
   // Supabase: SUPABASE_URL dodáva Edge Function automaticky.
   // Mimo servera (testy) je základ prázdny a URL je relatívna.
-  const g = globalThis as {
-    __BLIZKO_ENV__?: Record<string, string>
-    Deno?: { env: { get(k: string): string | undefined } }
-  }
-  const cfBase = g.__BLIZKO_ENV__?.MEDIA_BASE_URL
+  const cfBase = envGet('MEDIA_BASE_URL').replace(/\/+$/, '')
   if (cfBase) return `${cfBase}?${qs}`
-  const supabaseUrl = g.Deno?.env.get('SUPABASE_URL') ?? ''
-  return `${supabaseUrl}/functions/v1/game-api?${qs}`
+  const supabaseUrl = envGet('SUPABASE_URL').replace(/\/+$/, '')
+  if (supabaseUrl) return `${supabaseUrl}/functions/v1/game-api?${qs}`
+  if (envBinding('DB')) return `https://blizko.win/api/game-api?${qs}`
+  return `/functions/v1/game-api?${qs}`
 }
 
 /** URL jednej dlaždice obrázka. Kód hry v URL nie je tajný (hráči ho

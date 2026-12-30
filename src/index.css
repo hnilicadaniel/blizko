@@ -4785,6 +4785,29 @@ html[data-theme] .app:not(.theme-kviz) .rule-top {
   font-size: 13px;
   opacity: 0.75;
 }
+.support-iban {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 233, 196, 0.55);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.28);
+  color: #fff7e6;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+.support-iban strong {
+  font-size: 12px;
+  color: #ffd166;
+  white-space: nowrap;
+}
 .support-skip {
   margin: 0;
   font-size: 12.5px;

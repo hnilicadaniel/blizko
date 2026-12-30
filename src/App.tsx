@@ -3,6 +3,8 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type
 // PAY by square QR pre dobrovoľnú podporu hry (príjemca tím BLIZKO, poznámka „blizko", bez sumy)
 const SUPPORT_QR_PAYLOAD =
   '0804400068PGVIQ09C97P8IB3OO91L09H9VE7VT5E8J0JKR4U9VLUTGCK9MV5JBLF912OASGTJ7GDQCCDTFHMD1S6ML0U8G726HHT5T78Q27ANVU75O00'
+const SUPPORT_IBAN = 'LT203250099524460308'
+const SUPPORT_IBAN_FORMATTED = SUPPORT_IBAN.replace(/(.{4})/g, '$1 ').trim()
 import * as game from './lib/game'
 import './components/bingo.css'
 import './components/faraon.css'
@@ -586,6 +588,7 @@ function SupportOverlay({ onClose }: { onClose: () => void }) {
       : 'video',
   )
   const [media, setMedia] = useState<{ videoUrl: string; finalUrl: string } | null>(null)
+  const [ibanCopied, setIbanCopied] = useState(false)
   const videoRef = useRef<HTMLVideoElement | null>(null)
 
   useEffect(() => {
@@ -681,11 +684,29 @@ function SupportOverlay({ onClose }: { onClose: () => void }) {
         )}
       </div>
       {phase === 'final' && (
-        <p className="support-note">
+        <div className="support-note">
           Hra je zadarmo. Ak chceš tím BLIZKO podporiť, naskenuj
           QR kód v bankovej appke a zvoľ si sumu podľa seba. Ďakujeme! 🍺
           <span>Príjemca: tím BLIZKO · poznámka: blizko</span>
-        </p>
+          <span>Ak QR kód nevieš naskenovať, použi IBAN:</span>
+          <button
+            type="button"
+            className="support-iban"
+            onClick={async (e) => {
+              e.stopPropagation()
+              try {
+                await navigator.clipboard.writeText(SUPPORT_IBAN)
+                setIbanCopied(true)
+              } catch {
+                setIbanCopied(false)
+              }
+            }}
+            aria-label="Kopírovať IBAN"
+          >
+            {SUPPORT_IBAN_FORMATTED}
+            <strong>{ibanCopied ? '✓ Skopírované' : 'Kopírovať'}</strong>
+          </button>
+        </div>
       )}
       <p className="support-skip">Ťuknutím preskočiť</p>
     </div>

@@ -6498,9 +6498,41 @@ html[data-season='silvester'] .app[class] {
   color: var(--ink);
 }
 html[data-season='silvester'] .doodles, html[data-season='silvester'] .neon-doodles, html[data-season='silvester'] .beer-bg { display: none !important; }
-/* Bez ohňostrojov a padajúcich konfiet — nesmú prekrývať hru ani QR kód. */
+/* Ohňostroje len v pozadí: vrstva je pod obsahom (z-index 0 < .content 1),
+   neprekrýva karty, QR kód ani ovládanie a nezachytáva ťuknutia. */
 html[data-season='silvester'] .app::before,
-html[data-season='silvester'] .app::after { content: none !important; }
+html[data-season='silvester'] .app::after {
+  content: "";
+  position: fixed;
+  z-index: 0;
+  width: 52vmin;
+  height: 52vmin;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: .52;
+  -webkit-mask-image: radial-gradient(circle, transparent 0 16%, #000 20% 56%, transparent 72%);
+  mask-image: radial-gradient(circle, transparent 0 16%, #000 20% 56%, transparent 72%);
+  animation: silvester-firework-pulse 3.8s ease-in-out infinite;
+}
+html[data-season='silvester'] .app::before {
+  top: -16vmin;
+  left: -14vmin;
+  background: repeating-conic-gradient(from 4deg, rgba(245,197,66,.95) 0 1.6deg, transparent 1.6deg 11deg);
+}
+html[data-season='silvester'] .app::after {
+  top: 2vmin;
+  right: -18vmin;
+  background: repeating-conic-gradient(from 9deg, rgba(236,72,153,.9) 0 1.5deg, transparent 1.5deg 12deg);
+  animation-delay: -1.9s;
+}
+@keyframes silvester-firework-pulse {
+  0%, 100% { transform: scale(.88); opacity: .34; }
+  50% { transform: scale(1.04); opacity: .58; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-season='silvester'] .app::before,
+  html[data-season='silvester'] .app::after { animation: none; }
+}
 /* Logo ostáva v pôvodných farbách, pod ním zlatý PF 2027 banner. */
 html[data-season='silvester'] .home-hero { padding-top: 40px; }
 html[data-season='silvester'] .home-hero::after {

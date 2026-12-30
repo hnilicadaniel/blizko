@@ -6470,3 +6470,174 @@ html[data-season='autumn'] .app .bottom-nav { border-top: 2px solid rgba(249,115
 .pripad-pin-gate input{font-size:24px;letter-spacing:8px;text-align:center}
 .pripad-pin-dog{display:flex;justify-content:center;line-height:1}
 .pripad-pin-error{margin:0;color:#b91c1c;font-weight:800}
+
+/* =====================================================================
+   SILVESTROVSKÝ DIZAJN – návrh B čierno-zlatá polnoc (30. 12. 2026)
+   Platí pri html[data-season='silvester'] — automaticky 30. 12. – 2. 1.
+   Veľké ohňostroje, padajúce konfety, zlatý banner PF 2027, tmavé
+   dlaždice so zlatými rámami. Vianočný dizajn týmto končí.
+   ===================================================================== */
+:root[data-season='silvester'], :root[data-season='silvester'][data-theme='light'] {
+  --bg: #0a0a12; --bg2: #14101f; --bg3: #050508;
+  --surface: #fffaf0; --surface-soft: #fdf0d5;
+  --ink: #2b1a08; --ink-soft: rgba(43,26,8,.74); --muted: rgba(43,26,8,.58);
+  --accent: #f5c542; --pink: #ec4899;
+  --border: rgba(212,175,55,.45);
+  --join: #b8860b; --join-t: #ffffff;
+  --shadow-c: 0 12px 26px rgba(0,0,0,.55);
+}
+html[data-season='silvester'], html[data-season='silvester'] body { background: #050508 !important; }
+html[data-season='silvester'] body { color: var(--ink); }
+html[data-season='silvester'] .app[class] {
+  background:
+    radial-gradient(circle at 14% 10%, rgba(245,197,66,.20) 0 60px, transparent 150px),
+    radial-gradient(circle at 86% 8%, rgba(236,72,153,.18) 0 55px, transparent 140px),
+    radial-gradient(circle at 80% 78%, rgba(56,189,248,.14) 0 60px, transparent 150px),
+    radial-gradient(circle at 8% 86%, rgba(168,85,247,.16) 0 55px, transparent 140px),
+    linear-gradient(170deg, #17122b 0%, #0a0a12 48%, #050508 100%);
+  color: var(--ink);
+}
+html[data-season='silvester'] .doodles, html[data-season='silvester'] .neon-doodles, html[data-season='silvester'] .beer-bg { display: none !important; }
+/* Ohňostroje: farebné výbuchy z lúčov, pulzujú a striedajú sa. */
+html[data-season='silvester'] .app::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle, #fff7ae 0 3px, rgba(245,197,66,.9) 4px, transparent 10px),
+    radial-gradient(circle, #fbcfe8 0 3px, rgba(236,72,153,.9) 4px, transparent 10px),
+    radial-gradient(circle, #bae6fd 0 3px, rgba(56,189,248,.9) 4px, transparent 10px),
+    radial-gradient(circle, #ddd6fe 0 3px, rgba(168,85,247,.9) 4px, transparent 10px),
+    repeating-conic-gradient(from 0deg at 16% 14%, rgba(245,197,66,.85) 0deg 2deg, transparent 2deg 18deg),
+    repeating-conic-gradient(from 10deg at 84% 10%, rgba(236,72,153,.8) 0deg 2deg, transparent 2deg 18deg),
+    repeating-conic-gradient(from 5deg at 72% 42%, rgba(56,189,248,.7) 0deg 2deg, transparent 2deg 20deg),
+    repeating-conic-gradient(from 14deg at 24% 58%, rgba(168,85,247,.7) 0deg 2deg, transparent 2deg 20deg);
+  background-size:
+    340px 340px, 300px 300px, 280px 280px, 260px 260px,
+    300px 300px, 260px 260px, 220px 220px, 200px 200px;
+  background-position:
+    2% 2%, 88% 0%, 66% 34%, 12% 50%,
+    2% 2%, 88% 0%, 66% 34%, 12% 50%;
+  background-repeat: no-repeat;
+  -webkit-mask-image:
+    radial-gradient(circle at 16% 14%, #000 0 90px, transparent 150px),
+    radial-gradient(circle at 84% 10%, #000 0 80px, transparent 135px),
+    radial-gradient(circle at 72% 42%, #000 0 65px, transparent 115px),
+    radial-gradient(circle at 24% 58%, #000 0 60px, transparent 105px);
+  mask-image:
+    radial-gradient(circle at 16% 14%, #000 0 90px, transparent 150px),
+    radial-gradient(circle at 84% 10%, #000 0 80px, transparent 135px),
+    radial-gradient(circle at 72% 42%, #000 0 65px, transparent 115px),
+    radial-gradient(circle at 24% 58%, #000 0 60px, transparent 105px);
+  animation: silvester-fireworks 3.2s ease-in-out infinite alternate;
+}
+@keyframes silvester-fireworks {
+  from { opacity: .45; transform: scale(.985); }
+  to { opacity: 1; transform: scale(1.015); }
+}
+/* Padajúce zlaté konfety a hviezdičky. */
+html[data-season='silvester'] .app::after {
+  content: "";
+  position: fixed;
+  inset: -160px 0;
+  z-index: 3;
+  pointer-events: none;
+  background-image:
+    radial-gradient(ellipse 6px 3px, rgba(245,197,66,.95) 0 60%, transparent 72%),
+    radial-gradient(ellipse 5px 3px, rgba(236,72,153,.9) 0 60%, transparent 72%),
+    radial-gradient(circle, rgba(255,255,255,.9) 0 2px, transparent 3px),
+    radial-gradient(ellipse 6px 3px, rgba(56,189,248,.85) 0 60%, transparent 72%);
+  background-size: 140px 140px, 210px 210px, 170px 170px, 260px 260px;
+  background-position: 0 0, 80px 50px, 40px 90px, 130px 30px;
+  animation: xmas-snow 14s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-season='silvester'] .app::before,
+  html[data-season='silvester'] .app::after { animation: none !important; }
+}
+/* Logo ostáva v pôvodných farbách, pod ním zlatý PF 2027 banner. */
+html[data-season='silvester'] .home-hero { padding-top: 40px; }
+html[data-season='silvester'] .home-hero::after {
+  content: "✦ PF 2027 ✦";
+  display: inline-block;
+  margin-top: 10px;
+  padding: 7px 26px;
+  border: 2px solid #d4af37;
+  border-radius: 999px;
+  background: linear-gradient(160deg, #2a2110, #14101f 60%, #000);
+  color: #f5c542;
+  font-weight: 900;
+  font-size: clamp(18px, 5vw, 24px);
+  letter-spacing: .14em;
+  text-shadow: 0 0 14px rgba(245,197,66,.75);
+  box-shadow: 0 10px 26px rgba(0,0,0,.6), inset 0 0 18px rgba(212,175,55,.25);
+}
+html[data-season='silvester'][data-theme] .app .tagline, html[data-season='silvester'][data-theme] .app .mode-note, html[data-season='silvester'][data-theme] .app .carousel-hint, html[data-season='silvester'][data-theme] .app .mode-players, html[data-season='silvester'][data-theme] .app .hero .muted, html[data-season='silvester'] .app .more-screen h2, html[data-season='silvester'] .app .copyright-footer {
+  color: #fde68a !important;
+  text-shadow: 0 2px 8px rgba(0,0,0,.65);
+}
+html[data-season='silvester'] .app .carousel-dot { border-color: rgba(253,230,138,.75); background: rgba(255,255,255,.28); }
+html[data-season='silvester'] .app .carousel-dot.active { background: #f5c542; }
+/* Karty: teplý krém so zlatým rámom (čitateľnosť ako vo vianočnej). */
+html[data-season='silvester'] .app .card, html[data-season='silvester'] .app .panel, html[data-season='silvester'] .app .form-card, html[data-season='silvester'] .app .more-row, html[data-season='silvester'] .app .players li, html[data-season='silvester'] .app .scoreboard li, html[data-season='silvester'] .app .rebricek-row {
+  background: linear-gradient(180deg, #fffdf6 0%, #fff7e6 100%);
+  color: var(--ink);
+  border: 2px solid rgba(212,175,55,.8);
+  box-shadow: 0 14px 30px rgba(0,0,0,.5);
+}
+html[data-season='silvester'] .app .panel-header { background: linear-gradient(140deg,#2a2110,#14101f); color: #fde68a; }
+html[data-season='silvester'] .app input, html[data-season='silvester'] .app textarea, html[data-season='silvester'] .app select {
+  background: #fffdf6; color: var(--ink); border-color: rgba(180,140,30,.5);
+}
+html[data-season='silvester'] .app input:focus, html[data-season='silvester'] .app textarea:focus { border-color: #d4af37; }
+/* Tlačidlá: zlatá primárna, tmavé aktívne pilulky so zlatom. */
+html[data-season='silvester'] .app .btn.primary, html[data-season='silvester'] .app .home-cta.primary {
+  background: linear-gradient(160deg,#f5c542 0%,#d4af37 55%,#9a7b1e 100%) !important;
+  color: #241a02 !important;
+  border: 2px solid #fde68a !important;
+  box-shadow: 0 12px 26px rgba(0,0,0,.55), 0 0 18px rgba(245,197,66,.35) !important;
+}
+html[data-season='silvester'] .app .btn.ghost, html[data-season='silvester'] .app .icon-btn {
+  background: #fffaf0; color: #241a02; border: 2px solid rgba(212,175,55,.85);
+}
+html[data-season='silvester'] .app .pill { background: #fdf0d5; color: var(--ink); border-color: rgba(180,140,30,.45); }
+html[data-season='silvester'] .app .pill.active, html[data-season='silvester'] .app .profile-choice.active, html[data-season='silvester'] .app .rules-pill.active {
+  background: linear-gradient(140deg,#2a2110,#14101f) !important;
+  border-color: #d4af37 !important; color: #f5c542 !important;
+}
+html[data-season='silvester'] .app .game-code { background: linear-gradient(140deg,#2a2110,#000); color: #f5c542; border: 1.5px solid #d4af37; }
+html[data-season='silvester'] .app .badge.you { background: #d4af37; color: #241a02; }
+html[data-season='silvester'] .app .sb-points { color: #9a7b1e; }
+html[data-season='silvester'] .app .scoreboard li.me { border-color: #d4af37; }
+html[data-season='silvester'] .app .rule-num { background: linear-gradient(140deg,#2a2110,#000); color: #f5c542; }
+html[data-season='silvester'] .app .more-icon { background: linear-gradient(140deg,#d4af37,#14101f); }
+html[data-season='silvester'] .app .profile-switch.on { background: #d4af37; border-color: #fde68a; }
+html[data-season='silvester'] .app .toast { background: #14101f; color: #fde68a; border: 1.5px solid #d4af37; }
+/* Dlaždice hier: tmavé so zlatými rámami (návrh B), maskoti ostávajú. */
+html[data-season='silvester'] .app .game-tile {
+  background: linear-gradient(165deg, #241d33 0%, #14101f 55%, #050508 100%) !important;
+  border: 2px solid #d4af37;
+  color: #fff7e6;
+  box-shadow: 0 14px 28px rgba(0,0,0,.6), inset 0 0 22px rgba(212,175,55,.12);
+}
+html[data-season='silvester'] .app .game-tile-name, html[data-season='silvester'] .app .game-tile-players { color: #fff7e6; }
+html[data-season='silvester'] .app .game-tile-suboj { border-color: #d4af37; }
+html[data-season='silvester'] .app .rules-banner {
+  border: 2px solid #d4af37;
+  box-shadow: 0 14px 30px rgba(0,0,0,.55);
+}
+/* Spodná navigácia: čierna so zlatou linkou. */
+html[data-season='silvester'] .app .bottom-nav {
+  background: linear-gradient(180deg,#17122b,#050508);
+  border-top: 2px solid #d4af37;
+  box-shadow: 0 -12px 30px rgba(0,0,0,.6);
+}
+html[data-season='silvester'] .app .bottom-nav button { color: #fde68a; }
+html[data-season='silvester'] .app .bottom-nav button.active {
+  color: #241a02;
+  background: linear-gradient(160deg,#f5c542,#d4af37);
+}
+html[data-season='silvester'] .app .more-screen, html[data-season='silvester'] .app .rules-screen { margin-top: 16px; }
+html[data-season='silvester'] .copyright-footer { color: rgba(253,230,138,.85) !important; }

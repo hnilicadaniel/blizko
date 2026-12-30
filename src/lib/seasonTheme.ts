@@ -1,16 +1,17 @@
 // Sezónne témy (dávka 3, 18. 12. 2026): vzhľad podľa obdobia.
 // Voľba hráča sa ukladá len na zariadení; „auto“ prepína podľa dátumu.
-// Vianočná téma je dočasná (1. 12. – 6. 1.) a dá sa kedykoľvek vypnúť
+// Silvestrovská téma platí 30. 12. – 2. 1., vianočná 1. – 29. 12. a dá sa kedykoľvek vypnúť
 // voľbou „Bez sezónnej témy“ alebo inou témou. Rovnaká logika je aj
 // v inline skripte v index.html (nastaví tému ešte pred vykreslením).
 
-export type SeasonChoice = 'auto' | 'xmas' | 'winter' | 'spring' | 'summer' | 'autumn' | 'none'
-export type SeasonTheme = 'xmas' | 'winter' | 'spring' | 'summer' | 'autumn' | 'none'
+export type SeasonChoice = 'auto' | 'silvester' | 'xmas' | 'winter' | 'spring' | 'summer' | 'autumn' | 'none'
+export type SeasonTheme = 'silvester' | 'xmas' | 'winter' | 'spring' | 'summer' | 'autumn' | 'none'
 
 export const SEASON_KEY = 'blizko-season-theme'
 
 export const SEASON_OPTIONS: { v: SeasonChoice; label: string }[] = [
   { v: 'auto', label: '🔄 Automaticky' },
+  { v: 'silvester', label: '🎆 Silvestrovská' },
   { v: 'xmas', label: '🎄 Vianočná' },
   { v: 'winter', label: '❄️ Zimná' },
   { v: 'spring', label: '🌸 Jarná' },
@@ -20,6 +21,7 @@ export const SEASON_OPTIONS: { v: SeasonChoice; label: string }[] = [
 ]
 
 export const SEASON_LABELS: Record<SeasonTheme, string> = {
+  silvester: '🎆 silvestrovská',
   xmas: '🎄 vianočná',
   winter: '❄️ zimná',
   spring: '🌸 jarná',
@@ -29,6 +31,7 @@ export const SEASON_LABELS: Record<SeasonTheme, string> = {
 }
 
 const SEASON_THEME_COLORS: Record<SeasonTheme, string> = {
+  silvester: '#0a0a12',
   xmas: '#07351f',
   winter: '#164e63',
   spring: '#14532d',
@@ -41,7 +44,8 @@ const SEASON_THEME_COLORS: Record<SeasonTheme, string> = {
 export function seasonForDate(date: Date): SeasonTheme {
   const m = date.getMonth() + 1
   const d = date.getDate()
-  if (m === 12 || (m === 1 && d <= 6)) return 'xmas'
+  if ((m === 12 && d >= 30) || (m === 1 && d <= 2)) return 'silvester'
+  if (m === 12) return 'xmas'
   if (m === 1 || m === 2) return 'winter'
   if (m >= 3 && m <= 5) return 'spring'
   if (m >= 6 && m <= 8) return 'summer'
@@ -51,7 +55,7 @@ export function seasonForDate(date: Date): SeasonTheme {
 export function readSeasonChoice(): SeasonChoice {
   try {
     const v = localStorage.getItem(SEASON_KEY)
-    if (v === 'xmas' || v === 'winter' || v === 'spring' || v === 'summer' || v === 'autumn' || v === 'none') {
+    if (v === 'silvester' || v === 'xmas' || v === 'winter' || v === 'spring' || v === 'summer' || v === 'autumn' || v === 'none') {
       return v
     }
   } catch {

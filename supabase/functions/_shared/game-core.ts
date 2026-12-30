@@ -6980,6 +6980,25 @@ export async function saveKresliStrokes(
   })
 }
 
+/** Ľahká autentifikácia pre živé ťahy: len id/mode/kresli_state hry
+ *  a id hráča podľa tokenu, paralelne — loadGame ťahá celý riadok
+ *  hry so všetkými stavmi a pri 300 ms intervale je to zbytočné. */
+async function loadKresliLive(
+  code: string,
+  token: string,
+): Promise<{ gameId: string; playerId: string; state: KresliState | null } | null> {
+  if (!isValidGameCode(code)) return null
+  const tokenHash = await hashToken(token)
+  const [gameRes, playerRes] = await Promise.all([
+    supabase.from('games').select('id, mode, kresli_state').eq('code', normalizeCode(code)).maybeSingle(),
+    supabase.from('players').select('id, game_id').eq('token_hash', tokenHash).eq('active', true).maybeSingle(),
+  ])
+  const game = gameRes.data as { id: string; mode: string; kresli_state: unknown } | null
+  const player = playerRes.data as { id: string; game_id: string } | null
+  if (!game || game.mode !== 'kresli' || !player || player.game_id !== game.id) return null
+  return { gameId: game.id, playerId: player.id, state: parseKresli(game.kresli_state) }
+}
+
 /** Živé ťahy bežiaceho kola bez broadcastu (Cloudflare záloha):
  *  kresliaci nahráva celé plátno (klient najviac raz za ~700 ms),
  *  hádači ho dostanú vo view pri pollingu getState. Len kresliaci,
@@ -6992,11 +7011,11 @@ export async function saveKresliLiveStrokes(
   roundSeq: number,
   strokes: KresliStroke[],
 ): Promise<void> {
-  const { game, me } = await loadGame(code, token)
-  if (game.mode !== 'kresli') throw new Error('Toto nie je režim Čmáranica.')
+  const live = await loadKresliLive(code, token)
+  if (!live) return
   const clean = sanitizeKresliStrokes(strokes)
-  await updateKresli(game.id, (s) => {
-    if (s.phase !== 'drawing' || s.drawerId !== me.id) return null
+  await updateKresli(live.gameId, (s) => {
+    if (s.phase !== 'drawing' || s.drawerId !== live.playerId) return null
     if ((s.roundSeq ?? 0) !== roundSeq) return null
     s.liveStrokes = { roundSeq, strokes: clean, updatedAt: new Date().toISOString() }
     return s
@@ -7015,13 +7034,13 @@ export async function getKresliLiveStrokes(
   roundSeq: number,
   knownUpdatedAt?: string | null,
 ): Promise<{ updatedAt: string | null; strokes: KresliStroke[] | null }> {
-  const { game, me } = await loadGame(code, token)
-  if (game.mode !== 'kresli') return { updatedAt: null, strokes: null }
-  const state = await fetchKresliState(game.id)
+  const live = await loadKresliLive(code, token)
+  if (!live) return { updatedAt: null, strokes: null }
+  const state = live.state
   if (
     !state ||
     state.phase !== 'drawing' ||
-    state.drawerId === me.id ||
+    state.drawerId === live.playerId ||
     (state.roundSeq ?? 0) !== roundSeq ||
     !state.liveStrokes ||
     state.liveStrokes.roundSeq !== roundSeq

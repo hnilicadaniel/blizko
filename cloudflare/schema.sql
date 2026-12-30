@@ -211,3 +211,15 @@ CREATE INDEX IF NOT EXISTS daily_challenge_day_idx
   ON daily_challenge_results (day, kind);
 CREATE INDEX IF NOT EXISTS daily_challenge_name_day_idx
   ON daily_challenge_results (name_key, day);
+
+-- Živé ťahy Čmáranice (30. 12. 2026): jeden malý riadok na hru,
+-- aby sa pri kreslení neprepisoval celý JSON stav hry. Server si
+-- tabuľku vie vytvoriť aj lenivo sám (ensureKresliLiveTable).
+CREATE TABLE IF NOT EXISTS kresli_live (
+  game_id TEXT PRIMARY KEY,
+  round_seq INTEGER,
+  seq INTEGER,
+  epoch INTEGER,
+  strokes TEXT,
+  updated_at TEXT
+);

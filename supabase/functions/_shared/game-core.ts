@@ -4114,7 +4114,20 @@ export async function getState(code: string, token: string): Promise<GameState> 
   // Režim Čmáranica: slovo aj ponuku vidí len kresliaci (kresliView).
   let kresli: KresliView | null = null
   if (game.mode === 'kresli') {
-    kresli = kresliView(parseKresli(game.kresli_state), me, allPlayers)
+    const kresliState = parseKresli(game.kresli_state)
+    // Živé ťahy žijú v malej tabuľke kresli_live — snapshot vo view
+    // (poistka popri delta pollingu) sa preto preberá odtiaľ.
+    if (
+      kresliState &&
+      kresliState.phase === 'drawing' &&
+      kresliState.drawerId !== me.id
+    ) {
+      const liveRow = await fetchKresliLiveRow(game.id)
+      if (liveRow && liveRow.roundSeq === (kresliState.roundSeq ?? 0)) {
+        kresliState.liveStrokes = liveRow
+      }
+    }
+    kresli = kresliView(kresliState, me, allPlayers)
   }
   // Režim Hádaj kto: vlastný výber vidí len vlastník, súperov až
   // v reveal/finished (hadajKtoView).
@@ -7006,10 +7019,71 @@ export async function saveKresliStrokes(
   })
 }
 
+/** Živé ťahy majú vlastnú malú D1 tabuľku kresli_live (jeden riadok
+ *  na hru). Predtým sa každých ~50–80 ms prepisoval celý JSON stav
+ *  hry vrátane galérie a zvyšovala sa verzia stavu, takže tipy
+ *  hráčov narážali na CAS konflikty a zápis bol zbytočne ťažký.
+ *  Tabuľka sa vytvorí lenivo pri prvom použití v isolate; ak sa to
+ *  nepodarí, ostáva stará cesta cez kresli_state.liveStrokes. */
+let kresliLiveTableReady: Promise<boolean> | null = null
+function ensureKresliLiveTable(db: {
+  prepare: (sql: string) => { run: () => Promise<unknown> }
+}): Promise<boolean> {
+  if (!kresliLiveTableReady) {
+    kresliLiveTableReady = (async () => {
+      try {
+        await db.prepare(
+          `CREATE TABLE IF NOT EXISTS kresli_live (
+             game_id TEXT PRIMARY KEY,
+             round_seq INTEGER,
+             seq INTEGER,
+             epoch INTEGER,
+             strokes TEXT,
+             updated_at TEXT
+           )`,
+        ).run()
+        return true
+      } catch {
+        kresliLiveTableReady = null
+        return false
+      }
+    })()
+  }
+  return kresliLiveTableReady
+}
+
+/** Riadok kresli_live pre snapshot vo view hry; null mimo D1,
+ *  pri chýbajúcej tabuľke aj pri akejkoľvek chybe (view potom
+ *  použije starý liveStrokes z kresli_state, ak tam je). */
+async function fetchKresliLiveRow(
+  gameId: string,
+): Promise<NonNullable<KresliState['liveStrokes']> | null> {
+  const db = envBinding('DB')
+  if (!db || typeof db.prepare !== 'function') return null
+  try {
+    if (!(await ensureKresliLiveTable(db))) return null
+    const row = await db.prepare(
+      `SELECT round_seq, seq, epoch, strokes, updated_at
+         FROM kresli_live WHERE game_id = ? LIMIT 1`,
+    ).bind(gameId).first()
+    if (!row || typeof row.strokes !== 'string') return null
+    return {
+      roundSeq: typeof row.round_seq === 'number' ? row.round_seq : 0,
+      strokes: JSON.parse(row.strokes) as KresliStroke[],
+      updatedAt: typeof row.updated_at === 'string' ? row.updated_at : '',
+      seq: typeof row.seq === 'number' ? row.seq : 0,
+      epoch: typeof row.epoch === 'number' ? row.epoch : 0,
+    }
+  } catch {
+    return null
+  }
+}
+
 /** Ľahká autentifikácia pre živé ťahy. Na Cloudflare jeden D1 dotaz
- *  spojí hru aj hráča podľa tokenu; mimo D1 dva paralelné dotazy.
- *  loadGame ťahá celý riadok hry so všetkými stavmi a pri intervale
- *  okolo 100 ms je to zbytočné. */
+ *  spojí hru aj hráča podľa tokenu a vytiahne len polia, ktoré živý
+ *  kanál potrebuje (fáza, kresliaci, kolo, verzia) plus riadok
+ *  kresli_live — nie celý kresli_state s galériou predošlých kôl.
+ *  Mimo D1 dva paralelné dotazy. */
 async function loadKresliLive(
   code: string,
   token: string,
@@ -7019,23 +7093,56 @@ async function loadKresliLive(
   const db = envBinding('DB')
   if (db && typeof db.prepare === 'function') {
     try {
+      const tableReady = await ensureKresliLiveTable(db)
       const row = await db.prepare(
         `SELECT g.id AS game_id, p.id AS player_id,
-                json_extract(g.data, '$.kresli_state') AS kresli_state
+                json_extract(g.data, '$.kresli_state.phase') AS phase,
+                json_extract(g.data, '$.kresli_state.drawerId') AS drawer_id,
+                json_extract(g.data, '$.kresli_state.roundSeq') AS round_seq,
+                json_extract(g.data, '$.kresli_state.version') AS version,
+                json_extract(g.data, '$.kresli_state.liveStrokes') AS legacy_live
+                ${tableReady
+                  ? `, kl.round_seq AS kl_round, kl.seq AS kl_seq,
+                     kl.epoch AS kl_epoch, kl.strokes AS kl_strokes,
+                     kl.updated_at AS kl_updated`
+                  : ''}
            FROM games g
            JOIN players p
              ON p.game_id = g.id AND p.token_hash = ? AND p.active = 1
+           ${tableReady ? 'LEFT JOIN kresli_live kl ON kl.game_id = g.id' : ''}
           WHERE g.code = ? AND g.mode = 'kresli'
           LIMIT 1`,
       ).bind(tokenHash, normalizeCode(code)).first()
       if (!row) return null
-      const rawState = typeof row.kresli_state === 'string'
-        ? JSON.parse(row.kresli_state)
-        : row.kresli_state
+      let state: KresliState | null = null
+      if (typeof row.phase === 'string' && typeof row.version === 'number') {
+        const roundSeq = typeof row.round_seq === 'number' ? row.round_seq : 0
+        let liveStrokes: KresliState['liveStrokes']
+        if (tableReady && row.kl_round === roundSeq && typeof row.kl_strokes === 'string') {
+          liveStrokes = {
+            roundSeq,
+            strokes: JSON.parse(row.kl_strokes) as KresliStroke[],
+            updatedAt: typeof row.kl_updated === 'string' ? row.kl_updated : '',
+            seq: typeof row.kl_seq === 'number' ? row.kl_seq : 0,
+            epoch: typeof row.kl_epoch === 'number' ? row.kl_epoch : 0,
+          }
+        } else if (row.legacy_live) {
+          liveStrokes = (typeof row.legacy_live === 'string'
+            ? JSON.parse(row.legacy_live)
+            : row.legacy_live) as KresliState['liveStrokes']
+        }
+        state = {
+          phase: row.phase,
+          drawerId: typeof row.drawer_id === 'string' ? row.drawer_id : null,
+          roundSeq,
+          version: row.version,
+          liveStrokes,
+        } as KresliState
+      }
       return {
         gameId: String(row.game_id),
         playerId: String(row.player_id),
-        state: parseKresli(rawState),
+        state,
       }
     } catch {
       // D1 fast-path nesmie pokaziť hru — nižšie všeobecná cesta.
@@ -7134,9 +7241,11 @@ function applyKresliLiveDelta(
   return next
 }
 
-/** Zapíše liveStrokes bez ďalšieho čítania celého stavu. Na D1 sa
- *  mení len JSON cesta liveStrokes + verzia; CAS verzia chráni pred
- *  prepísaním súbežnej hernej akcie (tip, koniec kola a pod.). */
+/** Zapíše liveStrokes bez ďalšieho čítania celého stavu. Na D1 ide
+ *  zápis do malej tabuľky kresli_live; podmienka EXISTS v tom istom
+ *  príkaze stráži, že kolo medzitým neskončilo a kresliaci sa
+ *  nezmenil, a verzia herného stavu sa už kvôli ťahom nezvyšuje.
+ *  Záloha: JSON cesta liveStrokes + CAS verzia v riadku hry. */
 async function writeKresliLive(
   live: { gameId: string; state: KresliState },
   nextLive: NonNullable<KresliState['liveStrokes']>,
@@ -7144,6 +7253,41 @@ async function writeKresliLive(
   const version = live.state.version
   const db = envBinding('DB')
   if (db && typeof db.prepare === 'function') {
+    try {
+      if (await ensureKresliLiveTable(db)) {
+        const updated = await db.prepare(
+          `INSERT INTO kresli_live
+             (game_id, round_seq, seq, epoch, strokes, updated_at)
+           SELECT ?, ?, ?, ?, ?, ?
+            WHERE EXISTS (
+              SELECT 1 FROM games
+               WHERE id = ?
+                 AND json_extract(data, '$.kresli_state.phase') = 'drawing'
+                 AND json_extract(data, '$.kresli_state.drawerId') = ?
+                 AND json_extract(data, '$.kresli_state.roundSeq') = ?
+            )
+           ON CONFLICT(game_id) DO UPDATE SET
+             round_seq = excluded.round_seq,
+             seq = excluded.seq,
+             epoch = excluded.epoch,
+             strokes = excluded.strokes,
+             updated_at = excluded.updated_at`,
+        ).bind(
+          live.gameId,
+          nextLive.roundSeq,
+          nextLive.seq ?? 0,
+          nextLive.epoch ?? 0,
+          JSON.stringify(nextLive.strokes),
+          nextLive.updatedAt,
+          live.gameId,
+          live.state.drawerId,
+          nextLive.roundSeq,
+        ).run()
+        return Number(updated?.meta?.changes ?? 0) > 0
+      }
+    } catch {
+      // Nižšie záložný CAS zápis do riadku hry.
+    }
     try {
       const updated = await db.prepare(
         `UPDATE games
@@ -7166,14 +7310,19 @@ async function writeKresliLive(
       // Nižšie všeobecný CAS zápis.
     }
   }
-  const nextState = cloneKresli(live.state)
+  // live.state môže byť odľahčený (len polia živého kanála) —
+  // záložný zápis celého stavu si preto najprv načíta plný stav,
+  // aby galériu a ostatné polia neprepísal prázdnymi.
+  const full = await fetchKresliState(live.gameId)
+  if (!full) return false
+  const nextState = cloneKresli(full)
   nextState.liveStrokes = nextLive
-  nextState.version = version + 1
+  nextState.version = full.version + 1
   const { data, error } = await supabase
     .from('games')
     .update({ kresli_state: nextState })
     .eq('id', live.gameId)
-    .eq('kresli_state->>version', String(version))
+    .eq('kresli_state->>version', String(full.version))
     .select('id')
     .maybeSingle()
   if (error) throw error
@@ -7305,7 +7454,7 @@ export async function saveKresliLiveStrokes(
   })
 }
 
-/** Rýchly protokol: kresliaci posiela len nové body každých ~80 ms. */
+/** Rýchly protokol: kresliaci posiela len nové body každých ~50 ms. */
 export async function saveKresliLiveDelta(
   code: string,
   token: string,

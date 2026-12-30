@@ -2371,12 +2371,12 @@ export function sendKresliBroadcast(gameId: string, msg: KresliBroadcast): void 
 }
 
 /* Živé ťahy Čmáranice bez broadcastu (Cloudflare):
-   kresliaci posiela každých ~80 ms len nové body (delta segmenty),
-   hádači si každých ~100 ms pýtajú len chýbajúce segmenty. Celé
+   kresliaci posiela každých ~50 ms len nové body (delta segmenty),
+   hádači si každých ~60 ms pýtajú len chýbajúce segmenty. Celé
    plátno ide len na začiatku kola, po vymazaní a pri nesúlade
    základu. Starý snapshot protokol ostáva ako záloha, keby nový
    klient narazil na starší server počas nasadzovania. */
-const KRESLI_LIVE_INTERVAL_MS = 80
+const KRESLI_LIVE_INTERVAL_MS = 50
 
 interface KresliLiveBase {
   code: string
@@ -2433,7 +2433,7 @@ function cleanKresliSegment(
 }
 
 /** Zaradí najnovšie plátno na odoslanie. Pri pohybe prsta sa volá
- *  často; skutočný zápis beží najviac raz za 80 ms a vždy nesie
+ *  často; skutočný zápis beží najviac raz za 50 ms a vždy nesie
  *  najnovšie body, takže sa nič nestráca ani nehromadí fronta. */
 export function queueKresliLiveStrokes(
   roundSeq: number,

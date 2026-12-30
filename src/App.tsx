@@ -3239,7 +3239,7 @@ function KresliPanel({
     }, 1000)
   }, [persistStrokes])
 
-  // Kresliaci: nové body na server najviac každých 80 ms (delta
+  // Kresliaci: nové body na server najviac každých 50 ms (delta
   // segmenty počíta queueKresliLiveStrokes); force na začiatku a
   // konci ťahu aj pri vymazaní plátna.
   const queueLive = useCallback(
@@ -3598,7 +3598,7 @@ function KresliPanel({
   }, [kresli.liveStrokes, kresli.liveStrokesUpdatedAt, kresli.liveStrokesSeq, kresli.liveStrokesEpoch, kresli.isDrawer, kresli.phase, kresli.roundSeq])
 
   // Reálny čas pre hádačov: ľahký dotaz na chýbajúce segmenty.
-  // Cieľový interval je 100 ms pri partii do 5 hráčov; pri väčšej
+  // Cieľový interval je 60 ms pri partii do 5 hráčov; pri väčšej
   // partii sa predĺži, aby spoločná Wi-Fi a limit požiadaviek
   // rýchly kanál nezadusili. Ďalší dotaz sa plánuje podľa trvania
   // predošlého — po pomalej odpovedi sa nečaká ďalší celý interval.
@@ -3607,7 +3607,7 @@ function KresliPanel({
     if (kresli.isDrawer || kresli.phase !== 'drawing') return
     let alive = true
     let timer: number | null = null
-    const targetMs = players.length <= 5 ? 100 : players.length <= 7 ? 150 : 200
+    const targetMs = players.length <= 5 ? 60 : players.length <= 7 ? 90 : 130
     const tick = async () => {
       if (!alive) return
       const startedAt = Date.now()

@@ -10444,56 +10444,24 @@ function emptyPesnickaState(): PesnickaState {
   }
 }
 
-interface ItunesTrack {
-  trackId?: number
-  trackName?: string
-  artistName?: string
-  previewUrl?: string
-  artworkUrl100?: string
-  artworkUrl60?: string
-  trackViewUrl?: string
-}
-
-async function itunesFetch(url: string): Promise<{ results?: ItunesTrack[] } | null> {
-  try {
-    const ctrl = new AbortController()
-    const timer = setTimeout(() => ctrl.abort(), 6000)
-    try {
-      const res = await fetch(url, {
-        signal: ctrl.signal,
-        headers: { 'User-Agent': 'Blizko/1.0 (blizko.win)' },
-      })
-      if (!res.ok) return null
-      return (await res.json()) as { results?: ItunesTrack[] }
-    } finally {
-      clearTimeout(timer)
-    }
-  } catch {
-    return null
-  }
-}
-
-/** Lookup ukážky podľa iTunes ID — country=SK je nutné (časť skladieb
- *  je len v slovenskom obchode, bez krajiny ich lookup nenájde). */
+/** Ukážka z banky — previewUrl je overená a uložená pri skladbe,
+ *  štart kola teda nezávisí od Apple API (z Cloudflare Workers
+ *  lookup 30. 12. 2026 opakovane zlyhával a hra nešla spustiť). */
 async function lookupPesnickaPreview(
   song: Pesnicka,
 ): Promise<PesnickaSongState | null> {
-  const data = await itunesFetch(
-    `https://itunes.apple.com/lookup?id=${song.id}&country=SK`,
-  )
-  const hit = (data?.results ?? []).find((r) => r.trackId === song.id) ?? data?.results?.[0]
-  if (!hit?.previewUrl) return null
+  if (!song.previewUrl) return null
   return {
     id: song.id,
     title: song.title,
     artist: song.artist,
     category: song.category,
     difficulty: song.difficulty,
-    previewUrl: hit.previewUrl,
-    artworkUrl: hit.artworkUrl100
-      ? hit.artworkUrl100.replace('100x100', '600x600')
+    previewUrl: song.previewUrl,
+    artworkUrl: song.artworkUrl
+      ? song.artworkUrl.replace('60x60', '600x600')
       : null,
-    trackViewUrl: hit.trackViewUrl ?? null,
+    trackViewUrl: null,
   }
 }
 
@@ -10846,10 +10814,6 @@ export async function revealPesnicka(code: string, token: string): Promise<void>
   if (!changed) throw new Error('Kolo práve nebeží.')
 }
 
-// Krátka pamäť vyhľadávania — šetrí limit iTunes API (~20 volaní/min),
-// partia pri stole často hľadá to isté.
-const pesnickaSearchCache = new Map<string, { at: number; results: PesnickaSearchResult[] }>()
-
 export interface PesnickaSearchResult {
   trackId: number
   title: string
@@ -10857,7 +10821,9 @@ export interface PesnickaSearchResult {
   artworkUrl: string | null
 }
 
-/** Vyhľadávanie tipu cez server proxy na iTunes Search API (country=SK). */
+/** Vyhľadávanie tipu v serverovej banke pesničiek (bez Apple API —
+ *  z Cloudflare Workers bolo nedostupné/rate-limitované). Hľadá bez
+ *  diakritiky v názve aj interpretovi, všetky slová dotazu musia sedieť. */
 export async function searchPesnicka(
   code: string,
   token: string,
@@ -10866,26 +10832,31 @@ export async function searchPesnicka(
   const { game } = await loadGame(code, token)
   if (game.mode !== 'pesnicka') throw new Error('Toto nie je režim Hádaj pesničku.')
   if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
-  const q = String(query ?? '').trim().slice(0, 60)
+  const q = pesnickaNormalize(String(query ?? '').slice(0, 60))
   if (q.length < 2) return []
-  const key = q.toLowerCase()
-  const cached = pesnickaSearchCache.get(key)
-  if (cached && Date.now() - cached.at < 5 * 60_000) return cached.results
-  const data = await itunesFetch(
-    `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&country=SK&media=music&entity=song&limit=8`,
-  )
-  if (!data) throw new Error('Vyhľadávanie pesničiek neodpovedá — skús to o chvíľu znova.')
-  const results: PesnickaSearchResult[] = (data.results ?? [])
-    .filter((r) => typeof r.trackId === 'number' && r.trackName)
-    .map((r) => ({
-      trackId: r.trackId as number,
-      title: r.trackName as string,
-      artist: r.artistName ?? '',
-      artworkUrl: r.artworkUrl60 ?? null,
-    }))
-  if (pesnickaSearchCache.size > 200) pesnickaSearchCache.clear()
-  pesnickaSearchCache.set(key, { at: Date.now(), results })
-  return results
+  const words = q.split(' ')
+  const scored: { score: number; song: Pesnicka }[] = []
+  for (const song of PESNICKY) {
+    const title = pesnickaNormalize(song.title)
+    const artist = pesnickaNormalize(song.artist)
+    const hay = `${title} ${artist}`
+    if (!words.every((w) => hay.includes(w))) continue
+    let score = 0
+    if (title === q) score += 100
+    else if (title.startsWith(q)) score += 60
+    else if (title.includes(q)) score += 40
+    if (artist === q) score += 50
+    else if (artist.startsWith(q)) score += 30
+    else if (artist.includes(q)) score += 20
+    scored.push({ score, song })
+  }
+  scored.sort((a, b) => b.score - a.score || a.song.title.localeCompare(b.song.title, 'sk'))
+  return scored.slice(0, 8).map(({ song }) => ({
+    trackId: song.id,
+    title: song.title,
+    artist: song.artist,
+    artworkUrl: song.artworkUrl,
+  }))
 }
 
 /** Normalizácia názvu/interpreta na porovnanie tipu: bez diakritiky,

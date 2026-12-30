@@ -46,12 +46,19 @@ const DICT_SET: Set<string> = new Set(DICT_WORDS.split(' '))
 
 /**
  * Podpisový kľúč: prednostne vlastný secret SCHODY_DAILY_SECRET,
- * inak serverový (service) kľúč Supabase. Nikdy sa neposiela klientovi.
+ * inak všeobecný serverový podpisový secret (Cloudflare), inak
+ * serverový (service) kľúč Supabase. Nikdy sa neposiela klientovi.
  * Bez kľúča sa token nevydá a submit neprejde (fail closed).
+ * (Na Cloudflare SCHODY_DAILY_SECRET chýbal a denná úloha preto
+ * nevydávala token — opravené 30. 12. 2026.)
  */
 function signingSecret(): string {
   const own = envGet('SCHODY_DAILY_SECRET').trim()
   if (own) return own
+  const service = envGet('SERVICE_SIGNING_SECRET').trim()
+  if (service) return service
+  const session = envGet('SESSION_SIGNING_SECRET').trim()
+  if (session) return session
   const legacy = envGet('SUPABASE_SERVICE_ROLE_KEY').trim()
   if (legacy) return legacy
   const raw = envGet('SUPABASE_SECRET_KEYS').trim()

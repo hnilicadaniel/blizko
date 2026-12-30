@@ -113,6 +113,7 @@ export { REACTION_EMOJIS }
 // Súboj mozgov (16. 12. 2026): krčmový kvízový večer v režime kviz
 // so stavom v kviz_state (príznak suboj) — logika v suboj.ts.
 import { assertModeratorPin, isSubojGame } from './suboj.ts'
+import { envBinding } from './env.ts'
 export { pripadVerifyPin } from './pripad-pin.ts'
 export { pripadListCases, pripadGetCase, pripadHint, pripadJudge } from './pripad.ts'
 export { maintenanceVerifyPin } from './maintenance-pin.ts'
@@ -558,7 +559,16 @@ export interface KresliState {
    *  Na Supabase transporte sa nenahrávajú (ťahy idú broadcastom),
    *  takže pole ostáva prázdne. Platí len pre roundSeq, ktorý
    *  nesie — staršie kolo sa do view nikdy nedostane. */
-  liveStrokes?: { roundSeq: number; strokes: KresliStroke[]; updatedAt: string } | null
+  liveStrokes?: {
+    roundSeq: number
+    strokes: KresliStroke[]
+    updatedAt: string
+    /** Poradie zápisov v kole — delta protokol (30. 12. 2026). */
+    seq?: number
+    /** Mení sa pri vymazaní/resetovaní plátna; delta z inej epochy
+     *  sa nesmie pripojiť na starú kresbu. */
+    epoch?: number
+  } | null
 }
 
 export interface KresliGalleryView {
@@ -637,6 +647,8 @@ export interface KresliView {
    *  zahodí starší snapshot z pomalšieho pollingu, aby kresba
    *  neskákala dozadu. */
   liveStrokesUpdatedAt: string | null
+  liveStrokesSeq: number | null
+  liveStrokesEpoch: number | null
   fastest: { name: string; seconds: number; word: string } | null
   bestDrawer: { name: string; count: number } | null
   /** Rodinný režim (dávka 3): bez alkoholu a nevhodného obsahu. */
@@ -6423,6 +6435,20 @@ function kresliView(
       state.liveStrokes.roundSeq === (state.roundSeq ?? 0)
         ? state.liveStrokes.updatedAt
         : null,
+    liveStrokesSeq:
+      state.phase === 'drawing' &&
+      !isDrawer &&
+      state.liveStrokes &&
+      state.liveStrokes.roundSeq === (state.roundSeq ?? 0)
+        ? (state.liveStrokes.seq ?? 0)
+        : null,
+    liveStrokesEpoch:
+      state.phase === 'drawing' &&
+      !isDrawer &&
+      state.liveStrokes &&
+      state.liveStrokes.roundSeq === (state.roundSeq ?? 0)
+        ? (state.liveStrokes.epoch ?? 0)
+        : null,
     fastest: state.fastest
       ? {
           name: byId.get(state.fastest.playerId)?.name ?? '???',
@@ -6980,15 +7006,41 @@ export async function saveKresliStrokes(
   })
 }
 
-/** Ľahká autentifikácia pre živé ťahy: len id/mode/kresli_state hry
- *  a id hráča podľa tokenu, paralelne — loadGame ťahá celý riadok
- *  hry so všetkými stavmi a pri 300 ms intervale je to zbytočné. */
+/** Ľahká autentifikácia pre živé ťahy. Na Cloudflare jeden D1 dotaz
+ *  spojí hru aj hráča podľa tokenu; mimo D1 dva paralelné dotazy.
+ *  loadGame ťahá celý riadok hry so všetkými stavmi a pri intervale
+ *  okolo 100 ms je to zbytočné. */
 async function loadKresliLive(
   code: string,
   token: string,
 ): Promise<{ gameId: string; playerId: string; state: KresliState | null } | null> {
-  if (!isValidGameCode(code)) return null
+  if (!isValidGameCode(code) || typeof token !== 'string' || !token) return null
   const tokenHash = await hashToken(token)
+  const db = envBinding('DB')
+  if (db && typeof db.prepare === 'function') {
+    try {
+      const row = await db.prepare(
+        `SELECT g.id AS game_id, p.id AS player_id,
+                json_extract(g.data, '$.kresli_state') AS kresli_state
+           FROM games g
+           JOIN players p
+             ON p.game_id = g.id AND p.token_hash = ? AND p.active = 1
+          WHERE g.code = ? AND g.mode = 'kresli'
+          LIMIT 1`,
+      ).bind(tokenHash, normalizeCode(code)).first()
+      if (!row) return null
+      const rawState = typeof row.kresli_state === 'string'
+        ? JSON.parse(row.kresli_state)
+        : row.kresli_state
+      return {
+        gameId: String(row.game_id),
+        playerId: String(row.player_id),
+        state: parseKresli(rawState),
+      }
+    } catch {
+      // D1 fast-path nesmie pokaziť hru — nižšie všeobecná cesta.
+    }
+  }
   const [gameRes, playerRes] = await Promise.all([
     supabase.from('games').select('id, mode, kresli_state').eq('code', normalizeCode(code)).maybeSingle(),
     supabase.from('players').select('id, game_id').eq('token_hash', tokenHash).eq('active', true).maybeSingle(),
@@ -6999,35 +7051,262 @@ async function loadKresliLive(
   return { gameId: game.id, playerId: player.id, state: parseKresli(game.kresli_state) }
 }
 
-/** Živé ťahy bežiaceho kola bez broadcastu (Cloudflare záloha):
- *  kresliaci nahráva celé plátno (klient najviac raz za ~700 ms),
- *  hádači ho dostanú vo view pri pollingu getState. Len kresliaci,
- *  len fáza drawing a len aktuálne kolo (roundSeq) — inak ticho
- *  nič, aby oneskorený snapshot neprepísal nové kolo a klient
- *  nemusel riešiť chybu uprostred kreslenia. */
+interface KresliLiveSegment extends KresliStroke {
+  /** Index ťahu na plátne. */
+  i: number
+  /** Index prvého bodu segmentu; pri predĺžení ťahu je to predošlý
+   *  bod (prekrytie), aby sa čiara dala dokresliť bez medzery. */
+  from: number
+}
+
+interface KresliLiveDeltaPayload {
+  reset?: boolean
+  epoch?: number | null
+  baseCounts?: number[]
+  segments?: KresliLiveSegment[]
+  strokes?: KresliStroke[]
+}
+
+function kresliPointCounts(strokes: KresliStroke[]): number[] {
+  return strokes.map((st) => Math.floor(st.p.length / 2))
+}
+
+function validKresliCounts(value: unknown): number[] | null {
+  if (!Array.isArray(value) || value.length > 300) return null
+  const out: number[] = []
+  let total = 0
+  for (const n of value) {
+    if (!Number.isInteger(n) || n < 0 || n > 2500) return null
+    total += n
+    if (total > 2500) return null
+    out.push(n)
+  }
+  return out
+}
+
+function sameKresliCounts(a: number[], b: number[]): boolean {
+  return a.length === b.length && a.every((n, i) => n === b[i])
+}
+
+/** Aplikuje delta segmenty na aktuálne plátno. Vráti null pri
+ *  nesúlade základu — klient vtedy pošle celé plátno ako reset. */
+function applyKresliLiveDelta(
+  current: KresliStroke[],
+  payload: KresliLiveDeltaPayload,
+): KresliStroke[] | null {
+  const baseCounts = validKresliCounts(payload.baseCounts)
+  if (!baseCounts || !sameKresliCounts(baseCounts, kresliPointCounts(current))) {
+    return null
+  }
+  if (!Array.isArray(payload.segments) || payload.segments.length > 64) return null
+  const next = current.map((st) => ({ c: st.c, w: st.w, p: [...st.p] }))
+  let totalPoints = kresliPointCounts(next).reduce((sum, n) => sum + n, 0)
+  for (const raw of payload.segments) {
+    if (!raw || !Number.isInteger(raw.i) || !Number.isInteger(raw.from)) return null
+    if (raw.i < 0 || raw.i > next.length || next.length > 300) return null
+    const clean = sanitizeKresliStrokes([raw])[0]
+    if (!clean) return null
+    if (raw.i === next.length) {
+      if (raw.from !== 0 || next.length >= 300) return null
+      totalPoints += Math.floor(clean.p.length / 2)
+      if (totalPoints > 2500) return null
+      next.push(clean)
+      continue
+    }
+    const target = next[raw.i]
+    const targetPoints = Math.floor(target.p.length / 2)
+    // Predĺžiť sa smie len posledný známy bod; farba/hrúbka musia sedieť.
+    if (
+      raw.from !== Math.max(0, targetPoints - 1) ||
+      clean.c !== target.c ||
+      clean.w !== target.w ||
+      clean.p.length < 4 ||
+      clean.p[0] !== target.p[target.p.length - 2] ||
+      clean.p[1] !== target.p[target.p.length - 1]
+    ) {
+      return null
+    }
+    const added = Math.floor(clean.p.length / 2) - 1
+    totalPoints += added
+    if (totalPoints > 2500) return null
+    target.p.push(...clean.p.slice(2))
+  }
+  return next
+}
+
+/** Zapíše liveStrokes bez ďalšieho čítania celého stavu. Na D1 sa
+ *  mení len JSON cesta liveStrokes + verzia; CAS verzia chráni pred
+ *  prepísaním súbežnej hernej akcie (tip, koniec kola a pod.). */
+async function writeKresliLive(
+  live: { gameId: string; state: KresliState },
+  nextLive: NonNullable<KresliState['liveStrokes']>,
+): Promise<boolean> {
+  const version = live.state.version
+  const db = envBinding('DB')
+  if (db && typeof db.prepare === 'function') {
+    try {
+      const row = await db.prepare(
+        `UPDATE games
+            SET data = json_set(
+                  data,
+                  '$.kresli_state.liveStrokes', json(?),
+                  '$.kresli_state.version', ?
+                ),
+                kresli_version = ?
+          WHERE id = ? AND kresli_version = ?
+          RETURNING id`,
+      ).bind(
+        JSON.stringify(nextLive),
+        version + 1,
+        String(version + 1),
+        live.gameId,
+        String(version),
+      ).first()
+      return Boolean(row)
+    } catch {
+      // Nižšie všeobecný CAS zápis.
+    }
+  }
+  const nextState = cloneKresli(live.state)
+  nextState.liveStrokes = nextLive
+  nextState.version = version + 1
+  const { data, error } = await supabase
+    .from('games')
+    .update({ kresli_state: nextState })
+    .eq('id', live.gameId)
+    .eq('kresli_state->>version', String(version))
+    .select('id')
+    .maybeSingle()
+  if (error) throw error
+  return Boolean(data)
+}
+
+/** Spoločný zápis živých ťahov: celé plátno (starý klient/reset)
+ *  alebo delta nových bodov (rýchly protokol). Len kresliaci, len
+ *  fáza drawing a len aktuálne kolo — inak ticho nič, aby oneskorený
+ *  zápis neprepísal nové kolo. Pri CAS konflikte sa delta znova
+ *  aplikuje na čerstvý stav, takže tip hráča kresbu nezastaví. */
+async function saveKresliLiveInternal(
+  code: string,
+  token: string,
+  roundSeq: number,
+  payload: KresliLiveDeltaPayload,
+): Promise<{
+  applied: boolean
+  updatedAt: string | null
+  seq: number
+  epoch: number
+  counts: number[]
+}> {
+  const empty = { applied: false, updatedAt: null, seq: 0, epoch: 0, counts: [] as number[] }
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const live = await loadKresliLive(code, token)
+    if (!live?.state) return empty
+    const state = live.state
+    if (
+      state.phase !== 'drawing' ||
+      state.drawerId !== live.playerId ||
+      (state.roundSeq ?? 0) !== roundSeq
+    ) {
+      return empty
+    }
+    const prev = state.liveStrokes?.roundSeq === roundSeq ? state.liveStrokes : null
+    const current = prev?.strokes ?? []
+    const prevSeq = prev?.seq ?? 0
+    const prevEpoch = prev?.epoch ?? 0
+    let nextStrokes: KresliStroke[] | null
+    let nextEpoch = prevEpoch
+    if (payload.reset) {
+      nextStrokes = sanitizeKresliStrokes(payload.strokes ?? [])
+      nextEpoch = prevEpoch + 1
+    } else {
+      if ((payload.epoch ?? 0) !== prevEpoch) {
+        return {
+          applied: false,
+          updatedAt: prev?.updatedAt ?? null,
+          seq: prevSeq,
+          epoch: prevEpoch,
+          counts: kresliPointCounts(current),
+        }
+      }
+      nextStrokes = applyKresliLiveDelta(current, payload)
+      if (!nextStrokes) {
+        return {
+          applied: false,
+          updatedAt: prev?.updatedAt ?? null,
+          seq: prevSeq,
+          epoch: prevEpoch,
+          counts: kresliPointCounts(current),
+        }
+      }
+      // Bez nových bodov netreba zápis ani zvýšenie seq.
+      if (sameKresliCounts(kresliPointCounts(nextStrokes), kresliPointCounts(current))) {
+        return {
+          applied: true,
+          updatedAt: prev?.updatedAt ?? null,
+          seq: prevSeq,
+          epoch: prevEpoch,
+          counts: kresliPointCounts(current),
+        }
+      }
+    }
+    const nextLive = {
+      roundSeq,
+      strokes: nextStrokes,
+      updatedAt: new Date().toISOString(),
+      seq: prevSeq + 1,
+      epoch: nextEpoch,
+    }
+    if (await writeKresliLive({ gameId: live.gameId, state }, nextLive)) {
+      return {
+        applied: true,
+        updatedAt: nextLive.updatedAt,
+        seq: nextLive.seq,
+        epoch: nextLive.epoch,
+        counts: kresliPointCounts(nextStrokes),
+      }
+    }
+    // Verzia sa medzitým zmenila (napr. tip) — skús na čerstvom stave.
+  }
+  return empty
+}
+
+/** Starší protokol: kresliaci nahrá celé plátno. Ostáva pre klientov
+ *  z cache; nový klient používa saveKresliLiveDelta. */
 export async function saveKresliLiveStrokes(
   code: string,
   token: string,
   roundSeq: number,
   strokes: KresliStroke[],
 ): Promise<void> {
-  const live = await loadKresliLive(code, token)
-  if (!live) return
-  const clean = sanitizeKresliStrokes(strokes)
-  await updateKresli(live.gameId, (s) => {
-    if (s.phase !== 'drawing' || s.drawerId !== live.playerId) return null
-    if ((s.roundSeq ?? 0) !== roundSeq) return null
-    s.liveStrokes = { roundSeq, strokes: clean, updatedAt: new Date().toISOString() }
-    return s
+  await saveKresliLiveInternal(code, token, roundSeq, {
+    reset: true,
+    strokes: Array.isArray(strokes) ? strokes : [],
   })
 }
 
-/** Ľahké čítanie živých ťahov pre hádačov (reálny čas 30. 12. 2026):
- *  klient počas fázy drawing volá každých ~300 ms a dostane len
- *  ťahy, nie celý stav hry ako pri getState (2 s polling bol príliš
- *  pomalý — kresba sekala a meškala až ~2,7 s). Keď sa snapshot od
- *  knownUpdatedAt nezmenil, strokes je null a odpoveď je malá.
- *  Len hádači (kresliaci má vlastné plátno), len aktuálne kolo. */
+/** Rýchly protokol: kresliaci posiela len nové body každých ~80 ms. */
+export async function saveKresliLiveDelta(
+  code: string,
+  token: string,
+  roundSeq: number,
+  payload: KresliLiveDeltaPayload,
+): Promise<{
+  applied: boolean
+  updatedAt: string | null
+  seq: number
+  epoch: number
+  counts: number[]
+}> {
+  return await saveKresliLiveInternal(
+    code,
+    token,
+    roundSeq,
+    payload && typeof payload === 'object' ? payload : {},
+  )
+}
+
+/** Staršie ľahké čítanie celého plátna pre klientov z cache. */
 export async function getKresliLiveStrokes(
   code: string,
   token: string,
@@ -7051,6 +7330,90 @@ export async function getKresliLiveStrokes(
     return { updatedAt: state.liveStrokes.updatedAt, strokes: null }
   }
   return { updatedAt: state.liveStrokes.updatedAt, strokes: state.liveStrokes.strokes }
+}
+
+/** Rýchle čítanie pre hádačov: podľa počtov bodov na ich plátne
+ *  vráti len chýbajúce segmenty, nie celé plátno. Po vymazaní
+ *  (iná epocha) alebo pri nesúlade vráti reset s celým plátnom. */
+export async function getKresliLiveDelta(
+  code: string,
+  token: string,
+  roundSeq: number,
+  knownSeq?: number | null,
+  knownEpoch?: number | null,
+  knownCounts?: number[] | null,
+): Promise<{
+  updatedAt: string | null
+  seq: number
+  epoch: number
+  reset: boolean
+  strokes: KresliStroke[] | null
+  segments: KresliLiveSegment[] | null
+  counts: number[]
+}> {
+  const empty = {
+    updatedAt: null,
+    seq: 0,
+    epoch: 0,
+    reset: false,
+    strokes: null,
+    segments: null,
+    counts: [] as number[],
+  }
+  const live = await loadKresliLive(code, token)
+  if (!live?.state) return empty
+  const state = live.state
+  if (
+    state.phase !== 'drawing' ||
+    state.drawerId === live.playerId ||
+    (state.roundSeq ?? 0) !== roundSeq ||
+    !state.liveStrokes ||
+    state.liveStrokes.roundSeq !== roundSeq
+  ) {
+    return empty
+  }
+  const current = state.liveStrokes.strokes
+  const counts = kresliPointCounts(current)
+  const seq = state.liveStrokes.seq ?? 0
+  const epoch = state.liveStrokes.epoch ?? 0
+  const base = {
+    updatedAt: state.liveStrokes.updatedAt,
+    seq,
+    epoch,
+    counts,
+  }
+  const known = validKresliCounts(knownCounts ?? [])
+  if (
+    known &&
+    (knownSeq ?? -1) === seq &&
+    (knownEpoch ?? 0) === epoch &&
+    sameKresliCounts(known, counts)
+  ) {
+    return { ...base, reset: false, strokes: null, segments: null }
+  }
+  const canDelta = Boolean(
+    known &&
+    (knownEpoch ?? 0) === epoch &&
+    known.length <= counts.length &&
+    known.every((n, i) => i === known.length - 1 ? n <= counts[i] : n === counts[i]),
+  )
+  if (!canDelta || !known) {
+    return { ...base, reset: true, strokes: current, segments: null }
+  }
+  const segments: KresliLiveSegment[] = []
+  for (let i = 0; i < current.length; i++) {
+    const knownPoints = i < known.length ? known[i] : 0
+    if (counts[i] <= knownPoints) continue
+    const from = knownPoints > 0 ? knownPoints - 1 : 0
+    segments.push({
+      i,
+      from,
+      c: current[i].c,
+      w: current[i].w,
+      p: current[i].p.slice(from * 2),
+    })
+  }
+  return { ...base, reset: false, strokes: null, segments }
 }
 
 /** Hlasovanie o najvtipnejšiu kresbu 😂 — po každom kole v reveal

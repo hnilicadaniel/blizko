@@ -457,6 +457,12 @@ export interface KresliStroke {
   p: number[]
 }
 
+/** Segment živého ťahu v delta protokole Čmáranice. */
+export interface KresliLiveSegment extends KresliStroke {
+  i: number
+  from: number
+}
+
 export interface KresliChoice {
   word: string
   category: string
@@ -609,6 +615,8 @@ export interface KresliView {
   liveStrokes?: KresliStroke[] | null
   /** Verzia liveStrokes — starší snapshot sa zahodí. */
   liveStrokesUpdatedAt?: string | null
+  liveStrokesSeq?: number | null
+  liveStrokesEpoch?: number | null
   fastest: { name: string; seconds: number; word: string } | null
   bestDrawer: { name: string; count: number } | null
   /** Rodinný režim (dávka 3): bez alkoholu a nevhodného obsahu. */
@@ -2362,27 +2370,87 @@ export function sendKresliBroadcast(gameId: string, msg: KresliBroadcast): void 
   void channel.send({ type: 'broadcast', event: 'kresli', payload: msg })
 }
 
-/* Záloha živých ťahov Čmáranice bez broadcastu (Cloudflare):
-   kresliaci posiela celé plátno akciou saveKresliLiveStrokes,
-   server ho uloží do kresli_state a view ho hádačom vráti pri
-   pollingu getState (2 s). Rovnaký vzor ako Čmáranica v Súboji
-   mozgov (subojCmaranicaStrokes), len pomalší interval — ťahy
-   segmentov každých 70 ms by cez HTTP zahltili limit požiadaviek
-   Pages Functions. Posiela sa najnovší snapshot, najviac raz za
-   KRESLI_LIVE_INTERVAL_MS, s dobehnutím posledného stavu. */
-const KRESLI_LIVE_INTERVAL_MS = 300
-let kresliLivePending: { roundSeq: number; strokes: KresliStroke[] } | null = null
+/* Živé ťahy Čmáranice bez broadcastu (Cloudflare):
+   kresliaci posiela každých ~80 ms len nové body (delta segmenty),
+   hádači si každých ~100 ms pýtajú len chýbajúce segmenty. Celé
+   plátno ide len na začiatku kola, po vymazaní a pri nesúlade
+   základu. Starý snapshot protokol ostáva ako záloha, keby nový
+   klient narazil na starší server počas nasadzovania. */
+const KRESLI_LIVE_INTERVAL_MS = 80
+
+interface KresliLiveBase {
+  code: string
+  roundSeq: number
+  epoch: number
+  counts: number[]
+  meta: { c: string; w: number; firstX: number; firstY: number; lastX: number; lastY: number }[]
+}
+
+let kresliLivePending: {
+  roundSeq: number
+  strokes: KresliStroke[]
+  forceReset: boolean
+} | null = null
 let kresliLiveTimer: ReturnType<typeof setTimeout> | null = null
 let kresliLiveInFlight = false
 let kresliLiveLastSentAt = 0
+let kresliLiveBase: KresliLiveBase | null = null
+let kresliLiveDeltaUnsupported = false
 
-export function queueKresliLiveStrokes(roundSeq: number, strokes: KresliStroke[]): void {
+function kresliCounts(strokes: KresliStroke[]): number[] {
+  return strokes.map((st) => Math.floor(st.p.length / 2))
+}
+
+function kresliBaseFrom(
+  code: string,
+  roundSeq: number,
+  epoch: number,
+  strokes: KresliStroke[],
+): KresliLiveBase {
+  return {
+    code,
+    roundSeq,
+    epoch,
+    counts: kresliCounts(strokes),
+    meta: strokes.map((st) => ({
+      c: st.c,
+      w: st.w,
+      firstX: st.p[0] ?? 0,
+      firstY: st.p[1] ?? 0,
+      lastX: st.p[st.p.length - 2] ?? 0,
+      lastY: st.p[st.p.length - 1] ?? 0,
+    })),
+  }
+}
+
+function cleanKresliSegment(
+  i: number,
+  from: number,
+  st: KresliStroke,
+): KresliLiveSegment | null {
+  const clean = sanitizeKresliStrokes([{ c: st.c, w: st.w, p: st.p.slice(from * 2) }])[0]
+  return clean ? { i, from, ...clean } : null
+}
+
+/** Zaradí najnovšie plátno na odoslanie. Pri pohybe prsta sa volá
+ *  často; skutočný zápis beží najviac raz za 80 ms a vždy nesie
+ *  najnovšie body, takže sa nič nestráca ani nehromadí fronta. */
+export function queueKresliLiveStrokes(
+  roundSeq: number,
+  strokes: KresliStroke[],
+  force = false,
+): void {
   if (!isCloudflareTransport()) return
-  kresliLivePending = { roundSeq, strokes }
+  const forceReset = Boolean(
+    force && strokes.length === 0,
+  ) || Boolean(kresliLivePending?.forceReset && kresliLivePending.roundSeq === roundSeq)
+  kresliLivePending = { roundSeq, strokes, forceReset }
   const flush = () => {
     kresliLiveTimer = null
     if (kresliLiveInFlight || !kresliLivePending) return
-    const wait = KRESLI_LIVE_INTERVAL_MS - (Date.now() - kresliLiveLastSentAt)
+    const wait = force
+      ? 0
+      : KRESLI_LIVE_INTERVAL_MS - (Date.now() - kresliLiveLastSentAt)
     if (wait > 0) {
       kresliLiveTimer = setTimeout(flush, wait)
       return
@@ -2391,39 +2459,242 @@ export function queueKresliLiveStrokes(roundSeq: number, strokes: KresliStroke[]
     kresliLivePending = null
     const session = loadSession()
     if (!session) return
+    // Snapshot v čase odoslania — strokesRef sa medzitým ďalej mení.
+    const snapshot = pending.strokes.map((st) => ({
+      c: st.c,
+      w: st.w,
+      p: [...st.p],
+    }))
+    const base =
+      kresliLiveBase &&
+      kresliLiveBase.code === session.code &&
+      kresliLiveBase.roundSeq === pending.roundSeq
+        ? kresliLiveBase
+        : null
+    let payload: {
+      reset: boolean
+      epoch: number
+      baseCounts: number[]
+      segments: KresliLiveSegment[]
+      strokes: KresliStroke[]
+    } | null = null
+    if (base && !pending.forceReset && snapshot.length >= base.counts.length) {
+      const segments: KresliLiveSegment[] = []
+      let valid = true
+      for (let i = 0; i < snapshot.length; i++) {
+        const st = snapshot[i]
+        const points = Math.floor(st.p.length / 2)
+        if (i < base.counts.length) {
+          const meta = base.meta[i]
+          if (
+            points < base.counts[i] ||
+            st.c !== meta.c ||
+            st.w !== meta.w ||
+            st.p[0] !== meta.firstX ||
+            st.p[1] !== meta.firstY ||
+            (base.counts[i] > 0 &&
+              (st.p[(base.counts[i] - 1) * 2] !== meta.lastX ||
+                st.p[(base.counts[i] - 1) * 2 + 1] !== meta.lastY))
+          ) {
+            valid = false
+            break
+          }
+          if (points > base.counts[i]) {
+            const segment = cleanKresliSegment(
+              i,
+              Math.max(0, base.counts[i] - 1),
+              st,
+            )
+            if (!segment) {
+              valid = false
+              break
+            }
+            segments.push(segment)
+          }
+        } else {
+          const segment = cleanKresliSegment(i, 0, st)
+          if (!segment) {
+            valid = false
+            break
+          }
+          segments.push(segment)
+        }
+      }
+      if (valid) {
+        payload = {
+          reset: false,
+          epoch: base.epoch,
+          baseCounts: base.counts,
+          segments,
+          strokes: [],
+        }
+      }
+    }
+    if (!payload) {
+      payload = {
+        reset: true,
+        epoch: base?.epoch ?? 0,
+        baseCounts: [],
+        segments: [],
+        strokes: sanitizeKresliStrokes(snapshot),
+      }
+    }
+    // Bez nových bodov netreba sieťový zápis.
+    if (
+      !payload.reset &&
+      payload.segments.length === 0 &&
+      !kresliLivePending
+    ) {
+      return
+    }
     kresliLiveInFlight = true
     kresliLiveLastSentAt = Date.now()
-    void callGameApi('saveKresliLiveStrokes', [
-      session.code,
-      session.token,
-      pending.roundSeq,
-      pending.strokes,
-    ])
+    let sendFailed = false
+    const send = async () => {
+      if (!kresliLiveDeltaUnsupported) {
+        try {
+          const result = await callGameApi('saveKresliLiveDelta', [
+            session.code,
+            session.token,
+            pending.roundSeq,
+            payload,
+          ]) as {
+            applied?: unknown
+            epoch?: unknown
+            counts?: unknown
+          } | null
+          const counts = Array.isArray(result?.counts)
+            ? result.counts.filter((n): n is number => typeof n === 'number')
+            : []
+          const expected = kresliCounts(
+            payload.reset ? payload.strokes : snapshot,
+          )
+          if (
+            result?.applied === true &&
+            counts.length === expected.length &&
+            counts.every((n, i) => n === expected[i])
+          ) {
+            kresliLiveBase = kresliBaseFrom(
+              session.code,
+              pending.roundSeq,
+              typeof result.epoch === 'number' ? result.epoch : payload.epoch,
+              payload.reset ? payload.strokes : snapshot,
+            )
+            return
+          }
+          // Server má iný základ (napr. obnova stránky) — celé plátno.
+          kresliLiveBase = null
+          if (!kresliLivePending) {
+            kresliLivePending = {
+              roundSeq: pending.roundSeq,
+              strokes: pending.strokes,
+              forceReset: true,
+            }
+          } else {
+            kresliLivePending.forceReset = true
+          }
+          return
+        } catch (e) {
+          if (!(e instanceof Error) || !e.message.includes('Neznáma akcia')) {
+            throw e
+          }
+          kresliLiveDeltaUnsupported = true
+        }
+      }
+      await callGameApi('saveKresliLiveStrokes', [
+        session.code,
+        session.token,
+        pending.roundSeq,
+        sanitizeKresliStrokes(snapshot),
+      ])
+      kresliLiveBase = kresliBaseFrom(
+        session.code,
+        pending.roundSeq,
+        0,
+        sanitizeKresliStrokes(snapshot),
+      )
+    }
+    void send()
       .catch(() => {
-        /* ďalší snapshot o chvíľu stav aj tak prepíše */
+        sendFailed = true
+        /* ďalší segment/reset o chvíľu stav aj tak prepíše */
+        kresliLiveBase = null
+        if (!kresliLivePending) {
+          kresliLivePending = {
+            roundSeq: pending.roundSeq,
+            strokes: pending.strokes,
+            forceReset: true,
+          }
+        }
       })
       .finally(() => {
         kresliLiveInFlight = false
         if (kresliLivePending && !kresliLiveTimer) {
-          kresliLiveTimer = setTimeout(flush, 0)
+          kresliLiveTimer = setTimeout(flush, sendFailed ? 300 : 0)
         }
       })
   }
   if (!kresliLiveTimer && !kresliLiveInFlight) {
-    kresliLiveTimer = setTimeout(flush, 0)
+    kresliLiveTimer = setTimeout(flush, force ? 0 : 0)
   }
 }
 
-/** Ľahké čítanie živých ťahov Čmáranice pre hádačov (reálny čas):
- *  počas kreslenia sa volá každých ~300 ms namiesto čakania na
- *  2 s polling celého stavu. Vráti null pri chybe / bez zmeny. */
-export async function fetchKresliLiveStrokes(
+export interface KresliLiveDeltaResult {
+  updatedAt: string | null
+  seq: number
+  epoch: number
+  reset: boolean
+  strokes: KresliStroke[] | null
+  segments: KresliLiveSegment[] | null
+  counts: number[]
+}
+
+/** Ľahké čítanie chýbajúcich segmentov pre hádačov. Vráti null pri
+ *  chybe spojenia (klient vtedy chvíľu počká), inak aj prázdnu
+ *  odpoveď bez zmeny. */
+export async function fetchKresliLiveDelta(
   roundSeq: number,
+  knownSeq: number | null,
+  knownEpoch: number | null,
+  knownCounts: number[],
   knownUpdatedAt: string | null,
-): Promise<{ updatedAt: string | null; strokes: KresliStroke[] | null } | null> {
+): Promise<KresliLiveDeltaResult | null> {
   if (!isCloudflareTransport()) return null
   const session = loadSession()
   if (!session) return null
+  if (!kresliLiveDeltaUnsupported) {
+    try {
+      const result = await callGameApi('getKresliLiveDelta', [
+        session.code,
+        session.token,
+        roundSeq,
+        knownSeq,
+        knownEpoch,
+        knownCounts,
+      ])
+      if (!result || typeof result !== 'object') return null
+      const r = result as Record<string, unknown>
+      return {
+        updatedAt: typeof r.updatedAt === 'string' ? r.updatedAt : null,
+        seq: typeof r.seq === 'number' ? r.seq : 0,
+        epoch: typeof r.epoch === 'number' ? r.epoch : 0,
+        reset: r.reset === true,
+        strokes: Array.isArray(r.strokes) ? (r.strokes as KresliStroke[]) : null,
+        segments: Array.isArray(r.segments)
+          ? (r.segments as KresliLiveSegment[])
+          : null,
+        counts: Array.isArray(r.counts)
+          ? r.counts.filter((n): n is number => typeof n === 'number')
+          : [],
+      }
+    } catch (e) {
+      if (!(e instanceof Error) || !e.message.includes('Neznáma akcia')) {
+        return null
+      }
+      kresliLiveDeltaUnsupported = true
+    }
+  }
+  // Záloha pre starší server: celé plátno ako reset.
   try {
     const result = await callGameApi('getKresliLiveStrokes', [
       session.code,
@@ -2433,9 +2704,15 @@ export async function fetchKresliLiveStrokes(
     ])
     if (!result || typeof result !== 'object') return null
     const r = result as { updatedAt?: unknown; strokes?: unknown }
+    const strokes = Array.isArray(r.strokes) ? (r.strokes as KresliStroke[]) : null
     return {
       updatedAt: typeof r.updatedAt === 'string' ? r.updatedAt : null,
-      strokes: Array.isArray(r.strokes) ? (r.strokes as KresliStroke[]) : null,
+      seq: knownSeq ?? 0,
+      epoch: knownEpoch ?? 0,
+      reset: Boolean(strokes),
+      strokes,
+      segments: null,
+      counts: strokes ? kresliCounts(strokes) : knownCounts,
     }
   } catch {
     return null

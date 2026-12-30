@@ -160,6 +160,73 @@ check('adminListSubojDopyty (bez PIN-u)', dopyty.status === 200 && Array.isArray
   check('Čmáranica liveStrokes: hádač ani staré kolo neprepíšu',
     JSON.stringify(guesserView2.kresli.liveStrokes) === JSON.stringify(strokes),
     JSON.stringify(guesserView2.kresli.liveStrokes))
+
+  // Rýchly delta protokol: len nové body, nie celé plátno.
+  const epoch0 = guesserView2.kresli.liveStrokesEpoch
+  const seq0 = guesserView2.kresli.liveStrokesSeq
+  const extended = await call('saveKresliLiveDelta', [kCode, drawerToken, roundSeq, {
+    reset: false,
+    epoch: epoch0,
+    baseCounts: [3],
+    segments: [{ i: 0, from: 2, c: '#dc2626', w: 9, p: [200, 50, 300, 80, 400, 90] }],
+    strokes: [],
+  }])
+  check('Čmáranica delta: predĺženie ťahu sa aplikuje',
+    extended.body.result?.applied === true &&
+      JSON.stringify(extended.body.result?.counts) === '[5]',
+    JSON.stringify(extended.body.result))
+  const delta1 = await call('getKresliLiveDelta',
+    [kCode, guesserToken, roundSeq, seq0, epoch0, [3]])
+  check('Čmáranica delta: hádač dostane len chýbajúci segment',
+    delta1.body.result?.reset === false &&
+      delta1.body.result?.segments?.length === 1 &&
+      JSON.stringify(delta1.body.result.segments[0].p) === '[200,50,300,80,400,90]',
+    JSON.stringify(delta1.body.result))
+  const noChange = await call('getKresliLiveDelta',
+    [kCode, guesserToken, roundSeq, delta1.body.result.seq, epoch0, [5]])
+  check('Čmáranica delta: bez zmeny príde prázdna odpoveď',
+    noChange.body.result?.segments === null && noChange.body.result?.strokes === null,
+    JSON.stringify(noChange.body.result))
+  const stale = await call('saveKresliLiveDelta', [kCode, drawerToken, roundSeq, {
+    reset: false,
+    epoch: epoch0,
+    baseCounts: [3],
+    segments: [{ i: 0, from: 2, c: '#dc2626', w: 9, p: [200, 50, 1, 1] }],
+    strokes: [],
+  }])
+  check('Čmáranica delta: starý základ sa odmietne',
+    stale.body.result?.applied === false, JSON.stringify(stale.body.result))
+  const guesserDelta = await call('saveKresliLiveDelta', [kCode, guesserToken, roundSeq, {
+    reset: true,
+    strokes: [{ c: '#000000', w: 9, p: [0, 0, 5, 5] }],
+  }])
+  check('Čmáranica delta: hádač nesmie zapisovať',
+    guesserDelta.body.result?.applied === false, JSON.stringify(guesserDelta.body.result))
+  const cleared = await call('saveKresliLiveDelta', [kCode, drawerToken, roundSeq, {
+    reset: true,
+    strokes: [],
+  }])
+  const afterClear = await call('getKresliLiveDelta',
+    [kCode, guesserToken, roundSeq, delta1.body.result.seq, epoch0, [5]])
+  check('Čmáranica delta: vymazanie pošle reset s prázdnym plátnom',
+    cleared.body.result?.applied === true &&
+      cleared.body.result?.epoch === epoch0 + 1 &&
+      afterClear.body.result?.reset === true &&
+      JSON.stringify(afterClear.body.result?.strokes) === '[]',
+    JSON.stringify({ cleared: cleared.body.result, afterClear: afterClear.body.result }))
+  const redrawn = await call('saveKresliLiveDelta', [kCode, drawerToken, roundSeq, {
+    reset: false,
+    epoch: cleared.body.result.epoch,
+    baseCounts: [],
+    segments: [{ i: 0, from: 0, c: '#2563eb', w: 9, p: [20, 20, 120, 120] }],
+    strokes: [],
+  }])
+  const finalView = (await call('getState', [kCode, guesserToken])).body.result
+  check('Čmáranica delta: po vymazaní sa kreslí nanovo',
+    redrawn.body.result?.applied === true &&
+      JSON.stringify(finalView.kresli.liveStrokes) ===
+        JSON.stringify([{ c: '#2563eb', w: 9, p: [20, 20, 120, 120] }]),
+    JSON.stringify(finalView.kresli.liveStrokes))
 }
 
 // Claim push priamo z claimMission (Cloudflare/D1, bez Database

@@ -70,6 +70,8 @@ const ACTIONS: Record<string, (...args: any[]) => Promise<any>> = {
   saveKresliStrokes: core.saveKresliStrokes,
   saveKresliLiveStrokes: core.saveKresliLiveStrokes,
   getKresliLiveStrokes: core.getKresliLiveStrokes,
+  saveKresliLiveDelta: core.saveKresliLiveDelta,
+  getKresliLiveDelta: core.getKresliLiveDelta,
   voteKresliFunny: core.voteKresliFunny,
   updateHadajKtoSettings: core.updateHadajKtoSettings,
   pickHadajKtoCharacter: core.pickHadajKtoCharacter,
@@ -238,11 +240,13 @@ const NO_PING = new Set([
   'submitSchodyDailyResult',
   'reportBug',
   'getState',
-  // Živé ťahy Čmáranice (Cloudflare záloha): nahrávajú sa ~raz za
-  // 700 ms a hádači ich berú pollingom — ping po každom snapshote
+  // Živé ťahy Čmáranice (Cloudflare): delta segmenty každých ~80 ms
+  // a hádači ich berú rýchlym pollingom — ping po každom segmente
   // by len vyvolával refresh búrku.
   'saveKresliLiveStrokes',
   'getKresliLiveStrokes',
+  'saveKresliLiveDelta',
+  'getKresliLiveDelta',
   'searchPesnicka',
   'savePushSubscription',
   'saveDevicePushSubscription',
@@ -476,6 +480,18 @@ const FAILCOUNT_GATED_ACTIONS = new Set([
   'subojRejoinTeam',
 ])
 const POLLING_ACTIONS = new Set(['getState', 'subojGetState'])
+// Živé ťahy Čmáranice: kresliaci ~12,5/s + hádači adaptívne od
+// 10/s. Pri spoločnej Wi-Fi zdieľa partia jednu IP, všeobecný strop
+// 3 600/min by rýchly kanál pri väčšej partii sám zadusil — preto
+// vlastný bucket a vyňatie zo všeobecného. Akcie sú autentifikované
+// tokenom hráča a server segmenty prísne capuje.
+const KRESLI_LIVE_ACTIONS = new Set([
+  'saveKresliLiveStrokes',
+  'getKresliLiveStrokes',
+  'saveKresliLiveDelta',
+  'getKresliLiveDelta',
+])
+const KRESLI_LIVE_LIMIT = 15000 // živé ťahy / min / IP
 const PUSH_DEVICE_ACTIONS = new Set([
   'saveDevicePushSubscription',
   'deletePushSubscriptions',
@@ -603,7 +619,9 @@ export async function handleGameApiRequest(req: Request): Promise<Response> {
 
   // Buckety: všeobecný strop pre všetko + špecifické limity.
   // Hodnotia sa všetky príslušné (každý si zapíše hit), až potom 429.
-  let limited = rateLimited(`all:${ip}`, GENERAL_LIMIT, 60_000)
+  let limited = KRESLI_LIVE_ACTIONS.has(action)
+    ? rateLimited(`kresli-live:${ip}`, KRESLI_LIVE_LIMIT, 60_000)
+    : rateLimited(`all:${ip}`, GENERAL_LIMIT, 60_000)
   if (JOIN_ACTIONS.has(action)) {
     limited = rateLimited(`join:${ip}`, JOIN_LIMIT, 60_000) || limited
   }

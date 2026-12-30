@@ -3178,6 +3178,8 @@ function KresliPanel({
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const strokesRef = useRef<game.KresliStroke[]>([])
   const liveUpdatedAtRef = useRef<string | null>(null)
+  const liveSeqRef = useRef<number | null>(null)
+  const liveEpochRef = useRef<number | null>(null)
   const lastQueueLiveRef = useRef(0)
   const persistTimerRef = useRef<number | null>(null)
   const drawingRef = useRef<game.KresliStroke | null>(null)
@@ -3237,18 +3239,16 @@ function KresliPanel({
     }, 1000)
   }, [persistStrokes])
 
-  // Kresliaci: snapshot na server najviac každých 250 ms (ďalší
-  // throttling je v queueKresliLiveStrokes); force na konci ťahu.
+  // Kresliaci: nové body na server najviac každých 80 ms (delta
+  // segmenty počíta queueKresliLiveStrokes); force na začiatku a
+  // konci ťahu aj pri vymazaní plátna.
   const queueLive = useCallback(
     (force = false) => {
       if (!game.isCloudflareTransport()) return
       const now = Date.now()
-      if (!force && now - lastQueueLiveRef.current < 250) return
+      if (!force && now - lastQueueLiveRef.current < 80) return
       lastQueueLiveRef.current = now
-      game.queueKresliLiveStrokes(
-        roundRef.current,
-        game.sanitizeKresliStrokes(strokesRef.current),
-      )
+      game.queueKresliLiveStrokes(roundRef.current, strokesRef.current, force)
     },
     [],
   )
@@ -3257,11 +3257,39 @@ function KresliPanel({
   // polling) sa zahodí, aby kresba neskákala dozadu; keď nový
   // snapshot len predlžuje doterajšie ťahy, dokreslí sa len rozdiel.
   const applyLiveStrokes = useCallback(
-    (strokes: game.KresliStroke[], updatedAt: string | null) => {
-      if (updatedAt && liveUpdatedAtRef.current && updatedAt <= liveUpdatedAtRef.current) {
+    (
+      strokes: game.KresliStroke[],
+      updatedAt: string | null,
+      seq?: number | null,
+      epoch?: number | null,
+    ) => {
+      if (
+        epoch != null &&
+        liveEpochRef.current != null &&
+        epoch < liveEpochRef.current
+      ) {
+        return
+      }
+      if (
+        seq != null &&
+        liveSeqRef.current != null &&
+        epoch != null &&
+        epoch === liveEpochRef.current &&
+        seq <= liveSeqRef.current
+      ) {
+        return
+      }
+      if (
+        seq == null &&
+        updatedAt &&
+        liveUpdatedAtRef.current &&
+        updatedAt <= liveUpdatedAtRef.current
+      ) {
         return
       }
       if (updatedAt) liveUpdatedAtRef.current = updatedAt
+      if (seq != null) liveSeqRef.current = seq
+      if (epoch != null) liveEpochRef.current = epoch
       const next = game.sanitizeKresliStrokes(strokes)
       const prev = strokesRef.current
       const canvas = canvasRef.current
@@ -3304,12 +3332,58 @@ function KresliPanel({
     [persistSoon],
   )
 
+  // Hádač: pripoj len chýbajúce segmenty a dokresli len ich.
+  const applyLiveDelta = useCallback(
+    (result: game.KresliLiveDeltaResult) => {
+      if (
+        liveEpochRef.current != null &&
+        (result.epoch < liveEpochRef.current ||
+          (result.epoch === liveEpochRef.current &&
+            liveSeqRef.current != null &&
+            result.seq <= liveSeqRef.current))
+      ) {
+        return
+      }
+      if (result.reset) {
+        if (result.strokes) {
+          applyLiveStrokes(result.strokes, result.updatedAt, result.seq, result.epoch)
+        }
+        return
+      }
+      if (result.updatedAt) liveUpdatedAtRef.current = result.updatedAt
+      liveSeqRef.current = result.seq
+      liveEpochRef.current = result.epoch
+      if (!result.segments || result.segments.length === 0) return
+      const next = strokesRef.current.map((st) => ({ c: st.c, w: st.w, p: [...st.p] }))
+      const canvas = canvasRef.current
+      for (const segment of result.segments) {
+        const clean = game.sanitizeKresliStrokes([segment])[0]
+        if (!clean || segment.i < 0 || segment.i > next.length) continue
+        if (segment.i === next.length) {
+          next.push(clean)
+          if (canvas) drawKresliStrokePart(canvas, clean)
+          continue
+        }
+        const target = next[segment.i]
+        const fromPoint = Math.floor(target.p.length / 2) - 1
+        if (segment.from !== Math.max(0, fromPoint)) continue
+        target.p.push(...clean.p.slice(2))
+        if (canvas) drawKresliStrokePart(canvas, target, Math.max(0, fromPoint))
+      }
+      strokesRef.current = next
+      persistSoon()
+    },
+    [applyLiveStrokes, persistSoon],
+  )
+
   // Nové kolo: vyčisti plátno; po obnovení stránky obnov lokálnu kópiu
   // a (ako hádajúci) vyžiadaj snapshot od kresliaceho (F1 A).
   useEffect(() => {
     strokesRef.current = []
     drawingRef.current = null
     liveUpdatedAtRef.current = null
+    liveSeqRef.current = null
+    liveEpochRef.current = null
     kresliMsgTimesRef.current = []
     lastSnapshotSentRef.current = 0
     setGuessInput('')
@@ -3514,38 +3588,55 @@ function KresliPanel({
     if (!game.isCloudflareTransport()) return
     if (kresli.isDrawer || kresli.phase !== 'drawing') return
     if (!Array.isArray(kresli.liveStrokes)) return
-    applyLiveStrokes(kresli.liveStrokes, kresli.liveStrokesUpdatedAt ?? null)
+    applyLiveStrokes(
+      kresli.liveStrokes,
+      kresli.liveStrokesUpdatedAt ?? null,
+      kresli.liveStrokesSeq ?? null,
+      kresli.liveStrokesEpoch ?? null,
+    )
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kresli.liveStrokes, kresli.liveStrokesUpdatedAt, kresli.isDrawer, kresli.phase, kresli.roundSeq])
+  }, [kresli.liveStrokes, kresli.liveStrokesUpdatedAt, kresli.liveStrokesSeq, kresli.liveStrokesEpoch, kresli.isDrawer, kresli.phase, kresli.roundSeq])
 
-  // Reálny čas pre hádačov: ľahký dotaz na ťahy každých 300 ms
-  // počas kreslenia (namiesto čakania na 2 s polling stavu).
+  // Reálny čas pre hádačov: ľahký dotaz na chýbajúce segmenty.
+  // Cieľový interval je 100 ms pri partii do 5 hráčov; pri väčšej
+  // partii sa predĺži, aby spoločná Wi-Fi a limit požiadaviek
+  // rýchly kanál nezadusili. Ďalší dotaz sa plánuje podľa trvania
+  // predošlého — po pomalej odpovedi sa nečaká ďalší celý interval.
   useEffect(() => {
     if (!game.isCloudflareTransport()) return
     if (kresli.isDrawer || kresli.phase !== 'drawing') return
     let alive = true
-    let inFlight = false
+    let timer: number | null = null
+    const targetMs = players.length <= 5 ? 100 : players.length <= 7 ? 150 : 200
     const tick = async () => {
-      if (!alive || inFlight || document.visibilityState !== 'visible') return
-      inFlight = true
-      try {
-        const r = await game.fetchKresliLiveStrokes(
+      if (!alive) return
+      const startedAt = Date.now()
+      let delay = targetMs
+      if (document.visibilityState === 'visible') {
+        const r = await game.fetchKresliLiveDelta(
           kresli.roundSeq,
+          liveSeqRef.current,
+          liveEpochRef.current,
+          strokesRef.current.map((st) => Math.floor(st.p.length / 2)),
           liveUpdatedAtRef.current,
         )
-        if (alive && r && r.strokes) applyLiveStrokes(r.strokes, r.updatedAt)
-      } finally {
-        inFlight = false
+        if (!alive) return
+        if (r) {
+          applyLiveDelta(r)
+          delay = Math.max(0, targetMs - (Date.now() - startedAt))
+        } else {
+          delay = 300
+        }
       }
+      timer = window.setTimeout(() => void tick(), delay)
     }
     void tick()
-    const t = window.setInterval(() => void tick(), 300)
     return () => {
       alive = false
-      window.clearInterval(t)
+      if (timer != null) window.clearTimeout(timer)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kresli.isDrawer, kresli.phase, kresli.roundSeq])
+  }, [kresli.isDrawer, kresli.phase, kresli.roundSeq, players.length])
 
   // Kresliaci po kole nahrá ťahy do galérie (F3).
   useEffect(() => {
@@ -3639,7 +3730,7 @@ function KresliPanel({
     strokesRef.current = [...strokesRef.current, stroke]
     drawKresliStrokePart(e.currentTarget, stroke)
     sendSegment(true)
-    queueLive()
+    queueLive(true)
   }
 
   const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -9490,8 +9581,10 @@ export default function App() {
                     key={i}
                     style={{
                       transform: 'rotate(-18deg) scale(1.4)', textAlign: 'center', whiteSpace: 'nowrap',
-                      fontSize: 'clamp(44px, 11vw, 84px)', fontWeight: 900, letterSpacing: 2,
-                      color: 'rgba(220, 38, 38, .20)', textTransform: 'uppercase', lineHeight: 1,
+                      fontSize: 'clamp(40px, 10vw, 76px)', fontWeight: 900, letterSpacing: 2,
+                      color: 'rgba(220, 38, 38, .48)', textTransform: 'uppercase', lineHeight: 1,
+                      WebkitTextStroke: '2px rgba(185, 28, 28, .55)',
+                      textShadow: '0 2px 0 rgba(255,255,255,.35)',
                     }}
                   >
                     Pripravujeme

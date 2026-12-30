@@ -3090,6 +3090,35 @@ function drawKresliStrokes(canvas: HTMLCanvasElement, strokes: game.KresliStroke
   }
 }
 
+/** Dokreslí len časť ťahu od bodu fromPoint (index bodu, nie čísla)
+ *  — prírastkové kreslenie bez prekreslenia celého plátna 1000×1000
+ *  pri každom pohybe prsta (to na telefóne sekalo). */
+function drawKresliStrokePart(
+  canvas: HTMLCanvasElement,
+  st: game.KresliStroke,
+  fromPoint = 0,
+) {
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  const scale = canvas.width / 1000
+  ctx.strokeStyle = st.c
+  ctx.lineWidth = Math.max(1, st.w * scale)
+  const start = Math.max(0, fromPoint)
+  ctx.beginPath()
+  for (let i = start * 2; i + 1 < st.p.length; i += 2) {
+    const x = st.p[i] * scale
+    const y = st.p[i + 1] * scale
+    if (i === start * 2) ctx.moveTo(x, y)
+    else ctx.lineTo(x, y)
+  }
+  if (st.p.length - start * 2 === 2) {
+    ctx.lineTo(st.p[start * 2] * scale + 0.1, st.p[start * 2 + 1] * scale + 0.1)
+  }
+  ctx.stroke()
+}
+
 /** Malé plátno galérie/archívu (len na pozeranie). */
 function StrokeCanvas({
   strokes,
@@ -3148,7 +3177,9 @@ function KresliPanel({
   const [eraser, setEraser] = useState(false)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const strokesRef = useRef<game.KresliStroke[]>([])
-  const [strokeTick, setStrokeTick] = useState(0)
+  const liveUpdatedAtRef = useRef<string | null>(null)
+  const lastQueueLiveRef = useRef(0)
+  const persistTimerRef = useRef<number | null>(null)
   const drawingRef = useRef<game.KresliStroke | null>(null)
   const sentPointsRef = useRef(0)
   const lastSentRef = useRef(0)
@@ -3194,14 +3225,91 @@ function KresliPanel({
 
   const redraw = useCallback(() => {
     if (canvasRef.current) drawKresliStrokes(canvasRef.current, strokesRef.current)
-    setStrokeTick((t) => t + 1)
   }, [])
+
+  // Lokálna kópia sa ukladá najviac raz za sekundu — JSON celého
+  // plátna pri každom segmente zbytočne brzdil telefón.
+  const persistSoon = useCallback(() => {
+    if (persistTimerRef.current != null) return
+    persistTimerRef.current = window.setTimeout(() => {
+      persistTimerRef.current = null
+      persistStrokes()
+    }, 1000)
+  }, [persistStrokes])
+
+  // Kresliaci: snapshot na server najviac každých 250 ms (ďalší
+  // throttling je v queueKresliLiveStrokes); force na konci ťahu.
+  const queueLive = useCallback(
+    (force = false) => {
+      if (!game.isCloudflareTransport()) return
+      const now = Date.now()
+      if (!force && now - lastQueueLiveRef.current < 250) return
+      lastQueueLiveRef.current = now
+      game.queueKresliLiveStrokes(
+        roundRef.current,
+        game.sanitizeKresliStrokes(strokesRef.current),
+      )
+    },
+    [],
+  )
+
+  // Hádač: preber snapshot zo servera. Staršia verzia (pomalší
+  // polling) sa zahodí, aby kresba neskákala dozadu; keď nový
+  // snapshot len predlžuje doterajšie ťahy, dokreslí sa len rozdiel.
+  const applyLiveStrokes = useCallback(
+    (strokes: game.KresliStroke[], updatedAt: string | null) => {
+      if (updatedAt && liveUpdatedAtRef.current && updatedAt <= liveUpdatedAtRef.current) {
+        return
+      }
+      if (updatedAt) liveUpdatedAtRef.current = updatedAt
+      const next = game.sanitizeKresliStrokes(strokes)
+      const prev = strokesRef.current
+      const canvas = canvasRef.current
+      let extendsPrev = next.length >= prev.length && prev.length > 0
+      if (extendsPrev) {
+        for (let i = 0; i < prev.length; i++) {
+          const a = prev[i]
+          const b = next[i]
+          if (a.c !== b.c || a.w !== b.w || b.p.length < a.p.length) {
+            extendsPrev = false
+            break
+          }
+          // Stačí overiť začiatok a koniec predošlého ťahu.
+          if (
+            a.p.length >= 2 &&
+            (a.p[0] !== b.p[0] ||
+              a.p[1] !== b.p[1] ||
+              a.p[a.p.length - 2] !== b.p[a.p.length - 2] ||
+              a.p[a.p.length - 1] !== b.p[a.p.length - 1])
+          ) {
+            extendsPrev = false
+            break
+          }
+        }
+      }
+      strokesRef.current = next
+      if (canvas && extendsPrev) {
+        for (let i = 0; i < next.length; i++) {
+          const prevPoints = i < prev.length ? Math.floor(prev[i].p.length / 2) : 0
+          const nextPoints = Math.floor(next[i].p.length / 2)
+          if (nextPoints > prevPoints) {
+            drawKresliStrokePart(canvas, next[i], Math.max(0, prevPoints - 1))
+          }
+        }
+      } else if (canvas) {
+        drawKresliStrokes(canvas, next)
+      }
+      persistSoon()
+    },
+    [persistSoon],
+  )
 
   // Nové kolo: vyčisti plátno; po obnovení stránky obnov lokálnu kópiu
   // a (ako hádajúci) vyžiadaj snapshot od kresliaceho (F1 A).
   useEffect(() => {
     strokesRef.current = []
     drawingRef.current = null
+    liveUpdatedAtRef.current = null
     kresliMsgTimesRef.current = []
     lastSnapshotSentRef.current = 0
     setGuessInput('')
@@ -3354,10 +3462,16 @@ function KresliPanel({
         if (incoming.length === 0) return
         strokesRef.current = [...strokesRef.current, ...incoming]
       }
-      persistStrokes()
-      redraw()
+      persistSoon()
+      if (msg.kind === 'strokes' && canvasRef.current) {
+        for (const st of strokesRef.current.slice(-(msg.strokes?.length ?? 0))) {
+          drawKresliStrokePart(canvasRef.current, st)
+        }
+      } else {
+        redraw()
+      }
     })
-  }, [gameId, myId, persistStrokes, redraw])
+  }, [gameId, myId, persistSoon, redraw])
 
   // Prechod do drawing s prázdnym plátnom: ťahy, ktoré dorazili ešte
   // vo fáze picking (môj pohľad meškal za kresliacim), handler vyššie
@@ -3390,24 +3504,48 @@ function KresliPanel({
   // na Supabase transporte no-op) a hádači preberú plátno
   // z liveStrokes vo view, ktorý prinesie polling getState.
   useEffect(() => {
-    if (!game.isCloudflareTransport()) return
     if (!kresli.isDrawer || kresli.phase !== 'drawing') return
-    game.queueKresliLiveStrokes(
-      kresli.roundSeq,
-      game.sanitizeKresliStrokes(strokesRef.current),
-    )
+    queueLive(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [strokeTick, kresli.isDrawer, kresli.phase, kresli.roundSeq])
+  }, [kresli.isDrawer, kresli.phase, kresli.roundSeq])
 
+  // Snapshot z pomalého pollingu celého stavu (poistka).
   useEffect(() => {
     if (!game.isCloudflareTransport()) return
     if (kresli.isDrawer || kresli.phase !== 'drawing') return
     if (!Array.isArray(kresli.liveStrokes)) return
-    strokesRef.current = game.sanitizeKresliStrokes(kresli.liveStrokes)
-    persistStrokes()
-    redraw()
+    applyLiveStrokes(kresli.liveStrokes, kresli.liveStrokesUpdatedAt ?? null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kresli.liveStrokes, kresli.isDrawer, kresli.phase, kresli.roundSeq])
+  }, [kresli.liveStrokes, kresli.liveStrokesUpdatedAt, kresli.isDrawer, kresli.phase, kresli.roundSeq])
+
+  // Reálny čas pre hádačov: ľahký dotaz na ťahy každých 300 ms
+  // počas kreslenia (namiesto čakania na 2 s polling stavu).
+  useEffect(() => {
+    if (!game.isCloudflareTransport()) return
+    if (kresli.isDrawer || kresli.phase !== 'drawing') return
+    let alive = true
+    let inFlight = false
+    const tick = async () => {
+      if (!alive || inFlight || document.visibilityState !== 'visible') return
+      inFlight = true
+      try {
+        const r = await game.fetchKresliLiveStrokes(
+          kresli.roundSeq,
+          liveUpdatedAtRef.current,
+        )
+        if (alive && r && r.strokes) applyLiveStrokes(r.strokes, r.updatedAt)
+      } finally {
+        inFlight = false
+      }
+    }
+    void tick()
+    const t = window.setInterval(() => void tick(), 300)
+    return () => {
+      alive = false
+      window.clearInterval(t)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kresli.isDrawer, kresli.phase, kresli.roundSeq])
 
   // Kresliaci po kole nahrá ťahy do galérie (F3).
   useEffect(() => {
@@ -3499,21 +3637,40 @@ function KresliPanel({
     drawingRef.current = stroke
     sentPointsRef.current = 0
     strokesRef.current = [...strokesRef.current, stroke]
-    redraw()
+    drawKresliStrokePart(e.currentTarget, stroke)
     sendSegment(true)
+    queueLive()
   }
 
   const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const cur = drawingRef.current
     if (!cur) return
     e.preventDefault()
-    const pos = pointerPos(e)
-    const lastX = cur.p[cur.p.length - 2]
-    const lastY = cur.p[cur.p.length - 1]
-    if (Math.hypot(pos.x - lastX, pos.y - lastY) < 4) return
-    cur.p.push(pos.x, pos.y)
-    redraw()
+    // Všetky zlúčené udalosti prsta (plynulejšia čiara) a len
+    // dokreslenie nového úseku — žiadne prekreslenie celého
+    // plátna ani React render pri každom pohybe.
+    const events =
+      typeof e.nativeEvent.getCoalescedEvents === 'function'
+        ? e.nativeEvent.getCoalescedEvents()
+        : [e.nativeEvent]
+    const fromPoint = Math.floor(cur.p.length / 2) - 1
+    let added = false
+    for (const ev of events.length > 0 ? events : [e.nativeEvent]) {
+      const rect = e.currentTarget.getBoundingClientRect()
+      const pos = {
+        x: Math.round(Math.min(1000, Math.max(0, ((ev.clientX - rect.left) / rect.width) * 1000))),
+        y: Math.round(Math.min(1000, Math.max(0, ((ev.clientY - rect.top) / rect.height) * 1000))),
+      }
+      const lastX = cur.p[cur.p.length - 2]
+      const lastY = cur.p[cur.p.length - 1]
+      if (Math.hypot(pos.x - lastX, pos.y - lastY) < 3) continue
+      cur.p.push(pos.x, pos.y)
+      added = true
+    }
+    if (!added) return
+    drawKresliStrokePart(e.currentTarget, cur, Math.max(0, fromPoint))
     sendSegment()
+    queueLive()
   }
 
   const onPointerUp = () => {
@@ -3521,6 +3678,7 @@ function KresliPanel({
     sendSegment(true)
     drawingRef.current = null
     persistStrokes()
+    queueLive(true)
   }
 
   const clearAll = () => {
@@ -3529,6 +3687,7 @@ function KresliPanel({
     persistStrokes()
     redraw()
     game.sendKresliBroadcast(gameId, { kind: 'clear', round: kresli.roundSeq, from: myId })
+    queueLive(true)
     setConfirmClear(false)
   }
 

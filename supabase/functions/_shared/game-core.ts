@@ -633,6 +633,10 @@ export interface KresliView {
   /** Živé ťahy bežiaceho kola zo servera (len fáza drawing a len
    *  keď ich kresliaci nahral — Cloudflare záloha bez broadcastu). */
   liveStrokes: KresliStroke[] | null
+  /** Verzia liveStrokes (updatedAt snapshotu) — klient podľa nej
+   *  zahodí starší snapshot z pomalšieho pollingu, aby kresba
+   *  neskákala dozadu. */
+  liveStrokesUpdatedAt: string | null
   fastest: { name: string; seconds: number; word: string } | null
   bestDrawer: { name: string; count: number } | null
   /** Rodinný režim (dávka 3): bez alkoholu a nevhodného obsahu. */
@@ -6412,6 +6416,13 @@ function kresliView(
       state.liveStrokes.roundSeq === (state.roundSeq ?? 0)
         ? state.liveStrokes.strokes
         : null,
+    liveStrokesUpdatedAt:
+      state.phase === 'drawing' &&
+      !isDrawer &&
+      state.liveStrokes &&
+      state.liveStrokes.roundSeq === (state.roundSeq ?? 0)
+        ? state.liveStrokes.updatedAt
+        : null,
     fastest: state.fastest
       ? {
           name: byId.get(state.fastest.playerId)?.name ?? '???',
@@ -6990,6 +7001,37 @@ export async function saveKresliLiveStrokes(
     s.liveStrokes = { roundSeq, strokes: clean, updatedAt: new Date().toISOString() }
     return s
   })
+}
+
+/** Ľahké čítanie živých ťahov pre hádačov (reálny čas 30. 12. 2026):
+ *  klient počas fázy drawing volá každých ~300 ms a dostane len
+ *  ťahy, nie celý stav hry ako pri getState (2 s polling bol príliš
+ *  pomalý — kresba sekala a meškala až ~2,7 s). Keď sa snapshot od
+ *  knownUpdatedAt nezmenil, strokes je null a odpoveď je malá.
+ *  Len hádači (kresliaci má vlastné plátno), len aktuálne kolo. */
+export async function getKresliLiveStrokes(
+  code: string,
+  token: string,
+  roundSeq: number,
+  knownUpdatedAt?: string | null,
+): Promise<{ updatedAt: string | null; strokes: KresliStroke[] | null }> {
+  const { game, me } = await loadGame(code, token)
+  if (game.mode !== 'kresli') return { updatedAt: null, strokes: null }
+  const state = await fetchKresliState(game.id)
+  if (
+    !state ||
+    state.phase !== 'drawing' ||
+    state.drawerId === me.id ||
+    (state.roundSeq ?? 0) !== roundSeq ||
+    !state.liveStrokes ||
+    state.liveStrokes.roundSeq !== roundSeq
+  ) {
+    return { updatedAt: null, strokes: null }
+  }
+  if (knownUpdatedAt && knownUpdatedAt === state.liveStrokes.updatedAt) {
+    return { updatedAt: state.liveStrokes.updatedAt, strokes: null }
+  }
+  return { updatedAt: state.liveStrokes.updatedAt, strokes: state.liveStrokes.strokes }
 }
 
 /** Hlasovanie o najvtipnejšiu kresbu 😂 — po každom kole v reveal

@@ -607,6 +607,8 @@ export interface KresliView {
    *  broadcastom a server ich do view neposiela, kým ich tam
    *  kresliaci nenahrá akciou saveKresliLiveStrokes. */
   liveStrokes?: KresliStroke[] | null
+  /** Verzia liveStrokes — starší snapshot sa zahodí. */
+  liveStrokesUpdatedAt?: string | null
   fastest: { name: string; seconds: number; word: string } | null
   bestDrawer: { name: string; count: number } | null
   /** Rodinný režim (dávka 3): bez alkoholu a nevhodného obsahu. */
@@ -2368,7 +2370,7 @@ export function sendKresliBroadcast(gameId: string, msg: KresliBroadcast): void 
    segmentov každých 70 ms by cez HTTP zahltili limit požiadaviek
    Pages Functions. Posiela sa najnovší snapshot, najviac raz za
    KRESLI_LIVE_INTERVAL_MS, s dobehnutím posledného stavu. */
-const KRESLI_LIVE_INTERVAL_MS = 700
+const KRESLI_LIVE_INTERVAL_MS = 300
 let kresliLivePending: { roundSeq: number; strokes: KresliStroke[] } | null = null
 let kresliLiveTimer: ReturnType<typeof setTimeout> | null = null
 let kresliLiveInFlight = false
@@ -2409,6 +2411,34 @@ export function queueKresliLiveStrokes(roundSeq: number, strokes: KresliStroke[]
   }
   if (!kresliLiveTimer && !kresliLiveInFlight) {
     kresliLiveTimer = setTimeout(flush, 0)
+  }
+}
+
+/** Ľahké čítanie živých ťahov Čmáranice pre hádačov (reálny čas):
+ *  počas kreslenia sa volá každých ~300 ms namiesto čakania na
+ *  2 s polling celého stavu. Vráti null pri chybe / bez zmeny. */
+export async function fetchKresliLiveStrokes(
+  roundSeq: number,
+  knownUpdatedAt: string | null,
+): Promise<{ updatedAt: string | null; strokes: KresliStroke[] | null } | null> {
+  if (!isCloudflareTransport()) return null
+  const session = loadSession()
+  if (!session) return null
+  try {
+    const result = await callGameApi('getKresliLiveStrokes', [
+      session.code,
+      session.token,
+      roundSeq,
+      knownUpdatedAt,
+    ])
+    if (!result || typeof result !== 'object') return null
+    const r = result as { updatedAt?: unknown; strokes?: unknown }
+    return {
+      updatedAt: typeof r.updatedAt === 'string' ? r.updatedAt : null,
+      strokes: Array.isArray(r.strokes) ? (r.strokes as KresliStroke[]) : null,
+    }
+  } catch {
+    return null
   }
 }
 

@@ -69,6 +69,7 @@ const ACTIONS: Record<string, (...args: any[]) => Promise<any>> = {
   cancelKresliRound: core.cancelKresliRound,
   saveKresliStrokes: core.saveKresliStrokes,
   saveKresliLiveStrokes: core.saveKresliLiveStrokes,
+  getKresliLiveStrokes: core.getKresliLiveStrokes,
   voteKresliFunny: core.voteKresliFunny,
   updateHadajKtoSettings: core.updateHadajKtoSettings,
   pickHadajKtoCharacter: core.pickHadajKtoCharacter,
@@ -241,6 +242,7 @@ const NO_PING = new Set([
   // 700 ms a hádači ich berú pollingom — ping po každom snapshote
   // by len vyvolával refresh búrku.
   'saveKresliLiveStrokes',
+  'getKresliLiveStrokes',
   'searchPesnicka',
   'savePushSubscription',
   'saveDevicePushSubscription',

@@ -7262,3 +7262,84 @@ html[data-season='silvester'] .app .suboj-canvas-wrap {
 @media (min-width: 900px) {
   .game-tile-mascot video.mascot-knocking { height: 84px; border-radius: 14px; }
 }
+
+/* Avatari na celú dlaždicu (Daniel 31. 12. 2026): maskot nie je malá
+   ikonka v strede, ale vyplní celú plochu dlaždice; názov a počet
+   hráčov sú dole nad jemným tmavým prechodom. */
+.game-grid { grid-auto-rows: minmax(132px, auto); }
+.game-grid > .game-tile:not(.game-tile-suboj) {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  justify-content: flex-end;
+  gap: 1px;
+  padding: 0 6px 10px;
+}
+.game-grid > .game-tile:not(.game-tile-suboj)::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 48%;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgba(5, 3, 18, .38) 42%, rgba(5, 3, 18, .88));
+}
+.game-grid > .game-tile:not(.game-tile-suboj) .game-tile-icon {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  pointer-events: none;
+}
+.game-grid > .game-tile:not(.game-tile-suboj) .game-tile-mascot {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.game-grid > .game-tile:not(.game-tile-suboj) .game-tile-mascot img,
+.game-grid > .game-tile:not(.game-tile-suboj) .game-tile-mascot svg {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, .38));
+}
+.game-grid > .game-tile:not(.game-tile-suboj) .game-tile-mascot video.mascot-knocking {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none;
+  object-fit: cover;
+  object-position: center 32%;
+  border-radius: 0;
+}
+.game-grid > .game-tile:not(.game-tile-suboj) .game-tile-name,
+.game-grid > .game-tile:not(.game-tile-suboj) .game-tile-players {
+  position: relative;
+  z-index: 2;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, .9), 0 1px 2px rgba(0, 0, 0, .9);
+}
+.game-grid > .game-tile:not(.game-tile-suboj) .game-tile-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+  margin-top: 0;
+  background: rgba(5, 3, 18, .78);
+  backdrop-filter: blur(4px);
+}
+@media (max-width: 899px) {
+  .game-grid { grid-auto-rows: minmax(124px, auto); }
+  .game-grid > .game-tile:not(.game-tile-suboj) { padding-bottom: 8px; }
+  .game-grid > .game-tile:not(.game-tile-suboj) .game-tile-badge { top: 5px; right: 5px; }
+}
+@media (min-width: 900px) {
+  .game-grid { grid-auto-rows: minmax(198px, auto); }
+  .app .game-tile-suboj { align-self: start; height: 150px; min-height: 150px; }
+  .game-grid > .game-tile:not(.game-tile-suboj) { padding-bottom: 13px; }
+}

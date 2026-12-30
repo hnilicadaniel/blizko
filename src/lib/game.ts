@@ -601,6 +601,12 @@ export interface KresliView {
   gallery: KresliGalleryView[]
   /** Kresliaci má po kole nahrať ťahy do galérie (chýbajú). */
   strokesMissing: boolean
+  /** Živé ťahy bežiaceho kola zo servera (záloha bez broadcastu
+   *  na Cloudflare transporte); null mimo fázy drawing / starší
+   *  server. Na Supabase transporte sa nepoužíva — ťahy idú
+   *  broadcastom a server ich do view neposiela, kým ich tam
+   *  kresliaci nenahrá akciou saveKresliLiveStrokes. */
+  liveStrokes?: KresliStroke[] | null
   fastest: { name: string; seconds: number; word: string } | null
   bestDrawer: { name: string; count: number } | null
   /** Rodinný režim (dávka 3): bez alkoholu a nevhodného obsahu. */
@@ -1434,7 +1440,15 @@ const RETRYABLE_ACTIONS = new Set([
 // Presun servera na Cloudflare (29. 12. 2026): prepni na 'cloudflare'
 // až keď bude na Cloudflare D1 databáza + secrets a /api/health ich
 // ukáže ako nastavené. Dovtedy beží server na Supabase.
-const GAME_API_TRANSPORT: 'supabase' | 'cloudflare' = 'supabase'
+const GAME_API_TRANSPORT: 'supabase' | 'cloudflare' = 'cloudflare'
+
+/** Beží klient proti Cloudflare (/api/game-api)? Vtedy sa nesmú
+ *  otvárať Supabase broadcast kanály (žiadny Supabase egress) —
+ *  synchronizáciu robí polling a ťahy Čmáranice záloha cez
+ *  game-api akciu saveKresliLiveStrokes (pozri nižšie). */
+export function isCloudflareTransport(): boolean {
+  return GAME_API_TRANSPORT === 'cloudflare'
+}
 
 async function callGameApiOnce(
   action: string,
@@ -2329,16 +2343,73 @@ export function onKresliBroadcast(
  *  stav (server posiela rovnaký ping, toto je poistka, keď serverový
  *  broadcast nedorazí — synchronizácia 13. 12. 2026). */
 export function sendChangedPing(gameId: string): void {
+  if (isCloudflareTransport()) return
   const channel = gameChannels.get(gameId)
   if (!channel) return
   void channel.send({ type: 'broadcast', event: 'changed', payload: {} })
 }
 
-/** Odošle broadcast správu Čmáranice (ťahy v dávkach 50–100 ms). */
+/** Odošle broadcast správu Čmáranice (ťahy v dávkach 50–100 ms).
+ *  Na Cloudflare transporte kanál neexistuje a správa sa zahodí —
+ *  živé ťahy tam kresliaci posiela ako snapshot cez
+ *  queueKresliLiveStrokes a hádači ich dostanú pollingom. */
 export function sendKresliBroadcast(gameId: string, msg: KresliBroadcast): void {
+  if (isCloudflareTransport()) return
   const channel = gameChannels.get(gameId)
   if (!channel) return
   void channel.send({ type: 'broadcast', event: 'kresli', payload: msg })
+}
+
+/* Záloha živých ťahov Čmáranice bez broadcastu (Cloudflare):
+   kresliaci posiela celé plátno akciou saveKresliLiveStrokes,
+   server ho uloží do kresli_state a view ho hádačom vráti pri
+   pollingu getState (2 s). Rovnaký vzor ako Čmáranica v Súboji
+   mozgov (subojCmaranicaStrokes), len pomalší interval — ťahy
+   segmentov každých 70 ms by cez HTTP zahltili limit požiadaviek
+   Pages Functions. Posiela sa najnovší snapshot, najviac raz za
+   KRESLI_LIVE_INTERVAL_MS, s dobehnutím posledného stavu. */
+const KRESLI_LIVE_INTERVAL_MS = 700
+let kresliLivePending: { roundSeq: number; strokes: KresliStroke[] } | null = null
+let kresliLiveTimer: ReturnType<typeof setTimeout> | null = null
+let kresliLiveInFlight = false
+let kresliLiveLastSentAt = 0
+
+export function queueKresliLiveStrokes(roundSeq: number, strokes: KresliStroke[]): void {
+  if (!isCloudflareTransport()) return
+  kresliLivePending = { roundSeq, strokes }
+  const flush = () => {
+    kresliLiveTimer = null
+    if (kresliLiveInFlight || !kresliLivePending) return
+    const wait = KRESLI_LIVE_INTERVAL_MS - (Date.now() - kresliLiveLastSentAt)
+    if (wait > 0) {
+      kresliLiveTimer = setTimeout(flush, wait)
+      return
+    }
+    const pending = kresliLivePending
+    kresliLivePending = null
+    const session = loadSession()
+    if (!session) return
+    kresliLiveInFlight = true
+    kresliLiveLastSentAt = Date.now()
+    void callGameApi('saveKresliLiveStrokes', [
+      session.code,
+      session.token,
+      pending.roundSeq,
+      pending.strokes,
+    ])
+      .catch(() => {
+        /* ďalší snapshot o chvíľu stav aj tak prepíše */
+      })
+      .finally(() => {
+        kresliLiveInFlight = false
+        if (kresliLivePending && !kresliLiveTimer) {
+          kresliLiveTimer = setTimeout(flush, 0)
+        }
+      })
+  }
+  if (!kresliLiveTimer && !kresliLiveInFlight) {
+    kresliLiveTimer = setTimeout(flush, 0)
+  }
 }
 
 /**
@@ -2348,6 +2419,10 @@ export function sendKresliBroadcast(gameId: string, msg: KresliBroadcast): void 
  * tajomstiev. Polling v App.tsx ostáva ako poistka.
  */
 export function subscribeToGame(gameId: string, onChange: () => void): () => void {
+  // Cloudflare transport: žiadny Supabase kanál (egress), zmeny
+  // prinesie polling v App.tsx (2 s) a ťahy Čmáranice liveStrokes
+  // vo view. onChange sa zámerne nevolá — polling beží vždy.
+  if (isCloudflareTransport()) return () => {}
   const channel = supabase
     .channel(`blizko-${gameId}`)
     .on('broadcast', { event: 'kresli' }, ({ payload }) => {

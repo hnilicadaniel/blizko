@@ -3116,7 +3116,7 @@ function KresliPanel({
   const [eraser, setEraser] = useState(false)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const strokesRef = useRef<game.KresliStroke[]>([])
-  const [, setStrokeTick] = useState(0)
+  const [strokeTick, setStrokeTick] = useState(0)
   const drawingRef = useRef<game.KresliStroke | null>(null)
   const sentPointsRef = useRef(0)
   const lastSentRef = useRef(0)
@@ -3351,6 +3351,31 @@ function KresliPanel({
     const t = window.setInterval(() => setNowMs(Date.now()), 250)
     return () => window.clearInterval(t)
   }, [kresli.phase, kresli.roundSeq])
+
+  // Záloha živých ťahov bez broadcastu (Cloudflare transport):
+  // kresliaci pri každej zmene plátna zaradí snapshot na
+  // odoslanie cez game-api (throttling v queueKresliLiveStrokes,
+  // na Supabase transporte no-op) a hádači preberú plátno
+  // z liveStrokes vo view, ktorý prinesie polling getState.
+  useEffect(() => {
+    if (!game.isCloudflareTransport()) return
+    if (!kresli.isDrawer || kresli.phase !== 'drawing') return
+    game.queueKresliLiveStrokes(
+      kresli.roundSeq,
+      game.sanitizeKresliStrokes(strokesRef.current),
+    )
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [strokeTick, kresli.isDrawer, kresli.phase, kresli.roundSeq])
+
+  useEffect(() => {
+    if (!game.isCloudflareTransport()) return
+    if (kresli.isDrawer || kresli.phase !== 'drawing') return
+    if (!Array.isArray(kresli.liveStrokes)) return
+    strokesRef.current = game.sanitizeKresliStrokes(kresli.liveStrokes)
+    persistStrokes()
+    redraw()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kresli.liveStrokes, kresli.isDrawer, kresli.phase, kresli.roundSeq])
 
   // Kresliaci po kole nahrá ťahy do galérie (F3).
   useEffect(() => {
@@ -6165,7 +6190,10 @@ export default function App() {
       }
     }
     void check()
-    const id = setInterval(() => void check(), 4000)
+    // Bez broadcastu (Cloudflare) je tento polling jediný signál
+    // na návrat do kvízu — 2 s namiesto 4 s, nech tím nepremešká
+    // štart otázky.
+    const id = setInterval(() => void check(), game.isCloudflareTransport() ? 2000 : 4000)
     return () => {
       alive = false
       clearInterval(id)

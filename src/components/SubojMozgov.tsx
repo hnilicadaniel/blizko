@@ -24,7 +24,7 @@ import {
   type SubojCustomQuestionInput,
   type SubojEditorPackMeta,
 } from '../lib/suboj'
-import { isTestMode } from '../lib/game'
+import { isCloudflareTransport, isTestMode } from '../lib/game'
 import { soundEnabled } from '../lib/sounds'
 import { bodWord, clovekWord, skPlural, timWord } from '../lib/sk'
 
@@ -654,7 +654,11 @@ export default function SubojMozgov({ initialCode, initialTab, embedded, onSessi
                 ? 800
                 : 2000
               : phase === 'finished'
-                ? 5000
+                ? // Bez broadcastu (Cloudflare) by 5 s oneskorilo
+                  // aj novú hru v tom istom večeri — 2,5 s.
+                  isCloudflareTransport()
+                  ? 2500
+                  : 5000
                 : many
                   ? 2000
                   : 1500

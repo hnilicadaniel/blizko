@@ -1,7 +1,7 @@
 // Klient Súboja mozgov — tenké volania game-api akcií suboj*
 // (server: supabase/functions/_shared/suboj.ts). Session večera sa ukladá
 // do localStorage, telefón si tím/moderátora/TV pamätá aj po obnove.
-import { callGameApi, isTestMode } from './game'
+import { callGameApi, isCloudflareTransport, isTestMode } from './game'
 import { supabase } from './supabase'
 
 /**
@@ -19,6 +19,10 @@ import { supabase } from './supabase'
  * (kód + token roly), nikdy dáta z broadcastu.
  */
 export function subscribeSubojChanged(code: string, onChange: () => void): () => void {
+  // Cloudflare transport: žiadny Supabase kanál (egress) —
+  // adaptívny polling v SubojMozgov.tsx (0,8–2 s podľa fázy)
+  // je vtedy jediná synchronizácia a stačí.
+  if (isCloudflareTransport()) return () => {}
   const channel = supabase
     .channel(`blizko-suboj-${code.trim().toUpperCase()}`)
     .on('broadcast', { event: 'changed' }, () => onChange())

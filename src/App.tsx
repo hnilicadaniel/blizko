@@ -6505,7 +6505,9 @@ export default function App() {
     kvizQuestionSeconds: 20,
     kvizDifficulty: 'stupajuca' as game.ChameleonDifficulty | 'stupajuca',
     kvizFamily: false,
-    pesnickaCategories: [...game.PESNICKA_CATEGORIES] as string[],
+    // Prázdny zoznam = 🎲 Mix (všetky roky a žánre); jednotlivé
+    // žánre preto predvolene nesvietia ako zapnuté.
+    pesnickaCategories: [] as string[],
     pesnickaLengthMode: 'rounds' as 'rounds' | 'target',
     pesnickaTotalRounds: 10,
     pesnickaTarget: 30,
@@ -7998,7 +8000,9 @@ export default function App() {
           })
         } else if (homeMode === 'pesnicka') {
           await game.updatePesnickaSettings(res.code, res.token, {
-            categories: pre.pesnickaCategories,
+            categories: pre.pesnickaCategories.length
+              ? pre.pesnickaCategories
+              : [...game.PESNICKA_CATEGORIES],
             lengthMode: pre.pesnickaLengthMode,
             totalRounds: pre.pesnickaTotalRounds,
             targetScore: pre.pesnickaTarget,
@@ -10711,14 +10715,17 @@ export default function App() {
                             <div className="pills">
                               <button
                                 type="button"
-                                className={`pill ${pre.pesnickaCategories.length >= game.PESNICKA_CATEGORIES.length ? 'active' : ''}`}
-                                aria-pressed={pre.pesnickaCategories.length >= game.PESNICKA_CATEGORIES.length}
-                                onClick={() => setPreField('pesnickaCategories', [...game.PESNICKA_CATEGORIES])}
+                                className={`pill ${pre.pesnickaCategories.length === 0 || pre.pesnickaCategories.length >= game.PESNICKA_CATEGORIES.length ? 'active' : ''}`}
+                                aria-pressed={pre.pesnickaCategories.length === 0 || pre.pesnickaCategories.length >= game.PESNICKA_CATEGORIES.length}
+                                onClick={() => setPreField('pesnickaCategories', [])}
                               >
                                 🎲 Mix
                               </button>
                               {game.PESNICKA_CATEGORIES.map((c) => {
-                                const on = pre.pesnickaCategories.includes(c)
+                                const mix =
+                                  pre.pesnickaCategories.length === 0 ||
+                                  pre.pesnickaCategories.length >= game.PESNICKA_CATEGORIES.length
+                                const on = !mix && pre.pesnickaCategories.includes(c)
                                 return (
                                   <button
                                     key={c}
@@ -10726,8 +10733,14 @@ export default function App() {
                                     className={`pill ${on ? 'active' : ''}`}
                                     aria-pressed={on}
                                     onClick={() => {
-                                      const next = on ? pre.pesnickaCategories.filter((x) => x !== c) : [...pre.pesnickaCategories, c]
-                                      if (next.length) setPreField('pesnickaCategories', next)
+                                      // Z Mixu ťuknutie vyberie len tento žáner;
+                                      // vypnutie posledného vráti Mix.
+                                      const next = mix
+                                        ? [c]
+                                        : on
+                                          ? pre.pesnickaCategories.filter((x) => x !== c)
+                                          : [...pre.pesnickaCategories, c]
+                                      setPreField('pesnickaCategories', next)
                                     }}
                                   >
                                     {c}
@@ -10735,7 +10748,7 @@ export default function App() {
                                 )
                               })}
                             </div>
-                            <p className="muted small">Ťuknutím rok alebo žáner zapneš alebo vypneš — aspoň jeden musí ostať zapnutý. Obtiažnosť rastie sama počas hry.</p>
+                            <p className="muted small">🎲 Mix = všetky roky a žánre. Ťuknutím vyberieš konkrétne roky a žánre. Obtiažnosť rastie sama počas hry.</p>
                             <PrePills
                               label="Dĺžka hry"
                               options={[{ v: 'rounds' as const, label: 'Počet kôl' }, { v: 'target' as const, label: 'Cieľové skóre' }]}
@@ -13075,7 +13088,12 @@ export default function App() {
                         🎲 Mix
                       </button>
                       {game.PESNICKA_CATEGORIES.map((c) => {
-                        const on = state.pesnicka?.categories?.includes(c) ?? false
+                        const mix =
+                          (state.pesnicka?.categories?.length ?? 0) >=
+                          game.PESNICKA_CATEGORIES.length
+                        const on =
+                          !mix &&
+                          (state.pesnicka?.categories?.includes(c) ?? false)
                         return (
                           <button
                             key={c}
@@ -13084,12 +13102,19 @@ export default function App() {
                             aria-pressed={on}
                             disabled={!state.me.isHost || acting}
                             onClick={() => {
+                              // Z Mixu ťuknutie vyberie len tento žáner;
+                              // vypnutie posledného vráti Mix (všetky).
                               const cur = state.pesnicka?.categories ?? []
-                              const next = on
-                                ? cur.filter((x) => x !== c)
-                                : [...cur, c]
-                              if (next.length === 0) return
-                              updatePesnickaSettings({ categories: next })
+                              const next = mix
+                                ? [c]
+                                : on
+                                  ? cur.filter((x) => x !== c)
+                                  : [...cur, c]
+                              updatePesnickaSettings({
+                                categories: next.length
+                                  ? next
+                                  : [...game.PESNICKA_CATEGORIES],
+                              })
                             }}
                           >
                             {c}
@@ -13098,8 +13123,8 @@ export default function App() {
                       })}
                     </div>
                     <p className="muted small">
-                      Ťuknutím žáner zapneš alebo vypneš — aspoň jeden musí
-                      ostať zapnutý.
+                      🎲 Mix = všetky žánre. Ťuknutím vyberieš konkrétne
+                      žánre.
                     </p>
                     <p className="label">Obtiažnosť</p>
                     <p className="muted small">

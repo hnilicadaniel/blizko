@@ -7219,24 +7219,29 @@ html[data-season='silvester'] .app .suboj-canvas-wrap {
 
 /* Široké maskoty (chobotnica, ležiaca fľaša, bingo loptička) sa pri
    object-fit: contain zmrštili do spodnej časti dlaždice za text.
-   Zväčšiť a zdvihnúť, aby ich bolo dobre vidno ako ostatných. */
-.game-grid > .game-tile-asociacie .game-tile-mascot,
-.game-grid > .game-tile-ktoznas .game-tile-mascot {
+   Zväčšiť a zdvihnúť, aby ich bolo dobre vidno ako ostatných.
+   Selektory musia mať :not(.game-tile-suboj) ako všeobecné pravidlo
+   vyššie, inak má všeobecné pravidlo vyššiu špecificitu a zväčšenie
+   sa vôbec neuplatní (Daniel 31. 12. 2026: maskotov skoro nevidno). */
+.game-grid > .game-tile-asociacie:not(.game-tile-suboj) .game-tile-mascot,
+.game-grid > .game-tile-ktoznas:not(.game-tile-suboj) .game-tile-mascot {
   align-items: flex-start;
 }
-.game-grid > .game-tile-asociacie .game-tile-mascot img,
-.game-grid > .game-tile-ktoznas .game-tile-mascot img {
+.game-grid > .game-tile-asociacie:not(.game-tile-suboj) .game-tile-mascot img,
+.game-grid > .game-tile-ktoznas:not(.game-tile-suboj) .game-tile-mascot img {
   flex: 0 0 auto;
-  height: 76% !important;
+  height: 82% !important;
   margin-top: 2px;
   object-position: center top;
   transform: none;
 }
-.game-grid > .game-tile-asociacie .game-tile-mascot img {
-  width: 118% !important;
+.game-grid > .game-tile-asociacie:not(.game-tile-suboj) .game-tile-mascot img {
+  width: 122% !important;
 }
-.game-grid > .game-tile-ktoznas .game-tile-mascot img {
-  width: 132% !important;
+.game-grid > .game-tile-ktoznas:not(.game-tile-suboj) .game-tile-mascot img {
+  width: 140% !important;
+  /* Pod odznak NOVÁ HRA, aby fľaši nezakrýval oko. */
+  margin-top: 14px;
 }
 .game-grid > .game-tile-bingo .game-tile-mascot img {
   transform: translateY(-11%) scale(1.32);

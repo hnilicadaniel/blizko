@@ -2195,19 +2195,71 @@ function bratislavaDayString(now = new Date()): string {
  * uložený v localStorage 'blizko-test-mode'); poistkou navyše je
  * konvencia testovacích mien začínajúcich na „Zz".
  */
-function isTestPlayer(testMode: unknown, name: string): boolean {
-  return testMode === true || /^zz/i.test(name.trim())
+function isTestName(name: string): boolean {
+  return /^zz/i.test(name.trim())
 }
 
-async function bumpDailyStats(games: number, players: number): Promise<void> {
+function isTestPlayer(testMode: unknown, name: string): boolean {
+  return testMode === true || isTestName(name)
+}
+
+async function bumpDailyStats(
+  games: number,
+  players: number,
+  day: string = bratislavaDayString(),
+): Promise<void> {
   try {
     await supabase.rpc('increment_daily_stats', {
-      p_day: bratislavaDayString(),
+      p_day: day,
       p_games: games,
       p_players: players,
     })
   } catch {
     // Štatistika je len doplnok — ticho ignorovať.
+  }
+}
+
+/**
+ * Označí partiu ako testovaciu a spätne odpočíta už započítanú partiu
+ * aj hráčov, ak testovací hráč vstúpil až do bežnej partie. Daniel
+ * 31. 12. 2026: testy sa do štatistík nesmú počítať nikdy — ani vtedy,
+ * keď sa test pripojí k hre, ktorá už v počítadle je. Atomický prechod
+ * is_test false/null -> true zabezpečí, že odpočet urobí len prvý test.
+ */
+async function markGameTestAndUncount(
+  game: Game,
+  playersBeforeTest: Player[],
+): Promise<boolean> {
+  if (game.is_test) return false
+  try {
+    const { data, error } = await supabase
+      .from('games')
+      .update({ is_test: true })
+      .eq('id', game.id)
+      .or('is_test.is.null,is_test.eq.false')
+      .select('id')
+      .maybeSingle()
+    if (error || !data) return false
+    game.is_test = true
+
+    const byDay = new Map<string, { games: number; players: number }>()
+    const add = (day: string, games: number, players: number) => {
+      const row = byDay.get(day) ?? { games: 0, players: 0 }
+      row.games += games
+      row.players += players
+      byDay.set(day, row)
+    }
+    add(bratislavaDayString(new Date(game.created_at)), -1, 0)
+    for (const player of playersBeforeTest) {
+      if (player.is_bot || isTestName(player.name)) continue
+      add(bratislavaDayString(new Date(player.created_at)), 0, -1)
+    }
+    await Promise.all(
+      [...byDay.entries()].map(([day, row]) => bumpDailyStats(row.games, row.players, day)),
+    )
+    return true
+  } catch {
+    return false
   }
 }
 
@@ -2255,23 +2307,56 @@ export async function getTodayStats(): Promise<TodayStats | null> {
     if (!error && data) return { games: data.games, players: data.players }
     const since = bratislavaDayStartISO()
     // Záložné počítanie (kým dnešný riadok daily_stats neexistuje) nesmie
-    // rátať testovacie hry ani hráčov „Zz…" — inak test pohne štatistikami
-    // (18. 12. 2026: test Horúceho symbolu ukázal 1 hru a 3 hráčov).
+    // rátať testovacie hry ani hráčov v nich — ani bežné meno, ktoré sa
+    // pripojilo do testovacej partie, ani partiu s hráčom „Zz…“.
     const [g, p] = await Promise.all([
       supabase
         .from('games')
-        .select('id', { count: 'exact', head: true })
+        .select('id, is_test')
         .gte('created_at', since)
-        .or('is_test.is.null,is_test.eq.false'),
+        .limit(10000),
       supabase
         .from('players')
-        .select('id', { count: 'exact', head: true })
+        .select('game_id, name, is_bot')
         .gte('created_at', since)
-        .eq('is_bot', false)
-        .not('name', 'ilike', 'zz%'),
+        .limit(10000),
     ])
     if (g.error || p.error) return null
-    return { games: g.count ?? 0, players: p.count ?? 0 }
+    const todayGames = (g.data ?? []) as { id: string; is_test?: boolean }[]
+    const todayPlayers = (p.data ?? []) as {
+      game_id: string
+      name: string
+      is_bot: boolean
+    }[]
+    const testGameIds = new Set(todayGames.filter((row) => row.is_test).map((row) => row.id))
+    for (const player of todayPlayers) {
+      if (!player.is_bot && isTestName(player.name)) testGameIds.add(player.game_id)
+    }
+    // Hráč sa dnes mohol pripojiť aj do včerajšej testovacej partie.
+    const todayGameIds = new Set(todayGames.map((row) => row.id))
+    const unknownGameIds = [
+      ...new Set(
+        todayPlayers.map((player) => player.game_id).filter((id) => !todayGameIds.has(id)),
+      ),
+    ]
+    if (unknownGameIds.length > 0) {
+      const older = await supabase
+        .from('games')
+        .select('id, is_test')
+        .in('id', unknownGameIds)
+        .limit(10000)
+      if (older.error) return null
+      for (const row of (older.data ?? []) as { id: string; is_test?: boolean }[]) {
+        if (row.is_test) testGameIds.add(row.id)
+      }
+    }
+    return {
+      games: todayGames.filter((row) => !testGameIds.has(row.id)).length,
+      players: todayPlayers.filter(
+        (player) =>
+          !player.is_bot && !isTestName(player.name) && !testGameIds.has(player.game_id),
+      ).length,
+    }
   } catch {
     return null
   }
@@ -2495,7 +2580,7 @@ export async function getTrafficOverview(pin: string): Promise<TrafficOverview> 
         .gte('created_at', twoHoursAgo),
       supabase
         .from('games')
-        .select('mode, is_test, created_at')
+        .select('id, mode, is_test, created_at')
         .gte('created_at', bratislavaDayStartISO()),
       fetchBackupStore().catch(() => null),
     ])
@@ -2529,21 +2614,37 @@ export async function getTrafficOverview(pin: string): Promise<TrafficOverview> 
     totals.games += row.games
     totals.players += row.players
   }
-  const active = ((recentGames.data ?? []) as { id: string; is_test?: boolean }[]).filter(
-    (g) => !g.is_test,
+  const recent = (recentGames.data ?? []) as { id: string; is_test?: boolean }[]
+  const todayGameRows = (todayGames.data ?? []) as {
+    id: string
+    mode: string
+    is_test?: boolean
+  }[]
+  const testGameIds = new Set(
+    [...recent, ...todayGameRows].filter((g) => g.is_test).map((g) => g.id),
   )
-  let activePlayers = 0
-  if (active.length > 0) {
-    const { count } = await supabase
+  const candidateGameIds = [...new Set([...recent, ...todayGameRows].map((g) => g.id))]
+  let candidatePlayers: { game_id: string; name: string; is_bot: boolean }[] = []
+  if (candidateGameIds.length > 0) {
+    const { data } = await supabase
       .from('players')
-      .select('id', { count: 'exact', head: true })
-      .in('game_id', active.map((g) => g.id))
-      .eq('is_bot', false)
-    activePlayers = count ?? 0
+      .select('game_id, name, is_bot')
+      .in('game_id', candidateGameIds)
+      .limit(10000)
+    candidatePlayers = (data ?? []) as typeof candidatePlayers
+    for (const player of candidatePlayers) {
+      if (!player.is_bot && isTestName(player.name)) testGameIds.add(player.game_id)
+    }
   }
+  const active = recent.filter((g) => !testGameIds.has(g.id))
+  const activeIds = new Set(active.map((g) => g.id))
+  const activePlayers = candidatePlayers.filter(
+    (player) =>
+      activeIds.has(player.game_id) && !player.is_bot && !isTestName(player.name),
+  ).length
   const modesToday: Record<string, number> = {}
-  for (const g of (todayGames.data ?? []) as { mode: string; is_test?: boolean }[]) {
-    if (g.is_test) continue
+  for (const g of todayGameRows) {
+    if (testGameIds.has(g.id)) continue
     modesToday[g.mode] = (modesToday[g.mode] ?? 0) + 1
   }
   return {
@@ -2824,7 +2925,7 @@ async function recordDailyChallengeResult(
 ): Promise<void> {
   try {
     const clean = name.trim().slice(0, 20)
-    if (clean.length < 2 || /^zz/i.test(clean)) return
+    if (clean.length < 2 || isTestName(clean)) return
     const key = leaderboardNameKey(clean)
     const { data: existing, error } = await supabase
       .from('daily_challenge_results')
@@ -2899,7 +3000,13 @@ async function recordFinishedGame(
       return
     }
 
-    const humans = players.filter((p) => !p.is_bot && !/^zz/i.test(p.name.trim()))
+    // Stačí jeden testovací hráč „Zz…“ a celá partia je testovacia:
+    // do rebríčka sa nezapíše ani bežný hráč z tej istej partie.
+    if (players.some((p) => !p.is_bot && isTestName(p.name))) {
+      recordedDailyGames.add(cacheKey)
+      return
+    }
+    const humans = players.filter((p) => !p.is_bot)
     if (humans.length === 0) {
       recordedDailyGames.add(cacheKey)
       return
@@ -3102,6 +3209,7 @@ export async function getDailyLeaderboard(): Promise<DailyLeaderboard> {
     // alebo včera (dnešná výzva ešte môže prísť, séria sa netrhá).
     const daysByName = new Map<string, Set<string>>()
     for (const row of historyRes.data ?? []) {
+      if (isTestName(String(row.name_key ?? ''))) continue
       const set = daysByName.get(row.name_key) ?? new Set<string>()
       set.add(row.day)
       daysByName.set(row.name_key, set)
@@ -3126,6 +3234,7 @@ export async function getDailyLeaderboard(): Promise<DailyLeaderboard> {
       { name: string; points: number; wins: number; games: number }
     >()
     for (const row of resultsRes.data ?? []) {
+      if (isTestName(String(row.name ?? row.name_key ?? ''))) continue
       const entry =
         overallMap.get(row.name_key) ?? { name: row.name, points: 0, wins: 0, games: 0 }
       entry.name = row.name
@@ -3148,6 +3257,7 @@ export async function getDailyLeaderboard(): Promise<DailyLeaderboard> {
       return String(a.updated_at ?? '').localeCompare(String(b.updated_at ?? ''))
     })
     for (const row of challengeRows) {
+      if (isTestName(String(row.name ?? row.name_key ?? ''))) continue
       const kind = row.kind as DailyChallengeKind
       if (!challenges[kind]) continue
       challenges[kind].push({
@@ -3486,10 +3596,20 @@ export async function joinGame(
   // Stará zaseknutá hra, kde hostiteľom ostal bot: nový hráč (človek)
   // hostiteľstvo prevezme, aby mohol štartovať / bota odobrať.
   await ensureHumanHost(game.id, [...players, player as Player])
-  if (testMode === true) {
-    await supabase.from('games').update({ is_test: true }).eq('id', game.id)
+  const joiningTest = isTestPlayer(testMode, clean)
+  const alreadyTestGame =
+    game.is_test === true || players.some((p) => !p.is_bot && isTestName(p.name))
+  if (joiningTest || alreadyTestGame) {
+    // Testovacia partia sa do štatistík neráta nikdy. Ak test vstúpil
+    // do už započítanej partie, markGameTestAndUncount ju aj s hráčmi
+    // spätne odpočíta; bežný hráč v testovacej partii sa nepripočíta.
+    const allBeforeTest = (await fetchAllPlayers(game.id)).filter(
+      (p) => p.id !== (player as Player).id,
+    )
+    await markGameTestAndUncount(game, allBeforeTest)
+  } else {
+    await bumpDailyStats(0, 1)
   }
-  if (!isTestPlayer(testMode, clean)) await bumpDailyStats(0, 1)
   const upper = normalizeCode(code)
   return { code: upper, token, playerId: (player as Player).id }
 }
@@ -3649,6 +3769,7 @@ async function resumePausedTimers(game: Game): Promise<void> {
 export async function rejoinGame(
   code: string,
   name: string,
+  testMode?: boolean,
 ): Promise<{ code: string; token: string; playerId: string }> {
   const clean = name.trim()
   const game = await fetchGame(code)
@@ -3710,6 +3831,12 @@ export async function rejoinGame(
   const { data: rejoined, error } = await rejoinQ.select('id').maybeSingle()
   if (error || !rejoined) throw new Error('Návrat do hry sa nepodaril — skús to znova.')
   await touchLastSeen(found.id)
+  if (
+    isTestPlayer(testMode, found.name) ||
+    all.some((p) => !p.is_bot && isTestName(p.name))
+  ) {
+    await markGameTestAndUncount(game, all)
+  }
   // Ak hostiteľom ostal bot (stará zaseknutá hra), vrátený človek
   // hostiteľstvo získa späť cez ensureHumanHost.
   await ensureHumanHost(game.id, await fetchPlayers(game.id))

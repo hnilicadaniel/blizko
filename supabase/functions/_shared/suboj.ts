@@ -241,6 +241,9 @@ export interface SubojTeam {
   joinedAt: string
   lastSeenAt: string
   removed?: boolean
+  /** Testovací tím (?test=1 alebo názov „Zz…“) — celý večer potom
+   *  patrí len do testovacieho archívu, nikdy do skutočnej ligy. */
+  test?: boolean
 }
 
 export interface SubojCurrent {
@@ -2183,8 +2186,22 @@ export interface SubojLeagueRow {
   lastDate: string
 }
 
-/** Liga aktuálnej sezóny: body tímov sčítané cez večery sezóny. */
-function leagueOf(archive: SubojArchive): {
+function isTestTeamName(name: string): boolean {
+  return /^zz/i.test(name.trim())
+}
+
+function stateHasTestTeam(state: SubojState): boolean {
+  return state.teams.some((t) => t.test === true || isTestTeamName(t.name))
+}
+
+function isTestEvening(state: SubojState): boolean {
+  return state.test === true || stateHasTestTeam(state)
+}
+
+/** Liga aktuálnej sezóny: body tímov sčítané cez večery sezóny.
+ *  V skutočnom archíve sa záznam s testovacím tímom nikdy nepočíta,
+ *  ani keby vznikol pred touto poistkou. */
+function leagueOf(archive: SubojArchive, includeTest = false): {
   season: { id: string; number: number; startedAt: string }
   rows: SubojLeagueRow[]
   evenings: number
@@ -2193,7 +2210,11 @@ function leagueOf(archive: SubojArchive): {
   let evenings = 0
   // Od najstaršieho, aby meno/avatar/farba boli z posledného večera.
   const entries = archive.history
-    .filter((h) => h.seasonId === archive.season.id)
+    .filter(
+      (h) =>
+        h.seasonId === archive.season.id &&
+        (includeTest || !h.teams.some((t) => isTestTeamName(t.name))),
+    )
     .slice()
     .sort((a, b) => a.date.localeCompare(b.date))
   for (const entry of entries) {
@@ -2222,12 +2243,14 @@ function leagueOf(archive: SubojArchive): {
   return { season: archive.season, rows, evenings }
 }
 
-function archiveView(archive: SubojArchive) {
+function archiveView(archive: SubojArchive, test = false) {
   return {
     season: archive.season,
-    history: archive.history,
+    history: test
+      ? archive.history
+      : archive.history.filter((h) => !h.teams.some((t) => isTestTeamName(t.name))),
     customQuestions: archive.customQuestions,
-    league: leagueOf(archive),
+    league: leagueOf(archive, test),
   }
 }
 
@@ -2245,7 +2268,7 @@ async function archiveFinishedEvening(code: string, state: SubojState): Promise<
     if (teams.length === 0) return
     if (state.winnerIds.length === 0 && state.nextIndex === 0) return
     const entryId = `${code.trim().toUpperCase()}:${state.gameId ?? state.createdAt}`
-    await updateArchive(state.test === true, (a) => {
+    await updateArchive(isTestEvening(state), (a) => {
       const prev = a.history.find((h) => h.id === entryId)
       const entry: SubojHistoryEntry = {
         id: entryId,
@@ -2292,7 +2315,7 @@ async function assertArchiveHost(
   if (code && hostToken) {
     const { state } = await fetchSubojGame(code)
     await assertHost(state, hostToken)
-    return state.test === true
+    return isTestEvening(state)
   }
   if (!samePin(String(pin ?? '').trim(), defaultSubojPin())) {
     throw new Error('Nesprávny moderátorský PIN.')
@@ -2430,6 +2453,7 @@ export async function subojJoinTeam(
   avatar: string,
   captain: string,
   members: number,
+  testMode?: boolean,
 ): Promise<{ teamId: string; token: string }> {
   const clean = String(name ?? '').trim()
   if (clean.length < 2 || clean.length > 24) {
@@ -2452,6 +2476,7 @@ export async function subojJoinTeam(
       captain: String(captain ?? '').trim().slice(0, 20),
       members: size,
       tokenHash,
+      test: testMode === true || isTestTeamName(clean),
     },
     p_color: typeof color === 'string' ? color : '',
     p_palette: TEAM_COLORS,
@@ -2488,6 +2513,7 @@ export async function subojJoinTeam(
       fastestMs: null,
       joinedAt: new Date().toISOString(),
       lastSeenAt: new Date().toISOString(),
+      test: testMode === true || isTestTeamName(clean),
     })
     s.log.push(`Tím „${clean}" sa pripojil (${size} ľudí).`)
     return s
@@ -2499,6 +2525,7 @@ export async function subojJoinTeam(
 export async function subojRejoinTeam(
   code: string,
   name: string,
+  testMode?: boolean,
 ): Promise<{ teamId: string; token: string }> {
   const initial = await fetchSubojGame(code)
   const { state } = initial
@@ -2527,6 +2554,7 @@ export async function subojRejoinTeam(
       )
     }
     t.tokenHash = h
+    if (testMode === true || isTestTeamName(t.name)) t.test = true
     t.lastSeenAt = new Date().toISOString()
     s.log.push(`Tím „${team.name}" sa vrátil (nový telefón).`)
     return s
@@ -3843,15 +3871,16 @@ export async function subojArchive(
 ) {
   const test = await assertArchiveHost(pin, code, hostToken, testMode)
   const { archive } = await fetchArchive(test)
-  return archiveView(archive)
+  return archiveView(archive, test)
 }
 
 /** Liga aktuálnej sezóny pre moderátora a TV obrazovku (token večera). */
 export async function subojLeague(code: string, token: string) {
   const { state } = await fetchSubojGame(code)
   await assertTvOrHost(state, token)
-  const { archive } = await fetchArchive(state.test === true)
-  return leagueOf(archive)
+  const test = isTestEvening(state)
+  const { archive } = await fetchArchive(test)
+  return leagueOf(archive, test)
 }
 
 function cleanCustomQuestion(q: {
@@ -3912,7 +3941,7 @@ export async function subojSaveCustomQuestion(
     }
     return a
   })
-  return archiveView(archive)
+  return archiveView(archive, test)
 }
 
 /** Zmazať vlastnú otázku z knižnice (už zaradená kópia vo večeri ostáva). */
@@ -3928,7 +3957,7 @@ export async function subojDeleteCustomQuestion(
     a.customQuestions = a.customQuestions.filter((x) => x.id !== id)
     return a
   })
-  return archiveView(archive)
+  return archiveView(archive, test)
 }
 
 /**
@@ -4018,7 +4047,7 @@ export async function subojNewSeason(
     }
     return a
   })
-  return archiveView(archive)
+  return archiveView(archive, test)
 }
 
 // --- Editor balíčkov: akcie pre Windows program (28. 12. 2026) ---
@@ -4417,7 +4446,10 @@ export async function subojLiveStatus(): Promise<{ live: boolean; teams: number 
         }).catch(() => null)
         continue
       }
-      if (!r.test && r.status === 'playing') {
+      const hasTestTeam = (r.teams ?? []).some(
+        (t) => t.test === true || isTestTeamName(t.name),
+      )
+      if (!r.test && !hasTestTeam && r.status === 'playing') {
         return { live: true, teams: (r.teams ?? []).filter((t) => !t.removed).length }
       }
     }
@@ -4453,7 +4485,11 @@ export async function subojHighScores(): Promise<
         winnerIds?: string[]
         teams?: SubojTeam[]
       }
-      if (r.test || r.expired) continue
+      if (
+        r.test ||
+        r.expired ||
+        (r.teams ?? []).some((t) => t.test === true || isTestTeamName(t.name))
+      ) continue
       const winners = (r.teams ?? [])
         .filter((t) => (r.winnerIds ?? []).includes(t.id))
         .map((t) => ({ name: t.name, score: Math.round(t.score) }))

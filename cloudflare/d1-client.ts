@@ -1293,17 +1293,30 @@ async function rpcIncrementDailyStats(
     return errorResult(dbError('22007', `invalid input syntax for type date: "${day}"`))
   }
   // Jeden atomický upsert: počítadlá sa pripočítajú v SQL, nie v JS.
+  // Záporná hodnota je spätný odpočet testovacej partie (test vstúpil
+  // do už započítanej hry); výsledok nikdy nesmie ísť pod nulu.
   await db
     .prepare(
-      `INSERT INTO daily_stats (id, data, day, games, players) VALUES (?, ?, ?, ?, ?)
+      `INSERT INTO daily_stats (id, data, day, games, players)
+       VALUES (?, ?, ?, MAX(0, ?), MAX(0, ?))
        ON CONFLICT(day) DO UPDATE SET
-         games = daily_stats.games + excluded.games,
-         players = daily_stats.players + excluded.players,
+         games = MAX(0, daily_stats.games + ?),
+         players = MAX(0, daily_stats.players + ?),
          data = json_set(data,
-           '$.games', COALESCE(json_extract(data, '$.games'), 0) + excluded.games,
-           '$.players', COALESCE(json_extract(data, '$.players'), 0) + excluded.players)`,
+           '$.games', MAX(0, COALESCE(json_extract(data, '$.games'), 0) + ?),
+           '$.players', MAX(0, COALESCE(json_extract(data, '$.players'), 0) + ?))`,
     )
-    .bind(uuid(), JSON.stringify({ day, games, players }), day, games, players)
+    .bind(
+      uuid(),
+      JSON.stringify({ day, games: Math.max(0, games), players: Math.max(0, players) }),
+      day,
+      games,
+      players,
+      games,
+      players,
+      games,
+      players,
+    )
     .all()
   return okResult(null)
 }

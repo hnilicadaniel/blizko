@@ -1,7 +1,7 @@
 // Klient Súboja mozgov — tenké volania game-api akcií suboj*
 // (server: supabase/functions/_shared/suboj.ts). Session večera sa ukladá
 // do localStorage, telefón si tím/moderátora/TV pamätá aj po obnove.
-import { callGameApi, isCloudflareTransport, isTestMode } from './game'
+import { callGameApi, isCloudflareTransport, isTestMode, isTestPlayerName } from './game'
 import { supabase } from './supabase'
 
 /**
@@ -97,7 +97,14 @@ export function readSubojStats(): SubojStats | null {
 }
 
 /** Štatistiky do profilu — zapíše sa raz za večer (podľa kódu). */
-export function recordSubojResult(code: string, points: number, won: boolean): void {
+export function recordSubojResult(
+  code: string,
+  points: number,
+  won: boolean,
+  teamName = '',
+): void {
+  // Testovací režim ani testovací tím „Zz…“ sa do profilu nepočítajú.
+  if (isTestMode() || isTestPlayerName(teamName)) return
   try {
     const prev = readSubojStats() ?? { evenings: 0, wins: 0, points: 0, best: 0, lastCode: '' }
     if (prev.lastCode === code) return
@@ -437,9 +444,9 @@ export const subojApi = {
   unlock: (code: string, pin: string, role: 'host' | 'tv') =>
     call<{ token: string; role: 'host' | 'tv' }>('subojUnlock', [code, pin, role]),
   joinTeam: (code: string, name: string, color: string, avatar: string, captain: string, members: number) =>
-    call<{ teamId: string; token: string }>('subojJoinTeam', [code, name, color, avatar, captain, members]),
+    call<{ teamId: string; token: string }>('subojJoinTeam', [code, name, color, avatar, captain, members, isTestMode()]),
   rejoinTeam: (code: string, name: string) =>
-    call<{ teamId: string; token: string }>('subojRejoinTeam', [code, name]),
+    call<{ teamId: string; token: string }>('subojRejoinTeam', [code, name, isTestMode()]),
   // knownVersion: server vráti { unchanged: true }, ak sa stav nezmenil
   // (zrýchlenie pollingu pri 15 tímoch); bez verzie vždy plný pohľad.
   getState: async (code: string, role: string, token: string, knownVersion?: number) => {

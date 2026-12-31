@@ -847,7 +847,7 @@ export default function SubojMozgov({ initialCode, initialTab, embedded, onSessi
   useEffect(() => {
     if (!view || view.phase !== 'finished' || session?.role !== 'team' || !view.myTeamId) return
     const me = view.teams.find((t) => t.id === view.myTeamId)
-    if (me) recordSubojResult(view.code, me.score, view.winnerIds.includes(me.id))
+    if (me) recordSubojResult(view.code, me.score, view.winnerIds.includes(me.id), me.name)
   }, [view, session?.role])
 
   const act = useCallback(

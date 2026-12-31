@@ -109,6 +109,8 @@ export interface GameResult {
   catches: number
   caught: number
   at?: string
+  /** Testovacia partia sa do profilových štatistík nikdy nezapíše. */
+  test?: boolean
 }
 
 function applyResult(s: PlayerStats, r: GameResult): void {
@@ -138,6 +140,7 @@ function applyResult(s: PlayerStats, r: GameResult): void {
  * keď už táto hra započítaná bola (obnovenie finále a pod.).
  */
 export function recordGameResult(r: GameResult): PlayerStats | null {
+  if (r.test) return null
   const s = readStats() ?? emptyStats()
   if (s.counted.includes(r.id)) return null
   applyResult(s, r)
@@ -157,6 +160,7 @@ export function seedStatsFromArchive(name: string, archive: ArchiveEntry[]): Pla
   const s = emptyStats()
   // Archív je najnovšie prvé; séria sa počíta od najstaršej hry.
   for (const entry of [...archive].reverse()) {
+    if (entry.test || entry.players.some((p) => /^zz/i.test(p.name.trim()))) continue
     const me = entry.players.find((p) => p.name === clean)
     if (!me) continue
     applyResult(s, {

@@ -439,6 +439,14 @@ await test('rpc increment_daily_stats pripočítava atomicky', async () => {
   assert(!(await supabase.rpc('increment_daily_stats', { p_day: day, p_games: 2, p_players: 3 })).error)
   const { data } = await supabase.from('daily_stats').select('games, players').eq('day', day).single()
   eq(data, { games: 3, players: 7 })
+  // Spätný odpočet testovacej partie nikdy nejde pod nulu.
+  assert(!(await supabase.rpc('increment_daily_stats', { p_day: day, p_games: -99, p_players: -2 })).error)
+  const clamped = await supabase.from('daily_stats').select('games, players').eq('day', day).single()
+  eq(clamped.data, { games: 0, players: 5 })
+  const emptyDay = '2026-12-28'
+  assert(!(await supabase.rpc('increment_daily_stats', { p_day: emptyDay, p_games: -1, p_players: -1 })).error)
+  const empty = await supabase.from('daily_stats').select('games, players').eq('day', emptyDay).single()
+  eq(empty.data, { games: 0, players: 0 })
 })
 
 await test('rpc register_visit počíta unikátnych návštevníkov dňa', async () => {

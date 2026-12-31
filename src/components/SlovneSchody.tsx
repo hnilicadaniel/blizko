@@ -40,7 +40,13 @@ import {
   setSoundEnabled,
   unlockAudio,
 } from '../lib/sounds'
-import { schodyDailyHint, startSchodyDaily, submitSchodyDailyResult } from '../lib/game'
+import {
+  isTestMode,
+  isTestPlayerName,
+  schodyDailyHint,
+  startSchodyDaily,
+  submitSchodyDailyResult,
+} from '../lib/game'
 
 /** Meno hráča z profilu (Viac → Profil), záloha posledné použité meno. */
 function profileName(): string {
@@ -362,10 +368,14 @@ export default function SlovneSchody({
       playerPath,
       shortestPath: sp,
     }
-    const h = addHistoryEntry(result)
-    setHistory(h)
+    // Test sa do lokálnej histórie/štatistík ani dennej série nepočíta.
+    const testRun = isTestMode() || isTestPlayerName(profileName())
+    if (!testRun) {
+      const h = addHistoryEntry(result)
+      setHistory(h)
+    }
     markLadderUsed(task.ladder)
-    if (task.mode === 'daily' && completed) {
+    if (!testRun && task.mode === 'daily' && completed) {
       markDailyDone(todayKey())
       setDailyDoneMap(loadDailyDone())
     }

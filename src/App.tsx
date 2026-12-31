@@ -7499,6 +7499,9 @@ export default function App() {
       players: state.players.map((p) => ({ name: p.name, score: p.score, totalPoints: p.totalPoints })),
       mode: archiveModeOf(state),
       gallery,
+      test:
+        game.isTestMode() ||
+        state.players.some((p) => !p.isBot && game.isTestPlayerName(p.name)),
     }
     setArchive(game.saveArchiveEntry(entry))
   }, [state])
@@ -7524,6 +7527,9 @@ export default function App() {
       winners: [winner.name],
       players: state.players.map((p) => ({ name: p.name, score: p.score, totalPoints: p.totalPoints })),
       mode: archiveModeOf(state),
+      test:
+        game.isTestMode() ||
+        state.players.some((p) => !p.isBot && game.isTestPlayerName(p.name)),
     }
     setArchive(game.saveArchiveEntry(entry))
   }, [state])
@@ -7546,6 +7552,9 @@ export default function App() {
       points: me.score,
       catches: me.catches,
       caught: me.caught,
+      test:
+        game.isTestMode() ||
+        state.players.some((p) => !p.isBot && game.isTestPlayerName(p.name)),
     })
     if (next) setPlayerStats(next)
   }, [state])

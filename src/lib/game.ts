@@ -123,6 +123,8 @@ export interface ArchiveEntry {
   mode?: string
   /** Galéria kresieb Čmáranice (F3) — len lokálne, môže chýbať. */
   gallery?: ArchiveGalleryItem[]
+  /** Testovacia partia — archív ju smie ukázať, štatistiky nikdy. */
+  test?: boolean
 }
 
 export function loadArchive(): ArchiveEntry[] {
@@ -1618,6 +1620,11 @@ export function validateName(name: string): string {
  */
 export const TEST_MODE_KEY = 'blizko-test-mode'
 
+/** Konvencia testovacích mien/tímov: začínajú na „Zz“. */
+export function isTestPlayerName(name: string): boolean {
+  return /^zz/i.test(name.trim())
+}
+
 export function isTestMode(): boolean {
   try {
     const param = new URLSearchParams(window.location.search).get('test')
@@ -1645,8 +1652,6 @@ export async function getSiteStatus(): Promise<SiteStatus> {
 }
 
 export async function registerVisit(): Promise<number | null> {
-  // Testovací režim: návšteva sa vôbec neregistruje.
-  if (isTestMode()) return null
   try {
     const KEY = 'blizko.visitor.v1'
     let id = localStorage.getItem(KEY)
@@ -1657,7 +1662,8 @@ export async function registerVisit(): Promise<number | null> {
           : `v-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`
       localStorage.setItem(KEY, id)
     }
-    const result = await callGameApi('registerVisit', [id])
+    // V testovacom režime server návštevu nezapíše, vráti len počet.
+    const result = await callGameApi('registerVisit', [id, isTestMode()])
     return typeof result === 'number' ? result : null
   } catch {
     return null
@@ -1860,7 +1866,7 @@ export async function joinGame(code: string,
 }
 export async function rejoinGame(code: string,
   name: string,): Promise<{ code: string; token: string; playerId: string }> {
-  const result = await callGameApi('rejoinGame', [code, name]) as { code: string; token: string; playerId: string }
+  const result = await callGameApi('rejoinGame', [code, name, isTestMode()]) as { code: string; token: string; playerId: string }
   saveSession({ code: result.code, token: result.token })
   return result
 }

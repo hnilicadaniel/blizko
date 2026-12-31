@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { shareGameResult } from '../lib/shareResult'
-import type { BingoClaim, BingoView, PlayerView } from '../lib/game'
+import {
+  isTestMode,
+  isTestPlayerName,
+  type BingoClaim,
+  type BingoView,
+  type PlayerView,
+} from '../lib/game'
 import { playFinale } from '../lib/sounds'
 import { useAutoAdvance } from '../lib/autoAdvance'
 import { skPlural } from '../lib/sk'
@@ -162,6 +168,7 @@ export function BingoPanel({
   // Štatistiky hráča: počet výhier a najrýchlejšie bingo (lokálne).
   useEffect(() => {
     if (!myClaim || myClaim.place !== 1) return
+    if (isTestMode() || players.some((p) => !p.isBot && isTestPlayerName(p.name))) return
     const key = `${gameId}:${view.round}:${myClaim.at}`
     setStats((prev) => {
       if (prev.seen.includes(key)) return prev

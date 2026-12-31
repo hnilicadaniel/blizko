@@ -11,6 +11,7 @@ import {
   type PripadCaseView,
   type PripadJudgeResult,
 } from '../lib/pripad'
+import { isTestMode, isTestPlayerName } from '../lib/game'
 
 /** Prípad večera — nový dizajn ako počítačová detektívna hra
  *  (31. 12. 2026, podľa schválenej grafiky): tmavá filmová scéna,
@@ -643,7 +644,12 @@ export default function PripadPanel({ token, onTokenExpired }: {
       const score = Math.min(100, Math.max(0, verdict.baseScore + speed - (expert ? 0 : hints.length * hintCost)))
       setResult({ score, verdict })
       stopAudio()
-      if (chata && verdict.parts[0]?.ok) {
+      if (
+        chata &&
+        verdict.parts[0]?.ok &&
+        !isTestMode() &&
+        !players.some((name) => isTestPlayerName(name))
+      ) {
         const seconds = 60 * 60 - left
         const entry = { name: players.join(', ') || 'Detektív', seconds, grade: allPartsOkForGrade(verdict, hints.length, left) }
         setTopTimes((prev) => {

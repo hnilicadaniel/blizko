@@ -397,6 +397,48 @@ check('adminListSubojDopyty (bez PIN-u)', dopyty.status === 200 && Array.isArray
   }
 }
 
+// Testy sa do štatistík nepočítajú nikdy (Daniel 31. 12. 2026):
+// ani testovací hráč v už započítanej partii, ani bežné meno
+// v testovacej partii, ani návštevník v testovacom režime.
+{
+  const stats = async () => (await call('getTodayStats')).body.result
+  const before = await stats()
+  const real = await call('createGame', ['VymyslenyHost', null, 'classic', null, false, null])
+  const realCode = real.body.result?.code
+  await call('joinGame', [realCode, 'VymyslenyHrac', false])
+  const counted = await stats()
+  check('štatistiky: bežná partia sa započíta',
+    counted.games === before.games + 1 && counted.players === before.players + 2,
+    JSON.stringify({ before, counted }))
+  await call('joinGame', [realCode, 'ZzTestHrac', false])
+  const afterTestJoin = await stats()
+  check('štatistiky: testovací hráč spätne odpočíta celú partiu',
+    afterTestJoin.games === before.games && afterTestJoin.players === before.players,
+    JSON.stringify({ before, afterTestJoin }))
+  await call('joinGame', [realCode, 'VymyslenyDalsi', false])
+  const afterRealJoinTestGame = await stats()
+  check('štatistiky: bežné meno v testovacej partii sa nepočíta',
+    afterRealJoinTestGame.games === before.games &&
+      afterRealJoinTestGame.players === before.players,
+    JSON.stringify({ before, afterRealJoinTestGame }))
+
+  const testGame = await call('createGame', ['ZzTestHost', null, 'classic', null, true, null])
+  await call('joinGame', [testGame.body.result?.code, 'VymyslenyHost2', false])
+  const afterTestGame = await stats()
+  check('štatistiky: testovacia partia od začiatku nič nepridá',
+    afterTestGame.games === before.games && afterTestGame.players === before.players,
+    JSON.stringify({ before, afterTestGame }))
+
+  const visitorsBefore = Number(env.DB.sqlite
+    .prepare('SELECT COUNT(*) AS n FROM daily_visitors').get().n)
+  await call('registerVisit', ['zz-test-visitor-1234', true])
+  const visitorsAfterTest = Number(env.DB.sqlite
+    .prepare('SELECT COUNT(*) AS n FROM daily_visitors').get().n)
+  check('štatistiky: návštevník v testovacom režime sa nezapíše',
+    visitorsAfterTest === visitorsBefore,
+    `${visitorsBefore} -> ${visitorsAfterTest}`)
+}
+
 // Import zálohy (importBackup) na D1: PIN, validácia tvaru,
 // zápis všetkých častí snapshotu, idempotentný re-import celého
 // exportu { snapshot: … }, export/restore round-trip a telo

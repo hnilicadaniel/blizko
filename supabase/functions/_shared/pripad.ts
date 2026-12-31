@@ -76,14 +76,139 @@ const EXPERT_EXTRA: PripadCaseExtra = {
   ],
 }
 
+
+/** Druhý vlajkový prípad (31. 12. 2026) podľa hlasovania brožúry
+ *  Prípad večera 2 (Daniel 79/79, téma Horská chata): otrávený čaj,
+ *  obeť prežije bez spomienok, 5 podozrivých, dvaja spolupáchatelia,
+ *  najmenej podozrivá pomáha vyšetrovaniu, prezlečenie, alibi platí
+ *  na čas kolapsu, ale zločin sa stal skôr. 60 minút je základ —
+ *  rýchlejšie riešenie patrí do top tabuľky, po limite hra pokračuje. */
+const CHATA_CASE: PripadCaseDef = {
+  title: 'Čaj o ôsmej',
+  intro: 'Horská chata, snehová búrka a päť ľudí, ktorí nemôžu odísť. Majiteľ chaty Viktor po večernom čaji skolaboval. Prežil, ale z celého večera si nič nepamätá. Niekto mu do čaju niečo dal. Máte 60 minút ako základ a jediné obvinenie.',
+  suspects: ['Nina – chatárka', 'Tomáš – lyžiarsky inštruktor', 'Petra – hosť', 'Marek – hosť', 'Lucia – fotografka'],
+  culprit: 0,
+  method: 'Kvapky na spanie v bylinkovom čaji',
+  methods: [
+    'Kvapky na spanie v bylinkovom čaji',
+    'Prášok v polievke pri večeri',
+    'Sedatívum v slivovici z pivnice',
+    'Lieky rozdrvené v dezerte',
+  ],
+  motive: 'Zabrániť predaju chaty developerovi',
+  motives: [
+    'Zabrániť predaju chaty developerovi',
+    'Pomsta za starý spor o pozemok',
+    'Chcel chatu kúpiť lacnejšie',
+    'Žiarlivosť na Viktorovu priateľku',
+  ],
+  place: 'Kuchyňa chaty',
+  places: ['Kuchyňa chaty', 'Jedáleň pri krbe', 'Pivnica', 'Terasa'],
+  time: '19:40',
+  times: ['19:30', '19:40', '19:45', '20:15'],
+  evidence: [
+    { icon: '📹', kind: 'Kamera', text: 'Kamera na chodbe má slepý uhol pri kuchyni. 19:42 postava v červenej bunde vchádza do kuchyne, tvár nevidieť · 19:44 odchádza · 20:15 sú na zázname z jedálne všetci piati pri Viktorovi.' },
+    { icon: '🫆', kind: 'Odtlačok', text: 'Na Viktorovej šálke je čiastočný odtlačok palca v mede. Sám osebe nikoho neusvedčí, ale laboratórium ho vie porovnať.' },
+    { icon: '📱', kind: 'Správy', text: 'Viktorov telefón. Správa od developera o 18:50: „Zmluvu podpíšeme zajtra ráno o deviatej, ako sme sa dohodli.“ Jedna staršia správa je zmazaná, dá sa obnoviť.' },
+    { icon: '🕐', kind: 'Časová os', text: '19:30 Nina varí bylinkový čaj · 19:40 šálka čaká na podnose v kuchyni · 19:45 Viktor pije čaj v jedálni · 20:15 Viktor skolabuje, všetci piati sú pri ňom · 20:20 lekárka po telefóne: sedatívum, spánok, ráno si nebude nič pamätať' },
+    { icon: '🗺️', kind: 'Mapa', text: 'Mapa chaty: jedáleň, kuchyňa, chodba, pivnica a podkrovie. Z pivnice vedie do podkrovia stará tajná chodba za sudmi, o ktorej vedia len domáci.' },
+    { icon: '🗓️', kind: 'Dokument', text: 'Kalendár v jedálni: „Chata založená 1962.“ Pod ním rukou dopísané: „Kód pivnice: rok založenia odzadu.“' },
+    { icon: '✍️', kind: 'Dokument', text: 'Odkaz na podnose „čaj bez cukru, len med“ je písaný napodobneným rukopisom, ťahy sú neisté ako od ľavej ruky. Nina píše zoznamy pravou a úplne inak.' },
+    { icon: '🎧', kind: 'Zvuková nahrávka', text: 'Lucia nahrávala vietor za oknom. V pozadí o 19:41 cinkne lyžička o šálku a ženský hlas potichu povie: „Ešte kvapku medu.“' },
+    { icon: '📸', kind: 'Fotografia', text: 'Fotografia jedálne z 19:45. Pri priblížení je v odraze okna vidieť postavu v červenej bunde a na nohách výrazné lyžiarske ponožky s pruhmi, aké nosí inštruktor.' },
+    { icon: '🧪', kind: 'Laboratórium', text: 'Červené vlákna na okraji šálky sú z lyžiarskej bundy. V zvyšku čaju laboratórium našlo sedatívum — kvapky na spanie, nie jed.' },
+    { icon: '🧾', kind: 'Dokument', text: 'Bloček z lekárne v Tomášovom batohu: kvapky na spanie, kúpené včera. Suma na bločku nesedí so súčtom položiek o dve eurá, akoby niekto bloček upravoval.' },
+    { icon: '📦', kind: 'Fotografia', text: 'V podkroví, kam sa dá dostať len tajnou chodbou z pivnice, je za krabicami schovaná predbežná zmluva s developerom a prázdna fľaštička od kvapiek na spanie.' },
+    { icon: '🍾', kind: 'Fotografia', text: 'V pivnici chýba fľaša slivovice a na polici sú čerstvé odtlačky v prachu. Marek dlží peniaze a večer pil len vodu, hoci tvrdil, že nepije vôbec.' },
+    { icon: '💬', kind: 'Správy', text: 'Petra písala developerovi, že chatu kúpi sama, ak Viktor predaj odloží. Viktorovi čítala správy, kým bol na terase.' },
+    { icon: '🧥', kind: 'Fotografia', text: 'Luciina červená bunda visí v chodbe, zvonku celá mokrá od snehu a vnútri suchá. Lucia fotila hostí bez dovolenia na súťaž.' },
+    { icon: '📄', kind: 'Dokument', text: 'Predbežná zmluva: developer kúpi chatu a Nina s Tomášom, ktorí na chate bývajú aj pracujú, majú do mesiaca odísť. Podpis Viktora na zmluve chýba.' },
+  ],
+  statements: [
+    'Viktorovi som o pol ôsmej uvarila bylinkový čaj, ako každý večer. Šálku som nechala na podnose v kuchyni a išla som prestrieť do jedálne. Keď o štvrť na deväť skolaboval, boli sme pri ňom všetci. Ja som hneď volala lekárku. Viktor je pre mňa ako rodina, nikdy by som mu neublížila.',
+    'Celý večer som odhŕňal sneh pri vchode, búrka nás úplne odrezala. Do kuchyne som vošiel len po suché ponožky. Viktor pil čaj v jedálni a vyzeral v pohode. Potom zrazu zbledol a zosunul sa zo stoličky. Nina ho chytila ako prvá.',
+    'S Marekom sme sedeli pri krbe. Viktor prišiel s čajom o trištvrte na osem a rozprával o predaji chaty. Bol veselý, nič mu nebolo. O štvrť na deväť sa mu zatočila hlava. Všetci sme boli v jedálni, nikto sa k jeho šálke ani nepriblížil.',
+    'Ja som celý večer prehrával v kartách a pil som len vodu, čestné pionierske. Viktorov čaj voňal ako lúka po daždi, bylinky a med. Keď skolaboval, myslel som si, že je to vtip. Nebolo. A áno, som nervózny, ale ja som mu do čaju nič nedal.',
+    'Fotila som búrku z terasy, kým sa dalo. Moja červená bunda visela celý večer v chodbe, mokrá od snehu. Viktor pil čaj pri krbe a smial sa. Až potom zaspal tak tvrdo, že sme ho nevedeli zobudiť. To nebol obyčajný spánok.',
+  ],
+  reveal: 'Čaj otrávila Nina, chatárka, ktorá celý večer pomáhala s vyšetrovaním. S bratom Tomášom by predajom chaty prišli o domov aj prácu. Tomáš si obliekol Luciinu červenú bundu a v kuchyni o 19:40 prehodil šálky, aby tá s kvapkami skončila pred Viktorom. Všetci mali alibi na čas kolapsu 20:15, lebo zločin sa stal o 35 minút skôr. Zmluvu aj fľaštičku Nina schovala v podkroví, kam vedie tajná chodba z pivnice. Prezradili ich kamera so slepým uhlom, odraz v okne na Luciinej fotke, nahrávka s lyžičkou a zmluva v podkroví.',
+  premium: true,
+}
+
+const CHATA_EXTRA: PripadCaseExtra = {
+  lie: 0,
+  key: [0, 3, 8, 11, 15],
+  followups: [
+    'Dobre... do čaju som dala kvapky na spanie. Len aby Viktor zaspal a ráno nepodpísal predaj chaty developerovi. Nechcela som mu ublížiť, prisahám. Chata je náš domov, môj aj Tomášov. Zmluvu som schovala v podkroví.',
+    'Dobre, priznávam. Vzal som si Luciinu červenú bundu, moja bola celá mokrá. V kuchyni som bol, ale len som preložil šálky na podnose, aby sa nepomiešali. Aspoň tak som si to hovoril.',
+    'Áno, čítala som Viktorovi správy a písala som developerovi. Chcela som chatu kúpiť sama, za rozumnú cenu. Ale otráviť ho? To by som nikdy neurobila. Mne by jeho podpis pomohol, nie jeho spánok.',
+    'Dobre, dobre. Ukradol som z pivnice fľašu slivovice a dlžím peniaze. To je moja hanba. Ale do čaju som nič nedal, ja som pil vodu a prehrával v kartách ako vždy.',
+    'Fotila som hostí bez dovolenia na súťaž, to je pravda. Ale bundu som si večer neobliekla, visela mokrá v chodbe. Niekto si ju vzal. Na fotke z jedálne je v odraze okna vidieť aj jeho topánky.',
+  ],
+}
+
 /** Expert mechaniky žijú len na serveri (31. 12. 2026): správne
  *  konfrontácie, kód skladu aj texty úloh (laboratórium, telefón)
  *  nesmú byť v klientskom bundle, inak z neho ide prečítať riešenie.
  *  Klient sa pýta cez pripadExpertAction a dostane len výsledok. */
-const EXPERT_CONFRONT: Record<number, number[]> = { 0: [6], 1: [10], 2: [1, 2, 4, 9], 3: [5] }
-const EXPERT_STORAGE_CODE = '1947'
-const EXPERT_EVASIVE =
-  'Čo vám mám povedať? Odišiel som o 21:30 a o päť minút som bol doma. V kancelárii som nebol.'
+type FlagshipMechanics = {
+  def: PripadCaseDef
+  extra: PripadCaseExtra
+  confront: Record<number, number[]>
+  code: string
+  codeOkText: string
+  evasive: string
+  evasiveClip: string
+  clipPrefix: string
+  labText: string
+  phoneText: string
+  hints: string[]
+  scene: string
+}
+
+const FLAGSHIP: Record<string, FlagshipMechanics> = {
+  expert: {
+    def: EXPERT_CASE,
+    extra: EXPERT_EXTRA,
+    confront: { 0: [6], 1: [10], 2: [1, 2, 4, 9], 3: [5] },
+    code: '1947',
+    codeOkText: 'Zámok cvakol. Sklad je otvorený — pozrite sa, čo visí na vešiaku.',
+    evasive: 'Čo vám mám povedať? Odišiel som o 21:30 a o päť minút som bol doma. V kancelárii som nebol.',
+    evasiveClip: 'expert-otazka-2b',
+    clipPrefix: 'expert',
+    labText: 'Laboratórium: odtlačok je čiastočný, ale jazva cez stred sedí s kartou zamestnanca, ktorý má na palci jazvu. Vlákna z hrany trezora sú z pracovnej bundy údržby.',
+    phoneText: 'Zmazaná správa obnovená. Jozef písal Marte minulý týždeň: „Zámok kancelárie je opravený. Kód som si nezapamätal, neboj sa.“',
+    hints: [
+      'Kamera o 21:37 je kľúč. Porovnajte ju s výpoveďou toho, kto tvrdí, že o 21:35 už bol doma.',
+      'Trezor nebol vypáčený a záznam ukazuje neúspešné pokusy o kód. Kto videl starý kód a o koľko sa nový líši? Pýtajte sa Marty a Eleny.',
+      'Spojte odtlačok s jazvou, vlákna a bundu v sklade. Sklad otvorí kód z kalendára v kancelárii.',
+    ],
+    scene: 'expert-scena',
+  },
+  chata: {
+    def: CHATA_CASE,
+    extra: CHATA_EXTRA,
+    confront: { 0: [1, 7, 11], 1: [0, 8, 10], 2: [13], 3: [12], 4: [14] },
+    code: '2691',
+    codeOkText: 'Zámok cvakol. Pivnica je otvorená — a za sudmi je tajná chodba do podkrovia.',
+    evasive: 'Čo vám mám povedať? Čaj som uvarila ako vždy a Viktorovi som hneď pomáhala. Nič viac neviem.',
+    evasiveClip: 'chata-otazka-0b',
+    clipPrefix: 'chata',
+    labText: 'Laboratórium: odtlačok v mede na šálke patrí Nine. V zvyšku čaju sú kvapky na spanie a červené vlákna z lyžiarskej bundy.',
+    phoneText: 'Zmazaná správa obnovená. Developer písal Viktorovi: „Ak Nina s bratom robia problémy, výpoveď z bývania platí do mesiaca. Podpis zajtra ráno.“',
+    hints: [
+      'Všetci majú alibi na 20:15, keď Viktor skolaboval. Čo ak sa zločin stal skôr? Pozrite časovú os.',
+      'Červená bunda na kamere nie je Lucia. Hľadajte, komu patria ponožky v odraze okna na fotografii.',
+      'Kód pivnice je rok založenia chaty odzadu. Z pivnice vedie tajná chodba do podkrovia.',
+    ],
+    scene: 'chata-scena',
+  },
+}
+
+function flagshipOf(c: PripadCaseDef): string | null {
+  for (const [name, m] of Object.entries(FLAGSHIP)) if (m.def === c) return name
+  return null
+}
 
 export type PripadExpertResult = {
   ok: boolean
@@ -102,55 +227,53 @@ export async function pripadExpertAction(
   action: string,
   a?: unknown,
   b?: unknown,
+  caseIndex?: unknown,
 ): Promise<PripadExpertResult> {
   await assertPripadToken(token)
+  const idx = caseIndex === undefined || caseIndex === null ? PRIPAD_EXPERT_INDEX : Number(caseIndex)
+  const { c } = caseAt(idx)
+  const flag = flagshipOf(c)
+  if (!flag) throw new Error('Taká akcia neexistuje.')
+  const m = FLAGSHIP[flag]
   const suspect = Number(a)
+  const maxSuspect = c.suspects.length - 1
   if (action === 'followup') {
-    if (!Number.isInteger(suspect) || suspect < 0 || suspect > 3) {
+    if (!Number.isInteger(suspect) || suspect < 0 || suspect > maxSuspect) {
       throw new Error('Taký podozrivý neexistuje.')
     }
-    if (suspect === EXPERT_CASE.culprit) {
-      return { ok: true, text: EXPERT_EVASIVE, clip: 'expert-otazka-2b' }
+    if (suspect === c.culprit) {
+      return { ok: true, text: m.evasive, clip: m.evasiveClip }
     }
-    return { ok: true, text: EXPERT_EXTRA.followups[suspect], clip: `expert-otazka-${suspect}` }
+    return { ok: true, text: m.extra.followups[suspect], clip: `${m.clipPrefix}-otazka-${suspect}` }
   }
   if (action === 'confront') {
     const evIdx = Number(b)
-    if (!Number.isInteger(suspect) || suspect < 0 || suspect > 3 ||
-      !Number.isInteger(evIdx) || evIdx < 0 || evIdx >= EXPERT_CASE.evidence.length) {
+    if (!Number.isInteger(suspect) || suspect < 0 || suspect > maxSuspect ||
+      !Number.isInteger(evIdx) || evIdx < 0 || evIdx >= c.evidence.length) {
       throw new Error('Taká konfrontácia neexistuje.')
     }
-    if ((EXPERT_CONFRONT[suspect] ?? []).includes(evIdx)) {
-      return { ok: true, text: EXPERT_EXTRA.followups[suspect], clip: `expert-otazka-${suspect}` }
+    if ((m.confront[suspect] ?? []).includes(evIdx)) {
+      return { ok: true, text: m.extra.followups[suspect], clip: `${m.clipPrefix}-otazka-${suspect}` }
     }
     return { ok: false, text: 'Táto konfrontácia nikam neviedla. Podozrivý len pokrčil plecami.' }
   }
   if (action === 'code') {
-    if (typeof a === 'string' && a.trim() === EXPERT_STORAGE_CODE) {
-      return { ok: true, text: 'Zámok cvakol. Sklad je otvorený — pozrite sa, čo visí na vešiaku.' }
+    if (typeof a === 'string' && a.trim() === m.code) {
+      return { ok: true, text: m.codeOkText }
     }
     return { ok: false, text: 'Zlý kód. Alarm potichu pípol a čas beží ďalej.' }
   }
-  if (action === 'lab') {
-    return {
-      ok: true,
-      text: 'Laboratórium: odtlačok je čiastočný, ale jazva cez stred sedí s kartou zamestnanca, ktorý má na palci jazvu. Vlákna z hrany trezora sú z pracovnej bundy údržby.',
-    }
-  }
-  if (action === 'phone') {
-    return {
-      ok: true,
-      text: 'Zmazaná správa obnovená. Jozef písal Marte minulý týždeň: „Zámok kancelárie je opravený. Kód som si nezapamätal, neboj sa.“',
-    }
-  }
+  if (action === 'lab') return { ok: true, text: m.labText }
+  if (action === 'phone') return { ok: true, text: m.phoneText }
   throw new Error('Taká akcia neexistuje.')
 }
 
-const CASES: PripadCaseDef[] = [...PRIPAD_CASES_BASE, ...(PRIPAD_CASES_11_50 as PripadCaseDef[]), EXPERT_CASE]
-const EXTRA: PripadCaseExtra[] = [...CASE_EXTRA_BASE, ...(PRIPAD_EXTRA_11_50 as PripadCaseExtra[]), EXPERT_EXTRA]
+const CASES: PripadCaseDef[] = [...PRIPAD_CASES_BASE, ...(PRIPAD_CASES_11_50 as PripadCaseDef[]), EXPERT_CASE, CHATA_CASE]
+const EXTRA: PripadCaseExtra[] = [...CASE_EXTRA_BASE, ...(PRIPAD_EXTRA_11_50 as PripadCaseExtra[]), EXPERT_EXTRA, CHATA_EXTRA]
 
-/** Index Expert prípadu (posledný v zozname). */
-export const PRIPAD_EXPERT_INDEX = CASES.length - 1
+/** Index Expert prípadu a druhého vlajkového prípadu Čaj o ôsmej. */
+export const PRIPAD_EXPERT_INDEX = CASES.length - 2
+export const PRIPAD_CHATA_INDEX = CASES.length - 1
 
 /** Scéna fotografie podľa prostredia prípadu (presunuté z klienta,
  *  aby klient nemusel poznať miesto činu c.place). Vracia len názov
@@ -197,7 +320,8 @@ export async function pripadListCases(token: string) {
     intro: c.intro,
     premium: c.premium === true,
     expert: index === PRIPAD_EXPERT_INDEX,
-    scene: index === PRIPAD_EXPERT_INDEX ? 'expert-scena' : sceneFor(`${c.title} ${c.place} ${c.intro}`),
+    flagship: flagshipOf(c),
+    scene: flagshipOf(c) ? FLAGSHIP[flagshipOf(c) as string].scene : sceneFor(`${c.title} ${c.place} ${c.intro}`),
   }))
 }
 
@@ -220,10 +344,11 @@ export async function pripadGetCase(token: string, index: number) {
     statements: c.statements,
     // Expert: doplňujúce odpovede vydáva až pripadExpertAction,
     // inak by priznanie páchateľa prišlo s prípadom zadarmo.
-    followups: c === EXPERT_CASE ? [] : extra.followups,
+    followups: flagshipOf(c) ? [] : extra.followups,
     premium: c.premium === true,
     expert: i === PRIPAD_EXPERT_INDEX,
-    scene: i === PRIPAD_EXPERT_INDEX ? 'expert-scena' : sceneFor(`${c.title} ${c.place} ${c.intro}`),
+    flagship: flagshipOf(c),
+    scene: flagshipOf(c) ? FLAGSHIP[flagshipOf(c) as string].scene : sceneFor(`${c.title} ${c.place} ${c.intro}`),
     keyCount: extra.key.length,
     hintCount: 3,
   }
@@ -233,12 +358,9 @@ export async function pripadGetCase(token: string, index: number) {
 export async function pripadHint(token: string, index: number, hintNo: number) {
   await assertPripadToken(token)
   const { c, extra } = caseAt(index)
-  const hints = c === EXPERT_CASE
-    ? [
-      'Kamera o 21:37 je kľúč. Porovnajte ju s výpoveďou toho, kto tvrdí, že o 21:35 už bol doma.',
-      'Trezor nebol vypáčený a záznam ukazuje neúspešné pokusy o kód. Kto videl starý kód a o koľko sa nový líši? Pýtajte sa Marty a Eleny.',
-      'Spojte odtlačok s jazvou, vlákna a bundu v sklade. Sklad otvorí kód z kalendára v kancelárii.',
-    ]
+  const flag = flagshipOf(c)
+  const hints = flag
+    ? FLAGSHIP[flag].hints
     : [
       'Porovnaj časovú os s výpoveďami – jedna výpoveď nesedí s časom.',
       `Kľúčové sú dôkazy: ${extra.key.map((i) => c.evidence[i].kind).join(', ')}. Otvorte ich a pripnite na nástenku.`,

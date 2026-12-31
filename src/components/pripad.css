@@ -213,3 +213,6 @@
   .pripad-panel,.pripad-hero-text,.pripad-dialogue,.pripad-card,.pripad-result{animation:none}
   .hotspot-dot,.hud-timer.low,.rec,.pripad-rec{animation:none}
 }
+.pripad-hero + .pripad-hero{margin-top:16px}
+.pripad-top{background:rgba(10,10,18,.75);border:1px solid rgba(212,175,55,.55);border-radius:12px;padding:10px 14px;margin:12px 0}
+.pripad-top ol{margin:6px 0 0;padding-left:22px;color:#e9dfc6}

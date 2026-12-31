@@ -12,6 +12,8 @@ export type PripadCaseMeta = {
   premium: boolean
   /** Vlajkový Expert prípad s dabingom a tvrdým limitom 60 minút. */
   expert?: boolean
+  /** Vlajkový prípad s dabingom a mechanikami: 'expert' | 'chata'. */
+  flagship?: string | null
   /** Názov obrázka scény z public/pripad-dokazy (určuje server). */
   scene: string
 }
@@ -34,6 +36,7 @@ export type PripadCaseView = {
   followups: string[]
   premium: boolean
   expert?: boolean
+  flagship?: string | null
   scene: string
   /** Len počet kľúčových dôkazov; ktoré to sú, prezradí až judge. */
   keyCount: number
@@ -99,6 +102,7 @@ export async function expertPripadAction(
   action: 'followup' | 'confront' | 'code' | 'lab' | 'phone',
   a?: string | number,
   b?: number,
+  caseIndex?: number,
 ): Promise<PripadExpertResult> {
-  return (await callGameApi('pripadExpertAction', [token, action, a, b])) as PripadExpertResult
+  return (await callGameApi('pripadExpertAction', [token, action, a, b, caseIndex])) as PripadExpertResult
 }

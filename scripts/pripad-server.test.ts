@@ -110,12 +110,12 @@ check('token Prípadu neplatí pre údržbu', !(await maintenanceTokenValid(toke
 
 console.log('Zoznam a prípad bez riešenia')
 const list = await pripadListCases(token)
-check('zoznam má 51 spisov (50 archív + Expert)', list.length === 51 && list[50].expert === true)
+check('zoznam má 52 spisov (50 archív + Expert + Čaj o ôsmej)', list.length === 52 && list[50].expert === true && list[51].flagship === 'chata')
 check('zoznam nesie len metadata',
-  list.every((m) => Object.keys(m).sort().join(',') === 'expert,index,intro,premium,scene,title'))
+  list.every((m) => Object.keys(m).sort().join(',') === 'expert,flagship,index,intro,premium,scene,title'))
 const FORBIDDEN = ['culprit', 'method', 'motive', 'place', 'time', 'reveal', 'lie', 'key']
 let redacted = true
-for (let i = 0; i < 51; i++) {
+for (let i = 0; i < 52; i++) {
   const view = await pripadGetCase(token, i)
   if (FORBIDDEN.some((f) => f in view)) redacted = false
   if (view.methods.length !== 4 || view.motives.length !== 4 ||
@@ -123,8 +123,8 @@ for (let i = 0; i < 51; i++) {
     view.followups.length !== (i < 50 ? 4 : 0) || view.keyCount !== (i < 50 ? EXTRA[i].key.length : 5) ||
     view.hintCount !== 3 || !view.scene) redacted = false
 }
-check('getCase všetkých 51: bez riešenia; Expert followups nevydáva', redacted)
-await throws('getCase mimo rozsahu', () => pripadGetCase(token, 51), 'neexistuje')
+check('getCase všetkých 52: bez riešenia; vlajkové followups nevydáva', redacted)
+await throws('getCase mimo rozsahu', () => pripadGetCase(token, 52), 'neexistuje')
 await throws('getCase záporný index', () => pripadGetCase(token, -1), 'neexistuje')
 
 console.log('Nápovedy')
@@ -208,4 +208,41 @@ const expertVerdict = await pripadJudge(token, 50, {
 check('Expert správne obvinenie: 100 bodov', expertVerdict.baseScore === 100)
 
 console.log(`\n${passed} prešlo, ${failed} zlyhalo`)
+if (failed > 0) process.exit(1)
+
+console.log('Čaj o ôsmej (druhý prípad)')
+const chataView = await pripadGetCase(token, 51)
+check('Chata: 5 podozrivých, 16 dôkazov, 5 výpovedí, followups prázdne',
+  chataView.suspects.length === 5 && chataView.evidence.length === 16 &&
+  chataView.statements.length === 5 && chataView.followups.length === 0 &&
+  chataView.flagship === 'chata' && chataView.scene === 'chata-scena')
+const ninaEvasive = await pripadExpertAction(token, 'followup', 0, undefined, 51)
+check('Chata: Nina na otázku uhýba, bez priznania',
+  ninaEvasive.ok && ninaEvasive.clip === 'chata-otazka-0b' && !ninaEvasive.text.includes('kvapky'))
+const tomasAnswer = await pripadExpertAction(token, 'followup', 1, undefined, 51)
+check('Chata: Tomáš prizná menšiu lož s bundou',
+  tomasAnswer.ok && tomasAnswer.text.includes('bundu'))
+const ninaBroken = await pripadExpertAction(token, 'confront', 0, 11, 51)
+check('Chata: konfrontácia Niny s podkrovím zlomí výpoveď',
+  ninaBroken.ok && ninaBroken.text.includes('kvapky na spanie'))
+const chataWrongConfront = await pripadExpertAction(token, 'confront', 0, 3, 51)
+check('Chata: zlá konfrontácia neprejde', !chataWrongConfront.ok)
+const chataCode = await pripadExpertAction(token, 'code', '2691', undefined, 51)
+const chataBadCode = await pripadExpertAction(token, 'code', '1962', undefined, 51)
+check('Chata: kód pivnice je rok odzadu, rok samotný nie', chataCode.ok && !chataBadCode.ok)
+const chataLab = await pripadExpertAction(token, 'lab', undefined, undefined, 51)
+const chataPhone = await pripadExpertAction(token, 'phone', undefined, undefined, 51)
+check('Chata: lab aj telefón vydajú text zo servera',
+  chataLab.ok && chataLab.text.includes('Nine') && chataPhone.ok && chataPhone.text.includes('Developer'))
+await throws('Chata akcia na archívnom prípade neprejde',
+  () => pripadExpertAction(token, 'lab', undefined, undefined, 0), 'neexistuje')
+const chataHints = [await pripadHint(token, 51, 1), await pripadHint(token, 51, 2), await pripadHint(token, 51, 3)]
+check('Chata nápovedy sedia s príbehom',
+  chataHints[0].text.includes('20:15') && chataHints[2].text.includes('odzadu'))
+const chataVerdict = await pripadJudge(token, 51, {
+  culprit: chataView.suspects[0], method: chataView.methods[0],
+  motive: chataView.motives[0], place: chataView.places[0], time: chataView.times[1],
+})
+check('Chata správne obvinenie: 100 bodov', chataVerdict.baseScore === 100)
+console.log(`\nCelkom ${passed} prešlo, ${failed} zlyhalo (vrátane Chaty)`)
 if (failed > 0) process.exit(1)

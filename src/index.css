@@ -7242,6 +7242,25 @@ html[data-season='silvester'] .app .suboj-canvas-wrap {
   transform: translateY(-11%) scale(1.32);
 }
 
+/* Šarády: široké masky duo (Daniel vybral variant A 31. 12. 2026) —
+   ako chobotnica/fľaša zdvihnúť nad názov, aby neboli malé za textom. */
+.game-grid > .game-tile-sarady:not(.game-tile-suboj) .game-tile-mascot {
+  align-items: flex-start;
+}
+.game-grid > .game-tile-sarady:not(.game-tile-suboj) .game-tile-mascot img {
+  flex: 0 0 auto;
+  width: 140% !important;
+  height: 80% !important;
+  margin-top: 2px;
+  object-position: center top;
+}
+
+/* Človeče: figúrka s kockou je vysoká, názov na dva riadky jej
+   zakrýval tvár — mierne zväčšiť a zdvihnúť ako bingo loptičku. */
+.game-grid > .game-tile-clovece:not(.game-tile-suboj) .game-tile-mascot img {
+  transform: translateY(-7%) scale(1.07);
+}
+
 /* Súboj mozgov — prepracovaná veľká dlaždica (Daniel 31. 12. 2026):
    nebola fádna a prázdna. Veľký mozog na celú výšku, zlatá žiara,
    štítky tímov/moderátora/TV a jemné ? ! dekorácie v pozadí.
@@ -7365,3 +7384,24 @@ html[data-season='silvester'] .app .suboj-canvas-wrap {
   flex: 1;
   min-height: 54px;
 }
+
+/* 🎭 Šarády (31. 12. 2026): tmavá téma so zlatým rámom ako zvyšok. */
+.app.theme-sarady, .app.mode-sarady {
+  background: radial-gradient(900px 500px at 50% -10%, #241a4d 0%, #0d0a1c 55%, #07060f 100%);
+}
+.sarady-logo { color: #f5c542; text-shadow: 0 3px 0 rgba(190,24,93,.55), 0 8px 22px rgba(0,0,0,.65); }
+html[data-season='silvester'] .app .sarady-logo { color: #f5c542; }
+
+/* ♟️ Človeče (31. 12. 2026): UI tmavé, doska klasická farebná. */
+.app.theme-clovece, .app.mode-clovece {
+  background: radial-gradient(900px 500px at 50% -10%, #2a1a3d 0%, #0d0a1c 55%, #07060f 100%);
+}
+.clovece-logo { color: #f5c542; text-shadow: 0 3px 0 rgba(190,24,93,.55), 0 8px 22px rgba(0,0,0,.65); }
+
+/* ⏸️ Pauza (31. 12. 2026): výrazná karta nad hrou. */
+.pause-overlay {
+  border: 3px solid rgba(212,175,55,.85) !important;
+  background: linear-gradient(160deg, #241a4d, #0d0a1c) !important;
+  color: #fff; text-align: center; padding: 28px 18px;
+}
+.pause-overlay h2 { font-size: 40px; margin: 0 0 8px; color: #f5c542; }

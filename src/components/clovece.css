@@ -1,0 +1,37 @@
+/* ♟️ Človeče: doska klasická farebná, UI okolo tmavé so zlatým rámom. */
+.clovece-panel { border: 2px solid rgba(212, 175, 55, .55); }
+.clovece-players { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.clovece-player {
+  flex: 1 1 100px; display: grid; gap: 1px; text-align: center;
+  padding: 8px 6px; border-radius: 14px; color: #fff;
+  background: rgba(255,255,255,.05); border: 3px solid rgba(255,255,255,.2);
+}
+.clovece-player.current { box-shadow: 0 0 0 2px #f5c542, 0 8px 20px rgba(0,0,0,.5); }
+.clovece-player span { font-size: 12px; opacity: .9; }
+.clovece-dot { width: 14px; height: 14px; border-radius: 50%; margin: 0 auto; border: 2px solid #fff; }
+.clovece-board-wrap { max-width: 560px; margin: 0 auto; }
+.clovece-board { width: 100%; display: block; }
+.clovece-pawn { transition-property: transform; transition-timing-function: ease-in-out; }
+.clovece-pawn.legal { cursor: pointer; filter: drop-shadow(0 0 3px #f5c542); animation: clovece-pulse .7s ease-in-out infinite alternate; }
+@keyframes clovece-pulse { from { opacity: .75; } to { opacity: 1; } }
+.clovece-turn { display: flex; gap: 14px; align-items: center; margin: 12px 0; }
+.clovece-dice { width: 76px; height: 76px; flex: none; }
+.clovece-dice.rolling { animation: clovece-roll .55s ease-out; }
+@keyframes clovece-roll {
+  0% { transform: rotate(0) translateY(0); }
+  30% { transform: rotate(-16deg) translateY(-12px); }
+  55% { transform: rotate(13deg) translateY(2px); }
+  75% { transform: rotate(-7deg) translateY(-5px); }
+  100% { transform: rotate(0) translateY(0); }
+}
+.clovece-roll-text { font-size: 20px; margin: 0 0 4px; }
+.clovece-capture { font-weight: 900; color: #fca5a5; margin: 0 0 4px; }
+.clovece-reactions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.clovece-reaction-btn {
+  font-size: 26px; padding: 8px 12px; border-radius: 14px; cursor: pointer;
+  background: rgba(255,255,255,.06); border: 1px solid rgba(212,175,55,.45);
+}
+.clovece-reaction-btn:active { transform: scale(1.15); }
+.clovece-reaction-feed { font-size: 15px; opacity: .9; }
+.clovece-placements { list-style: none; padding: 0; font-size: 20px; display: grid; gap: 6px; }
+.game-tile-clovece { border: 2px solid rgba(212,175,55,.8) !important; }

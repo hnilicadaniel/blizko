@@ -1,5 +1,6 @@
-// Malé SVG ikony hier (dávka 4: vyčlenené z NewGames, aby domovská
+// Malé ikony/maskoti hier (dávka 4: vyčlenené z NewGames, aby domovská
 // obrazovka nemusela ťahať celé panely hier pri štarte).
+import { useEffect, useState } from 'react'
 
 /** Zámok s očami (ND1 C). */
 export function LockEyesSvg({ size = 84 }: { size?: number }) {
@@ -45,3 +46,38 @@ export function OwlBeerSvg({ size = 84 }: { size?: number }) {
   )
 }
 
+/**
+ * Maskot Šarad (Daniel vybral variant A 31. 12. 2026: masky duo) —
+ * poriadna 3D postavička ako ostatní maskoti, nie emotikonové SVG.
+ * Obrázok je v public/maskoti/sarady-masky.b64.txt (base64 webp,
+ * čisto vystrihnutý bez pozadia), statický.
+ */
+export function SaradyMascotImg({ size = 120 }: { size?: number }) {
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    let alive = true
+    fetch('/maskoti/sarady-masky.b64.txt')
+      .then((r) => {
+        if (!r.ok) throw new Error('sarady-masky')
+        return r.text()
+      })
+      .then((t) => {
+        if (alive) setUrl(`data:image/webp;base64,${t.replace(/\s/g, '')}`)
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [])
+  if (!url) return null
+  return (
+    <img
+      className="mascot-img"
+      src={url}
+      alt=""
+      aria-hidden="true"
+      draggable={false}
+      style={{ height: size, width: 'auto' }}
+    />
+  )
+}

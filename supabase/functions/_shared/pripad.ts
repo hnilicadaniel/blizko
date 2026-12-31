@@ -785,7 +785,18 @@ export async function pripadRoomSync(
   version: number,
   snapshot: Record<string, unknown> | null,
 ): Promise<{ version: number; accepted: boolean }> {
-  const { game, room } = await authRoomPlayer(code, playerToken)
+  const { game, room, me } = await authRoomPlayer(code, playerToken)
+  // Pauza (31. 12. 2026): zapnúť/vypnúť ju smie len hostiteľ a počas
+  // nej server odmieta zápisy vyšetrovania od ostatných — časomiera
+  // stojí (snapshot nesie pausedLeft namiesto endsAt).
+  const wasPaused = room.snapshot?.paused === true
+  const isPaused = snapshot?.paused === true
+  if (wasPaused !== isPaused && !me.is_host) {
+    return { version: room.version, accepted: false }
+  }
+  if (wasPaused && isPaused && !me.is_host) {
+    return { version: room.version, accepted: false }
+  }
   const v = Number(version)
   if (!Number.isInteger(v) || v <= room.version) {
     return { version: room.version, accepted: false }

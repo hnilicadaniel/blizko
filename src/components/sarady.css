@@ -1,0 +1,72 @@
+/* 🎭 Šarády — tmavá dlaždica/panel so zlatým rámom ako zvyšok Blizka. */
+.sarady-panel { border: 2px solid rgba(212, 175, 55, .55); }
+.sarady-choices { display: grid; gap: 10px; margin: 12px 0; }
+.sarady-choice {
+  display: grid; gap: 2px; text-align: left; cursor: pointer;
+  padding: 14px 16px; border-radius: 16px; color: #fff;
+  background: linear-gradient(160deg, #1d1738, #0d0a1c);
+  border: 2px solid rgba(212, 175, 55, .65);
+  box-shadow: 0 10px 24px rgba(0,0,0,.45);
+}
+.sarady-choice:active { transform: scale(.99); }
+.sarady-choice-method { font-weight: 900; color: #f5c542; }
+.sarady-choice-cat { font-size: 13px; opacity: .85; }
+.sarady-choice-word { font-size: 26px; font-weight: 900; line-height: 1.15; }
+.sarady-choice-points { font-weight: 900; color: #f9a8d4; }
+.sarady-waiting { text-align: center; padding: 8px 0; }
+.sarady-secret {
+  display: grid; gap: 4px; text-align: center; margin: 12px 0;
+  padding: 16px; border-radius: 16px; color: #fff;
+  background: linear-gradient(160deg, #241a4d, #0d0a1c);
+  border: 2px solid rgba(212, 175, 55, .8);
+}
+.sarady-secret span { font-size: 13px; font-weight: 800; letter-spacing: .4px; color: #fde68a; text-transform: uppercase; }
+.sarady-secret strong { font-size: clamp(28px, 8vw, 42px); line-height: 1.1; }
+.sarady-turn-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.sarady-method-chip, .sarady-cat-chip, .sarady-points-chip, .sarady-timer {
+  padding: 6px 12px; border-radius: 999px; font-weight: 900;
+  border: 1px solid rgba(212,175,55,.55); background: rgba(212,175,55,.12); color: #fde68a;
+}
+.sarady-timer { margin-left: auto; font-size: 20px; min-width: 76px; text-align: center; }
+.sarady-timer.urgent { background: #7f1d1d; color: #fecaca; border-color: #ef4444; }
+.sarady-guessers { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 10px 0; }
+.sarady-guesser-btn { min-height: 56px; font-size: 18px; }
+.sarady-reactions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.sarady-reaction-btn {
+  font-size: 26px; padding: 8px 12px; border-radius: 14px; cursor: pointer;
+  background: rgba(255,255,255,.06); border: 1px solid rgba(212,175,55,.45);
+}
+.sarady-reaction-btn:active { transform: scale(1.15); }
+.sarady-reaction-feed { font-size: 15px; opacity: .9; }
+.sarady-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+.sarady-team {
+  display: grid; gap: 2px; padding: 12px; border-radius: 14px; color: #fff;
+  background: rgba(255,255,255,.05); border: 2px solid rgba(255,255,255,.14);
+}
+.sarady-team-0 { border-color: rgba(245,197,66,.7); }
+.sarady-team-1 { border-color: rgba(236,72,153,.7); }
+.sarady-team.mine { box-shadow: 0 0 0 2px rgba(255,255,255,.35) inset; }
+.sarady-team span { font-size: 13px; opacity: .85; }
+.sarady-scores .sarady-performing { outline: 2px solid rgba(212,175,55,.7); border-radius: 10px; }
+.sarady-canvas-wrap { margin: 10px 0; }
+.sarady-canvas {
+  width: 100%; aspect-ratio: 1; display: block; border-radius: 16px;
+  border: 2px solid rgba(212,175,55,.65); background: #fffdf5;
+}
+.sarady-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.sarady-color {
+  width: 36px; height: 36px; border-radius: 50%; cursor: pointer;
+  border: 3px solid rgba(255,255,255,.35);
+}
+.sarady-color.active { border-color: #f5c542; transform: scale(1.12); }
+.sarady-podium { display: flex; gap: 10px; align-items: flex-end; margin: 14px 0; }
+.sarady-podium-step {
+  flex: 1; display: grid; gap: 2px; text-align: center; padding: 12px 6px;
+  border-radius: 14px 14px 0 0; color: #fff;
+  background: linear-gradient(180deg, #2a214f, #120e2a);
+  border: 2px solid rgba(212,175,55,.5); border-bottom: none;
+}
+.sarady-podium-1 { padding-top: 26px; border-color: #f5c542; }
+.sarady-podium-2 { padding-top: 18px; }
+.sarady-best { font-size: 18px; }
+.game-tile-sarady { border: 2px solid rgba(212,175,55,.8) !important; }

@@ -99,6 +99,21 @@ const ACTIONS: Record<string, (...args: any[]) => Promise<any>> = {
   markBingoNumber: core.markBingoNumber,
   claimBingo: core.claimBingo,
   nextBingoRound: core.nextBingoRound,
+  initSarady: core.initSarady,
+  updateSaradySettings: core.updateSaradySettings,
+  pickSaradyCard: core.pickSaradyCard,
+  skipSaradyWord: core.skipSaradyWord,
+  confirmSaradyGuess: core.confirmSaradyGuess,
+  nextSaradyTurn: core.nextSaradyTurn,
+  reactSarady: core.reactSarady,
+  saveSaradyStrokes: core.saveSaradyStrokes,
+  initClovece: core.initClovece,
+  updateCloveceSettings: core.updateCloveceSettings,
+  setCloveceSpectator: core.setCloveceSpectator,
+  cloveceRoll: core.cloveceRoll,
+  cloveceMove: core.cloveceMove,
+  cloveceBotStep: core.cloveceBotStep,
+  reactClovece: core.reactClovece,
   initFaraon: core.initFaraon,
   updateFaraonSettings: core.updateFaraonSettings,
   faraonPlay: core.faraonPlay,
@@ -138,6 +153,8 @@ const ACTIONS: Record<string, (...args: any[]) => Promise<any>> = {
   playTicTacToe: core.playTicTacToe,
   nextTicTacToeRound: core.nextTicTacToeRound,
   answerQuiz: core.answerQuiz,
+  pauseGame: core.pauseGame,
+  resumeGame: core.resumeGame,
   leaveGame: core.leaveGame,
   kickPlayer: core.kickPlayer,
   addCustomWord: core.addCustomWord,
@@ -258,6 +275,8 @@ const NO_PING = new Set([
   // a hádači ich berú rýchlym pollingom — ping po každom segmente
   // by len vyvolával refresh búrku.
   'saveKresliLiveStrokes',
+  // Ťahy kreslenia Šarad: polling ako Čmáranica, bez ping búrky.
+  'saveSaradyStrokes',
   'getKresliLiveStrokes',
   'saveKresliLiveDelta',
   'getKresliLiveDelta',
@@ -517,6 +536,8 @@ const POLLING_ACTIONS = new Set(['getState', 'subojGetState', 'pripadRoomState']
 // tokenom hráča a server segmenty prísne capuje.
 const KRESLI_LIVE_ACTIONS = new Set([
   'saveKresliLiveStrokes',
+  // Ťahy kreslenia Šarad: polling ako Čmáranica, bez ping búrky.
+  'saveSaradyStrokes',
   'getKresliLiveStrokes',
   'saveKresliLiveDelta',
   'getKresliLiveDelta',

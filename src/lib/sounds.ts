@@ -579,3 +579,24 @@ export function playFaraonDefense(): void {
   tone(1175, t + 0.08, 0.3, 'sine', 0.22)
   tone(1568, t + 0.18, 0.4, 'sine', 0.14)
 }
+
+/** Hod kockou (Človeče): rýchle klepnutia ako kocka na stole. */
+export function playDiceRoll(): void {
+  const c = ensureCtx()
+  if (!c || !soundEnabled()) return
+  const t = c.currentTime + 0.03
+  ;[0, 0.09, 0.17, 0.27, 0.4].forEach((d, i) =>
+    tone(900 - i * 90, t + d, 0.05, 'square', 0.12),
+  )
+}
+
+/** Vyhodenie figúrky (Človeče): tupý úder a klesajúci tón. */
+export function playCapture(): void {
+  const c = ensureCtx()
+  if (!c || !soundEnabled()) return
+  const t = c.currentTime + 0.03
+  tone(160, t, 0.18, 'sine', 0.55)
+  tone(320, t, 0.12, 'triangle', 0.3)
+  tone(523.25, t + 0.12, 0.16, 'triangle', 0.25)
+  tone(392, t + 0.28, 0.3, 'triangle', 0.25)
+}

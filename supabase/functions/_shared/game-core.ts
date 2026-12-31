@@ -81,6 +81,40 @@ import {
   type FaraonSuit,
 } from './faraon-logic.ts'
 export type { FaraonCard, FaraonSuit }
+import {
+  emptySaradyState,
+  saradyBestPerformers,
+  saradyCanGuess,
+  saradyChoose,
+  saradyConfirmGuess,
+  saradyNextTurn,
+  saradyPerformerId,
+  saradyRemovePlayer,
+  saradySkip,
+  saradyStart,
+  saradyTimeout,
+  SARADY_REACTION_EMOJIS,
+  type SaradyMethod,
+  type SaradyState,
+} from './sarady-logic.ts'
+import { SARADY_CATEGORIES, saradyCategoryLabel, type SaradyCategory } from './data/saradyWords.ts'
+import {
+  cloveceBotChoose,
+  cloveceCurrentId,
+  cloveceLegalMoves,
+  cloveceMove as cloveceMoveLogic,
+  cloveceRemovePlayer,
+  cloveceRoll as cloveceRollLogic,
+  cloveceStandings,
+  emptyCloveceState,
+  cloveceStart,
+  CLOVECE_COLORS,
+  CLOVECE_COLOR_NAMES,
+  CLOVECE_REACTION_EMOJIS,
+  type CloveceSpeed,
+  type CloveceState,
+} from './clovece-logic.ts'
+export type { SaradyCategory, SaradyMethod }
 import { NEPREZRAD_CARDS } from './data/neprezradCards.ts'
 import { KVIZ_QUESTIONS } from './data/kvizQuestions.ts'
 import { KVIZ_FACT_IMAGES } from './data/kvizFactImages.ts'
@@ -331,6 +365,8 @@ export interface GameState {
   /** Hra začne až po intre (Daniel 13. 12. 2026, všetky hry):
    *  dovtedy server odmieta herné akcie a časovače stoja. */
   introUntil: string | null
+  /** Pauza zapnutá hostiteľom — časomiery stoja, akcie odmieta server. */
+  pause: { byName: string; at: string } | null
   serverNow: string
   round: number
   /** Cieľové skóre režimu Hádaj slovo (null = bez cieľa). */
@@ -803,6 +839,14 @@ export interface AsociacieState {
   /** Faraón (25. 12. 2026, brožúra brozura-faraon) — kartová hra
    *  v asociacie_state, dlaždica zablokovaná ako Už čoskoro. */
   faraon?: FaraonState | null
+  /** Šarády (31. 12. 2026, brožúra 38/38) — beží v asociacie_state,
+   *  dlaždica zablokovaná ako Už čoskoro, kým Daniel neotvorí. */
+  sarady?: SaradyState | null
+  /** Človeče nehnevaj sa (31. 12. 2026, brožúra 35/35) — v asociacie_state. */
+  clovece?: CloveceState | null
+  /** Pauza celej hry (31. 12. 2026) — žije v asociacie_state pre
+   *  všetky režimy (klasika tam má nastavenia, ostatné ho nepoužívajú). */
+  pause?: PauseState | null
   /** Zmrazený časovač písania pri pozastavení pod minimom. */
   pausedRemainingMs?: number | null
 }
@@ -834,6 +878,82 @@ export interface AsociacieView {
   blesk: BleskView | null
   bingo: BingoView | null
   faraon: FaraonView | null
+  sarady: SaradyView | null
+  clovece: CloveceView | null
+}
+
+export interface CloveceView {
+  phase: CloveceState['phase']
+  botCount: number
+  speed: CloveceSpeed
+  spectatorIds: string[]
+  spectatorNames: string[]
+  isSpectator: boolean
+  track: number
+  order: {
+    id: string; name: string; color: string; colorName: string
+    isBot: boolean; pawns: number[]; homeCount: number; place: number | null
+  }[]
+  currentId: string | null
+  currentName: string | null
+  isMyTurn: boolean
+  currentIsBot: boolean
+  dice: number | null
+  attemptsLeft: number
+  legalPawns: number[]
+  placements: { id: string; name: string }[]
+  lastMove: (CloveceState['lastMove'] & { playerName: string; capturedName: string | null }) | null
+  lastRoll: (CloveceState['lastRoll'] & { playerName: string }) | null
+  reactions: { name: string; emoji: string; at: number }[]
+  winnerNames: string[]
+}
+
+export interface SaradyView {
+  phase: SaradyState['phase']
+  playMode: SaradyState['playMode']
+  lengthMode: SaradyState['lengthMode']
+  targetScore: number
+  totalRounds: number
+  categories: SaradyCategory[]
+  familyMode: boolean
+  performerId: string | null
+  performerName: string | null
+  /** Poradie predvádzania (mená) a tímy hráčov. */
+  order: { id: string; name: string; team: 0 | 1 | null }[]
+  teamScores: [number, number]
+  teamMembers: [string[], string[]]
+  myTeam: 0 | 1 | null
+  canGuess: boolean
+  turnSeq: number
+  /** Tri karty na výber — len predvádzajúci vo fáze picking. */
+  choices: { method: SaradyMethod; category: SaradyCategory; categoryLabel: string; word: string; points: number }[] | null
+  /** Spôsob/kategória/body aktuálneho ťahu — vidia všetci. */
+  method: SaradyMethod | null
+  category: SaradyCategory | null
+  categoryLabel: string | null
+  points: number | null
+  /** Tajné slovo — len predvádzajúci, v reveal/finished všetci. */
+  word: string | null
+  endsAt: string | null
+  strokes: { c: string; w: number; p: number[] }[]
+  strokesSeq: number
+  reactions: { name: string; emoji: string; at: number }[]
+  /** Hráči, ktorých predvádzajúci môže potvrdiť (hádači ťahu). */
+  guesserIds: string[]
+  lastResult: {
+    word: string
+    categoryLabel: string
+    method: SaradyMethod
+    points: number
+    performerName: string
+    guesserName: string | null
+    guessed: boolean
+  } | null
+  stats: { id: string; name: string; guessed: number; performed: number; success: number; skipped: number }[]
+  bestPerformerNames: string[]
+  winnerNames: string[]
+  winnerTeam: 0 | 1 | null
+  tie: boolean
 }
 export interface BleskState {
   phase: 'lobby' | 'writing' | 'reveal' | 'finished'
@@ -1654,7 +1774,7 @@ function belowMinimum(
 
 function isKtoGame(game: Game): boolean {
   const st = parseModeState<AsociacieState>(game.asociacie_state)
-  return game.mode === 'asociacie' && !!(st?.kto || st?.blesk || st?.bingo || st?.faraon)
+  return game.mode === 'asociacie' && !!(st?.kto || st?.blesk || st?.bingo || st?.faraon || st?.sarady || st?.clovece)
 }
 /** Minimum hráčov podhry v asociacie_state: Bingo 1 (sólo), Faraón
  *  sólo 1 / partia 2, inak 2. Po konci kola Faraóna stačí 1 (hostiteľ
@@ -1667,6 +1787,8 @@ function subGameMin(game: Game): number | null {
     if (st.faraon.solo || st.faraon.phase !== 'playing') return 1
     return 2
   }
+  if (st?.sarady) return 3
+  if (st?.clovece) return 1
   if (st?.kto || st?.blesk) return 2
   if (isPripadRoomGame(game)) return 1
   return null
@@ -1680,6 +1802,16 @@ function isFaraonGame(game: Game): boolean {
   if (game.mode !== 'asociacie') return false
   const st = parseModeState<AsociacieState>(game.asociacie_state)
   return !!st?.faraon
+}
+function isSaradyGame(game: Game): boolean {
+  if (game.mode !== 'asociacie') return false
+  const st = parseModeState<AsociacieState>(game.asociacie_state)
+  return !!st?.sarady
+}
+function isCloveceGame(game: Game): boolean {
+  if (game.mode !== 'asociacie') return false
+  const st = parseModeState<AsociacieState>(game.asociacie_state)
+  return !!st?.clovece
 }
 const PRIPAD_ROOM_GUARD_MSG =
   'Toto je miestnosť Prípadu večera — pripoj sa cez dlaždicu Prípad večera kódom od hostiteľa.'
@@ -1790,6 +1922,7 @@ async function fetchDealtSet(gameId: string): Promise<Set<string>> {
 /** Lazy exspirácia časomiery: playing + koniec v minulosti → finished.
  *  Pri remíze na prvom mieste sa namiesto obyčajného konca spustí rozstrel. */
 async function expireIfNeeded(g: Game): Promise<Game> {
+  if (pauseOf(g)) return g
   if (g.status === 'playing' && g.ends_at && Date.now() >= Date.parse(g.ends_at)) {
     // Pozastavená hra pod minimom hráčov časomierou neskončí.
     const activeNow = await fetchPlayers(g.id).catch(() => [] as Player[])
@@ -1818,16 +1951,152 @@ async function expireIfNeeded(g: Game): Promise<Game> {
   return g
 }
 
+// --- ⏸️ Pauza do každej hry (31. 12. 2026, Daniel) -----------------------
+// Hostiteľ zapne/vypne pauzu, všetkým sa ukáže obrazovka Pauza.
+// Časomiery stoja: pri pokračovaní sa všetky deadline v stave hry
+// posunú o dĺžku pauzy, takže hra beží presne tam, kde stála.
+// Server počas pauzy odmieta herné akcie (loadGame), okrem
+// pokračovania, odchodu, ukončenia hostiteľom a čítania stavu.
+// Súboj mozgov má vlastnú pauzu večera (suboj.ts), Prípad večera
+// pauzu v snapshote miestnosti (pripad.ts) — obe rovnaké správanie.
+export interface PauseState {
+  byId: string
+  byName: string
+  at: string
+}
+const PAUSE_MSG = 'Hra je pozastavená — hostiteľ ju musí najprv pokračovať.'
+
+function pauseOf(game: Game): PauseState | null {
+  const raw = (game.asociacie_state as { pause?: unknown } | null)?.pause
+  if (!raw || typeof raw !== 'object') return null
+  const p = raw as Partial<PauseState>
+  if (typeof p.at !== 'string' || typeof p.byName !== 'string') return null
+  return { byId: typeof p.byId === 'string' ? p.byId : '', byName: p.byName, at: p.at }
+}
+
+const PAUSE_SHIFT_KEYS = new Set([
+  'endsAt', 'pickEndsAt', 'nextDrawAt', 'buzzEndsAt', 'lastChanceEndsAt',
+  'confirmEndsAt', 'deadline', 'nextSpecialAt', 'startedAt',
+  'questionStartedAt', 'cardStartedAt', 'introUntil', 'ends_at',
+  'intro_until', 'breakEndsAt', 'countdownEndsAt',
+])
+
+/** Posunie všetky deadline/štarty v JSON stave o dĺžku pauzy.
+ *  Časy odpovedí (at) sa neposúvajú — elapsed pred pauzou ostáva
+ *  správny a po pauze sa počíta od posunutého štartu. */
+function shiftDeadlines(node: unknown, shiftMs: number): void {
+  if (!node || typeof node !== 'object') return
+  if (Array.isArray(node)) {
+    for (const item of node) shiftDeadlines(item, shiftMs)
+    return
+  }
+  const obj = node as Record<string, unknown>
+  for (const [key, value] of Object.entries(obj)) {
+    if (PAUSE_SHIFT_KEYS.has(key)) {
+      if (typeof value === 'string' && value) {
+        const t = Date.parse(value)
+        if (!Number.isNaN(t)) obj[key] = new Date(t + shiftMs).toISOString()
+        continue
+      }
+      if (typeof value === 'number' && value > 1e11) {
+        obj[key] = value + shiftMs
+        continue
+      }
+    }
+    shiftDeadlines(value, shiftMs)
+  }
+}
+
+const PAUSE_STATE_COLUMNS = [
+  'chameleon_state', 'kresli_state', 'hadajkto_state', 'asociacie_state',
+  'neprezrad_state', 'kviz_state', 'pesnicka_state', 'obrazok_state',
+  'tiebreak_state',
+] as const
+
+/** Zapíše/vymaže pauzu. V asociacie režime cez CAS updateModeState,
+ *  inak zlúčením do asociacie_state (klasika tam má nastavenia). */
+async function writePause(game: Game, pause: PauseState | null, shiftMs = 0): Promise<void> {
+  if (game.mode === 'asociacie') {
+    await updateModeState<AsociacieState>(game.id, 'asociacie_state', (st) => {
+      if (shiftMs > 0) shiftDeadlines(st, shiftMs)
+      st.pause = pause
+      return st
+    })
+  } else {
+    const { data } = await supabase
+      .from('games').select('asociacie_state').eq('id', game.id).maybeSingle()
+    const current = ((data as { asociacie_state?: unknown } | null)?.asociacie_state ?? {}) as Record<string, unknown>
+    const next = { ...current }
+    if (shiftMs > 0) shiftDeadlines(next, shiftMs)
+    if (pause) next.pause = pause
+    else delete next.pause
+    await supabase.from('games').update({ asociacie_state: next }).eq('id', game.id)
+  }
+  if (shiftMs > 0) {
+    // Deadline v ostatných stavoch režimov + hlavná časomiera hry.
+    for (const column of PAUSE_STATE_COLUMNS) {
+      if (column === 'asociacie_state') continue
+      const raw = (game as unknown as Record<string, unknown>)[column]
+      if (!raw || typeof raw !== 'object') continue
+      const next = cloneModeState(raw) as Record<string, unknown>
+      shiftDeadlines(next, shiftMs)
+      if (typeof next.version === 'number') next.version = (next.version as number) + 1
+      await supabase.from('games').update({ [column]: next }).eq('id', game.id)
+    }
+    const patch: Record<string, unknown> = {}
+    if (game.ends_at) patch.ends_at = new Date(Date.parse(game.ends_at) + shiftMs).toISOString()
+    if (game.intro_until) patch.intro_until = new Date(Date.parse(game.intro_until) + shiftMs).toISOString()
+    if (Object.keys(patch).length) {
+      await supabase.from('games').update(patch).eq('id', game.id)
+    }
+  }
+}
+
+/** Hostiteľ zapne pauzu (len počas hry). */
+export async function pauseGame(code: string, token: string): Promise<void> {
+  const game = await fetchGame(code)
+  if (isSubojGame(game)) throw new Error(SUBOJ_GUARD_MSG)
+  if (isPripadRoomGame(game)) throw new Error(PRIPAD_ROOM_GUARD_MSG)
+  const me = await fetchMe(game.id, token)
+  if (!me.is_host) throw new Error('Pauzu zapína len hostiteľ.')
+  if (game.status !== 'playing') throw new Error('Pauza sa dá zapnúť len počas hry.')
+  if (pauseOf(game)) return
+  await writePause(game, { byId: me.id, byName: me.name, at: new Date().toISOString() })
+}
+
+/** Hostiteľ pokračuje: deadline sa posunú o dĺžku pauzy. */
+export async function resumeGame(code: string, token: string): Promise<void> {
+  const game = await fetchGame(code)
+  if (isSubojGame(game)) throw new Error(SUBOJ_GUARD_MSG)
+  if (isPripadRoomGame(game)) throw new Error(PRIPAD_ROOM_GUARD_MSG)
+  const me = await fetchMe(game.id, token)
+  if (!me.is_host) throw new Error('Pokračovať môže len hostiteľ.')
+  const pause = pauseOf(game)
+  if (!pause) return
+  const shiftMs = Math.max(0, Date.now() - Date.parse(pause.at))
+  await writePause(game, null, shiftMs)
+}
+
 interface LoadedGame {
   game: Game
   me: Player
 }
 
-async function loadGame(code: string, token: string, expire = true): Promise<LoadedGame> {
+async function loadGame(
+  code: string,
+  token: string,
+  expire = true,
+  allowPaused = false,
+): Promise<LoadedGame> {
   let game = await fetchGame(code)
   if (isSubojGame(game)) throw new Error(SUBOJ_GUARD_MSG)
   if (isPripadRoomGame(game)) throw new Error(PRIPAD_ROOM_GUARD_MSG)
-  if (expire) game = await expireIfNeeded(game)
+  // Pauza: herné akcie server odmieta, časomiery stoja (žiadna
+  // exspirácia počas pauzy). Pokračovanie/odchod/ukončenie idú mimo.
+  if (!allowPaused && game.status === 'playing' && pauseOf(game)) {
+    throw new Error(PAUSE_MSG)
+  }
+  if (expire && !pauseOf(game)) game = await expireIfNeeded(game)
   // Brána intra: počas intra žiadne herné akcie (odchod/ukončenie
   // idú mimo loadGame alebo so statusom mimo 'playing').
   if (
@@ -3981,11 +4250,14 @@ export async function getState(code: string, token: string): Promise<GameState> 
   let game = await fetchGame(code)
   if (isSubojGame(game)) throw new Error(SUBOJ_GUARD_MSG)
   if (isPripadRoomGame(game)) throw new Error(PRIPAD_ROOM_GUARD_MSG)
-  game = await expireIfNeeded(game)
-  await maybeSpecialRound(game).catch(() => undefined)
+  const pausedNow = !!pauseOf(game)
+  if (!pausedNow) {
+    game = await expireIfNeeded(game)
+    await maybeSpecialRound(game).catch(() => undefined)
+  }
   // Čmáranica: lenivé uzavretie výberu slova / kola po vypršaní času
   // (polling všetkých hráčov) — potom čerstvý stav hry.
-  if (game.mode === 'kresli' && game.status === 'playing') {
+  if (!pausedNow && game.mode === 'kresli' && game.status === 'playing') {
     if (await expireKresliIfNeeded(game)) {
       game = await fetchGame(code)
     }
@@ -3997,7 +4269,8 @@ export async function getState(code: string, token: string): Promise<GameState> 
       game.mode === 'kviz' ||
       game.mode === 'pesnicka' ||
       game.mode === 'obrazok') &&
-    game.status === 'playing'
+    game.status === 'playing' &&
+    !pausedNow
   ) {
     if (await expireNewGamesIfNeeded(game)) {
       game = await fetchGame(code)
@@ -4337,6 +4610,10 @@ export async function getState(code: string, token: string): Promise<GameState> 
     durationSeconds: game.duration_seconds,
     endsAt: game.ends_at,
     introUntil: game.intro_until ?? null,
+    pause: (() => {
+      const p = pauseOf(game)
+      return p ? { byName: p.byName, at: p.at } : null
+    })(),
     serverNow: new Date().toISOString(),
     round: game.round,
     targetScore: game.target_score ?? null,
@@ -4464,9 +4741,13 @@ export async function startGame(code: string, token: string): Promise<void> {
     } else if (game.mode === 'asociacie') {
       const prev = parseModeState<AsociacieState>(game.asociacie_state)
       if (!prev) throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
-      if (!prev.kto && !prev.blesk && !prev.bingo && !prev.faraon && players.length < 3) throw new Error('Na Horúci symbol treba aspoň 3 hráčov.')
+      if (!prev.kto && !prev.blesk && !prev.bingo && !prev.faraon && !prev.sarady && !prev.clovece && players.length < 3) throw new Error('Na Horúci symbol treba aspoň 3 hráčov.')
+      if (prev.sarady && players.length < 3) throw new Error('Na Šarády treba aspoň 3 hráčov.')
+      if (prev.clovece && players.filter((pl) => !prev.clovece!.spectatorIds.includes(pl.id)).length > 6) throw new Error('Človeče je pre najviac 6 hráčov (diváci sa nepočítajú).')
       if (prev.faraon && players.length > 5) throw new Error('Faraón je pre najviac 5 hráčov.')
-      if (prev.faraon) await startFaraonGame(game, players, prev)
+      if (prev.clovece) await startCloveceGame(game, players, prev)
+      else if (prev.sarady) await startSaradyGame(game, players, prev)
+      else if (prev.faraon) await startFaraonGame(game, players, prev)
       else if (prev.bingo) await startBingoGame(game, players, prev)
       else if (prev.blesk) await startBleskGame(game, players, prev)
       else if (prev.kto) await startKtoGame(game, players, prev)
@@ -4669,12 +4950,33 @@ export async function rematch(code: string, token: string): Promise<void> {
       }
       if (game.mode === 'asociacie') {
         const prev = parseModeState<AsociacieState>(game.asociacie_state)
-        if (!prev?.kto && !prev?.blesk && !prev?.bingo && !prev?.faraon && players.length < 3) throw new Error('Na Horúci symbol treba aspoň 3 hráčov.')
+        if (!prev?.kto && !prev?.blesk && !prev?.bingo && !prev?.faraon && !prev?.sarady && !prev?.clovece && players.length < 3) throw new Error('Na Horúci symbol treba aspoň 3 hráčov.')
+        if (prev.sarady && players.length < 3) throw new Error('Odveta v Šaradách potrebuje aspoň 3 hráčov.')
         if (!prev) throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
         if (prev.faraon && players.length > 5) throw new Error('Faraón je pre najviac 5 hráčov.')
         const fresh = emptyAsociacieState()
         fresh.version = prev.version
-        if (prev.faraon) {
+        if (prev.clovece) {
+          fresh.clovece = {
+            ...emptyCloveceState(),
+            botCount: prev.clovece.botCount,
+            speed: prev.clovece.speed,
+            spectatorIds: [...prev.clovece.spectatorIds],
+          }
+          await startCloveceGame(game, players, fresh)
+        } else if (prev.sarady) {
+          // Odvetná hra jedným klikom: tá istá partia a nastavenia.
+          fresh.sarady = {
+            ...emptySaradyState(),
+            playMode: prev.sarady.playMode,
+            lengthMode: prev.sarady.lengthMode,
+            targetScore: prev.sarady.targetScore,
+            totalRounds: prev.sarady.totalRounds,
+            categories: [...prev.sarady.categories],
+            familyMode: prev.sarady.familyMode,
+          }
+          await startSaradyGame(game, players, fresh)
+        } else if (prev.faraon) {
           fresh.faraon = { ...emptyFaraonState(), totalRounds: prev.faraon.totalRounds }
           await startFaraonGame(game, players, fresh)
         } else if (prev.bingo) {
@@ -7239,7 +7541,7 @@ async function fetchKresliLiveRow(
 async function loadKresliLive(
   code: string,
   token: string,
-): Promise<{ gameId: string; playerId: string; state: KresliState | null } | null> {
+): Promise<{ gameId: string; playerId: string; state: KresliState | null; paused: boolean } | null> {
   if (!isValidGameCode(code) || typeof token !== 'string' || !token) return null
   const tokenHash = await hashToken(token)
   const db = envBinding('DB')
@@ -7252,7 +7554,8 @@ async function loadKresliLive(
                 json_extract(g.data, '$.kresli_state.drawerId') AS drawer_id,
                 json_extract(g.data, '$.kresli_state.roundSeq') AS round_seq,
                 json_extract(g.data, '$.kresli_state.version') AS version,
-                json_extract(g.data, '$.kresli_state.liveStrokes') AS legacy_live
+                json_extract(g.data, '$.kresli_state.liveStrokes') AS legacy_live,
+                json_extract(g.data, '$.asociacie_state.pause.at') AS pause_at
                 ${tableReady
                   ? `, kl.round_seq AS kl_round, kl.seq AS kl_seq,
                      kl.epoch AS kl_epoch, kl.strokes AS kl_strokes,
@@ -7295,19 +7598,20 @@ async function loadKresliLive(
         gameId: String(row.game_id),
         playerId: String(row.player_id),
         state,
+        paused: typeof row.pause_at === 'string',
       }
     } catch {
       // D1 fast-path nesmie pokaziť hru — nižšie všeobecná cesta.
     }
   }
   const [gameRes, playerRes] = await Promise.all([
-    supabase.from('games').select('id, mode, kresli_state').eq('code', normalizeCode(code)).maybeSingle(),
+    supabase.from('games').select('id, mode, kresli_state, asociacie_state').eq('code', normalizeCode(code)).maybeSingle(),
     supabase.from('players').select('id, game_id').eq('token_hash', tokenHash).eq('active', true).maybeSingle(),
   ])
-  const game = gameRes.data as { id: string; mode: string; kresli_state: unknown } | null
+  const game = gameRes.data as { id: string; mode: string; kresli_state: unknown; asociacie_state: unknown } | null
   const player = playerRes.data as { id: string; game_id: string } | null
   if (!game || game.mode !== 'kresli' || !player || player.game_id !== game.id) return null
-  return { gameId: game.id, playerId: player.id, state: parseKresli(game.kresli_state) }
+  return { gameId: game.id, playerId: player.id, state: parseKresli(game.kresli_state), paused: !!pauseOf(game as Game) }
 }
 
 interface KresliLiveSegment extends KresliStroke {
@@ -7501,7 +7805,7 @@ async function saveKresliLiveInternal(
   const empty = { applied: false, updatedAt: null, seq: 0, epoch: 0, counts: [] as number[] }
   for (let attempt = 0; attempt < 4; attempt++) {
     const live = await loadKresliLive(code, token)
-    if (!live?.state) return empty
+    if (!live?.state || live.paused) return empty
     const state = live.state
     if (
       state.phase !== 'drawing' ||
@@ -7830,7 +8134,7 @@ export async function kresliSignalSend(
   if (typeof toId !== 'string' || !toId || toId.length > 64) return fail
   if (typeof payload !== 'string' || payload.length > 24000) return fail
   const live = await loadKresliLive(code, token)
-  if (!live?.state) return fail
+  if (!live?.state || live.paused) return fail
   const state = live.state
   if (
     (state.phase !== 'picking' && state.phase !== 'drawing') ||
@@ -8868,7 +9172,7 @@ function symbolView(
   state: AsociacieState | null,
   players: Player[],
 ): SymbolView | null {
-  if (!state?.symbol || state.kto || state.blesk || state.bingo || state.faraon) return null
+  if (!state?.symbol || state.kto || state.blesk || state.bingo || state.faraon || state.sarady || state.clovece) return null
   const sym = state.symbol
   const names = nameMap(players)
   const nameOf = (id: string) => names.get(id) ?? '???'
@@ -8915,12 +9219,12 @@ function asociacieView(
   const nameOf = (id: string) => names.get(id) ?? '???'
   return {
     phase: state.phase,
-    round: state.faraon?.round ?? state.bingo?.round ?? state.symbol?.round ?? state.round,
+    round: state.sarady?.turnSeq ?? state.faraon?.round ?? state.bingo?.round ?? state.symbol?.round ?? state.round,
     word: '',
     endsAt: state.endsAt,
     lengthMode: state.lengthMode,
     targetScore: state.targetScore,
-    totalRounds: state.faraon?.totalRounds ?? state.bingo?.totalRounds ?? state.symbol?.totalRounds ?? state.totalRounds,
+    totalRounds: state.sarady?.totalRounds ?? state.faraon?.totalRounds ?? state.bingo?.totalRounds ?? state.symbol?.totalRounds ?? state.totalRounds,
     writeSeconds: state.writeSeconds,
     myAnswer: null,
     answeredCount: 0,
@@ -8934,12 +9238,14 @@ function asociacieView(
     mostOriginalName: null,
     mostOriginalCount: 0,
     biggestMatch: null,
-    winnerNames: (state.faraon?.winnerIds ?? state.bingo?.winnerIds ?? state.symbol?.winnerIds ?? state.winnerIds ?? []).map((id) => (state.faraon ? faraonNameOf(state, players, id) : nameOf(id))),
+    winnerNames: (state.clovece?.winnerIds ?? state.sarady?.winnerIds ?? state.faraon?.winnerIds ?? state.bingo?.winnerIds ?? state.symbol?.winnerIds ?? state.winnerIds ?? []).map((id) => (state.clovece ? cloveceNameOf(state, players, id) : state.faraon ? faraonNameOf(state, players, id) : nameOf(id))),
     kto: ktoView(state, me, players),
     symbol: symbolView(state, players),
     blesk: bleskView(state, me, players),
     bingo: bingoView(state, me, players),
     faraon: faraonView(state, me, players),
+    sarady: saradyView(state, me, players),
+    clovece: cloveceView(state, me, players),
   }
 }
 
@@ -8976,7 +9282,7 @@ export async function updateSymbolSettings(
   if (game.mode !== 'asociacie') throw new Error('Toto nie je režim Horúci symbol.')
   const prev = parseModeState<AsociacieState>(game.asociacie_state)
   if (!prev) throw new Error(NEW_GAMES_MISSING_MIGRATION_MSG)
-  if (prev.kto || prev.blesk || prev.bingo || prev.faraon) throw new Error('Toto nie je režim Horúci symbol.')
+  if (prev.kto || prev.blesk || prev.bingo || prev.faraon || prev.sarady || prev.clovece) throw new Error('Toto nie je režim Horúci symbol.')
   const next = cloneModeState(prev)
   const sym = symbolOf(next)
   // Neplatný preset z API nesmie ticho spadnúť do chaosu (else vetva).
@@ -9005,7 +9311,7 @@ export async function tapSymbol(
   const { changed } = await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
     pointsByPlayer = {}
     result = { kind: 'wrong', points: 0 }
-    if (s.kto || s.blesk || s.bingo || s.faraon) return null
+    if (s.kto || s.blesk || s.bingo || s.faraon || s.sarady || s.clovece) return null
     const sym = symbolOf(s)
     const now = Date.now()
     // Odpočet pred cvičením sa po uplynutí sám prepne na cvičenie.
@@ -9122,7 +9428,7 @@ export async function advanceSymbol(
   let finished = false
   const { changed } = await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
     finished = false
-    if (s.kto || s.blesk || s.bingo || s.faraon) return null
+    if (s.kto || s.blesk || s.bingo || s.faraon || s.sarady || s.clovece) return null
     const sym = symbolOf(s)
     const now = Date.now()
     if (sym.phase === 'countdown' && now >= sym.startedAt) {
@@ -10004,6 +10310,526 @@ export async function nextBingoRound(code: string, token: string): Promise<void>
   }
 }
 
+
+// --- ♟️ Človeče nehnevaj sa (31. 12. 2026, brožúra 35/35) ----------------
+// 2–6 hráčov, každý na svojom telefóne, doska podľa počtu hráčov
+// (10 políčok na hráča; 4 = klasických 40). Sólo proti botom s
+// výberom počtu botov, diváci len pozerajú (napr. TV). Klasické
+// pravidlá: šestka = nasadenie + hod navyše, tri pokusy na šestku
+// kým sú všetky figúrky doma, vyhadzovanie, blokáda vlastných
+// figúrok, odraz od konca cieľa, bezpečné štarty, výhra = 4 v cieli,
+// dohráva sa o 2. a 3. miesto. Bez časového limitu a bez
+// automatického ťahu. Dlaždica zablokovaná ako Už čoskoro.
+
+function cloveceNameOf(state: AsociacieState, players: Player[], id: string): string {
+  const names = nameMap(players)
+  if (names.has(id)) return names.get(id)!
+  const botIdx = state.clovece?.botIds.indexOf(id) ?? -1
+  return botIdx >= 0 ? `Bot ${botIdx + 1}` : '???'
+}
+
+async function startCloveceGame(game: Game, players: Player[], prev: AsociacieState): Promise<void> {
+  const state = cloneModeState(prev)
+  const keep = prev.clovece ?? emptyCloveceState()
+  state.clovece = {
+    ...emptyCloveceState(),
+    botCount: keep.botCount,
+    speed: keep.speed,
+    spectatorIds: keep.spectatorIds.filter((id) => players.some((p) => p.id === id)),
+  }
+  state.symbol = null
+  cloveceStart(state.clovece, players.map((p) => p.id))
+  state.phase = 'writing'
+  state.round = 1
+  state.winnerIds = []
+  state.version = prev.version + 1
+  await writeModeState(game.id, 'asociacie_state', state)
+}
+
+function cloveceView(state: AsociacieState | null, me: Player, players: Player[]): CloveceView | null {
+  const s = state?.clovece
+  if (!s) return null
+  const nameOf = (id: string) => cloveceNameOf(state!, players, id)
+  const currentId = cloveceCurrentId(s)
+  const legal = s.phase === 'playing' && s.dice !== null && currentId
+    ? cloveceLegalMoves(s, currentId, s.dice).map((m) => m.pawn)
+    : []
+  return {
+    phase: s.phase,
+    botCount: s.botCount,
+    speed: s.speed,
+    spectatorIds: s.spectatorIds,
+    spectatorNames: s.spectatorIds.map(nameOf),
+    isSpectator: s.spectatorIds.includes(me.id) ||
+      (s.phase !== 'lobby' && !s.order.includes(me.id)),
+    track: s.track,
+    order: s.order.map((id, i) => ({
+      id,
+      name: nameOf(id),
+      color: CLOVECE_COLORS[i % CLOVECE_COLORS.length],
+      colorName: CLOVECE_COLOR_NAMES[i % CLOVECE_COLOR_NAMES.length],
+      isBot: s.botIds.includes(id),
+      pawns: s.pawns[id] ?? [-1, -1, -1, -1],
+      homeCount: (s.pawns[id] ?? []).filter((p) => p >= s.track).length,
+      place: s.placements.includes(id) ? s.placements.indexOf(id) + 1 : null,
+    })),
+    currentId,
+    currentName: currentId ? nameOf(currentId) : null,
+    isMyTurn: currentId === me.id,
+    currentIsBot: !!currentId && s.botIds.includes(currentId),
+    dice: s.dice,
+    attemptsLeft: s.attemptsLeft,
+    legalPawns: legal,
+    placements: s.placements.map((id) => ({ id, name: nameOf(id) })),
+    lastMove: s.lastMove
+      ? { ...s.lastMove, playerName: nameOf(s.lastMove.playerId),
+          capturedName: s.lastMove.capturedId ? nameOf(s.lastMove.capturedId) : null }
+      : null,
+    lastRoll: s.lastRoll
+      ? { ...s.lastRoll, playerName: nameOf(s.lastRoll.playerId) }
+      : null,
+    reactions: s.reactions.map((r) => ({ name: nameOf(r.playerId), emoji: r.emoji, at: r.at })),
+    winnerNames: (s.winnerIds ?? []).map(nameOf),
+  }
+}
+
+export async function initClovece(code: string, token: string): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (!me.is_host) throw new Error('Hru zakladá hostiteľ.')
+  if (game.mode !== 'asociacie' || game.status !== 'lobby') throw new Error('Človeče sa zakladá pred štartom.')
+  await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
+    s.clovece = emptyCloveceState()
+    s.symbol = null
+    return s
+  })
+}
+
+export async function updateCloveceSettings(
+  code: string,
+  token: string,
+  opts: { botCount?: number; speed?: string },
+): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (!me.is_host) throw new Error('Nastavenia mení len hostiteľ.')
+  if (game.status !== 'lobby') throw new Error('Nastavenia sa dajú meniť len pred štartom.')
+  await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
+    if (!s.clovece) return null
+    if (opts.botCount !== undefined) {
+      if (![1, 2, 3, 4, 5].includes(opts.botCount)) throw new Error('Počet botov je 1 až 5.')
+      s.clovece.botCount = opts.botCount
+    }
+    if (opts.speed !== undefined) {
+      if (!['slow', 'normal', 'fast'].includes(opts.speed)) throw new Error('Neznáma rýchlosť animácií.')
+      s.clovece.speed = opts.speed as CloveceSpeed
+    }
+    return s
+  })
+}
+
+/** Divák len pozerá dosku (napr. TV) — prepínač v lobby, nie hostiteľ. */
+export async function setCloveceSpectator(code: string, token: string, spectator: boolean): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (game.status !== 'lobby') throw new Error('Divákom sa dá stať len pred štartom.')
+  if (me.is_host && spectator) throw new Error('Hostiteľ nemôže byť divák — hru musí niekto spustiť.')
+  await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
+    if (!s.clovece) return null
+    s.clovece.spectatorIds = spectator
+      ? [...new Set([...s.clovece.spectatorIds, me.id])]
+      : s.clovece.spectatorIds.filter((id) => id !== me.id)
+    return s
+  })
+}
+
+/** Hod kockou hráča na ťahu. */
+export async function cloveceRoll(code: string, token: string): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (game.status !== 'playing' || game.mode !== 'asociacie') throw new Error('Hra práve nebeží.')
+  const { changed } = await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
+    if (!s.clovece || s.clovece.phase !== 'playing') return null
+    if (cloveceCurrentId(s.clovece) !== me.id) return null
+    cloveceRollLogic(s.clovece, 1 + Math.floor(Math.random() * 6))
+    return s
+  })
+  if (!changed) throw new Error('Teraz hádže iný hráč.')
+}
+
+/** Pohyb figúrkou, ktorú si hráč vybral (žiadny automatický ťah). */
+export async function cloveceMove(code: string, token: string, pawn: number): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (game.status !== 'playing' || game.mode !== 'asociacie') throw new Error('Hra práve nebeží.')
+  let finished = false
+  const { changed } = await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
+    finished = false
+    if (!s.clovece || s.clovece.phase !== 'playing') return null
+    if (cloveceCurrentId(s.clovece) !== me.id) return null
+    cloveceMoveLogic(s.clovece, pawn)
+    finished = s.clovece.phase === 'finished'
+    if (finished) {
+      s.phase = 'finished'
+      s.winnerIds = (s.clovece.winnerIds ?? []).filter((id) => !s.clovece!.botIds.includes(id))
+    }
+    return s
+  })
+  if (!changed) throw new Error('Touto figúrkou sa teraz pohnúť nedá.')
+  if (finished) {
+    await supabase.from('games').update({ status: 'finished' }).eq('id', game.id)
+  }
+}
+
+/**
+ * Jeden krok bota (hod alebo pohyb) — spúšťa hostiteľov telefón
+ * v intervale podľa rýchlosti animácií, aby partia stíhala sledovať
+ * kocku a skákanie figúrky. Idempotentné: ak bot nie je na ťahu,
+ * nič sa nestane.
+ */
+export async function cloveceBotStep(code: string, token: string): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (!me.is_host) return
+  if (game.status !== 'playing' || game.mode !== 'asociacie') return
+  let finished = false
+  await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
+    finished = false
+    if (!s.clovece || s.clovece.phase !== 'playing') return null
+    const current = cloveceCurrentId(s.clovece)
+    if (!current || !s.clovece.botIds.includes(current)) return null
+    if (s.clovece.dice === null) {
+      cloveceRollLogic(s.clovece, 1 + Math.floor(Math.random() * 6))
+    } else {
+      const pawn = cloveceBotChoose(s.clovece, current, s.clovece.dice)
+      if (pawn === null) return null
+      cloveceMoveLogic(s.clovece, pawn)
+    }
+    finished = s.clovece.phase === 'finished'
+    if (finished) {
+      s.phase = 'finished'
+      s.winnerIds = (s.clovece.winnerIds ?? []).filter((id) => !s.clovece!.botIds.includes(id))
+    }
+    return s
+  })
+  if (finished) {
+    await supabase.from('games').update({ status: 'finished' }).eq('id', game.id)
+  }
+}
+
+/** Emodži reakcia počas hry (aj diváci). */
+export async function reactClovece(code: string, token: string, emoji: string): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (game.mode !== 'asociacie') throw new Error('Hra práve nebeží.')
+  if (!CLOVECE_REACTION_EMOJIS.includes(emoji)) throw new Error('Neznáma reakcia.')
+  await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
+    if (!s.clovece || s.clovece.phase !== 'playing') return null
+    const last = s.clovece.reactions[s.clovece.reactions.length - 1]
+    if (last && last.playerId === me.id && Date.now() - last.at < 700) return null
+    s.clovece.reactions = [...s.clovece.reactions.slice(-29), { playerId: me.id, emoji, at: Date.now() }]
+    return s
+  })
+}
+
+
+// --- 🎭 Šarády (31. 12. 2026, zaklikaná brožúra 38/38) -------------------
+// 3–10 hráčov, každý na svojom telefóne, beží v asociacie_state.
+// Tímy (body tímu, háda len tím predvádzajúceho) alebo každý sám
+// (bod hádajúci aj predvádzajúci). Predvádzajúci sa striedajú po
+// poradí a vyberajú si z troch kariet (pantomíma/kreslenie/opis ×
+// kategória × slovo za 1/2/3 body) — kategóriu appka nevyberá sama.
+// Hádanie nahlas, predvádzajúci potvrdí tlačidlom na hráča, 60 s,
+// preskok bez trestu, cieľ 10/15/20 alebo počet kôl. Banka je len
+// na serveri (data/saradyWords.ts); tajné slovo ide len predvádzajúcemu.
+// Dlaždica zablokovaná ako Už čoskoro (Bingo/Bleskové slová), v test
+// režime hrateľná.
+
+async function startSaradyGame(game: Game, players: Player[], prev: AsociacieState): Promise<void> {
+  const state = cloneModeState(prev)
+  const keep = prev.sarady ?? emptySaradyState()
+  state.sarady = {
+    ...emptySaradyState(),
+    playMode: keep.playMode,
+    lengthMode: keep.lengthMode,
+    targetScore: keep.targetScore,
+    totalRounds: keep.totalRounds,
+    categories: [...keep.categories],
+    familyMode: keep.familyMode,
+  }
+  state.symbol = null
+  // Poradie predvádzania = poradie pripojenia (fetchPlayers ho drží).
+  saradyStart(state.sarady, players.map((p) => p.id))
+  state.phase = 'writing'
+  state.round = 1
+  state.winnerIds = []
+  state.version = prev.version + 1
+  await writeModeState(game.id, 'asociacie_state', state)
+}
+
+function saradyView(state: AsociacieState | null, me: Player, players: Player[]): SaradyView | null {
+  const s = state?.sarady
+  if (!s) return null
+  const names = nameMap(players)
+  const nameOf = (id: string) => names.get(id) ?? '???'
+  const performerId = saradyPerformerId(s)
+  const isPerformer = performerId === me.id
+  const revealWord = s.phase === 'reveal' || s.phase === 'finished'
+  return {
+    phase: s.phase,
+    playMode: s.playMode,
+    lengthMode: s.lengthMode,
+    targetScore: s.targetScore,
+    totalRounds: s.totalRounds,
+    categories: s.categories,
+    familyMode: s.familyMode,
+    performerId,
+    performerName: performerId ? nameOf(performerId) : null,
+    order: s.order.map((id) => ({ id, name: nameOf(id), team: s.teamOf[id] ?? null })),
+    teamScores: s.teamScores,
+    teamMembers: [
+      s.order.filter((id) => s.teamOf[id] === 0).map(nameOf),
+      s.order.filter((id) => s.teamOf[id] === 1).map(nameOf),
+    ],
+    myTeam: s.teamOf[me.id] ?? null,
+    canGuess: saradyCanGuess(s, me.id),
+    turnSeq: s.turnSeq,
+    choices:
+      isPerformer && s.phase === 'picking' && s.choices
+        ? s.choices.map((c) => ({
+            method: c.method,
+            category: c.category,
+            categoryLabel: saradyCategoryLabel(c.category),
+            word: c.word,
+            points: c.points,
+          }))
+        : null,
+    method: s.current?.method ?? null,
+    category: s.current?.category ?? null,
+    categoryLabel: s.current ? saradyCategoryLabel(s.current.category) : null,
+    points: s.current?.points ?? null,
+    word: s.current && (isPerformer || revealWord) ? s.current.word : null,
+    endsAt: s.endsAt,
+    strokes: s.current?.method === 'kreslenie' ? s.strokes : [],
+    strokesSeq: s.strokesSeq,
+    reactions: s.reactions.map((r) => ({ name: nameOf(r.playerId), emoji: r.emoji, at: r.at })),
+    guesserIds: s.order.filter((id) => saradyCanGuess(s, id)),
+    lastResult: s.lastResult
+      ? {
+          word: s.lastResult.word,
+          categoryLabel: saradyCategoryLabel(s.lastResult.category),
+          method: s.lastResult.method,
+          points: s.lastResult.points,
+          performerName: nameOf(s.lastResult.performerId),
+          guesserName: s.lastResult.guesserId ? nameOf(s.lastResult.guesserId) : null,
+          guessed: s.lastResult.guessed,
+        }
+      : null,
+    stats: s.order.map((id) => ({
+      id,
+      name: nameOf(id),
+      guessed: s.stats[id]?.guessed ?? 0,
+      performed: s.stats[id]?.performed ?? 0,
+      success: s.stats[id]?.success ?? 0,
+      skipped: s.stats[id]?.skipped ?? 0,
+    })),
+    bestPerformerNames: saradyBestPerformers(s).map(nameOf),
+    winnerNames: (s.winnerIds ?? []).map(nameOf),
+    winnerTeam: s.winnerTeam,
+    tie: s.tie,
+  }
+}
+
+export async function initSarady(code: string, token: string): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (!me.is_host) throw new Error('Hru zakladá hostiteľ.')
+  if (game.mode !== 'asociacie' || game.status !== 'lobby') throw new Error('Šarády sa zakladajú pred štartom.')
+  await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
+    s.sarady = emptySaradyState()
+    s.symbol = null
+    return s
+  })
+}
+
+export async function updateSaradySettings(
+  code: string,
+  token: string,
+  opts: {
+    playMode?: 'teams' | 'solo'
+    lengthMode?: 'target' | 'rounds'
+    targetScore?: number
+    totalRounds?: number
+    categories?: string[]
+    familyMode?: boolean
+  },
+): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (!me.is_host) throw new Error('Nastavenia mení len hostiteľ.')
+  if (game.status !== 'lobby') throw new Error('Nastavenia sa dajú meniť len pred štartom.')
+  await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
+    if (!s.sarady) return null
+    if (opts.playMode !== undefined) {
+      if (!['teams', 'solo'].includes(opts.playMode)) throw new Error('Neznámy režim Šarad.')
+      s.sarady.playMode = opts.playMode
+    }
+    if (opts.lengthMode !== undefined) {
+      if (!['target', 'rounds'].includes(opts.lengthMode)) throw new Error('Neznámy režim dĺžky hry.')
+      s.sarady.lengthMode = opts.lengthMode
+    }
+    if (opts.targetScore !== undefined) {
+      if (![10, 15, 20].includes(opts.targetScore)) throw new Error('Cieľové skóre je 10, 15 alebo 20.')
+      s.sarady.targetScore = opts.targetScore
+    }
+    if (opts.totalRounds !== undefined) {
+      if (![1, 2, 3].includes(opts.totalRounds)) throw new Error('Počet kôl je 1, 2 alebo 3.')
+      s.sarady.totalRounds = opts.totalRounds
+    }
+    if (opts.categories !== undefined) {
+      const valid = SARADY_CATEGORIES.map((c) => c.id) as string[]
+      const cats = [...new Set(opts.categories)].filter((c) => valid.includes(c)) as SaradyCategory[]
+      if (cats.length === 0) throw new Error('Zapni aspoň jednu kategóriu.')
+      s.sarady.categories = cats
+    }
+    if (opts.familyMode !== undefined) s.sarady.familyMode = Boolean(opts.familyMode)
+    return s
+  })
+}
+
+/** Predvádzajúci si vybral kartu z troch — začína 60 sekúnd. */
+export async function pickSaradyCard(code: string, token: string, index: number): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (game.status !== 'playing' || game.mode !== 'asociacie') throw new Error('Hra práve nebeží.')
+  await assertEnoughPlayers(game)
+  const { changed } = await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
+    if (!s.sarady || s.sarady.phase !== 'picking') return null
+    if (saradyPerformerId(s.sarady) !== me.id) return null
+    saradyChoose(s.sarady, index)
+    return s
+  })
+  if (!changed) throw new Error('Kartu teraz vybrať nejde — vyberá predvádzajúci.')
+}
+
+/** Preskok slova bez trestu (nové slovo, čas beží ďalej). */
+export async function skipSaradyWord(code: string, token: string): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (game.status !== 'playing' || game.mode !== 'asociacie') throw new Error('Hra práve nebeží.')
+  const { changed } = await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
+    if (!s.sarady || s.sarady.phase !== 'performing') return null
+    if (saradyPerformerId(s.sarady) !== me.id) return null
+    if (saradyTimeout(s.sarady)) return s
+    saradySkip(s.sarady)
+    return s
+  })
+  if (!changed) throw new Error('Slovo teraz preskočiť nejde.')
+}
+
+/**
+ * Predvádzajúci tlačidlom potvrdí hráča, ktorý uhádol nahlas.
+ * Dvojklik je idempotentný: po odhalení sa body druhý raz nepripíšu.
+ */
+export async function confirmSaradyGuess(
+  code: string,
+  token: string,
+  guesserId: string,
+): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (game.status !== 'playing' || game.mode !== 'asociacie') throw new Error('Hra práve nebeží.')
+  let points: Record<string, number> = {}
+  let alreadyDone = false
+  const { changed } = await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
+    points = {}
+    alreadyDone = false
+    if (!s.sarady) return null
+    if (saradyPerformerId(s.sarady) !== me.id) return null
+    if (s.sarady.phase === 'reveal' && s.sarady.lastResult?.guesserId === guesserId) {
+      alreadyDone = true
+      return null
+    }
+    if (s.sarady.phase !== 'performing') return null
+    if (saradyTimeout(s.sarady)) return s
+    points = saradyConfirmGuess(s.sarady, guesserId)
+    return s
+  })
+  if (!changed && !alreadyDone) throw new Error('Uhádnutie teraz potvrdiť nejde.')
+  await applyPoints(points)
+}
+
+/** Ďalší ťah po odhalení (hostiteľ alebo ďalší predvádzajúci) / finále. */
+export async function nextSaradyTurn(code: string, token: string): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (game.mode !== 'asociacie') throw new Error('Hra práve nebeží.')
+  if (game.status === 'finished') {
+    const st = parseModeState<AsociacieState>(game.asociacie_state)
+    if (st?.sarady?.phase === 'finished') return
+    throw new Error('Hra práve nebeží.')
+  }
+  if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
+  await assertEnoughPlayers(game)
+  let finished = false
+  let alreadyAdvanced = false
+  const { changed } = await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
+    finished = false
+    alreadyAdvanced = false
+    if (!s.sarady) return null
+    if (s.sarady.phase !== 'reveal') {
+      alreadyAdvanced = true
+      return null
+    }
+    // Posunúť smie hostiteľ, predvádzajúci alebo ďalší v poradí.
+    const performer = saradyPerformerId(s.sarady)
+    const nextIdx = (s.sarady.turnIdx + 1) % Math.max(1, s.sarady.order.length)
+    const nextId = s.sarady.order[nextIdx]
+    if (!me.is_host && me.id !== performer && me.id !== nextId) return null
+    finished = saradyNextTurn(s.sarady)
+    if (finished) {
+      s.phase = 'finished'
+      s.winnerIds = s.sarady.winnerIds
+    }
+    return s
+  })
+  if (!changed) {
+    if (alreadyAdvanced) return
+    throw new Error('Ďalší ťah teraz spustiť nejde.')
+  }
+  if (finished) {
+    await supabase.from('games').update({ status: 'finished' }).eq('id', game.id)
+  }
+}
+
+/** Emodži reakcia počas predvádzania (hádači, nie predvádzajúci). */
+export async function reactSarady(code: string, token: string, emoji: string): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (game.status !== 'playing' || game.mode !== 'asociacie') throw new Error('Hra práve nebeží.')
+  if (!SARADY_REACTION_EMOJIS.includes(emoji)) throw new Error('Neznáma reakcia.')
+  const { changed } = await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
+    if (!s.sarady || s.sarady.phase !== 'performing') return null
+    if (saradyPerformerId(s.sarady) === me.id) return null
+    const now = Date.now()
+    const mine = s.sarady.reactions.filter((r) => r.playerId === me.id)
+    if (mine.length > 0 && now - mine[mine.length - 1].at < 700) return null
+    s.sarady.reactions = [...s.sarady.reactions, { playerId: me.id, emoji, at: now }].slice(-30)
+    return s
+  })
+  if (!changed) throw new Error('Reakciu teraz poslať nejde.')
+}
+
+/**
+ * Ťahy kreslenia predvádzajúceho (ako Čmáranica: súradnice 0–1000).
+ * Ostatní ich vidia cez polling getState; akcia nepinguje (NO_PING),
+ * klient posiela najviac každých ~300 ms a len pri zmene.
+ */
+export async function saveSaradyStrokes(
+  code: string,
+  token: string,
+  turnSeq: number,
+  strokes: { c: string; w: number; p: number[] }[],
+): Promise<void> {
+  const { game, me } = await loadGame(code, token)
+  if (game.status !== 'playing' || game.mode !== 'asociacie') return
+  const clean = sanitizeKresliStrokes(Array.isArray(strokes) ? strokes : [])
+  await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
+    if (!s.sarady || s.sarady.phase !== 'performing') return null
+    if (s.sarady.current?.method !== 'kreslenie') return null
+    if (saradyPerformerId(s.sarady) !== me.id) return null
+    if (s.sarady.turnSeq !== turnSeq) return null
+    s.sarady.strokes = clean
+    s.sarady.strokesSeq += 1
+    return s
+  })
+}
 
 // --- 👑 Faraón (25. 12. 2026, brožúra brozura-faraon) -------------------
 // Kartová hra so slovenským balíčkom (32 kariet) v asociacie_state,
@@ -13401,6 +14227,19 @@ async function expireNewGamesIfNeeded(game: Game): Promise<boolean> {
   try {
     if (game.mode === 'asociacie') {
       const st = parseModeState<AsociacieState>(game.asociacie_state)
+      if (st?.sarady) {
+        // Šarády: po 60 s sa ťah uzavrie ako neuhádnutý (polling hráčov).
+        if (st.sarady.phase !== 'performing' || !st.sarady.endsAt || Date.now() < Date.parse(st.sarady.endsAt)) return false
+        const { changed } = await updateModeState<AsociacieState>(
+          game.id,
+          'asociacie_state',
+          (s2) => {
+            if (!s2.sarady || !saradyTimeout(s2.sarady)) return null
+            return s2
+          },
+        )
+        return changed
+      }
       if (!st?.symbol || st.kto || st.blesk || st.bingo || st.faraon) return false
       const sym = st.symbol
       const now = Date.now()
@@ -13416,7 +14255,7 @@ async function expireNewGamesIfNeeded(game: Game): Promise<boolean> {
         'asociacie_state',
         (s) => {
           finished = false
-          if (s.kto || s.blesk || s.bingo || s.faraon || !s.symbol) return null
+          if (s.kto || s.blesk || s.bingo || s.faraon || s.sarady || s.clovece || !s.symbol) return null
           const y = s.symbol
           const n = Date.now()
           if (y.phase === 'countdown' && n >= y.startedAt) {
@@ -13507,6 +14346,21 @@ async function handleNewGamesLeave(game: Game, player: Player): Promise<void> {
       points = {}
       finished = false
       if (s.phase === 'finished') return null
+      if (s.clovece) {
+        cloveceRemovePlayer(s.clovece, player.id)
+        if (s.clovece.phase === 'finished') {
+          s.phase = 'finished'
+          s.winnerIds = (s.clovece.winnerIds ?? []).filter((id) => !s.clovece!.botIds.includes(id))
+          finished = true
+        }
+        return s
+      }
+      if (s.sarady) {
+        // Odídený hráč vypadne z poradia aj tímu; ak predvádzal,
+        // ťah sa zruší a vyberá ďalší v poradí.
+        saradyRemovePlayer(s.sarady, player.id)
+        return s
+      }
       if (s.faraon) {
         // Faraón: karty odídeného sa vyradia a hra beží ďalej pre
         // zvyšok partie; keď ostane jediný, vyhráva kolo a ďalšie
@@ -13940,7 +14794,7 @@ export async function addReaction(
 }
 
 export async function endGame(code: string, token: string): Promise<void> {
-  const { game, me } = await loadGame(code, token)
+  const { game, me } = await loadGame(code, token, true, true)
   if (!me.is_host) throw new Error('Hru môže ukončiť len hostiteľ.')
   if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
   if (game.mode === 'chameleon') {
@@ -14016,7 +14870,14 @@ export async function endGame(code: string, token: string): Promise<void> {
       await updateModeState<AsociacieState>(game.id, 'asociacie_state', (s) => {
         s.phase = 'finished'
         s.winnerIds = leadersOf(playersNow)
-        if (s.symbol && !s.kto && !s.faraon) {
+        if (s.clovece) {
+          s.clovece.phase = 'finished'
+          const standings = cloveceStandings(s.clovece)
+          s.clovece.placements = standings.slice(0, 3)
+          s.clovece.winnerIds = standings.slice(0, 1)
+          s.winnerIds = s.clovece.winnerIds.filter((id) => !s.clovece!.botIds.includes(id))
+        }
+        if (s.symbol && !s.kto && !s.faraon && !s.sarady && !s.clovece) {
           s.symbol.phase = 'finished'
           s.symbol.winnerIds = s.winnerIds
         }
@@ -14027,6 +14888,24 @@ export async function endGame(code: string, token: string): Promise<void> {
         if (s.blesk) {
           s.blesk.phase = 'finished'
           s.blesk.winnerIds = s.winnerIds
+        }
+        if (s.sarady) {
+          // Predčasný koniec: víťaz podľa tímov/bodov ako vo finále.
+          s.sarady.phase = 'finished'
+          s.sarady.endsAt = null
+          if (s.sarady.playMode === 'teams') {
+            const [ta, tb2] = s.sarady.teamScores
+            s.sarady.tie = ta === tb2
+            s.sarady.winnerTeam = ta === tb2 ? null : ta > tb2 ? 0 : 1
+            s.sarady.winnerIds =
+              s.sarady.winnerTeam === null
+                ? [...s.sarady.order]
+                : s.sarady.order.filter((id) => s.sarady!.teamOf[id] === s.sarady!.winnerTeam)
+          } else {
+            s.sarady.winnerIds = leadersOf(playersNow)
+            s.sarady.tie = s.sarady.winnerIds.length > 1
+          }
+          s.winnerIds = s.sarady.winnerIds
         }
         if (s.bingo) {
           s.bingo.phase = 'finished'
@@ -14795,7 +15674,7 @@ export async function leaveGame(code: string, token: string): Promise<void> {
 }
 
 export async function kickPlayer(code: string, token: string, playerId: string): Promise<void> {
-  const { game, me } = await loadGame(code, token, false)
+  const { game, me } = await loadGame(code, token, false, true)
   if (!me.is_host) throw new Error('Hráčov môže vyhadzovať len hostiteľ.')
   if (playerId === me.id) throw new Error('Seba vyhodiť nemôžeš — použi tlačidlo Odísť.')
   const players = await fetchPlayers(game.id)

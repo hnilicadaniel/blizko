@@ -1362,20 +1362,36 @@ export default function PripadPanel({ token, roomSession, onRoomSession, onToken
               {dubbing ? '🔊 Dabing zapnutý' : '🔇 Dabing vypnutý'}
             </button>
           )}
-          {!expert && (
+          {canStart && (
             <button type="button" className="btn ghost small" onClick={() => {
               if (!paused) { pausedLeftRef.current = left; endsAtRef.current = null }
               else { endsAtRef.current = Date.now() + left * 1000; pausedLeftRef.current = null }
               setPaused((p) => !p)
             }}>
-              {paused ? '▶️ Pokračovať' : '☕ Prestávka'}
+              {paused ? '▶️ Pokračovať' : '⏸️ Pauza'}
             </button>
           )}
           <button type="button" className="btn ghost small" onClick={closeCase}>{party && !party.isHost ? '🚪 Odísť z miestnosti' : '← Spisy'}</button>
         </div>
       </header>
       <p className="hud-objective">🎯 {introDone ? objective : 'Vypočujte si intro príbehu. Časomiera zatiaľ stojí.'}</p>
-      {paused && <p className="pripad-alert">☕ Prestávka – časomiera stojí.</p>}
+      {paused && (
+        <section className="pripad-alert" role="status" aria-label="Pauza">
+          <h3>⏸️ Pauza</h3>
+          <p>Časomiera stojí. {party && !party.isHost
+            ? 'Pokračovať môže hostiteľ.'
+            : 'Pokračuje sa presne tam, kde sa prestalo.'}</p>
+          {canStart && (
+            <button type="button" className="btn pripad-start" onClick={() => {
+              endsAtRef.current = Date.now() + left * 1000
+              pausedLeftRef.current = null
+              setPaused(false)
+            }}>
+              ▶️ Pokračovať
+            </button>
+          )}
+        </section>
+      )}
       {timedOut && !result && (
         <div className="pripad-timeout" role="alert">
           <h3>⏰ Čas vypršal</h3>

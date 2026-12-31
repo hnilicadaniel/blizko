@@ -144,6 +144,12 @@ const BingoPanel = lazy(() =>
 const FaraonPanel = lazy(() =>
   import('./components/FaraonPanel').then((m) => ({ default: m.FaraonPanel })),
 )
+const SaradyPanel = lazy(() =>
+  import('./components/SaradyPanel').then((m) => ({ default: m.SaradyPanel })),
+)
+const ClovecePanel = lazy(() =>
+  import('./components/ClovecePanel').then((m) => ({ default: m.ClovecePanel })),
+)
 const Rebricek = lazy(() =>
   import('./components/Rebricek').then((m) => ({ default: m.Rebricek })),
 )
@@ -220,6 +226,8 @@ function prefetchGameChunks(): void {
     void import('./components/BleskPanel').catch(() => undefined)
     void import('./components/BingoPanel').catch(() => undefined)
     void import('./components/FaraonPanel').catch(() => undefined)
+    void import('./components/SaradyPanel').catch(() => undefined)
+    void import('./components/ClovecePanel').catch(() => undefined)
     void import('qrcode.react').catch(() => undefined)
   }
   const ric = (window as unknown as {
@@ -256,6 +264,8 @@ const readObrazokDaily = () =>
     'blizko.obrazok.daily.v1',
   )
 
+const CLOVECE_DOODLE_CHARS = ['♟️', '🎲', '⭐', '🏠', '🏆', '🔴', '🔵', '🟢', '🟡']
+const SARADY_DOODLE_CHARS = ['🎭', '⭐', '🤫', '✏️', '💬', '🎬', '⚽', '🍻', '📜', '😂']
 const DOODLE_CHARS = [
   '❓', '⭐', '🍺', '🍷', '🎲', '🃏', '🎵', '🎸', '🍕', '🎉', '😂', '🔥', '👀', '🤫',
   '🎯', '🍀', '🌙', '💡', '🎤', '🥳', '🍻', '🎭', '♠️', '♥️', '♣️', '♦️', '🎶',
@@ -405,6 +415,8 @@ export type HomeMode =
   | 'pripad'
   | 'bingo'
   | 'faraon'
+  | 'sarady'
+  | 'clovece'
 
 /** Súboj mozgov nie je domovský režim (má vlastnú stránku
  *  /subojmozgov), intro má ale rovnaké ako ostatné hry. */
@@ -434,6 +446,18 @@ const BINGO_BLOCKED = true
  *  so slovenským balíčkom podľa zaklikanej brožúry. Daniel ju
  *  25. 12. 2026 otvoril verejne. */
 const FARAON_BLOCKED = false
+
+/** 17. hra Šarády (31. 12. 2026, brožúra 38/38) — postavená podľa
+ *  zaklikanej brožúry, verejne zablokovaná ako Už čoskoro, kým ju
+ *  Daniel neotvorí. V test režime (?test=1) sa dá otestovať.
+ *  Intro zatiaľ chýba (ako Bleskovým slovám) — nové intrá najprv
+ *  schvaľuje Daniel, do hry až potom. */
+const SARADY_BLOCKED = true
+
+/** 18. hra Človeče nehnevaj sa (31. 12. 2026, brožúra 35/35) —
+ *  verejne zablokovaná ako Už čoskoro, v test režime hrateľná.
+ *  Intro zatiaľ chýba — najprv Danielovo schválenie. */
+const CLOVECE_BLOCKED = true
 
 /** Priama adresa Súboja mozgov: blizko.win/subojmozgov (28. 12. 2026).
  *  Cloudflare Pages pre neznámu cestu vráti index.html (SPA), appka
@@ -465,7 +489,9 @@ function readHomeMode(): HomeMode {
       (v === 'blesk' && (!BLESK_BLOCKED || game.isTestMode())) ||
       (v === 'pripad' && (!PRIPAD_BLOCKED || game.isTestMode())) ||
       (v === 'bingo' && (!BINGO_BLOCKED || game.isTestMode())) ||
-      (v === 'faraon' && (!FARAON_BLOCKED || game.isTestMode()))
+      (v === 'faraon' && (!FARAON_BLOCKED || game.isTestMode())) ||
+      (v === 'sarady' && (!SARADY_BLOCKED || game.isTestMode())) ||
+      (v === 'clovece' && (!CLOVECE_BLOCKED || game.isTestMode()))
     )
       return v
   } catch {
@@ -746,6 +772,10 @@ function Doodles({ variant = 'blizko' }: { variant?: HomeMode }) {
                             ? BINGO_DOODLE_CHARS
                             : variant === 'faraon'
                               ? FARAON_DOODLE_CHARS
+                              : variant === 'sarady'
+                                ? SARADY_DOODLE_CHARS
+                                : variant === 'clovece'
+                                  ? CLOVECE_DOODLE_CHARS
                       : DOODLE_CHARS
   const items = useMemo(
     () =>
@@ -820,6 +850,8 @@ const MASCOT_FILES: Partial<Record<HomeMode, string>> = {
   bingo: 'bingo-lopticka',
   faraon: 'faraon',
   pripad: 'pripad-pes',
+  sarady: 'sarady-masky',
+  clovece: 'clovece-figurka',
 }
 const mascotUrlCache = new Map<string, Promise<string>>()
 function loadMascotUrl(name: string): Promise<string> {
@@ -1615,6 +1647,20 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
     { title: 'Tvrdý časový limit', text: 'Pred hrou si vyberiete 30, 60 alebo 90 minút a obtiažnosť. Po vypršaní času musíte obviniť. Prestávka časomieru zastaví.' },
     { title: 'Jedno obvinenie', text: 'Obviníte páchateľa, spôsob, motív, miesto a čas. Len 1 pokus, čiastočné body, bonus za rýchlosť a trest za zlé časti.' },
   ],
+  clovece: [
+    { title: 'Šestka nasadí a hádžeš znova', text: 'Figúrka ide z domčeka von len na šestku a po šestke hádžeš ešte raz. Kým máš všetky figúrky doma, máš na šestku tri pokusy.' },
+    { title: 'Vyhadzovanie a bezpečné štarty', text: 'Keď stúpiš na súperovu figúrku, ide späť do domčeka. Na štartovacích políčkach so hviezdou sa nevyhadzuje.' },
+    { title: 'Blokáda a odraz od cieľa', text: 'Vlastné figúrky sa neprekrývajú a na okruhu sa cez vlastnú figúrku nedá prejsť. Keď prehodíš koniec cieľového domčeka, figúrka sa odrazí naspäť.' },
+    { title: 'Výhra a dohrávanie', text: 'Vyhráva, kto má prvý všetky 4 figúrky v cieli. Potom sa dohráva o 2. a 3. miesto. Doska rastie s počtom hráčov: 10 políčok na hráča (4 hráči = klasických 40).' },
+    { title: 'Sólo, boti a diváci', text: 'Sám hráš proti botom, počet si vyberieš v nastaveniach. Diváci môžu dosku len sledovať, napríklad na TV.' },
+  ],
+  sarady: [
+    { title: 'Vyber si kartu z troch', text: 'Predvádzajúci si vyberá z troch kariet: pantomíma, kreslenie alebo opis, kategória a slovo za 1, 2 alebo 3 body. Kategóriu appka nevyberá za neho. Predvádzajúci sa striedajú po poradí.' },
+    { title: 'Hádajte nahlas, 60 sekúnd', text: 'Ostatní hádajú nahlas pri stole, nepíše sa. Predvádzajúci tlačidlom potvrdí hráča, ktorý uhádol. Na ťah je 60 sekúnd a slovo sa dá preskočiť bez trestu.' },
+    { title: 'Pravidlá spôsobov', text: 'Pantomíma bez slov (nehlasové zvuky áno). Kreslenie na telefóne, ostatní vidia kresbu na svojich. Opis bez daného slova a jeho koreňa. Ukazovanie na veci v miestnosti je zakázané — všetko sa dá splniť v sede pri stole.' },
+    { title: 'Tímy alebo každý sám', text: 'V tímoch háda len tím predvádzajúceho a body idú tímu. Každý sám: body dostane hádajúci aj predvádzajúci. Hrá sa na cieľ 10/15/20 bodov alebo na počet kôl, kde každý predvádza rovnako veľakrát.' },
+    { title: 'Kategórie a rodinný režim', text: 'Zvieratá, povolania, filmy, jedlá, športy, krčmové a párty frázy aj slovenské príslovia — kategórie sa zapínajú v nastaveniach. Rodinný režim vyradí alkoholové a dospelácke slová.' },
+  ],
   kviz: [
     {
       title: 'Každý odpovedá sám za seba',
@@ -1658,6 +1704,8 @@ const RULES_ORDER: HomeMode[] = [
   'pripad',
   'bingo',
   'faraon',
+  'sarady',
+  'clovece',
 ]
 
 /** Poradie karuselu stránok hier na domove — ako RULES_ORDER, ale bez
@@ -1668,7 +1716,9 @@ function homeCarouselOrder(): HomeMode[] {
     (m) =>
       !(
         (m === 'blesk' && BLESK_BLOCKED) ||
-        (m === 'bingo' && BINGO_BLOCKED)
+        (m === 'bingo' && BINGO_BLOCKED) ||
+        (m === 'sarady' && SARADY_BLOCKED) ||
+        (m === 'clovece' && CLOVECE_BLOCKED)
       ) || game.isTestMode(),
   )
 }
@@ -1690,6 +1740,8 @@ const RULES_META: Record<HomeMode, { title: string; players: string; icon: strin
   pripad: { title: 'Prípad večera', players: '1–10 hráčov', icon: '🗂️' },
   bingo: { title: 'Bingo', players: '1–10 hráčov', icon: '🎱' },
   faraon: { title: 'Faraón', players: '1–5 hráčov', icon: '👑' },
+  sarady: { title: 'Šarády', players: '3–10 hráčov', icon: '🎭' },
+  clovece: { title: 'Človeče nehnevaj sa', players: '2–6 hráčov', icon: '♟️' },
 }
 
 /** Pravidlá jednej hry — 5 pravidiel, prvé 3 zakrúžkované navrchu;
@@ -1774,11 +1826,15 @@ const ARCHIVE_MODE_LABELS: Record<string, string> = {
   blesk: 'Bleskové slová',
   bingo: 'Bingo',
   faraon: 'Faraón',
+  sarady: 'Šarády',
+  clovece: 'Človeče nehnevaj sa',
 }
 
 /** Režim do archívu/štatistík: nové hry bežia vnútri režimu asociacie,
  * bez rozlíšenia by sa všetky zapisovali ako Horúci symbol. */
 function archiveModeOf(state: GameState): string {
+  if (state.asociacie?.clovece) return 'clovece'
+  if (state.asociacie?.sarady) return 'sarady'
   if (state.asociacie?.faraon) return 'faraon'
   if (state.asociacie?.bingo) return 'bingo'
   if (state.asociacie?.blesk) return 'blesk'
@@ -1806,6 +1862,8 @@ const STATS_MODE_ORDER = [
   'blesk',
   'bingo',
   'faraon',
+  'sarady',
+  'clovece',
 ]
 
 /**
@@ -1825,6 +1883,7 @@ function myGameResult(state: GameState, me: PlayerView): boolean | null {
     if (n.winnerTeam !== null) return n.myTeam !== null && n.winnerTeam === n.myTeam
     return null
   }
+  if (state.mode === 'asociacie' && state.asociacie?.sarady?.tie) return null
   if (state.mode === 'asociacie' && state.asociacie?.winnerNames.length) {
     return state.asociacie.winnerNames.includes(me.name)
   }
@@ -1924,6 +1983,11 @@ function ProfileStats({ stats }: { stats: PlayerStats }) {
             )}
           </tbody>
         </table>
+      )}
+      {(stats.modes.sarady?.guessed ?? 0) > 0 && (
+        <p className="muted small">
+          🎭 Šarády: uhádnutých slov {stats.modes.sarady.guessed}.
+        </p>
       )}
       {schody.total > 0 && (
         <p className="muted small">
@@ -5953,7 +6017,7 @@ const MODE_LABELS: Record<string, string> = {
   chameleon: '🦎 Chameleón',
   kresli: '🎨 Čmáranica',
   hadajkto: '🕵️ Hádaj kto',
-  asociacie: '🔥 Horúci symbol / Kto z nás? / Bleskové slová / Bingo / Faraón',
+  asociacie: '🔥 Horúci symbol / Kto z nás? / Bleskové slová / Bingo / Faraón / Šarády / Človeče',
   neprezrad: '🤐 Neprezraď!',
   kviz: '🧠 Krčmový kvíz',
   pesnicka: '🎵 Hádaj pesničku',
@@ -6526,6 +6590,14 @@ export default function App() {
     bingoCards: 1 as 1 | 2,
     bingoTempo: 5,
     bingoPattern: 'any' as game.BingoPattern,
+    saradyPlayMode: 'teams' as 'teams' | 'solo',
+    saradyLengthMode: 'target' as 'target' | 'rounds',
+    saradyTarget: 15,
+    saradyRounds: 2,
+    saradyCategories: game.SARADY_CATEGORIES.map((c) => c.id) as game.SaradyCategory[],
+    saradyFamily: false,
+    cloveceBots: 3,
+    cloveceSpeed: 'normal' as game.CloveceSpeed,
   })
   const setPreField = <K extends keyof typeof pre>(k: K, v: (typeof pre)[K]) =>
     setPre((cur) => ({ ...cur, [k]: v }))
@@ -6607,7 +6679,7 @@ export default function App() {
     return () => { alive = false; clearInterval(id) }
   }, [])
   const isGameDisabled = (key: string): boolean =>
-    disabledGames ? disabledGames.includes(key) : key === 'blesk' || key === 'bingo'
+    disabledGames ? disabledGames.includes(key) : key === 'blesk' || key === 'bingo' || key === 'sarady' || key === 'clovece'
   const [subojBanner, setSubojBanner] = useState<{
     code: string
     phase: string
@@ -6946,6 +7018,11 @@ export default function App() {
         return
       }
       if (document.visibilityState === 'visible') game.touchSession()
+      // Pauza: session si ju pamätá, 2h limit nečinnosti hru neukončí.
+      const sess = game.loadSession()
+      if (sess && !!sess.paused !== !!next.pause) {
+        game.saveSession({ ...sess, paused: !!next.pause })
+      }
       refreshFailuresRef.current = 0
       setState(next)
       setLoadError(null)
@@ -7525,6 +7602,13 @@ export default function App() {
           ? state.neprezrad.teamMembers[state.neprezrad.winnerTeam]
           : []
     }
+    if (state.asociacie?.clovece) {
+      winners = state.asociacie.clovece.winnerNames
+    }
+    // Šarády: víťazi zo servera (tím alebo hráč), remíza bez víťaza.
+    if (state.asociacie?.sarady) {
+      winners = state.asociacie.sarady.tie ? [] : state.asociacie.sarady.winnerNames
+    }
     // Čmáranica v tímoch: víťazom archívu je víťazný tím (F3/F8).
     if (state.mode === 'kresli' && state.kresli?.teamsEnabled) {
       const [a, b] = state.kresli.teamScores
@@ -7612,6 +7696,7 @@ export default function App() {
       points: me.score,
       catches: me.catches,
       caught: me.caught,
+      guessed: state.asociacie?.sarady?.stats.find((st) => st.id === me.id)?.guessed ?? 0,
       test:
         game.isTestMode() ||
         state.players.some((p) => !p.isBot && game.isTestPlayerName(p.name)),
@@ -7679,7 +7764,11 @@ export default function App() {
   const leaveFinishedGame = (destination: 'home' | 'new') => {
     if (!session || !state) return
     const s = session
-    const mode: HomeMode = state.asociacie?.faraon
+    const mode: HomeMode = state.asociacie?.clovece
+      ? 'clovece'
+      : state.asociacie?.sarady
+      ? 'sarady'
+      : state.asociacie?.faraon
       ? 'faraon'
       : state.asociacie?.bingo
         ? 'bingo'
@@ -7888,7 +7977,7 @@ export default function App() {
       homeMode === 'neprezrad' ||
       homeMode === 'kviz' ||
       homeMode === 'pesnicka' ||
-      homeMode === 'obrazok' || homeMode === 'ktoznas' || homeMode === 'blesk' || homeMode === 'bingo' || homeMode === 'faraon'
+      homeMode === 'obrazok' || homeMode === 'ktoznas' || homeMode === 'blesk' || homeMode === 'bingo' || homeMode === 'faraon' || homeMode === 'sarady' || homeMode === 'clovece'
         ? null
         : duration === 'none'
           ? null
@@ -7910,7 +7999,7 @@ export default function App() {
                     ? 'kviz'
                     : homeMode === 'pesnicka'
                       ? 'pesnicka'
-                      : homeMode === 'obrazok' || homeMode === 'ktoznas' || homeMode === 'blesk' || homeMode === 'bingo' || homeMode === 'faraon'
+                      : homeMode === 'obrazok' || homeMode === 'ktoznas' || homeMode === 'blesk' || homeMode === 'bingo' || homeMode === 'faraon' || homeMode === 'sarady' || homeMode === 'clovece'
                         ? homeMode === 'obrazok' ? 'obrazok' : 'asociacie'
                         : 'classic'
     void runAction(async () => {
@@ -7945,6 +8034,12 @@ export default function App() {
       }
       if (homeMode === 'faraon') {
         await game.initFaraon(res.code, res.token)
+      }
+      if (homeMode === 'sarady') {
+        await game.initSarady(res.code, res.token)
+      }
+      if (homeMode === 'clovece') {
+        await game.initClovece(res.code, res.token)
       }
       // Nastavenia zvolené pred vytvorením hry (30. 12. 2026) sa zapíšu
       // hneď po vytvorení/inicializácii; v lobby ich hostiteľ vie meniť ďalej.
@@ -8033,6 +8128,20 @@ export default function App() {
             cardsPerPlayer: pre.bingoCards,
             tempoSeconds: pre.bingoTempo,
             pattern: pre.bingoPattern,
+          })
+        } else if (homeMode === 'sarady') {
+          await game.updateSaradySettings(res.code, res.token, {
+            playMode: pre.saradyPlayMode,
+            lengthMode: pre.saradyLengthMode,
+            targetScore: pre.saradyTarget,
+            totalRounds: pre.saradyRounds,
+            categories: pre.saradyCategories,
+            familyMode: pre.saradyFamily,
+          })
+        } else if (homeMode === 'clovece') {
+          await game.updateCloveceSettings(res.code, res.token, {
+            botCount: pre.cloveceBots,
+            speed: pre.cloveceSpeed,
           })
         }
       }
@@ -8718,6 +8827,59 @@ export default function App() {
       { key: 'nextBingoRound' },
     )
   }
+  const updateSaradySettings = (opts: Parameters<typeof game.updateSaradySettings>[2]) => {
+    if (!session) return
+    void runAction(async () => { await game.updateSaradySettings(session.code, session.token, opts) })
+  }
+  const pickSaradyCard = (index: number) => {
+    if (!session) return
+    void runAction(async () => { await game.pickSaradyCard(session.code, session.token, index) }, { key: 'pickSaradyCard' })
+  }
+  const skipSaradyWord = () => {
+    if (!session) return
+    void runAction(async () => { await game.skipSaradyWord(session.code, session.token) }, { key: 'skipSaradyWord' })
+  }
+  const confirmSaradyGuess = (guesserId: string) => {
+    if (!session) return
+    void runAction(async () => { await game.confirmSaradyGuess(session.code, session.token, guesserId) }, { key: 'confirmSaradyGuess' })
+  }
+  const nextSaradyTurn = () => {
+    if (!session) return
+    void runAction(async () => { await game.nextSaradyTurn(session.code, session.token) }, { key: 'nextSaradyTurn' })
+  }
+  const reactSarady = (emoji: string) => {
+    if (!session) return
+    // Reakcie bez fronty akcií: nesmú blokovať ťahy a chyba sa nehlási.
+    void game.reactSarady(session.code, session.token, emoji).then(() => refresh()).catch(() => undefined)
+  }
+  const saveSaradyStrokes = (turnSeq: number, strokes: game.KresliStroke[]) => {
+    if (!session) return
+    void game.saveSaradyStrokes(session.code, session.token, turnSeq, strokes).catch(() => undefined)
+  }
+  const updateCloveceSettings = (opts: Parameters<typeof game.updateCloveceSettings>[2]) => {
+    if (!session) return
+    void runAction(async () => { await game.updateCloveceSettings(session.code, session.token, opts) })
+  }
+  const setCloveceSpectator = (spectator: boolean) => {
+    if (!session) return
+    void runAction(async () => { await game.setCloveceSpectator(session.code, session.token, spectator) })
+  }
+  const cloveceRoll = () => {
+    if (!session) return
+    void runAction(async () => { await game.cloveceRoll(session.code, session.token) }, { key: 'cloveceRoll' })
+  }
+  const cloveceMove = (pawn: number) => {
+    if (!session) return
+    void runAction(async () => { await game.cloveceMove(session.code, session.token, pawn) }, { key: 'cloveceMove' })
+  }
+  const cloveceBotStep = () => {
+    if (!session) return
+    void game.cloveceBotStep(session.code, session.token).then(() => refresh()).catch(() => undefined)
+  }
+  const reactClovece = (emoji: string) => {
+    if (!session) return
+    void game.reactClovece(session.code, session.token, emoji).then(() => refresh()).catch(() => undefined)
+  }
   const faraonPlay = async (
     cards: game.FaraonCard[],
     chosenSuit: game.FaraonSuit | null,
@@ -8950,6 +9112,14 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session, state?.gameId, state?.mode, state?.status, state?.me.isHost])
 
+  const pauseGameNow = () => {
+    if (!session) return
+    void runAction(async () => { await game.pauseGame(session.code, session.token) }, { key: 'pauseGame' })
+  }
+  const resumeGameNow = () => {
+    if (!session) return
+    void runAction(async () => { await game.resumeGame(session.code, session.token) }, { key: 'resumeGame' })
+  }
   const rematchGame = () => {
     if (!session) return
     const s = session
@@ -9343,13 +9513,41 @@ export default function App() {
       badge: FARAON_BLOCKED ? 'Už čoskoro' : 'Nová hra',
       blocked: FARAON_BLOCKED && !game.isTestMode(),
     },
+    {
+      key: 'sarady',
+      icon: (
+        <span className="game-tile-mascot">
+          <MascotImg mode="sarady" size={56} />
+        </span>
+      ),
+      name: 'Šarády',
+      players: '3–10 hráčov',
+      cls: 'game-tile-sarady',
+      mode: 'sarady',
+      badge: SARADY_BLOCKED ? 'Už čoskoro' : 'Nová hra',
+      blocked: SARADY_BLOCKED && !game.isTestMode(),
+    },
+    {
+      key: 'clovece',
+      icon: (
+        <span className="game-tile-mascot">
+          <MascotImg mode="clovece" size={56} />
+        </span>
+      ),
+      name: 'Človeče nehnevaj sa',
+      players: '2–6 hráčov',
+      cls: 'game-tile-clovece',
+      mode: 'clovece',
+      badge: CLOVECE_BLOCKED ? 'Už čoskoro' : 'Nová hra',
+      blocked: CLOVECE_BLOCKED && !game.isTestMode(),
+    },
   ]
   // Admin vypnutie prepíše dlaždice (badge Vypnutá / Už čoskoro).
   for (const t of gameTiles) {
     if (!game.isTestMode() && isGameDisabled(t.key)) {
       t.blocked = true
-      t.badge = t.key === 'blesk' || t.key === 'bingo' ? 'Už čoskoro' : 'Vypnutá'
-    } else if (disabledGames && (t.key === 'blesk' || t.key === 'bingo')) {
+      t.badge = t.key === 'blesk' || t.key === 'bingo' || t.key === 'sarady' || t.key === 'clovece' ? 'Už čoskoro' : 'Vypnutá'
+    } else if (disabledGames && (t.key === 'blesk' || t.key === 'bingo' || t.key === 'sarady' || t.key === 'clovece')) {
       t.blocked = false
       t.badge = 'Nová hra'
     }
@@ -9455,6 +9653,10 @@ export default function App() {
                                 ? 'Čísla padajú samé — označuj si kartu a zakrič BINGO! skôr ako ostatní.'
                                 : homeMode === 'faraon'
                                   ? 'Slovenský balíček a egyptské zlato — sedmy, esá, horníci a zelený dolník ako obrana.'
+                                  : homeMode === 'sarady'
+                                    ? 'Pantomíma, kreslenie alebo opis — vyber si kartu a partia háda nahlas.'
+                                    : homeMode === 'clovece'
+                                      ? 'Klasika s figúrkami — šestka nasadí, súpera vyhodíš domov.'
                         : 'Jeden z vás je chameleón — nájdite ho skôr, ako uhádne slovo.'
 
   const rulesTitle = RULES_META[rulesMode].title
@@ -9629,6 +9831,10 @@ export default function App() {
                                 ? 'app theme-bingo'
                                 : effMode === 'faraon'
                                   ? 'app theme-faraon'
+                                  : effMode === 'sarady'
+                                    ? 'app theme-sarady'
+                                    : effMode === 'clovece'
+                                      ? 'app theme-clovece'
                           : 'app'
     // D2: pripojenie kódom priamo na stránke režimu aj na domove.
     const joinForm = (
@@ -10131,6 +10337,10 @@ export default function App() {
                   <h1 className="bingo-logo">🎱 Bingo</h1>
                 ) : effMode === 'faraon' ? (
                   <h1 className="faraon-logo">👑 Faraón</h1>
+                ) : effMode === 'sarady' ? (
+                  <h1 className="sarady-logo">🎭 Šarády</h1>
+                ) : effMode === 'clovece' ? (
+                  <h1 className="clovece-logo">♟️ Človeče nehnevaj sa</h1>
                 ) : (
                   <h1>
                     <span className="q-mark">?</span>BLIZKO<span className="q-excl">!</span>
@@ -10167,6 +10377,10 @@ export default function App() {
                                               ? 'Číselná klasika pre partiu pri stole.'
                                               : effMode === 'faraon'
                                                 ? 'Kartová klasika so slovenským balíčkom.'
+                                                : effMode === 'sarady'
+                                                  ? 'Pantomíma, kreslenie a opis pre partiu pri stole.'
+                                                  : effMode === 'clovece'
+                                                    ? 'Figúrková klasika pre partiu pri stole.'
                                       : 'Zábava pre partiu kdekoľvek.'}
                 </p>
               </header>
@@ -10369,6 +10583,16 @@ export default function App() {
               {homeView === 'game' && homeMode === 'faraon' && (
                 <div className="newgame-mascot mascot-bounce" aria-hidden="true">
                   <MascotImg mode="faraon" size={110} fallback="👑" />
+                </div>
+              )}
+              {homeView === 'game' && homeMode === 'sarady' && (
+                <div className="newgame-mascot" aria-hidden="true">
+                  <MascotImg mode="sarady" size={120} />
+                </div>
+              )}
+              {homeView === 'game' && homeMode === 'clovece' && (
+                <div className="newgame-mascot" aria-hidden="true">
+                  <MascotImg mode="clovece" size={120} />
                 </div>
               )}
               {homeView === 'game' && homeMode === 'blizko' && (
@@ -10978,6 +11202,40 @@ export default function App() {
                         {homeMode === 'faraon' && (
                           <p className="muted small">Faraón nemá ďalšie nastavenia — hrá sa podľa pravidiel, sám proti 3 botom alebo v partii 2–5 hráčov.</p>
                         )}
+                        {homeMode === 'sarady' && (
+                          <>
+                            <PrePills label="Režim" options={[{ v: 'teams' as const, label: '👥 Tímy (2 tímy)' }, { v: 'solo' as const, label: '🙋 Každý sám' }]} value={pre.saradyPlayMode} onChange={(v) => setPreField('saradyPlayMode', v)} />
+                            <PrePills label="Ukončenie hry" options={[{ v: 'target' as const, label: 'Na cieľové skóre' }, { v: 'rounds' as const, label: 'Na počet kôl' }]} value={pre.saradyLengthMode} onChange={(v) => setPreField('saradyLengthMode', v)} />
+                            {pre.saradyLengthMode === 'target' ? (
+                              <PrePills label="Cieľové skóre" options={[10, 15, 20].map((v) => ({ v, label: `Prvý na ${v} b` }))} value={pre.saradyTarget} onChange={(v) => setPreField('saradyTarget', v)} />
+                            ) : (
+                              <PrePills label="Počet kôl (každý predvádza toľkokrát)" options={[1, 2, 3].map((v) => ({ v, label: v === 1 ? '1 kolo' : `${v} kolá` }))} value={pre.saradyRounds} onChange={(v) => setPreField('saradyRounds', v)} />
+                            )}
+                            <p className="label">Kategórie</p>
+                            <div className="pills">
+                              {game.SARADY_CATEGORIES.map((c) => {
+                                const on = pre.saradyCategories.includes(c.id)
+                                return (
+                                  <button key={c.id} type="button" className={`pill ${on ? 'active' : ''}`} aria-pressed={on}
+                                    onClick={() => {
+                                      const next = on
+                                        ? pre.saradyCategories.filter((x) => x !== c.id)
+                                        : [...pre.saradyCategories, c.id]
+                                      if (next.length > 0) setPreField('saradyCategories', next)
+                                    }}>{c.label}</button>
+                                )
+                              })}
+                            </div>
+                            <FamilyModeToggle on={pre.saradyFamily} disabled={false} note="Bez alkoholu a dospeláckych fráz — vhodné aj s deťmi." onToggle={(next) => setPreField('saradyFamily', next)} />
+                          </>
+                        )}
+                        {homeMode === 'clovece' && (
+                          <>
+                            <PrePills label="Počet botov (len sólo hra)" options={[1, 2, 3, 4, 5].map((v) => ({ v, label: v === 1 ? '1 bot' : `${v} boti` }))} value={pre.cloveceBots} onChange={(v) => setPreField('cloveceBots', v)} />
+                            <PrePills label="Rýchlosť animácií" options={[{ v: 'slow' as const, label: '🐢 Pomalá' }, { v: 'normal' as const, label: 'Normálna' }, { v: 'fast' as const, label: '⚡ Rýchla' }]} value={pre.cloveceSpeed} onChange={(v) => setPreField('cloveceSpeed', v)} />
+                            <p className="muted small">V partii 2–6 hráčov sa boti nepridávajú. Diváci si v lobby zapnú len pozeranie dosky.</p>
+                          </>
+                        )}
                         <button type="button" className="btn primary big" disabled={acting} onClick={handleCreate}>
                           Vytvoriť hru
                         </button>
@@ -11121,6 +11379,12 @@ export default function App() {
                     )}
                     {rulesMode === 'bingo' && (
                       <span className="bingo-logo rules-logo-new">🎱 Bingo</span>
+                    )}
+                    {rulesMode === 'clovece' && (
+                      <span className="clovece-logo rules-logo-new">♟️ Človeče nehnevaj sa</span>
+                    )}
+                    {rulesMode === 'sarady' && (
+                      <span className="sarady-logo rules-logo-new">🎭 Šarády</span>
                     )}
                     {rulesMode === 'faraon' && (
                       <span className="faraon-logo rules-logo-new">👑 Faraón</span>
@@ -11826,7 +12090,11 @@ export default function App() {
       state.tiebreak.phase === 'quiz')
   // Režim hry ako HomeMode (pre pravidlá v lobby).
   const lobbyHomeMode: HomeMode =
-    state?.asociacie?.faraon
+    state?.asociacie?.clovece
+      ? 'clovece'
+      : state?.asociacie?.sarady
+      ? 'sarady'
+      : state?.asociacie?.faraon
       ? 'faraon'
       : state?.asociacie?.bingo
       ? 'bingo'
@@ -11872,6 +12140,10 @@ export default function App() {
               ? 'app mode-cmaranica'
               : state?.mode === 'hadajkto'
             ? 'app mode-hadajkto'
+            : state?.asociacie?.clovece
+              ? 'app mode-clovece'
+            : state?.asociacie?.sarady
+              ? 'app mode-sarady'
             : state?.asociacie?.faraon
               ? 'app mode-faraon'
             : state?.asociacie?.bingo
@@ -11906,6 +12178,10 @@ export default function App() {
                 ? 'cmaranica'
                 : state?.mode === 'hadajkto'
                   ? 'hadajkto'
+                  : state?.asociacie?.clovece
+                    ? 'clovece'
+                  : state?.asociacie?.sarady
+                    ? 'sarady'
                   : state?.asociacie?.faraon
                     ? 'faraon'
                   : state?.asociacie?.bingo
@@ -11943,6 +12219,11 @@ export default function App() {
             <button type="button" className="icon-btn" title="Nahlásiť chybu alebo problém" onClick={openBugForm}>
               🐞
             </button>
+            {state?.status === 'playing' && state.me.isHost && !state.pause && (
+              <button type="button" className="btn ghost small" title="Pozastaviť hru pre všetkých" disabled={acting} onClick={pauseGameNow}>
+                ⏸️ Pauza
+              </button>
+            )}
             {leaveConfirm ? (
               <>
                 <span className="leave-confirm-text">
@@ -12057,7 +12338,11 @@ export default function App() {
                       : state.mode === 'hadajkto'
                         ? '🕵️ Režim: Hádaj kto'
                         : state.mode === 'asociacie'
-                          ? state.asociacie?.faraon
+                          ? state.asociacie?.clovece
+                            ? '♟️ Režim: Človeče nehnevaj sa'
+                            : state.asociacie?.sarady
+                            ? '🎭 Režim: Šarády'
+                            : state.asociacie?.faraon
                             ? '👑 Režim: Faraón'
                             : state.asociacie?.bingo
                             ? '🎱 Režim: Bingo'
@@ -12678,7 +12963,108 @@ export default function App() {
                 <p className="muted">👑 Slovenský balíček, 5 kariet na ruku. Sedma znamená 3 karty pre ďalšieho hráča, eso zastaví ďalšieho hráča, horník mení farbu a zelený dolník je obrana. Hrá sa kolo za kolom, prehrávajúci má v ďalšom kole o kartu menej. Sám hráš proti 3 botom appky, v partii 2–5 hráčov.</p>
               </section>
             )}
-            {state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && !state.asociacie?.bingo && !state.asociacie?.faraon && (
+            {state.mode === 'asociacie' && state.asociacie?.sarady && (
+              <section className="card">
+                <p className="muted">🎭 Predvádzajúci si vyberá z troch kariet (pantomíma / kreslenie / opis), partia háda nahlas, 60 sekúnd na ťah. Treba aspoň 3 hráčov, na tímy aspoň 4.</p>
+                <div className="chameleon-settings">
+                  <p className="label">Režim</p>
+                  <div className="pills">
+                    {([['teams', '👥 Tímy (2 tímy)'], ['solo', '🙋 Každý sám']] as const).map(([v, label]) => (
+                      <button key={v} type="button" className={`pill ${state.asociacie?.sarady?.playMode === v ? 'active' : ''}`}
+                        aria-pressed={state.asociacie?.sarady?.playMode === v} disabled={!state.me.isHost || acting}
+                        onClick={() => updateSaradySettings({ playMode: v })}>{label}</button>
+                    ))}
+                  </div>
+                  <p className="label">Ukončenie hry</p>
+                  <div className="pills">
+                    {([['target', 'Na cieľové skóre'], ['rounds', 'Na počet kôl']] as const).map(([v, label]) => (
+                      <button key={v} type="button" className={`pill ${state.asociacie?.sarady?.lengthMode === v ? 'active' : ''}`}
+                        aria-pressed={state.asociacie?.sarady?.lengthMode === v} disabled={!state.me.isHost || acting}
+                        onClick={() => updateSaradySettings({ lengthMode: v })}>{label}</button>
+                    ))}
+                  </div>
+                  {state.asociacie.sarady.lengthMode === 'target' ? (
+                    <>
+                      <p className="label">Cieľové skóre</p>
+                      <div className="pills">
+                        {[10, 15, 20].map((v) => (
+                          <button key={v} type="button" className={`pill ${state.asociacie?.sarady?.targetScore === v ? 'active' : ''}`}
+                            aria-pressed={state.asociacie?.sarady?.targetScore === v} disabled={!state.me.isHost || acting}
+                            onClick={() => updateSaradySettings({ targetScore: v })}>Prvý na {v} b</button>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <p className="label">Počet kôl (každý predvádza toľkokrát)</p>
+                      <div className="pills">
+                        {[1, 2, 3].map((v) => (
+                          <button key={v} type="button" className={`pill ${state.asociacie?.sarady?.totalRounds === v ? 'active' : ''}`}
+                            aria-pressed={state.asociacie?.sarady?.totalRounds === v} disabled={!state.me.isHost || acting}
+                            onClick={() => updateSaradySettings({ totalRounds: v })}>{v} {v === 1 ? 'kolo' : 'kolá'}</button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                  <p className="label">Kategórie</p>
+                  <div className="pills">
+                    {game.SARADY_CATEGORIES.map((c) => {
+                      const on = state.asociacie?.sarady?.categories.includes(c.id)
+                      return (
+                        <button key={c.id} type="button" className={`pill ${on ? 'active' : ''}`} aria-pressed={!!on}
+                          disabled={!state.me.isHost || acting}
+                          onClick={() => {
+                            const cur = state.asociacie?.sarady?.categories ?? []
+                            const next = on ? cur.filter((x) => x !== c.id) : [...cur, c.id]
+                            if (next.length > 0) updateSaradySettings({ categories: next })
+                          }}>{c.label}</button>
+                      )
+                    })}
+                  </div>
+                  <FamilyModeToggle
+                    on={!!state.asociacie?.sarady?.familyMode}
+                    disabled={!state.me.isHost || acting}
+                    note="Bez alkoholu a dospeláckych fráz — vhodné aj s deťmi."
+                    onToggle={(next) => updateSaradySettings({ familyMode: next })}
+                  />
+                  {!state.me.isHost && <p className="muted small">Nastavenia mení hostiteľ.</p>}
+                </div>
+              </section>
+            )}
+            {state.mode === 'asociacie' && state.asociacie?.clovece && (
+              <section className="card">
+                <p className="muted">♟️ Klasika pre 2–6 hráčov, doska podľa počtu hráčov. Sám hráš proti botom, diváci len pozerajú dosku.</p>
+                <div className="chameleon-settings">
+                  <p className="label">Počet botov (len sólo hra)</p>
+                  <div className="pills">
+                    {[1, 2, 3, 4, 5].map((v) => (
+                      <button key={v} type="button" className={`pill ${state.asociacie?.clovece?.botCount === v ? 'active' : ''}`}
+                        aria-pressed={state.asociacie?.clovece?.botCount === v} disabled={!state.me.isHost || acting}
+                        onClick={() => updateCloveceSettings({ botCount: v })}>{v === 1 ? '1 bot' : `${v} boti`}</button>
+                    ))}
+                  </div>
+                  <p className="label">Rýchlosť animácií</p>
+                  <div className="pills">
+                    {([['slow', '🐢 Pomalá'], ['normal', 'Normálna'], ['fast', '⚡ Rýchla']] as const).map(([v, label]) => (
+                      <button key={v} type="button" className={`pill ${state.asociacie?.clovece?.speed === v ? 'active' : ''}`}
+                        aria-pressed={state.asociacie?.clovece?.speed === v} disabled={!state.me.isHost || acting}
+                        onClick={() => updateCloveceSettings({ speed: v })}>{label}</button>
+                    ))}
+                  </div>
+                  {!state.me.isHost && (
+                    <button type="button" className="btn ghost" disabled={acting}
+                      onClick={() => setCloveceSpectator(!state.asociacie?.clovece?.isSpectator)}>
+                      {state.asociacie?.clovece?.isSpectator ? '🎲 Chcem hrať' : '👀 Som divák (len pozerám, napr. TV)'}
+                    </button>
+                  )}
+                  {state.asociacie.clovece.spectatorNames.length > 0 && (
+                    <p className="muted small">👀 Diváci: {state.asociacie.clovece.spectatorNames.join(', ')}</p>
+                  )}
+                  {!state.me.isHost && <p className="muted small">Nastavenia mení hostiteľ.</p>}
+                </div>
+              </section>
+            )}
+            {state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && !state.asociacie?.bingo && !state.asociacie?.faraon && !state.asociacie?.sarady && !state.asociacie?.clovece && (
               <section className="card">
                 <p className="muted">
                   📱 Položte telefóny na stôl obrazovkou hore. Symboly budú blikať
@@ -13436,7 +13822,7 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
               <button
                 type="button"
                 className="btn primary big"
-                disabled={(state.mode === 'kviz' || state.mode === 'pesnicka' || state.mode === 'obrazok' || (state.mode === 'asociacie' && (state.asociacie?.bingo || state.asociacie?.faraon)) ? (state.mode === 'asociacie' && state.asociacie?.faraon ? state.players.length > 5 : false) : state.mode === 'chameleon' || (state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && !state.asociacie?.bingo && !state.asociacie?.faraon) ? state.players.length < 3 : state.mode === 'neprezrad' ? state.players.length < 4 : state.mode === 'hadajkto' ? state.players.length !== 2 : state.players.length < 2) || acting}
+                disabled={(state.mode === 'kviz' || state.mode === 'pesnicka' || state.mode === 'obrazok' || (state.mode === 'asociacie' && (state.asociacie?.bingo || state.asociacie?.faraon || state.asociacie?.clovece)) ? (state.mode === 'asociacie' && state.asociacie?.faraon ? state.players.length > 5 : false) : state.mode === 'chameleon' || (state.mode === 'asociacie' && (!state.asociacie?.kto && !state.asociacie?.blesk && !state.asociacie?.bingo && !state.asociacie?.faraon || state.asociacie?.sarady)) ? state.players.length < 3 : state.mode === 'neprezrad' ? state.players.length < 4 : state.mode === 'hadajkto' ? state.players.length !== 2 : state.players.length < 2) || acting}
                 onClick={() => {
                   if (!session) return
                   const s = session
@@ -13458,8 +13844,11 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
                 Hádaj kto hrajú presne dvaja — počkaj na súpera s kódom hry.
               </p>
             )}
-            {state.me.isHost && state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && !state.asociacie?.bingo && !state.asociacie?.faraon && state.players.length < 3 && (
+            {state.me.isHost && state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && !state.asociacie?.bingo && !state.asociacie?.faraon && !state.asociacie?.sarady && !state.asociacie?.clovece && state.players.length < 3 && (
               <p className="center muted small">Na Horúci symbol treba aspoň 3 hráčov.</p>
+            )}
+            {state.me.isHost && state.mode === 'asociacie' && state.asociacie?.sarady && state.players.length < 3 && (
+              <p className="center muted small">Na Šarády treba aspoň 3 hráčov.</p>
             )}
             {state.me.isHost && state.mode === 'asociacie' && state.asociacie?.faraon && state.players.length > 5 && (
               <p className="center muted small">Faraón je pre najviac 5 hráčov.</p>
@@ -13470,7 +13859,7 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
             {state.me.isHost && state.mode === 'neprezrad' && state.players.length < 4 && (
               <p className="center muted small">Na Neprezraď! treba aspoň 4 hráčov (dva tímy).</p>
             )}
-            {state.me.isHost && state.mode !== 'chameleon' && state.mode !== 'hadajkto' && !(state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && !state.asociacie?.bingo && !state.asociacie?.faraon) && !(state.mode === 'asociacie' && (state.asociacie?.bingo || state.asociacie?.faraon)) && state.mode !== 'neprezrad' && state.mode !== 'kviz' && state.mode !== 'pesnicka' && state.mode !== 'obrazok' && state.players.length < 2 && (
+            {state.me.isHost && state.mode !== 'chameleon' && state.mode !== 'hadajkto' && !(state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && !state.asociacie?.bingo && !state.asociacie?.faraon) && !(state.mode === 'asociacie' && (state.asociacie?.bingo || state.asociacie?.faraon || state.asociacie?.sarady || state.asociacie?.clovece)) && state.mode !== 'neprezrad' && state.mode !== 'kviz' && state.mode !== 'pesnicka' && state.mode !== 'obrazok' && state.players.length < 2 && (
               <p className="center muted small">Na hru treba aspoň 2 hráčov.</p>
             )}
             </div>
@@ -13479,6 +13868,22 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
 
         {state && state.status === 'playing' && (
           <>
+            {state.pause && (
+              <section className="card center pause-overlay" role="status" aria-label="Pauza">
+                <h2>⏸️ Pauza</h2>
+                <p>
+                  Hru pozastavil <strong>{state.pause.byName}</strong>. Časomiery stoja
+                  a pokračovať sa bude presne tam, kde sa prestalo.
+                </p>
+                {state.me.isHost ? (
+                  <button type="button" className="btn primary big" disabled={acting} onClick={resumeGameNow}>
+                    ▶️ Pokračovať
+                  </button>
+                ) : (
+                  <p className="muted">Pokračovať môže hostiteľ.</p>
+                )}
+              </section>
+            )}
             {state.waitingForPlayers && (
               <section className="card center" role="status">
                 <h2>⏸️ Hra je pozastavená</h2>
@@ -13642,7 +14047,17 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
               <Suspense fallback={panelFallback}><FaraonPanel view={state.asociacie.faraon} players={state.players} myId={state.me.id} acting={acting}
                 isHost={state.me.isHost} onPlay={faraonPlay} onDraw={faraonDraw} onAccept={faraonAccept} onNext={nextFaraonRound} onRematch={rematchGame} /></Suspense>
             )}
-            {state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && !state.asociacie?.bingo && !state.asociacie?.faraon &&
+            {state.mode === 'asociacie' && state.asociacie?.clovece && (
+              <Suspense fallback={panelFallback}><ClovecePanel view={state.asociacie.clovece} myId={state.me.id} acting={acting}
+                isHost={state.me.isHost} onRoll={cloveceRoll} onMove={cloveceMove} onBotStep={cloveceBotStep}
+                onReact={reactClovece} onRematch={rematchGame} /></Suspense>
+            )}
+            {state.mode === 'asociacie' && state.asociacie?.sarady && (
+              <Suspense fallback={panelFallback}><SaradyPanel view={state.asociacie.sarady} players={state.players} myId={state.me.id} acting={acting}
+                isHost={state.me.isHost} onPick={pickSaradyCard} onSkip={skipSaradyWord} onConfirm={confirmSaradyGuess}
+                onNext={nextSaradyTurn} onReact={reactSarady} onSaveStrokes={saveSaradyStrokes} onRematch={rematchGame} /></Suspense>
+            )}
+            {state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && !state.asociacie?.bingo && !state.asociacie?.faraon && !state.asociacie?.sarady && !state.asociacie?.clovece &&
               (state.asociacie?.symbol ? (
                 <Suspense fallback={panelFallback}><SymbolPanel
                   view={state.asociacie.symbol}
@@ -14155,7 +14570,17 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
               <Suspense fallback={panelFallback}><FaraonPanel view={state.asociacie.faraon} players={state.players} myId={state.me.id} acting={acting}
                 isHost={state.me.isHost} onPlay={faraonPlay} onDraw={faraonDraw} onAccept={faraonAccept} onNext={nextFaraonRound} onRematch={rematchGame} /></Suspense>
             )}
-            {state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && !state.asociacie?.bingo && !state.asociacie?.faraon && state.asociacie?.symbol?.phase === 'finished' && (
+            {state.mode === 'asociacie' && state.asociacie?.clovece?.phase === 'finished' && (
+              <Suspense fallback={panelFallback}><ClovecePanel view={state.asociacie.clovece} myId={state.me.id} acting={acting}
+                isHost={state.me.isHost} onRoll={cloveceRoll} onMove={cloveceMove} onBotStep={cloveceBotStep}
+                onReact={reactClovece} onRematch={rematchGame} /></Suspense>
+            )}
+            {state.mode === 'asociacie' && state.asociacie?.sarady?.phase === 'finished' && (
+              <Suspense fallback={panelFallback}><SaradyPanel view={state.asociacie.sarady} players={state.players} myId={state.me.id} acting={acting}
+                isHost={state.me.isHost} onPick={pickSaradyCard} onSkip={skipSaradyWord} onConfirm={confirmSaradyGuess}
+                onNext={nextSaradyTurn} onReact={reactSarady} onSaveStrokes={saveSaradyStrokes} onRematch={rematchGame} /></Suspense>
+            )}
+            {state.mode === 'asociacie' && !state.asociacie?.kto && !state.asociacie?.blesk && !state.asociacie?.bingo && !state.asociacie?.faraon && !state.asociacie?.sarady && !state.asociacie?.clovece && state.asociacie?.symbol?.phase === 'finished' && (
               <Suspense fallback={panelFallback}><SymbolPanel
                 view={state.asociacie.symbol}
                 players={state.players}

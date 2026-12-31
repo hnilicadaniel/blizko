@@ -17,6 +17,8 @@ export interface ModeStats {
   wins: number
   points: number
   catches: number
+  /** Uhádnuté slová (Šarády). */
+  guessed?: number
 }
 
 export interface PlayerStats {
@@ -79,6 +81,7 @@ export function readStats(): PlayerStats | null {
           wins: num(m?.wins),
           points: num(m?.points),
           catches: num(m?.catches),
+          guessed: num(m?.guessed),
         }
       }
     }
@@ -108,6 +111,8 @@ export interface GameResult {
   points: number
   catches: number
   caught: number
+  /** Uhádnuté slová v tejto hre (Šarády). */
+  guessed?: number
   at?: string
   /** Testovacia partia sa do profilových štatistík nikdy nezapíše. */
   test?: boolean
@@ -129,6 +134,7 @@ function applyResult(s: PlayerStats, r: GameResult): void {
   m.games += 1
   m.points += r.points
   m.catches += r.catches
+  m.guessed = (m.guessed ?? 0) + (r.guessed ?? 0)
   if (r.won === true) m.wins += 1
   s.modes[r.mode] = m
   s.counted.push(r.id)

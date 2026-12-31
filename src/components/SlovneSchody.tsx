@@ -210,6 +210,8 @@ export default function SlovneSchody({
   const [expandedHistory, setExpandedHistory] = useState<string | null>(null)
   const [shareState, setShareState] = useState<string | null>(null)
   const [hintPending, setHintPending] = useState(false)
+  const [paused, setPaused] = useState(false)
+  const pausedAtRef = useRef<number | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const prevSoundRef = useRef<boolean | null>(null)
 
@@ -238,12 +240,12 @@ export default function SlovneSchody({
 
   // Časomiera: odpočítava len počas hrania a nie počas intra.
   useEffect(() => {
-    if (screen !== 'play' || !task || settings.timeLimit === 'off' || introPaused) return
+    if (screen !== 'play' || !task || settings.timeLimit === 'off' || introPaused || paused) return
     const id = window.setInterval(() => {
       setSecondsLeft((prev) => (prev === null ? prev : Math.max(0, prev - 1)))
     }, 1000)
     return () => window.clearInterval(id)
-  }, [screen, task?.ladder.start, settings.timeLimit, introPaused])
+  }, [screen, task?.ladder.start, settings.timeLimit, introPaused, paused])
 
   // Čas strávený v intre sa do úlohy neráta.
   const introPausedAtRef = useRef<number | null>(null)
@@ -731,7 +733,26 @@ export default function SlovneSchody({
                   ⏱ {fmtTime(secondsLeft)}
                 </span>
               )}
+              <button type="button" className="btn ghost small" onClick={() => {
+                if (!paused) {
+                  pausedAtRef.current = Date.now()
+                  setPaused(true)
+                } else {
+                  const shift = pausedAtRef.current ? Date.now() - pausedAtRef.current : 0
+                  pausedAtRef.current = null
+                  setTask((t) => (t ? { ...t, startedAt: t.startedAt + shift } : t))
+                  setPaused(false)
+                }
+              }}>
+                {paused ? '▶️ Pokračovať' : '⏸️ Pauza'}
+              </button>
             </div>
+            {paused && (
+              <section className="pause-overlay card center" role="status" aria-label="Pauza">
+                <h2>⏸️ Pauza</h2>
+                <p>Časomiera stojí, pokračuje sa presne tam, kde sa prestalo.</p>
+              </section>
+            )}
             <div className="sc-endpoints">
               <div className="sc-endpoint">
                 <span className="sc-endpoint-label">ŠTART</span>
@@ -772,7 +793,8 @@ export default function SlovneSchody({
                   setInput(e.target.value)
                   setError(null)
                 }}
-                placeholder="Napíš ďalšie slovo…"
+                disabled={paused}
+                placeholder={paused ? 'Pauza…' : 'Napíš ďalšie slovo…'}
                 maxLength={task.ladder.start.length}
                 autoCapitalize="off"
                 autoComplete="off"

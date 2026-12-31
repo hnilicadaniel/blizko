@@ -16,11 +16,11 @@ import { supabase } from './db.ts'
 export const ADMIN_GAME_KEYS = [
   'blizko', 'hadaj', 'chameleon', 'cmaranica', 'hadajkto', 'schody',
   'asociacie', 'neprezrad', 'kviz', 'pesnicka', 'obrazok', 'ktoznas',
-  'blesk', 'pripad', 'bingo', 'faraon', 'suboj',
+  'blesk', 'pripad', 'bingo', 'faraon', 'sarady', 'clovece', 'suboj',
 ] as const
 
 const ADMIN_CODE = 'BLIZKO-ADMIN'
-const DEFAULT_DISABLED = ['blesk', 'bingo']
+const DEFAULT_DISABLED = ['blesk', 'bingo', 'sarady', 'clovece']
 /** Jednorazové znovuotvorenie stránky na Danielov pokyn. */
 const REOPENED_AT_MS = Date.parse('2026-12-28T13:09:00.000Z')
 

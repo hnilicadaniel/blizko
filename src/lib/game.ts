@@ -35,6 +35,8 @@ export interface Session {
   /** Kedy bola appka v tejto hre naposledy aktívna (ms). Staršie session
    *  ju nemajú — vtedy rozhoduje vek hry zo servera (createdAt). */
   lastSeenAt?: number
+  /** Hra je pozastavená — 2h limit nečinnosti ju nesmie ukončiť. */
+  paused?: boolean
 }
 
 /** Nečinnosť, po ktorej sa stará hra pri otvorení appky sama ukončí
@@ -82,6 +84,7 @@ export function touchSession(): void {
 /** Je session po limite nečinnosti? Bez pečiatky rozhodne vek hry
  *  (createdAt zo servera); bez oboch sa session nechá tak. */
 export function isSessionStale(session: Session, gameCreatedAt?: string | null): boolean {
+  if (session.paused) return false
   const now = Date.now()
   if (session.lastSeenAt) return now - session.lastSeenAt > SESSION_IDLE_LIMIT_MS
   if (gameCreatedAt) {
@@ -313,6 +316,8 @@ export interface GameState {
   endsAt: string | null
   /** Hra začne až po intre; starší server ju nemusí posielať. */
   introUntil?: string | null
+  /** Pauza zapnutá hostiteľom (31. 12. 2026) — časomiery stoja. */
+  pause?: { byName: string; at: string } | null
   serverNow?: string
   round: number
   /** Cieľové skóre režimu Hádaj slovo (null = bez cieľa). */
@@ -788,6 +793,91 @@ export interface AsociacieView {
   blesk: BleskView | null
   bingo: BingoView | null
   faraon: FaraonView | null
+  sarady: SaradyView | null
+  clovece: CloveceView | null
+}
+export type CloveceSpeed = 'slow' | 'normal' | 'fast'
+export interface CloveceView {
+  phase: 'lobby' | 'playing' | 'finished'
+  botCount: number
+  speed: CloveceSpeed
+  spectatorIds: string[]
+  spectatorNames: string[]
+  isSpectator: boolean
+  track: number
+  order: {
+    id: string; name: string; color: string; colorName: string
+    isBot: boolean; pawns: number[]; homeCount: number; place: number | null
+  }[]
+  currentId: string | null
+  currentName: string | null
+  isMyTurn: boolean
+  currentIsBot: boolean
+  dice: number | null
+  attemptsLeft: number
+  legalPawns: number[]
+  placements: { id: string; name: string }[]
+  lastMove: {
+    playerId: string; pawn: number; from: number; to: number; dice: number
+    capturedId: string | null; at: number; playerName: string; capturedName: string | null
+  } | null
+  lastRoll: { playerId: string; dice: number; at: number; playerName: string } | null
+  reactions: { name: string; emoji: string; at: number }[]
+  winnerNames: string[]
+}
+export type SaradyMethod = 'pantomima' | 'kreslenie' | 'opis'
+export type SaradyCategory =
+  | 'zvierata' | 'povolania' | 'filmy' | 'jedla' | 'sporty' | 'krcmove' | 'prislovia'
+export const SARADY_CATEGORIES: { id: SaradyCategory; label: string }[] = [
+  { id: 'zvierata', label: '🐾 Zvieratá' },
+  { id: 'povolania', label: '💼 Povolania' },
+  { id: 'filmy', label: '🎬 Filmy' },
+  { id: 'jedla', label: '🍽️ Jedlá' },
+  { id: 'sporty', label: '⚽ Športy' },
+  { id: 'krcmove', label: '🍻 Krčmové a párty frázy' },
+  { id: 'prislovia', label: '📜 Príslovia a porekadlá' },
+]
+export interface SaradyView {
+  phase: 'lobby' | 'picking' | 'performing' | 'reveal' | 'finished'
+  playMode: 'teams' | 'solo'
+  lengthMode: 'target' | 'rounds'
+  targetScore: number
+  totalRounds: number
+  categories: SaradyCategory[]
+  familyMode: boolean
+  performerId: string | null
+  performerName: string | null
+  order: { id: string; name: string; team: 0 | 1 | null }[]
+  teamScores: [number, number]
+  teamMembers: [string[], string[]]
+  myTeam: 0 | 1 | null
+  canGuess: boolean
+  turnSeq: number
+  choices: { method: SaradyMethod; category: SaradyCategory; categoryLabel: string; word: string; points: number }[] | null
+  method: SaradyMethod | null
+  category: SaradyCategory | null
+  categoryLabel: string | null
+  points: number | null
+  word: string | null
+  endsAt: string | null
+  strokes: KresliStroke[]
+  strokesSeq: number
+  reactions: { name: string; emoji: string; at: number }[]
+  guesserIds: string[]
+  lastResult: {
+    word: string
+    categoryLabel: string
+    method: SaradyMethod
+    points: number
+    performerName: string
+    guesserName: string | null
+    guessed: boolean
+  } | null
+  stats: { id: string; name: string; guessed: number; performed: number; success: number; skipped: number }[]
+  bestPerformerNames: string[]
+  winnerNames: string[]
+  winnerTeam: 0 | 1 | null
+  tie: boolean
 }
 export interface BleskView {
   phase: 'lobby' | 'writing' | 'reveal' | 'finished'
@@ -2101,6 +2191,76 @@ export async function claimBingo(
 }
 export async function nextBingoRound(code: string, token: string): Promise<void> {
   await callGameApi('nextBingoRound', [code, token])
+}
+export async function initSarady(code: string, token: string): Promise<void> {
+  await callGameApi('initSarady', [code, token])
+}
+export async function updateSaradySettings(
+  code: string,
+  token: string,
+  opts: {
+    playMode?: 'teams' | 'solo'
+    lengthMode?: 'target' | 'rounds'
+    targetScore?: number
+    totalRounds?: number
+    categories?: SaradyCategory[]
+    familyMode?: boolean
+  },
+): Promise<void> {
+  await callGameApi('updateSaradySettings', [code, token, opts])
+}
+export async function pickSaradyCard(code: string, token: string, index: number): Promise<void> {
+  await callGameApi('pickSaradyCard', [code, token, index])
+}
+export async function skipSaradyWord(code: string, token: string): Promise<void> {
+  await callGameApi('skipSaradyWord', [code, token])
+}
+export async function confirmSaradyGuess(code: string, token: string, guesserId: string): Promise<void> {
+  await callGameApi('confirmSaradyGuess', [code, token, guesserId])
+}
+export async function nextSaradyTurn(code: string, token: string): Promise<void> {
+  await callGameApi('nextSaradyTurn', [code, token])
+}
+export async function reactSarady(code: string, token: string, emoji: string): Promise<void> {
+  await callGameApi('reactSarady', [code, token, emoji])
+}
+export async function pauseGame(code: string, token: string): Promise<void> {
+  await callGameApi('pauseGame', [code, token])
+}
+export async function resumeGame(code: string, token: string): Promise<void> {
+  await callGameApi('resumeGame', [code, token])
+}
+export async function initClovece(code: string, token: string): Promise<void> {
+  await callGameApi('initClovece', [code, token])
+}
+export async function updateCloveceSettings(
+  code: string, token: string,
+  opts: { botCount?: number; speed?: CloveceSpeed },
+): Promise<void> {
+  await callGameApi('updateCloveceSettings', [code, token, opts])
+}
+export async function setCloveceSpectator(code: string, token: string, spectator: boolean): Promise<void> {
+  await callGameApi('setCloveceSpectator', [code, token, spectator])
+}
+export async function cloveceRoll(code: string, token: string): Promise<void> {
+  await callGameApi('cloveceRoll', [code, token])
+}
+export async function cloveceMove(code: string, token: string, pawn: number): Promise<void> {
+  await callGameApi('cloveceMove', [code, token, pawn])
+}
+export async function cloveceBotStep(code: string, token: string): Promise<void> {
+  await callGameApi('cloveceBotStep', [code, token])
+}
+export async function reactClovece(code: string, token: string, emoji: string): Promise<void> {
+  await callGameApi('reactClovece', [code, token, emoji])
+}
+export async function saveSaradyStrokes(
+  code: string,
+  token: string,
+  turnSeq: number,
+  strokes: KresliStroke[],
+): Promise<void> {
+  await callGameApi('saveSaradyStrokes', [code, token, turnSeq, strokes])
 }
 export async function initFaraon(code: string, token: string): Promise<void> {
   await callGameApi('initFaraon', [code, token])

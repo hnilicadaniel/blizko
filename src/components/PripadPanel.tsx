@@ -125,7 +125,7 @@ type StoryConfig = {
  *  význam v príbehu. Riešenie naďalej žije len na serveri. */
 const STORY: Record<string, StoryConfig> = {
   expert: {
-    prologue: 'Marta vám zavolala o trištvrte na desať. Trezor v kancelárii bol otvorený a prázdny, zámok neporušený a 8 000 € na výplaty preč. Polícii už volala a všetkých štyroch ľudí, ktorí boli večer nablízku, zavolala späť do sály — kým polícia dorazí, nikto z krčmy neodíde. Marta vám verí a vy ste najbližšie: máte 60 minút, kým prípad prevezme polícia a obvinenie už nebude vaše. Jeden zo štyroch klame.',
+    prologue: 'Marta vám zavolala o trištvrte na desať. Trezor v kancelárii bol otvorený a prázdny, zámok neporušený a chýbali všetky obálky s 8 000 € na výplaty aj večerná tržba — v trezore nezostala ani jedna obálka. Polícii už volala, sklad po objavení sama zamkla kódom, aby odtiaľ nič nezmizlo, a všetkých štyroch ľudí, ktorí boli večer nablízku, zavolala späť do sály — kým polícia dorazí, nikto z krčmy neodíde. Marta vám verí a vy ste najbližšie: máte 60 minút, kým prípad prevezme polícia a obvinenie už nebude vaše. Jeden zo štyroch je páchateľ.',
     chapters: [
       { title: 'Prázdny trezor', text: 'Začnite v kancelárii pri trezore. Záznam pokusov o kód a odtlačok na číselníku povedia, či sem niekto vošiel silou, alebo s vedomosťou, ktorú nemal mať.' },
       { title: 'Stopy a klamstvá', text: 'Kamera, časová os a výpovede si začínajú odporovať. Všímajte si minúty: kto bol kde medzi 21:30 a 21:45.' },
@@ -144,35 +144,35 @@ const STORY: Record<string, StoryConfig> = {
       'Kalendár s rokom založenia a zakrúžkovanými pondelkami ukrýva kľúč ku skladu.',
       'Bunda s blatom, prázdna obálka a upomienka vo vrecku. Sklad ukrýva viac než prepravky.',
       'Denisove dlhy vyzerajú podozrivo, kým sa nepozriete na splátky a na kameru zo sály.',
-      'Elena odišla o 21:15 a nevrátila sa. Kamera jej príbeh potvrdzuje.',
+      'Elena odišla o 21:15 hlavným vchodom. Či sa mohla vrátiť inak, záznam sám nevylučuje.',
     ],
-    closing: 'Hotovosť sa našla u páchateľa doma za rohom a výplaty sa vrátili do trezora. Krčma opäť stíchla. Trezor sa dá zamknúť novým kódom — tentoraz celým, nielen poslednou číslicou. Dôvera sa však opravuje dlhšie než zámok.',
+    closing: 'Hotovosť aj ostatné prázdne obálky sa našli u páchateľa doma za rohom a výplaty aj tržba sa vrátili do trezora. Krčma opäť stíchla. Trezor sa dá zamknúť novým kódom — tentoraz celým, nielen poslednou číslicou. Dôvera sa však opravuje dlhšie než zámok.',
   },
   chata: {
-    prologue: 'Na chatu ste prišli ako hosť a snehová búrka vás odrezala spolu s ostatnými. Pri krbe sedeli chatárka Nina s bratom Tomášom, ktorí tu bývajú aj pracujú, hostia Petra a Marek a fotografka Lucia. Viktor pil večerný čaj pri krbe a o pol hodiny sa zosunul zo stoličky. Prežil, ale z večera si nič nepamätá a lekárka po telefóne povedala, že sa zobudí najskôr predpoludním a do rána sa k chate nikto nedostane. Kým sa cesty uvoľnia, pravda je len medzi piatimi podozrivými pri krbe — a vy ste jediný pri stole, kto nemá čo tajiť.',
+    prologue: 'Na chatu ste prišli ako hosť a snehová búrka vás odrezala spolu s ostatnými. Sedíte pri krbe v jedálni, odkiaľ vidíte na dvere kuchyne aj chodby. Chatárka Nina s bratom Tomášom tu bývajú aj pracujú, hosťami sú Petra a Marek a fotografka Lucia. Večer Nina prestierala v jedálni, Tomáš odhŕňal sneh pri vchode, Petra s Marekom sedeli pri krbe a Lucia fotila búrku. Viktor pil večerný čaj pri krbe a o pol hodiny sa zosunul zo stoličky. Prežil, ale z večera si nič nepamätá a lekárka po telefóne len podozrieva sedatívum — isté to bude až po rozbore — a vraví, že sa zobudí najskôr predpoludním a do rána sa k chate nikto nedostane. Nina vám pomáha vyšetrovať, ukazuje vám miestnosti a odovzdala vám aj Viktorov telefón. Kým sa cesty uvoľnia, pravda je len medzi piatimi ľuďmi pri krbe — a vy ste jediný pri stole, kto nemá čo tajiť.',
     chapters: [
-      { title: 'Čaj o ôsmej', text: 'Viktor spí a búrka vonku neutícha. Začnite pri šálke a časovej osi: čaj sa varil o pol ôsmej, kolaps prišiel až o štvrť na deväť.' },
-      { title: 'Päť ľudí, päť tajomstiev', text: 'Každý pri stole niečo tají — dlhy, správy, fotografie bez dovolenia. Nie každé tajomstvo je však zločin a nie každá červená bunda patrí svojej majiteľke.' },
-      { title: 'Zločin sa stal skôr', text: 'Všetci majú alibi na 20:15, keď Viktor skolaboval. Rozhodujúce minúty však boli medzi 19:39 a 19:45 v kuchyni.' },
-      { title: 'Jediné obvinenie', text: 'Pivnica, tajná chodba a podkrovie uzavreli kruh. Ešte raz si spojte šálku, odkaz a odraz v okne — obvinenie máte len jedno.' },
+      { title: 'Čaj o ôsmej', text: 'Viktor spí a búrka vonku neutícha. Začnite pri šálke a časovej osi večera.' },
+      { title: 'Päť ľudí, päť tajomstiev', text: 'Každý pri stole niečo tají. Nie každé tajomstvo je však zločin — porovnávajte výpovede s dôkazmi.' },
+      { title: 'Minúty, ktoré rozhodujú', text: 'Časy v príbehu nemusia znamenať to, čo sa na prvý pohľad zdá. Pozorne si prejdite celý večer minútu po minúte.' },
+      { title: 'Jediné obvinenie', text: 'Ešte raz si na nástenke spojte dôkazy, ktorým veríte — obvinenie máte len jedno.' },
     ],
     evidenceStory: [
-      'Kamera vidí červenú bundu o 19:40, ale nie tvár. Niekto vedel, kde je okraj záberu.',
-      'Odtlačok v mede na okraji šálky. Stopa po ruke, ktorá miešala Viktorovi med.',
-      'Developerova správa: podpis zajtra o deviatej, ponuka len do desiatej. A jedna zmazaná správa.',
-      'Časová os večera: čaj o 19:30, kuchyňa o 19:40, kolaps až o 20:15. Medzi časmi sa skrýva pravda.',
-      'Mapa chaty prezrádza tajnú chodbu z pivnice do podkrovia. Vedia o nej len domáci.',
-      'Kalendár s rokom založenia chaty ukrýva kód pivnice.',
-      'Odkaz písaný cudzou, ľavou rukou. Niekto chcel, aby Viktor vzal práve tú šálku.',
-      'V nahrávke vetra cinkne o 19:39 lyžička a zaznie tiché „Ešte kvapku medu“.',
-      'Fotografia z 19:43 a odraz v okne: červená bunda, ale inštruktorské ponožky.',
-      'Sediment na dne šálky a červené vlákna na okraji. Laboratórium povie zvyšok.',
-      'Bloček z lekárne v batohu: kvapky na spanie kúpené včera, medzi medom a čajom.',
-      'V podkroví čaká schovaná zmluva aj prázdna fľaštička, odložené naraz v zhone.',
-      'Chýbajúca slivovica a odtlačky v prachu. Marek má vlastnú hanbu.',
-      'Petrine správy o kúpe chaty a úvere. Jej plán mal vlastný termín.',
-      'Luciina mokrá bunda v chodbe. Visela tam, hoci kamera videla červenú bundu v kuchyni.',
-      'Zmluva bez podpisu: predaj by chatárku s bratom pripravil o domov aj prácu.',
+      'Kamera na chodbe zachytila červenú bundu, nie tvár.',
+      'Odtlačok v mede na okraji šálky — stopa po ruke, ktorá miešala med.',
+      'Developerova správa o zajtrajšom podpise a jedna zmazaná správa.',
+      'Časová os večera od varenia čaju po kolaps.',
+      'Mapa chaty zo zásuvky chatárky, nie pre hostí.',
+      'Kalendár v jedálni s nenápadnou poznámkou pre domácich.',
+      'Odkaz pri šálke a lyžička položená krížom.',
+      'V nahrávke vetra cinkne lyžička a zaznie tiché „Ešte kvapku medu“.',
+      'Fotografia z jedálne a odraz dverí v okne.',
+      'Olejovitý film na zvyšku čaju a červené vlákna. Laboratórium povie zvyšok.',
+      'Bloček z lekárne z batohu v chodbe.',
+      'V podkroví čaká schovaná kópia zmluvy a fľaštička.',
+      'Chýbajúca slivovica v pivnici — stopa, ktorá sa neskôr uzavrela.',
+      'Petrine správy, ktoré sama ukázala na svojom telefóne.',
+      'Dve mokré bundy v chodbe a ponožky schnúce na radiátore.',
+      'Kópia zmluvy na stole v jedálni a druhá, ktorá zo stola zmizla.',
     ],
     closing: 'Búrka ustala a Viktor sa prebudil až predpoludním, keď už developerova lehota vypršala. Na večer si nespomenul — ale vy už viete, čo sa o 19:40 v kuchyni naozaj stalo.',
   },
@@ -427,6 +427,8 @@ export default function PripadPanel({ token, onTokenExpired }: {
   const [codeInput, setCodeInput] = useState('')
   const [codeSolved, setCodeSolved] = useState(false)
   const [labDone, setLabDone] = useState(false)
+  /** Výsledok laboratórnej analýzy — po nej sa text dôkazu aktualizuje. */
+  const [labResult, setLabResult] = useState('')
   const [phoneDone, setPhoneDone] = useState(false)
   const [confronted, setConfronted] = useState<Set<number>>(new Set())
   /** Expert doplňujúce odpovede zo servera podľa podozrivého. */
@@ -468,6 +470,11 @@ export default function PripadPanel({ token, onTokenExpired }: {
   const flag = c?.flagship ? FLAGSHIP[c.flagship] : undefined
   const expert = !!flag
   const chata = c?.flagship === 'chata'
+  /** Text dôkazu; po laboratórnej analýze nesie aj jej výsledok. */
+  const evText = (i: number): string =>
+    c && flag && i === flag.labEvidence && labResult
+      ? `${c.evidence[i].text} Po analýze: ${labResult}`
+      : c?.evidence[i].text ?? ''
   const totalMinutes = expert ? 60 : minutes
   const hintCost = expert ? 5 : difficulty === 'ľahká' ? 3 : difficulty === 'ťažká' ? 8 : 5
   const keyFound = result ? result.verdict.key.filter((i) => opened.has(i)).length : null
@@ -581,6 +588,7 @@ export default function PripadPanel({ token, onTokenExpired }: {
       setCodeInput('')
       setCodeSolved(false); codeSolvedRef.current = false
       setLabDone(false); labDoneRef.current = false
+      setLabResult('')
       setPhoneDone(false); phoneDoneRef.current = false
       actionBusyRef.current = false
       setStoryLog([data.flagship ? STORY[data.flagship].prologue : data.intro])
@@ -683,8 +691,8 @@ export default function PripadPanel({ token, onTokenExpired }: {
     addStory(c.flagship ? STORY[c.flagship].evidenceStory[i] ?? genericEvidenceStory(c.evidence[i].kind) : genericEvidenceStory(c.evidence[i].kind))
     // Expert: preskúmanie dôkazu stojí minútu, nech sa neoplatí
     // otvárať všetko naslepo. Úlohy (lab/sklad) majú vlastnú cenu.
-    if (expert && !free) spendTime(1, c.evidence[i].text)
-    else setDialogue(c.evidence[i].text)
+    if (expert && !free) spendTime(1, evText(i))
+    else setDialogue(evText(i))
   }
 
   const moveRoom = (id: string) => {
@@ -744,6 +752,7 @@ export default function PripadPanel({ token, onTokenExpired }: {
       if (action === 'lab') {
         labDoneRef.current = true
         setLabDone(true)
+        setLabResult(r.text)
         addStory('Laboratórium prehovorilo. Stopa, ktorá bola len podozrením, je teraz dôkazom.')
         if (c?.flagship && flag) addStory(STORY[c.flagship].evidenceStory[flag.labEvidence] ?? '')
         if (flag) { openedRef.current.add(flag.labEvidence); setOpened((o) => new Set(o).add(flag.labEvidence)) }
@@ -1197,10 +1206,10 @@ export default function PripadPanel({ token, onTokenExpired }: {
                   {opened.has(i) ? (
                     <>
                       <button type="button" className="exhibit-zoom" onClick={() => setZoom(i)} aria-label={`Zväčšiť dôkaz ${e.kind}`}>
-                        <Exhibit kind={e.kind} icon={e.icon} text={e.text} scene={c.scene} expert={expert} />
+                        <Exhibit kind={e.kind} icon={e.icon} text={evText(i)} scene={c.scene} expert={expert} />
                         <span className="zoom-hint">🔍 ťukni pre zväčšenie</span>
                       </button>
-                      <p>{e.text}</p>
+                      <p>{evText(i)}</p>
                       <p className="story-note">📖 {c.flagship ? STORY[c.flagship].evidenceStory[i] ?? genericEvidenceStory(e.kind) : genericEvidenceStory(e.kind)}</p>
                       <button
                         type="button"
@@ -1327,8 +1336,8 @@ export default function PripadPanel({ token, onTokenExpired }: {
               {pos > 0 && <div className="pripad-string" aria-hidden="true" />}
               <article className="pripad-card pinned">
                 <header><span>{c.evidence[i].icon} {c.evidence[i].kind}</span><span className="pripad-stamp">DÔKAZ</span></header>
-                <Exhibit kind={c.evidence[i].kind} icon={c.evidence[i].icon} text={c.evidence[i].text} scene={c.scene} expert={expert} />
-                <p>{c.evidence[i].text}</p>
+                <Exhibit kind={c.evidence[i].kind} icon={c.evidence[i].icon} text={evText(i)} scene={c.scene} expert={expert} />
+                <p>{evText(i)}</p>
               </article>
             </div>
           ))}
@@ -1484,8 +1493,8 @@ export default function PripadPanel({ token, onTokenExpired }: {
               <strong>{c.evidence[zoom].icon} D-{String(zoom + 1).padStart(2, '0')} · {c.evidence[zoom].kind}</strong>
               <button type="button" className="btn ghost small" onClick={() => setZoom(null)}>✕ Zavrieť</button>
             </header>
-            <Exhibit kind={c.evidence[zoom].kind} icon={c.evidence[zoom].icon} text={c.evidence[zoom].text} scene={c.scene} expert={expert} />
-            <p>{c.evidence[zoom].text}</p>
+            <Exhibit kind={c.evidence[zoom].kind} icon={c.evidence[zoom].icon} text={evText(zoom)} scene={c.scene} expert={expert} />
+            <p>{evText(zoom)}</p>
           </div>
         </div>
       )}

@@ -233,12 +233,15 @@ check('Chata: kód pivnice je rok odzadu, rok samotný nie', chataCode.ok && !ch
 const chataLab = await pripadExpertAction(token, 'lab', undefined, undefined, 51)
 const chataPhone = await pripadExpertAction(token, 'phone', undefined, undefined, 51)
 check('Chata: lab aj telefón vydajú text zo servera',
-  chataLab.ok && chataLab.text.includes('zamestnankyne') && !chataLab.text.includes('Nine') && chataPhone.ok && chataPhone.text.includes('Developer'))
+  chataLab.ok && chataLab.text.includes('pod vrstvou medu') && chataLab.text.includes('19:39') &&
+  !chataLab.text.includes('zamestnankyne') && !chataLab.text.includes('Nine') &&
+  chataPhone.ok && chataPhone.text.includes('Developer'))
 await throws('Chata akcia na archívnom prípade neprejde',
   () => pripadExpertAction(token, 'lab', undefined, undefined, 0), 'neexistuje')
 const chataHints = [await pripadHint(token, 51, 1), await pripadHint(token, 51, 2), await pripadHint(token, 51, 3)]
-check('Chata nápovedy sedia s príbehom',
-  chataHints[0].text.includes('20:15') && chataHints[2].text.includes('odzadu'))
+check('Chata nápovedy sú stlmené a neprezrádzajú riešenie',
+  chataHints.every((h) => !h.text.includes('Nina') && !h.text.includes('Tomáš')) &&
+  chataHints[2].text.includes('jedálni'))
 const chataVerdict = await pripadJudge(token, 51, {
   culprit: chataView.suspects[0], method: chataView.methods[0],
   motive: chataView.motives[0], place: chataView.places[0], time: chataView.times[1],
@@ -252,5 +255,41 @@ check('Vlajkové dôkazy nemenujú páchateľa (dedukcia z nepriamych stôp)',
 check('Časové osi vlajkových prípadov sedia minúta po minúte',
   expertView.evidence[3].text.includes('21:10 Marta kód v trezore prestaví') &&
   chataView.evidence[3].text.includes('zobudí sa najskôr predpoludním'))
-console.log(`\nCelkom ${passed} prešlo, ${failed} zlyhalo (vrátane Chaty)`)
+console.log('Opravy príbehov (31. 12. 2026)')
+check('Archívny prípad 1 je premenovaný, expert názov sa neopakuje',
+  CASES[0].title !== 'Zmiznutý poklad krčmy' &&
+  new Set(CASES.map((c) => c.title)).size === 50)
+check('Followupy archívu bez verdiktu „nevie vysvetliť“',
+  EXTRA.every((e) => e.followups.every((f) => !/nevie (však )?vysvetliť/i.test(f))))
+const suspectNames = CASES.flatMap((c) => c.suspects.map((x) => x.split(' – ')[0]))
+check('Mená podozrivých sa v archíve neopakujú',
+  new Set(suspectNames).size === suspectNames.length)
+check('Prípad 49 je o ľalii, nie o orchidei (39 orchidea zostáva)',
+  CASES[48].title.includes('ľalia') && !JSON.stringify(CASES[48]).includes('rchide') &&
+  CASES[38].title.includes('orchidea'))
+check('Časové osi 11–30 uvádzajú aj kryciu aktivitu štvrtej osoby',
+  CASES.slice(10, 30).every((c) => c.evidence.some((e) => e.text.includes('Štvrtá osoba uvádza'))))
+const shuffleOrders = new Set<string>()
+let shuffleSetsOk = true
+for (let k = 0; k < 30; k++) {
+  const v = await pripadGetCase(token, 0)
+  shuffleOrders.add(v.methods.join('|'))
+  if ([...v.methods].sort().join('|') !== [...CASES[0].methods].sort().join('|') ||
+    [...v.motives].sort().join('|') !== [...CASES[0].motives].sort().join('|')) shuffleSetsOk = false
+}
+check('Možnosti obvinenia archívu sa pri vydaní miešajú, množina sedí',
+  shuffleSetsOk && shuffleOrders.size > 1, `${shuffleOrders.size} poradí`)
+check('Expert: radiátor pred mesiacom, Martin telefón, Marta v sále o 21:37',
+  expertView.evidence[5].text.includes('radiátor') &&
+  expertView.evidence[6].text.includes('Martin telefón') &&
+  expertView.evidence[2].text.includes('Marta o 21:37') &&
+  expertView.methods[0].startsWith('Otvoriť trezor'))
+check('Čaj: Petra telefonuje na nahrávke, fľaštička takmer prázdna',
+  chataView.evidence[7].text.includes('telefonuje Petra') &&
+  chataView.evidence[11].text.includes('takmer prázdna'))
+const ninaWrong1 = await pripadExpertAction(token, 'confront', 0, 1, 51)
+const ninaWrong7 = await pripadExpertAction(token, 'confront', 0, 7, 51)
+check('Čaj: Ninu zlomí len konfrontácia s podkrovím, nie odtlačok/nahrávka',
+  !ninaWrong1.ok && !ninaWrong7.ok && ninaBroken.ok)
+console.log(`\nCelkom ${passed} prešlo, ${failed} zlyhalo (vrátane Chaty a opráv)`)
 if (failed > 0) process.exit(1)

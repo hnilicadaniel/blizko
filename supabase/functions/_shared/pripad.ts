@@ -23,19 +23,19 @@ const EXPERT_CASE: PripadCaseDef = {
   intro: 'Trezor je prázdny, zámok neporušený. Zmizlo 8 000 € na výplaty a jeden zo štyroch ľudí klame. Máte 60 minút a jediné obvinenie.',
   suspects: ['Marta – krčmárka', 'Denis – čašník', 'Jozef – údržbár', 'Elena – účtovníčka'],
   culprit: 2,
-  method: 'Otvoril trezor správnym kódom',
+  method: 'Otvoriť trezor správnym kódom',
   methods: [
-    'Otvoril trezor správnym kódom',
-    'Vypáčil trezor páčidlom',
-    'Vzal peniaze, kým bol trezor otvorený',
-    'Vymenil obálku s tržbou za prázdnu',
+    'Otvoriť trezor správnym kódom',
+    'Vypáčiť trezor páčidlom',
+    'Vziať peniaze, kým bol trezor otvorený',
+    'Vymeniť obálku s tržbou za prázdnu',
   ],
-  motive: 'Dlhy a hrozba exekútora',
+  motive: 'Splatiť dlhy pod hrozbou exekútora',
   motives: [
-    'Dlhy a hrozba exekútora',
-    'Pomsta Marte',
-    'Závislosť od hazardu',
-    'Chcel krčmu poškodiť',
+    'Splatiť dlhy pod hrozbou exekútora',
+    'Pomstiť sa Marte',
+    'Získať peniaze na hazard',
+    'Poškodiť krčmu',
   ],
   place: 'Kancelária pri trezore',
   places: ['Kancelária pri trezore', 'Sklad', 'Sála pri bare', 'Zadný dvor'],
@@ -44,16 +44,16 @@ const EXPERT_CASE: PripadCaseDef = {
   evidence: [
     { icon: '🔐', kind: 'Fotografia', text: 'Trezor je otvorený a prázdny, zámok ani dvere nie sú poškodené. Záznam trezora: 21:36 dva neúspešné pokusy o kód, ktoré sa líšili len poslednou číslicou, a 21:37 trezor otvorený správnym kódom. Na číselníku je čiastočný odtlačok palca s jazvou. Záznam trezora sa bežne nekontroluje, Marta ho pozrela až dnes.' },
     { icon: '🫆', kind: 'Odtlačok', text: 'Čiastočný odtlačok palca s výraznou jazvou cez stred, z číselníka trezora. Sám osebe nikoho neusvedčí, ale laboratórium ho vie porovnať s kartami zamestnancov.' },
-    { icon: '📹', kind: 'Kamera', text: '21:37 postava v modrej pracovnej bunde údržby pri trezore, tvár má odvrátenú od kamery · 21:39 postava odchádza smerom k skladu · Denis je v tom čase na kamere v sále pri hosťoch' },
-    { icon: '🕐', kind: 'Časová os', text: '21:05 Elena posiela Marte nový kód trezora · 21:10 Marta kód v trezore prestaví, vkladá tržbu a obálky s 8 000 € na výplaty a zamyká trezor · 21:15 Elena odchádza hlavným vchodom · 21:20 Denis v kancelárii s účtenkami, trezor je zatvorený · 21:30 údržbár odchádza zadnými dverami skladu a vraj ide domov · 21:34 Denis berie zo skladu prepravky · 21:36 dva neúspešné pokusy o kód trezora · 21:37 postava v bunde pri trezore a trezor sa otvára · 21:39 postava smeruje k skladu · 21:45 Marta nachádza prázdny trezor' },
+    { icon: '📹', kind: 'Kamera', text: '21:37 postava v modrej pracovnej bunde údržby pri trezore, tvár má odvrátenú od kamery · 21:39 postava odchádza smerom k skladu · Denis aj Marta sú v tom čase na kamere v sále pri hosťoch, Marta o 21:37 stojí pri bare' },
+    { icon: '🕐', kind: 'Časová os', text: '21:05 Elena posiela Marte nový kód trezora (správa v Martinom telefóne) · 21:10 Marta kód v trezore prestaví, vkladá tržbu a obálky s 8 000 € na výplaty a zamyká trezor (podľa Marty) · 21:15 Elena odchádza hlavným vchodom (vstupná kamera) · 21:20 Denis v kancelárii s účtenkami, trezor je zatvorený a kancelária odomknutá ako celý večer (podľa Denisa) · 21:30 údržbár odchádza zadnými dverami skladu a vraj ide domov (jeho výpoveď) · 21:34 Denis berie zo skladu prepravky (jeho doplňujúca odpoveď) · 21:36 dva neúspešné pokusy o kód trezora (záznam trezora) · 21:37 postava v bunde pri trezore a trezor sa otvára, Marta aj Denis sú v sále (kamery) · 21:39 postava smeruje k skladu (kamera) · 21:45 Marta nachádza prázdny trezor (podľa Marty)' },
     { icon: '🧪', kind: 'Laboratórium', text: 'Na hrane trezora zostali modré vlákna, akoby sa o ňu niekto oprel rukávom bundy. Vzorka čaká na porovnanie v laboratóriu.' },
-    { icon: '📒', kind: 'Dokument', text: 'Účtovná kniha: minulý mesiac chýbalo v trezore spolu 480 €, vždy po malých sumách a vždy krátko po pondelkovej zmene kódu. Marta rozdiely pripisovala chybám pri počítaní. Výplaty sa do trezora vkladajú vždy v pondelok večer v obálkach, takže personál vie, kedy je v ňom najviac hotovosti. Elena rozdiely našla až dnes pri mesačnej uzávierke, zapísala ako „rozdiel na prešetrenie“ a Marte to hneď povedala.' },
-    { icon: '💬', kind: 'Správy', text: 'Telefón z kancelárie. Elena Marte o 21:05: „Nový kód platí od dnešného večera. Nikomu ho nehovor.“ Pred dvoma týždňami jej písala: „Marta, zase si v kóde zmenila len posledné číslo a zvyšok nechala rovnaký? Raz na to doplatíme.“ Marta odpísala: „Inak si ho nezapamätám.“ Jedna staršia správa je zmazaná, dá sa obnoviť.' },
-    { icon: '👣', kind: 'Fotografia', text: 'Zadný dvor: v čerstvom blate vedú stopy ťažkých pracovných topánok od zadných dverí skladu k plotu a staršie, čiastočne prekryté aj späť k dverám, akoby niekto vonku čakal a potom sa vrátil dnu. Jedna stopa má výrazný zárez v podpätku. Hlavným vchodom v tom čase nikto neodišiel.' },
+    { icon: '📒', kind: 'Dokument', text: 'Účtovná kniha: minulý mesiac chýbalo v trezore spolu 480 €, vždy po malých sumách a vždy krátko po pondelkovej zmene kódu. Marta rozdiely pripisovala chybám pri počítaní. Výplaty sa do trezora vkladajú vždy v pondelok večer v obálkach, takže personál vie, kedy je v ňom najviac hotovosti. Elena rozdiely našla až dnes pri mesačnej uzávierke, zapísala ako „rozdiel na prešetrenie“ a Marte to hneď povedala. V knihe opráv je navyše záznam spred mesiaca, tesne pred prvým chýbajúcim rozdielom: v kancelárii sa opravoval radiátor a Marta si pamätá, že pri oprave otvárala trezor a kód zadávala pred opravárom. Výplaty sa personálu rozdávajú až po záverečnej, preto obálky celý večer ležia v trezore.' },
+    { icon: '💬', kind: 'Správy', text: 'Martin telefón, ktorý sama dala vyšetrovaniu k dispozícii. Elena Marte o 21:05: „Nový kód platí od dnešného večera. Nikomu ho nehovor.“ Pred dvoma týždňami sa jej Elena pýtala: „Mám ti aj tento pondelok zmeniť len posledné číslo a zvyšok nechať rovnaký? Raz na to doplatíme.“ Marta odpísala: „Áno, prosím. Inak si ho nezapamätám.“ Jedna staršia správa je v telefóne zmazaná — Marta vraví, že ju zmazala ako zbytočnú — a dá sa obnoviť zo zálohy.' },
+    { icon: '👣', kind: 'Fotografia', text: 'Zadný dvor: v čerstvom blate vedú stopy ťažkých pracovných topánok od zadných dverí skladu k plotu a staršie, čiastočne prekryté aj späť k dverám, akoby niekto vonku čakal a potom sa vrátil dnu. Hlavným vchodom v tom čase nikto neodišiel.' },
     { icon: '🗓️', kind: 'Dokument', text: 'Kalendár na stene kancelárie: „Krčma založená 1974.“ Pondelky má Marta zakrúžkované červenou — deň, keď sa mení kód trezora. Pod kalendárom je jej poznámka: „Kód skladu: prvé dve číslice roku založenia a za nimi posledné dve obrátené.“' },
-    { icon: '🧥', kind: 'Fotografia', text: 'V sklade visí na vešiaku modrá pracovná bunda údržby, veľkosť XL. Na rukáve má čerstvo rozmazané blato. Vo vrecku je prázdna výplatná obálka a upomienka: „Splátka do piatka, inak exekútor.“' },
+    { icon: '🧥', kind: 'Fotografia', text: 'Fotografia zo skladu, ktorý Marta po objavení prázdneho trezora sama zamkla kódom a odvtedy doň nikto nevošiel. Na vešiaku visí jediná modrá pracovná bunda údržby, veľkosť XL. Na rukáve má rozmazané blato — podľa Marty tam blato včera nebolo. Vo vrecku je prázdna výplatná obálka a upomienka: „Dlžná suma 7 850 €. Splátka do piatka, inak exekútor vymáha celý dlh naraz.“' },
     { icon: '💸', kind: 'Správy', text: 'Denis dlží kamarátovi 2 000 €. Správy v jeho telefóne ukazujú dohodnuté splátky — prvú zaplatil v piatok a kamarát mu poďakoval, že drží slovo.' },
-    { icon: '👜', kind: 'Kamera', text: '21:15 Elena odchádza hlavným vchodom s kabelkou · vstupná kamera ju do 21:45 nezachytila vrátiť sa. Do kancelárie sa po odchode nevrátila.' },
+    { icon: '👜', kind: 'Kamera', text: '21:15 Elena odchádza hlavným vchodom s kabelkou · vstupná kamera ju do 21:45 nezachytila vrátiť sa hlavným vchodom. Či sa dalo vrátiť inak, tento záznam sám osebe nevylučuje.' },
   ],
   statements: [
     'O 21:10 som vložila do trezora tržbu aj 8 000 € na výplaty a trezor som zamkla. Kód poznáme len ja a Elena. O 21:45 som išla po výplatné obálky a trezor bol otvorený a prázdny. Nikto z nás by to neurobil. Nikto.',
@@ -61,7 +61,7 @@ const EXPERT_CASE: PripadCaseDef = {
     'Opravoval som zadné dvere skladu. O 21:30 som odišiel a o 21:35 som už bol doma, bývam za rohom. Do kancelárie som večer vôbec nevošiel. Trezor som naposledy videl minulý týždeň.',
     'Kód som Marte poslala správou o 21:05, meníme ho každý pondelok. O 21:15 som odišla hlavným vchodom. V účtovníctve chýba ešte 480 € z minulého mesiaca. To som si všimla až dnes.',
   ],
-  reveal: 'Páchateľom je Jozef, údržbár. Minulý týždeň opravoval zámok kancelárie a Marta pri ňom otvárala trezor — starý kód si zapamätal, hoci jej potom písal, že pozeral inde. Vedel aj to, že kód sa mení každý pondelok a Marta v ňom mení len poslednú číslicu, lebo inak by si ho nezapamätala; aká bude nová posledná číslica, však nevedel. Preto záznam trezora ukazuje o 21:36 dva neúspešné pokusy líšiace sa len poslednou číslicou: skúšal ju po jednej, kým tretí pokus o 21:37 nesedel. Marta aj Elena nový kód poznali presne, tie by hádať nemuseli. Rovnako si minulý mesiac po každej pondelkovej zmene kód dohádal a bral z trezora malé sumy — spolu 480 €, ktoré Marta pripisovala chybám pri počítaní, záznam trezora nekontrolovala a Elena ich našla až pri uzávierke. Dnes bol pondelok, v trezore ležali obálky s výplatami ako vždy a Jozefovi hrozil exekútor, ak do piatka nezaplatí splátku. O 21:30 domov neodišiel: zadné dvere skladu, ktoré opravoval, si nechal len na západke, vyšiel na dvor a počkal v tme. Denis bol o 21:34 v sklade po prepravky — vo výpovedi tento odskok zo sály vynechal — a bunda tam ešte visela, Jozefa vonku však nevidel. Bundu si teda niekto vzal až po 21:34. Keď Denis odišiel, Jozef vošiel zadnými dverami, obliekol si pracovnú bundu, aby zakryl postavu a mal kam strčiť obálky, a blatom z rúk si pritom rozmazal rukáv. V kancelárii, ktorá bola odomknutá ako celý večer, otvoril trezor, vzal obálky s výplatami aj tržbu a tvár mal odvrátenú od kamery. Kamera ho zachytila o 21:37, dve minúty po čase, keď už mal byť doma, a Denisa v tom čase vidieť v sále pri hosťoch. O 21:39 sa Jozef vrátil do skladu, z obálok vybral hotovosť do vreciek, bundu zavesil späť na vešiak a jednu prázdnu výplatnú obálku vo vrecku zabudol; upomienku o splátke tam nosil celý týždeň. Zo skladu ušiel cez zadný dvor k plotu, preto sú v blate stopy oboma smermi aj čerstvé smerom k plotu, a hotovosť odniesol domov za roh. Keď Marta o 21:45 našla prázdny trezor, zavolala všetkých štyroch späť do sály — aj Jozefa, ktorý sa vrátil, aby nevzbudil podozrenie. Prezradila ho reťaz stôp: odtlačok palca s jazvou od píly, modré vlákna z bundy údržby na hrane trezora, kamera o 21:37 a bunda s obálkou a upomienkou v sklade. Denis síce dlží peniaze, ale splátky platí a v čase krádeže bol v sále. Elena kód poslala, no o 21:15 odišla a nevrátila sa — a chýbajúcich 480 € sama oznámila. Marta kód poznala presne, takže by poslednú číslicu nehádala; jazva, bunda a časová os ukazujú na jediného človeka: údržbára, ktorý tvrdil, že o 21:35 už bol doma.',
+  reveal: 'Páchateľom je Jozef, údržbár. Kód trezora videl už pred mesiacom, keď v kancelárii opravoval radiátor a Marta pri ňom trezor otvárala — presne pred prvým chýbajúcim rozdielom v účtovnej knihe. Minulý týždeň pri oprave zámku kancelárie si ho len overil: základ kódu sa nemenil, Elena Marte každý pondelok mení len poslednú číslicu, lebo inak by si ho Marta nezapamätala. Správu, v ktorej Marte písal, že pri otváraní trezora pozeral inde, Marta zmazala ako zbytočnú; zo zálohy telefónu sa obnovila a ukazuje, že o kóde vedel. Novú poslednú číslicu však nepoznal. Preto záznam trezora ukazuje o 21:36 dva neúspešné pokusy líšiace sa len poslednou číslicou: skúšal ju po jednej, kým tretí pokus o 21:37 nesedel. Hádanie poslednej číslice sedí na toho, kto poznal len starý kód — Marta aj Elena nový kód poznali presne, tie by hádať nemuseli, a Marta je o 21:37 navyše na kamere v sále pri bare. Rovnako si minulý mesiac po každej pondelkovej zmene kód dohádal a bral z trezora malé sumy — spolu 480 €, ktoré Marta pripisovala chybám pri počítaní, záznam trezora nekontrolovala a Elena ich našla až pri mesačnej uzávierke a hneď ich Marte oznámila. Dnes bol pondelok, v trezore ležali obálky s výplatami, ktoré sa rozdávajú až po záverečnej, a Jozefovi hrozil exekútor, že ak do piatka nezaplatí splátku, bude vymáhať celý dlh 7 850 € naraz — takmer presne toľko, koľko bolo v obálkach. O 21:30 domov neodišiel: zadné dvere skladu, ktoré opravoval, si nechal len na západke, vyšiel na dvor a počkal v tme. Denis bol o 21:34 v sklade po prepravky a bunda tam ešte visela, Jozefa vonku však nevidel; tento odskok zo sály vo výpovedi vynechal zo strachu, že jeho vlastné dlhy a prítomnosť v sklade ho urobia hlavným podozrivým. Bundu si teda niekto vzal až po 21:34. Keď Denis odišiel, Jozef vošiel zadnými dverami, obliekol si jedinú pracovnú bundu údržby, aby zakryl postavu a mal kam strčiť obálky, a blatom z rúk si pritom rozmazal rukáv. V kancelárii, ktorá bola podľa Denisa odomknutá ako celý večer, otvoril trezor, vzal všetky obálky s výplatami aj večernú tržbu a tvár mal odvrátenú od kamery. Kamera ho zachytila o 21:37, dve minúty po čase, keď už mal byť doma, a Denisa aj Martu v tom čase vidieť v sále pri hosťoch. O 21:39 sa Jozef vrátil do skladu, z obálok vybral hotovosť do vreciek, bundu zavesil späť na vešiak a jednu prázdnu výplatnú obálku vo vrecku zabudol; upomienku o dlhu tam nosil celý týždeň a ostatné prázdne obálky odniesol s hotovosťou domov za roh. Zo skladu ušiel cez zadný dvor k plotu, preto sú v blate stopy oboma smermi aj čerstvé smerom k plotu. Keď Marta o 21:45 našla prázdny trezor, sklad sama zamkla kódom a zavolala všetkých štyroch späť do sály — aj Jozefa, ktorý sa vrátil, aby nevzbudil podozrenie. Úprimne: odtlačok, vlákna, blato na rukáve ani stopy na dvore sa presne datovať nedajú a samy osebe by Jozefa neusvedčili. Rozhoduje ich spojenie s časovou osou — hádanie poslednej číslice, kamera o 21:37, Denisovo pozorovanie bundy o 21:34 a bunda s obálkou a upomienkou v zamknutom sklade. Denis síce dlží peniaze, ale splátky platí a v čase krádeže bol v sále. Elena kód poslala a odišla; vstupná kamera ju síce nevylučuje úplne, no nový kód poznala presne a chýbajúcich 480 € sama oznámila. Marta kód poznala presne a o 21:37 bola v sále, takže by poslednú číslicu nehádala. Reťaz ukazuje na jediného človeka: údržbára, ktorý tvrdil, že o 21:35 už bol doma.',
   premium: true,
 }
 
@@ -107,22 +107,22 @@ const CHATA_CASE: PripadCaseDef = {
   time: '19:40',
   times: ['19:30', '19:40', '19:45', '20:15'],
   evidence: [
-    { icon: '📹', kind: 'Kamera', text: 'Kamera na chodbe sníma dvere kuchyne len na okraji záberu. 19:40 postava v červenej bunde vchádza do kuchyne, tvár má odvrátenú · 19:42 postava z kuchyne odchádza · 20:15 sú na zázname z jedálne všetci piati pri Viktorovi.' },
-    { icon: '🫆', kind: 'Odtlačok', text: 'Na okraji Viktorovej šálky je čiastočný odtlačok palca v mede, akoby niekto miešal med a šálku pritom držal za okraj. Sám osebe nikoho neusvedčí, ale laboratórium ho vie porovnať.' },
-    { icon: '📱', kind: 'Správy', text: 'Viktorov telefón. Developer mu o 18:50 písal: „Zmluvu podpíšeme zajtra ráno o deviatej. Ponuku držím len do desiatej, potom kupujem pozemok pod vlekom a vaša chata pôjde do dražby.“ Jedna staršia správa je zmazaná, dá sa obnoviť.' },
-    { icon: '🕐', kind: 'Časová os', text: '19:30 chatárka varí bylinkový čaj pre Viktora aj pre seba · 19:39 chatárka mieša Viktorovi med a odchádza prestrieť do jedálne · 19:40 postava v červenej bunde v kuchyni pri podnose · 19:42 postava z kuchyne odchádza · 19:45 Viktor si berie šálku s odkazom a pije čaj v jedálni · 20:15 Viktor skolabuje a všetci piati sú pri ňom · 20:20 lekárka po telefóne hovorí o sedatíve: Viktor má spať a zobudí sa najskôr predpoludním, spomienky na večer mu môžu chýbať' },
-    { icon: '🗺️', kind: 'Mapa', text: 'Mapa chaty: jedáleň, kuchyňa, chodba, pivnica a podkrovie. Z pivnice vedie do podkrovia stará tajná chodba za sudmi. Vedia o nej len domáci: Viktor, chatárka a jej brat, lyžiarsky inštruktor.' },
-    { icon: '🗓️', kind: 'Dokument', text: 'Kalendár v jedálni: „Chata založená 1962.“ Pod ním je rukou dopísané: „Kód pivnice: rok založenia odzadu.“' },
-    { icon: '✍️', kind: 'Dokument', text: 'Na podnose stáli dve rovnaké šálky a pri tej vpredu ležal odkaz „čaj bez cukru, len med“. Je písaný napodobneným rukopisom, ťahy sú neisté, ako keď niekto píše ľavou rukou, aby jeho rukopis nespoznali. Chatárka píše zoznamy pravou rukou a úplne inak.' },
-    { icon: '🎧', kind: 'Zvuková nahrávka', text: 'Na Luciinej nahrávke z jedálne počuť vietor za oknom. V pozadí o 19:39 cinkne z kuchyne lyžička o šálku a ženský hlas potichu povie: „Ešte kvapku medu.“ Potom počuť kroky smerom do jedálne.' },
-    { icon: '📸', kind: 'Fotografia', text: 'Fotografia z Luciinho fotoaparátu v jedálni z 19:43. V odraze okna je vidieť dvere na chodbu a v nich postavu v červenej bunde a na nohách výrazné pruhované lyžiarske ponožky a topánky, aké nosí inštruktor. Tvár v odraze nevidieť.' },
-    { icon: '🧪', kind: 'Laboratórium', text: 'Vo zvyšku čaju z Viktorovej šálky je na dne jemný sediment a čaj vonia sladko po mede aj po niečom horkom. Na okraji šálky zostali červené vlákna. Vzorka čaká na laboratórium.' },
-    { icon: '🧾', kind: 'Dokument', text: 'Bloček z lekárne v inštruktorskom batohu v chodbe: kvapky na spanie, kúpené včera spolu s medom a bylinkovým čajom pre chatu. Kvapky boli medzi bežným nákupom, akoby si ich nikto nemal všimnúť.' },
-    { icon: '📦', kind: 'Fotografia', text: 'V podkroví, kam sa dá dostať len tajnou chodbou z pivnice, je za krabicami schovaná jedna kópia zmluvy s developerom a prázdna fľaštička od kvapiek na spanie. Oboje je položené naraz, akoby to tam niekto odniesol v zhone.' },
-    { icon: '🍾', kind: 'Fotografia', text: 'V pivnici chýba fľaša slivovice a na polici sú čerstvé odtlačky v prachu. Pivnica bola cez deň otvorená a na noc sa zamkla kódom, ktorý poznajú len domáci. Marek dlží peniaze a večer pil len vodu, hoci tvrdil, že nepije vôbec.' },
-    { icon: '💬', kind: 'Správy', text: 'Petrine správy: developerovi písala, aby Viktora netlačil do podpisu, že chatu kúpi sama a súrodencov nechá na chate bývať aj pracovať. Čakala na schválenie úveru, ktoré malo prísť zajtra predpoludním. Viktorovi čítala správy, kým bol na terase, a vedela o zajtrajšom podpise.' },
-    { icon: '🧥', kind: 'Fotografia', text: 'Luciina červená bunda visí v chodbe, zvonku celá mokrá od snehu a vnútri suchá. Lucia večer fotila hostí bez dovolenia na súťaž.' },
-    { icon: '📄', kind: 'Dokument', text: 'Na stole v jedálni zostala druhá kópia predbežnej zmluvy a jedna kópia zo stola zmizla: developer kúpi chatu a chatárka s bratom inštruktorom, ktorí na chate bývajú aj pracujú, majú do mesiaca odísť z bývania aj z práce. Podpis Viktora na zmluve chýba a ponuka developera platí len do zajtra do desiatej.' },
+    { icon: '📹', kind: 'Kamera', text: 'Kamera na chodbe sníma dvere kuchyne len na okraji záberu. 19:40 postava v červenej bunde vchádza do kuchyne, tvár má odvrátenú · 19:42 postava z kuchyne odchádza. Iná kamera na chate nie je — jedáleň ani kuchyňu nesníma žiadna.' },
+    { icon: '🫆', kind: 'Odtlačok', text: 'Na okraji Viktorovej šálky je čiastočný odtlačok palca v mede, akoby niekto miešal med a šálku pritom držal za okraj. Med sa na chate dávkuje kvapkadlom, takže reči o „kvapke medu“ sú pri varení čaju bežné. Sám osebe odtlačok nikoho neusvedčí, ale laboratórium ho vie porovnať.' },
+    { icon: '📱', kind: 'Správy', text: 'Viktorov telefón, ktorý zostal pri krbe a chatárka ho odovzdala vyšetrovaniu. Developer mu o 18:50 písal: „Zmluvu podpíšeme zajtra ráno o deviatej cez videohovor, búrka podpis nezastaví. Ponuku držím len do desiatej, potom kupujem pozemok pod vlekom a vaša chata pôjde do dražby.“ V samotnej zmluve o dražbe nič nie je — hrozba dražbou vyzerá ako nátlakový bluf. Jedna staršia správa je zmazaná, dá sa obnoviť.' },
+    { icon: '🕐', kind: 'Časová os', text: 'O predaji chaty sa hovorilo už včera večer, všetci na chate o ňom vedeli · 19:30 chatárka varí bylinkový čaj pre Viktora aj pre seba · 19:39 chatárka mieša Viktorovi med a odchádza prestrieť do jedálne · 19:40 postava v červenej bunde v kuchyni pri podnose — čaj už bol pripravený, tu sa čin len dokončil preložením šálok · 19:42 postava z kuchyne odchádza · 19:45 Viktor si berie šálku s odkazom a pije čaj v jedálni · 20:15 Viktor skolabuje a všetci piati sú pri ňom · 20:20 lekárka po telefóne len podozrieva sedatívum, isté to bude až po rozbore: Viktor má spať a zobudí sa najskôr predpoludním, spomienky na večer mu môžu chýbať' },
+    { icon: '🗺️', kind: 'Mapa', text: 'Mapa chaty zo zásuvky chatárky — nie je vyvesená pre hostí a hosť ju bežne nevidí: jedáleň, kuchyňa, chodba, pivnica a podkrovie. Z pivnice vedie do podkrovia stará tajná chodba za sudmi. Vedia o nej len domáci: Viktor, chatárka a jej brat, lyžiarsky inštruktor.' },
+    { icon: '🗓️', kind: 'Dokument', text: 'Kalendár v jedálni: „Chata založená 1962.“ Pod ním je drobným písmom, nenápadne ako poznámka pre domácich, dopísané: „Kód pivnice: rok založenia odzadu.“' },
+    { icon: '✍️', kind: 'Dokument', text: 'Na podnose stáli dve rovnaké šálky a pri tej vpredu ležal odkaz „čaj bez cukru, len med“. Je písaný napodobneným rukopisom, ťahy sú neisté, ako keď niekto píše ľavou rukou, aby jeho rukopis nespoznali. Chatárka píše zoznamy pravou rukou a úplne inak. Viktorova šálka bola navyše označená lyžičkou položenou krížom cez podšálku, aby sa šálky nepomiešali. Druhá šálka zostala na podnose v kuchyni, čaj v nej vychladol nedotknutý.' },
+    { icon: '🎧', kind: 'Zvuková nahrávka', text: 'Lucia dala k dispozícii nahrávku z telefónu, ktorý ležal na poličke pri dverách do kuchyne, teda bližšie ku kuchyni než ku krbu. Počuť vietor za oknom, o 19:39 cinkne z kuchyne lyžička o šálku a ženský hlas potichu povie: „Ešte kvapku medu.“ Potom počuť kroky smerom do jedálne a o 19:40 v jedálni zreteľne telefonuje Petra — jej hlas je na nahrávke pri krbe, ďaleko od kuchyne.' },
+    { icon: '📸', kind: 'Fotografia', text: 'Fotografia z Luciinho fotoaparátu, ktorý sama poskytla, z jedálne z 19:43. Lucia fotila od krbu a dvere na chodbu mala za chrbtami, preto sú vidieť len v odraze okna — a v nich postava v červenej bunde a na nohách výrazné pruhované lyžiarske ponožky a topánky, aké nosí inštruktor. Tvár v odraze nevidieť.' },
+    { icon: '🧪', kind: 'Laboratórium', text: 'Vo zvyšku čaju z Viktorovej šálky je na hladine olejovitý film a čaj vonia sladko po mede aj po niečom horkom. Na okraji šálky aj na podnose zostali červené vlákna. Šálka zostala neumytá, lebo po kolapse sa všetci starali o Viktora a do kuchyne sa nikto nedostal bez povšimnutia ostatných. Vzorka čaká na laboratórium.' },
+    { icon: '🧾', kind: 'Dokument', text: 'Bloček z lekárne z inštruktorského batohu v chodbe, ktorý jeho majiteľ sám otvoril pred ostatnými: kvapky na spanie, kúpené včera spolu s medom a bylinkovým čajom pre chatu. Kvapky boli medzi bežným nákupom, akoby si ich nikto nemal všimnúť.' },
+    { icon: '📦', kind: 'Fotografia', text: 'V podkroví, kam sa dá dostať len tajnou chodbou z pivnice, je za krabicami schovaná Viktorova kópia zmluvy s developerom, ktorá chýbala zo stola v jedálni, a takmer prázdna fľaštička od kvapiek na spanie — chýba z nej asi tretina. Oboje je položené naraz, akoby to tam niekto odniesol v zhone. Podkrovné okno je zvonku zasnežené a neporušené, ako ukázala kontrola o 20:25, takže tadiaľ nikto nevošiel ani neodišiel.' },
+    { icon: '🍾', kind: 'Fotografia', text: 'V pivnici chýba fľaša slivovice a na polici sú čerstvé odtlačky v prachu. Pivnica bola cez deň otvorená a na noc sa zamkla kódom, ktorý poznajú len domáci. Marekove dlhy dokladá upomienka, ktorú mal v batohu, a večer pil len vodu, hoci tvrdil, že nepije vôbec. Chýbajúca fľaša slivovice sa neskôr našla pod jeho posteľou — stopa slivovice je tým uzavretá a s čajom nesúvisí.' },
+    { icon: '💬', kind: 'Správy', text: 'Petra sama ukázala svoj telefón. Developerovi písala, aby Viktora netlačil do podpisu, že chatu kúpi sama a súrodencov nechá na chate bývať aj pracovať. Čakala na schválenie úveru, ktoré malo prísť zajtra predpoludním, a súrodenci o jej úvere vedeli — hovorilo sa o ňom už včera. Viktorovi čítala správy, kým bol na terase, a vedela o zajtrajšom podpise.' },
+    { icon: '🧥', kind: 'Fotografia', text: 'V chodbe visia dve mokré bundy: Luciina červená, zvonku celá mokrá od snehu a vnútri suchá, a vedľa nej inštruktorova vlastná, mokrá od odhŕňania snehu pri vchode. Na radiátore v chodbe schnú mokré pruhované lyžiarske ponožky, aké vidieť na fotografii z 19:43. Lucia večer fotila hostí bez dovolenia na súťaž.' },
+    { icon: '📄', kind: 'Dokument', text: 'Kópie zmluvy ležali na rôznych miestach: na stole v jedálni zostala developerova kópia predbežnej zmluvy a Viktorova kópia zo stola zmizla. Developer kúpi chatu a chatárka s bratom inštruktorom, ktorí na chate bývajú aj pracujú, majú do mesiaca odísť z bývania aj z práce. O predaji sa na chate hovorilo už včera, podpis Viktora na zmluve chýba a ponuka developera platí len do zajtra do desiatej.' },
   ],
   statements: [
     'Viktorovi som o pol ôsmej uvarila bylinkový čaj, ako každý večer. Šálku som nechala na podnose v kuchyni a išla som prestrieť do jedálne. Keď o štvrť na deväť skolaboval, boli sme pri ňom všetci. Ja som hneď volala lekárku. Viktor je pre mňa ako rodina, nikdy by som mu neublížila.',
@@ -177,7 +177,7 @@ const FLAGSHIP: Record<string, FlagshipMechanics> = {
     evasiveClip: 'expert-otazka-2b',
     clipPrefix: 'expert',
     labText: 'Laboratórium: čiastočný odtlačok má jazvu cez stred a sedí s kartou zamestnanca s jazvou na palci. Modré vlákna z hrany trezora sú z pracovnej bundy údržby.',
-    phoneText: 'Zmazaná správa obnovená. Údržbár písal Marte minulý týždeň po oprave zámku: „Zámok kancelárie drží. A neboj sa — keď si otvárala trezor, pozeral som inde.“',
+    phoneText: 'Zmazaná správa obnovená zo zálohy Martinho telefónu — Marta ju zmazala ako zbytočnú. Údržbár písal Marte minulý týždeň po oprave zámku: „Zámok kancelárie drží. A neboj sa — keď si otvárala trezor, pozeral som inde.“',
     hints: [
       'Kamera o 21:37 je kľúč. Porovnajte ju s Denisovým pozorovaním zo skladu o 21:34 a s výpoveďou toho, kto tvrdí, že o 21:35 už bol doma.',
       'Trezor nebol vypáčený a záznam ukazuje pokusy líšiace sa len poslednou číslicou. Kto videl starý kód a ako Marta kód mení? Pýtajte sa Marty a Eleny a pozrite telefón v kancelárii.',
@@ -188,18 +188,18 @@ const FLAGSHIP: Record<string, FlagshipMechanics> = {
   chata: {
     def: CHATA_CASE,
     extra: CHATA_EXTRA,
-    confront: { 0: [1, 7, 11], 1: [0, 8, 10], 2: [13], 3: [12], 4: [14] },
+    confront: { 0: [11], 1: [0, 8, 10], 2: [13], 3: [12], 4: [14] },
     code: '2691',
     codeOkText: 'Zámok cvakol. Pivnica je otvorená — a za sudmi je tajná chodba do podkrovia.',
     evasive: 'Čo vám mám povedať? Čaj som uvarila ako vždy a Viktorovi som hneď pomáhala. Nič viac neviem.',
     evasiveClip: 'chata-otazka-0b',
     clipPrefix: 'chata',
-    labText: 'Laboratórium: odtlačok v mede na šálke sedí s kartou zamestnankyne chaty, ktorá miešala med. Vo zvyšku čaju sú kvapky na spanie — sedatívum, nie jed — a červené vlákna z lyžiarskej bundy.',
+    labText: 'Laboratórium: odtlačok v mede na šálke sedí s kartou osoby, ktorá miešala med. Vo zvyšku čaju sú kvapky na spanie — sedatívum, nie jed — a ležia pod vrstvou medu, zamiešané do čaju už pri miešaní o 19:39, nie pridané neskôr na povrch. Červené vlákna sú z lyžiarskej bundy.',
     phoneText: 'Zmazaná správa obnovená. Developer písal Viktorovi: „A tí dvaja súrodenci nech si balia veci. Výpoveď z bývania aj práce platí do mesiaca od podpisu. Zajtra ráno o deviatej.“',
     hints: [
-      'Všetci majú alibi na 20:15, keď Viktor skolaboval. Čo ak sa zločin stal skôr? Pozrite časovú os medzi 19:39 a 19:45.',
-      'Červená bunda na kamere nie je Lucia. Hľadajte ponožky v odraze okna na fotografii a rukopis odkazu na podnose.',
-      'Kód pivnice je rok založenia chaty odzadu. Z pivnice vedie tajná chodba do podkrovia, kam sa inak nedostanete.',
+      'Porovnajte čas kolapsu s časom, keď sa čaj pripravoval a podával. Alibi na jednu chvíľu nemusí platiť na druhú.',
+      'Bunda na kamere nemusí patriť tomu, komu sa zdá. Porovnajte fotografiu, odkaz na podnose a veci v chodbe.',
+      'Indícia ku kódu pivnice je v jedálni. Mapa chaty zo zásuvky ukáže aj miesta, kam hostia bežne nechodia.',
     ],
     scene: 'chata-scena',
   },
@@ -328,18 +328,30 @@ export async function pripadListCases(token: string) {
 /** Prípad na hranie bez riešenia (bez culprit/method/motive/place/
  *  time/reveal/lie/key). keyCount je len počet kľúčových dôkazov na
  *  zobrazenie „?/3“ — ktoré to sú, sa prezradí až v pripadJudge. */
+/** Zamieša možnosti obvinenia pri vydaní prípadu, aby správna
+ *  možnosť nebola vždy na rovnakom mieste zoznamu. */
+function shuffled<T>(arr: T[]): T[] {
+  const a = [...arr]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
+}
+
 export async function pripadGetCase(token: string, index: number) {
   await assertPripadToken(token)
   const { c, extra, index: i } = caseAt(index)
+  const mix = !flagshipOf(c)
   return {
     index: i,
     title: c.title,
     intro: c.intro,
     suspects: c.suspects,
-    methods: c.methods,
-    motives: c.motives,
-    places: c.places,
-    times: c.times,
+    methods: mix ? shuffled(c.methods) : c.methods,
+    motives: mix ? shuffled(c.motives) : c.motives,
+    places: mix ? shuffled(c.places) : c.places,
+    times: mix ? shuffled(c.times) : c.times,
     evidence: c.evidence,
     statements: c.statements,
     // Expert: doplňujúce odpovede vydáva až pripadExpertAction,

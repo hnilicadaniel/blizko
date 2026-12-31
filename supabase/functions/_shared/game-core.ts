@@ -4702,7 +4702,7 @@ export async function startGame(code: string, token: string): Promise<void> {
   const players = await fetchPlayers(game.id)
   const introDelayMs = INTRO_DELAY_MS[game.mode] ?? 9000
   // Krčmový kvíz, Hádaj pesničku a Čo je to? sa dajú hrať aj sám (1–10).
-  if (game.mode !== 'kviz' && game.mode !== 'pesnicka' && game.mode !== 'obrazok' && !isBingoGame(game) && !isFaraonGame(game) && players.length < 2) throw new Error('Na hru treba aspoň 2 hráčov.')
+  if (game.mode !== 'kviz' && game.mode !== 'pesnicka' && game.mode !== 'obrazok' && !isBingoGame(game) && !isFaraonGame(game) && !isCloveceGame(game) && players.length < 2) throw new Error('Na hru treba aspoň 2 hráčov.')
   // CAS claim lobby -> playing: dvojklik Štart rozdával dvakrát.
   // Pri chybe rozdávania sa status vráti do lobby.
   const { data: claimedStart } = await supabase
@@ -4818,7 +4818,7 @@ export async function rematch(code: string, token: string): Promise<void> {
     throw new Error('Najprv dokončite rozstrel.')
   }
   const players = await fetchPlayers(game.id)
-  if (game.mode !== 'kviz' && game.mode !== 'pesnicka' && game.mode !== 'obrazok' && !isBingoGame(game) && !isFaraonGame(game) && players.length < 2) throw new Error('Na hru treba aspoň 2 hráčov.')
+  if (game.mode !== 'kviz' && game.mode !== 'pesnicka' && game.mode !== 'obrazok' && !isBingoGame(game) && !isFaraonGame(game) && !isCloveceGame(game) && players.length < 2) throw new Error('Na hru treba aspoň 2 hráčov.')
   // Poistka denného rebríčka: zapíš výsledok, kým odveta vynuluje body
   // (zvyčajne už zapísaný z finále cez getState, vtedy je to no-op).
   await recordFinishedGame(game, players, await fetchMissions(game.id))

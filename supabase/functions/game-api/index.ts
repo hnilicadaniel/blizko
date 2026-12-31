@@ -152,6 +152,14 @@ const ACTIONS: Record<string, (...args: any[]) => Promise<any>> = {
   pripadHint: core.pripadHint,
   pripadJudge: core.pripadJudge,
   pripadExpertAction: core.pripadExpertAction,
+  // Miestnosť Prípadu: hostiteľ po PIN-e vytvorí kód, partia sa
+  // pripája kódom a menom bez PIN-u, vyšetrovanie sa synchronizuje.
+  pripadRoomInfo: core.pripadRoomInfo,
+  pripadCreateRoom: core.pripadCreateRoom,
+  pripadJoinRoom: core.pripadJoinRoom,
+  pripadRoomState: core.pripadRoomState,
+  pripadRoomSync: core.pripadRoomSync,
+  pripadLeaveRoom: core.pripadLeaveRoom,
   // Údržba celej stránky: vstup len s PIN-om zo serverového secretu.
   maintenanceVerifyPin: core.maintenanceVerifyPin,
   // Admin akcie Windows programu (PIN údržby): údržba, hry, push.
@@ -270,6 +278,14 @@ const NO_PING = new Set([
   'pripadHint',
   'pripadJudge',
   'pripadExpertAction',
+  // Miestnosť Prípadu: prvý argument je PIN token alebo kód miestnosti
+  // a panel polluje stav — ping netreba, token nesmie do kanála.
+  'pripadRoomInfo',
+  'pripadCreateRoom',
+  'pripadJoinRoom',
+  'pripadRoomState',
+  'pripadRoomSync',
+  'pripadLeaveRoom',
   'maintenanceVerifyPin',
   'getSiteStatus',
   'adminGetSettings',
@@ -431,6 +447,9 @@ async function readJsonCapped(
 const JOIN_ACTIONS = new Set([
   'joinGame',
   'rejoinGame',
+  'pripadRoomInfo',
+  'pripadJoinRoom',
+  'pripadRoomState',
   'subojJoinTeam',
   'subojRejoinTeam',
   'subojGetState',
@@ -483,10 +502,11 @@ const SCHODY_DAILY_ACTIONS = new Set([
 const FAILCOUNT_GATED_ACTIONS = new Set([
   'joinGame',
   'rejoinGame',
+  'pripadJoinRoom',
   'subojJoinTeam',
   'subojRejoinTeam',
 ])
-const POLLING_ACTIONS = new Set(['getState', 'subojGetState'])
+const POLLING_ACTIONS = new Set(['getState', 'subojGetState', 'pripadRoomState'])
 // Živé ťahy Čmáranice: kresliaci ~12,5/s + hádači adaptívne od
 // 10/s. Pri spoločnej Wi-Fi zdieľa partia jednu IP, všeobecný strop
 // 3 600/min by rýchly kanál pri väčšej partii sám zadusil — preto

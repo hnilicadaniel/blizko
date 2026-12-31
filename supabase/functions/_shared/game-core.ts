@@ -115,7 +115,8 @@ export { REACTION_EMOJIS }
 import { assertModeratorPin, isSubojGame } from './suboj.ts'
 import { envBinding } from './env.ts'
 export { pripadVerifyPin } from './pripad-pin.ts'
-export { pripadListCases, pripadGetCase, pripadHint, pripadJudge, pripadExpertAction } from './pripad.ts'
+export { pripadListCases, pripadGetCase, pripadHint, pripadJudge, pripadExpertAction, pripadRoomInfo, pripadCreateRoom, pripadJoinRoom, pripadRoomState, pripadRoomSync, pripadLeaveRoom } from './pripad.ts'
+import { isPripadRoomGame } from './pripad.ts'
 export { maintenanceVerifyPin } from './maintenance-pin.ts'
 export { getSiteStatus, adminGetSettings, adminSetMaintenance, adminSetGameEnabled, adminSendPush, adminListSubojDopyty } from './admin.ts'
 import { getSiteStatus as _getSiteStatus } from './admin.ts'
@@ -1667,6 +1668,7 @@ function subGameMin(game: Game): number | null {
     return 2
   }
   if (st?.kto || st?.blesk) return 2
+  if (isPripadRoomGame(game)) return 1
   return null
 }
 function isBingoGame(game: Game): boolean {
@@ -1679,6 +1681,8 @@ function isFaraonGame(game: Game): boolean {
   const st = parseModeState<AsociacieState>(game.asociacie_state)
   return !!st?.faraon
 }
+const PRIPAD_ROOM_GUARD_MSG =
+  'Toto je miestnosť Prípadu večera — pripoj sa cez dlaždicu Prípad večera kódom od hostiteľa.'
 
 const WAITING_MSG =
   'Hra je pozastavená — čaká sa na návrat hráča (kódom a rovnakým menom). Hostiteľ ju môže medzitým ukončiť.'
@@ -1822,6 +1826,7 @@ interface LoadedGame {
 async function loadGame(code: string, token: string, expire = true): Promise<LoadedGame> {
   let game = await fetchGame(code)
   if (isSubojGame(game)) throw new Error(SUBOJ_GUARD_MSG)
+  if (isPripadRoomGame(game)) throw new Error(PRIPAD_ROOM_GUARD_MSG)
   if (expire) game = await expireIfNeeded(game)
   // Brána intra: počas intra žiadne herné akcie (odchod/ukončenie
   // idú mimo loadGame alebo so statusom mimo 'playing').
@@ -3554,6 +3559,7 @@ export async function joinGame(
   const clean = validateName(name)
   const game = await fetchGame(code)
   if (isSubojGame(game)) throw new Error(SUBOJ_GUARD_MSG)
+  if (isPripadRoomGame(game)) throw new Error(PRIPAD_ROOM_GUARD_MSG)
   // Bingo (brožúra d5): pripojiť sa dá aj počas rozohratej hry,
   // nový hráč dostane vlastnú kartu.
   if (game.status !== 'lobby' && !(game.status === 'playing' && isBingoGame(game))) {
@@ -3791,6 +3797,7 @@ export async function rejoinGame(
   const clean = name.trim()
   const game = await fetchGame(code)
   if (isSubojGame(game)) throw new Error(SUBOJ_GUARD_MSG)
+  if (isPripadRoomGame(game)) throw new Error(PRIPAD_ROOM_GUARD_MSG)
   // D1: hľadá sa aj medzi odídenými (active=false) — návrat po odchode
   // do bežiacej hry. Aktívny hráč s tým istým menom má prednosť.
   const all = await fetchAllPlayers(game.id)
@@ -3973,6 +3980,7 @@ async function maybeSpecialRound(game: Game): Promise<void> {
 export async function getState(code: string, token: string): Promise<GameState> {
   let game = await fetchGame(code)
   if (isSubojGame(game)) throw new Error(SUBOJ_GUARD_MSG)
+  if (isPripadRoomGame(game)) throw new Error(PRIPAD_ROOM_GUARD_MSG)
   game = await expireIfNeeded(game)
   await maybeSpecialRound(game).catch(() => undefined)
   // Čmáranica: lenivé uzavretie výberu slova / kola po vypršaní času

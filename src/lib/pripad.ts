@@ -106,3 +106,71 @@ export async function expertPripadAction(
 ): Promise<PripadExpertResult> {
   return (await callGameApi('pripadExpertAction', [token, action, a, b, caseIndex])) as PripadExpertResult
 }
+
+/** Miestnosť Prípadu večera (31. 12. 2026): hostiteľ po PIN-e
+ *  vytvorí kód, partia sa pripojí kódom a menom bez PIN-u a
+ *  vyšetrovanie sa všetkým synchronizuje cez snapshot. */
+export type PripadRoomSession = {
+  code: string
+  playerToken: string
+  playerId: string
+  name: string
+  isHost: boolean
+}
+
+export type PripadRoomView = {
+  code: string
+  status: string
+  me: { id: string; name: string; isHost: boolean }
+  players: { id: string; name: string; isHost: boolean }[]
+  version: number
+  snapshot: Record<string, unknown> | null
+}
+
+/** Auth reťazec hosťa pre akcie prípadu — platí len pre prípad,
+ *  ktorý miestnosť práve hrá. */
+export function pripadRoomAuth(session: PripadRoomSession): string {
+  return `room:${session.code}:${session.playerToken}`
+}
+
+export async function pripadRoomInfo(code: string): Promise<boolean> {
+  const res = (await callGameApi('pripadRoomInfo', [code])) as { isPripad: boolean }
+  return res.isPripad === true
+}
+
+export async function createPripadRoom(
+  token: string,
+  name: string,
+  testMode: boolean,
+): Promise<PripadRoomSession> {
+  return (await callGameApi('pripadCreateRoom', [token, name, testMode])) as PripadRoomSession
+}
+
+export async function joinPripadRoom(
+  code: string,
+  name: string,
+  testMode: boolean,
+): Promise<PripadRoomSession> {
+  return (await callGameApi('pripadJoinRoom', [code, name, testMode])) as PripadRoomSession
+}
+
+export async function getPripadRoomState(session: PripadRoomSession): Promise<PripadRoomView> {
+  return (await callGameApi('pripadRoomState', [session.code, session.playerToken])) as PripadRoomView
+}
+
+export async function syncPripadRoom(
+  session: PripadRoomSession,
+  version: number,
+  snapshot: Record<string, unknown> | null,
+): Promise<{ version: number; accepted: boolean }> {
+  return (await callGameApi('pripadRoomSync', [
+    session.code,
+    session.playerToken,
+    version,
+    snapshot,
+  ])) as { version: number; accepted: boolean }
+}
+
+export async function leavePripadRoom(session: PripadRoomSession): Promise<void> {
+  await callGameApi('pripadLeaveRoom', [session.code, session.playerToken])
+}

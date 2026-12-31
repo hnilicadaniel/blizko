@@ -9,7 +9,12 @@ import * as game from './lib/game'
 import './components/bingo.css'
 import './components/faraon.css'
 import { loadSubojSession, readSubojStats, subojApi } from './lib/suboj'
-import { verifyPripadPin } from './lib/pripad'
+import {
+  joinPripadRoom,
+  pripadRoomInfo,
+  verifyPripadPin,
+  type PripadRoomSession,
+} from './lib/pripad'
 import { useAutoAdvance } from './lib/autoAdvance'
 import { bodWord, minutaWord, sekundaWord, skPlural, timWord } from './lib/sk'
 import type {
@@ -6563,6 +6568,30 @@ export default function App() {
   const [pripadPin, setPripadPin] = useState('')
   const [pripadPinBusy, setPripadPinBusy] = useState(false)
   const [pripadPinError, setPripadPinError] = useState('')
+  // Miestnosť Prípadu večera (31. 12. 2026): partia sa pripája kódom
+  // a menom bez PIN-u. Session hosťa/hostiteľa sa drží v zariadení,
+  // aby refresh telefónu hráča nevyhodil z vyšetrovania.
+  const [pripadRoom, setPripadRoomState] = useState<PripadRoomSession | null>(() => {
+    try {
+      const raw = localStorage.getItem('blizko-pripad-room')
+      return raw ? (JSON.parse(raw) as PripadRoomSession) : null
+    } catch {
+      return null
+    }
+  })
+  const setPripadRoom = (session: PripadRoomSession | null) => {
+    setPripadRoomState(session)
+    try {
+      if (session) localStorage.setItem('blizko-pripad-room', JSON.stringify(session))
+      else localStorage.removeItem('blizko-pripad-room')
+    } catch {
+      /* ignore */
+    }
+  }
+  const [pripadJoinCode, setPripadJoinCode] = useState('')
+  const [pripadJoinName, setPripadJoinName] = useState(() => readLastName())
+  const [pripadJoinBusy, setPripadJoinBusy] = useState(false)
+  const [pripadJoinError, setPripadJoinError] = useState('')
   const [subojInitialCode, setSubojInitialCode] = useState('')
   const [subojLive, setSubojLive] = useState<{ live: boolean; teams: number } | null>(null)
   // Vypnuté hry zo servera (admin z Windows programu, 28. 12. 2026).
@@ -6717,6 +6746,35 @@ export default function App() {
       setPripadPinError(e instanceof Error ? e.message : 'Nesprávny PIN.')
     } finally {
       setPripadPinBusy(false)
+    }
+  }
+  // Pripojenie do miestnosti Prípadu kódom a menom — bez PIN-u.
+  const joinPripadParty = async (codeRaw: string, nameRaw: string) => {
+    const code = codeRaw.trim().toUpperCase()
+    const cleanName = nameRaw.trim()
+    if (code.length < 4 || code.length > 6) {
+      setPripadJoinError('Kód miestnosti má 6 znakov — nájdeš ho na telefóne hostiteľa.')
+      return false
+    }
+    if (cleanName.length < 2) {
+      setPripadJoinError('Meno musí mať aspoň 2 znaky, nech ťa kamaráti spoznajú.')
+      return false
+    }
+    setPripadJoinBusy(true)
+    setPripadJoinError('')
+    try {
+      const session = await joinPripadRoom(code, cleanName, game.isTestMode())
+      rememberName(cleanName)
+      setPripadRoom(session)
+      setHomeMode('pripad')
+      setHomeView('game')
+      showIntro('pripad')
+      return true
+    } catch (e) {
+      setPripadJoinError(e instanceof Error ? e.message : 'Pripojenie sa nepodarilo — skús to znova.')
+      return false
+    } finally {
+      setPripadJoinBusy(false)
     }
   }
   // Bot v Chameleónovi: ťahy vykonáva hostiteľov telefón s oneskorením,
@@ -7981,6 +8039,13 @@ export default function App() {
 
   const performJoin = (code: string, cleanName: string, fromQr = false) => {
     void runAction(async () => {
+      // Kód miestnosti Prípadu večera patrí do Prípadu, nie do bežnej
+      // hry — hosť sa pripojí bez PIN-u rovno k partii.
+      if (await pripadRoomInfo(code).catch(() => false)) {
+        const ok = await joinPripadParty(code, cleanName)
+        if (!ok) throw new Error('Pripojenie do miestnosti Prípadu sa nepodarilo.')
+        return
+      }
       try {
         try {
           // Najprv návrat podľa mena (existujúci hráč), inak nové pripojenie.
@@ -10347,7 +10412,7 @@ export default function App() {
                   <SlovneSchody onPlayingChange={setSchodyPlaying} introPaused={introMode === 'schody'} />
                 </Suspense>
               )}
-              {homeView === 'game' && homeMode === 'pripad' && !pripadToken && (
+              {homeView === 'game' && homeMode === 'pripad' && !pripadToken && !pripadRoom && (
                 <section className="form-card pripad-pin-gate" aria-label="PIN pre Prípad večera">
                   <div className="panel-body">
                     <div className="pripad-pin-dog" aria-hidden="true"><MascotImg mode="pripad" size={130} /></div>
@@ -10380,12 +10445,55 @@ export default function App() {
                     >
                       {pripadPinBusy ? 'Overujem…' : '🔐 Odomknúť'}
                     </button>
+                    <hr />
+                    <h3>👥 Pripojiť sa k partii</h3>
+                    <p className="muted">Hostiteľ ti ukáže kód miestnosti. PIN netreba — stačí kód a tvoje meno.</p>
+                    <label htmlFor="pripad-join-code">Kód miestnosti</label>
+                    <input
+                      id="pripad-join-code"
+                      autoComplete="off"
+                      autoCapitalize="characters"
+                      value={pripadJoinCode}
+                      onChange={(e) => {
+                        setPripadJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))
+                        setPripadJoinError('')
+                      }}
+                      placeholder="Napr. ABCDEF"
+                    />
+                    <label htmlFor="pripad-join-name">Tvoje meno</label>
+                    <input
+                      id="pripad-join-name"
+                      autoComplete="off"
+                      value={pripadJoinName}
+                      onChange={(e) => {
+                        setPripadJoinName(e.target.value)
+                        setPripadJoinError('')
+                      }}
+                      placeholder="Napr. Ferko"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') void joinPripadParty(pripadJoinCode, pripadJoinName)
+                      }}
+                    />
+                    {pripadJoinError && <p className="pripad-pin-error" role="alert">{pripadJoinError}</p>}
+                    <button
+                      type="button"
+                      className="btn primary big"
+                      disabled={pripadJoinBusy || pripadJoinCode.length < 4 || pripadJoinName.trim().length < 2}
+                      onClick={() => void joinPripadParty(pripadJoinCode, pripadJoinName)}
+                    >
+                      {pripadJoinBusy ? 'Pripájam…' : '👥 Pripojiť sa k partii'}
+                    </button>
                   </div>
                 </section>
               )}
-              {homeView === 'game' && homeMode === 'pripad' && pripadToken && (
+              {homeView === 'game' && homeMode === 'pripad' && (pripadToken || pripadRoom) && (
                 <Suspense fallback={<p className="muted"><span className="spinner" aria-hidden="true" /> Otváram dôkazný spis…</p>}>
-                  <PripadPanel token={pripadToken} onTokenExpired={() => setPripadToken(null)} />
+                  <PripadPanel
+                    token={pripadToken}
+                    roomSession={pripadRoom}
+                    onRoomSession={setPripadRoom}
+                    onTokenExpired={() => setPripadToken(null)}
+                  />
                 </Suspense>
               )}
               {homeView === 'game' && homeMode !== 'schody' && homeMode !== 'pripad' && (

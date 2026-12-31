@@ -228,3 +228,10 @@
 .story-log{margin:8px 0 16px;padding-left:22px;color:#e9dfc6;line-height:1.65}
 .story-log li{margin:7px 0}
 .story-log li::marker{color:#e8c95a;font-weight:900}
+.pripad-roombox{border:1.5px solid rgba(212,175,55,.55);border-radius:14px;padding:14px;margin:0 0 14px;background:linear-gradient(170deg,rgba(212,175,55,.10),rgba(0,0,0,.25));text-align:center}
+.pripad-roombox p{margin:6px 0}
+.pripad-room-code{font-size:2.6rem;font-weight:900;letter-spacing:.18em;color:#f5e6c4;margin:4px 0;text-shadow:0 2px 14px rgba(212,175,55,.35)}
+.pripad-room-qr{display:flex;justify-content:center;margin:8px 0}
+.pripad-room-qr svg{background:#fff;padding:8px;border-radius:10px}
+.pripad-room-players{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0}
+.pripad-room-player{border:1.5px solid rgba(212,175,55,.45);border-radius:999px;padding:6px 14px;background:#17142a;font-weight:700}

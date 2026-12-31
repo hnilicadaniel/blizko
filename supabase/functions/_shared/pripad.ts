@@ -6,6 +6,7 @@
 // podaní obvinenia. Možnosti obvinenia (methods/motives/places/times)
 // a doplňujúce otázky (followups) idú s prípadom, ako doteraz v UI.
 import { assertPripadToken } from './pripad-pin.ts'
+import type { Game, Player } from './db.ts'
 import {
   CASE_EXTRA_BASE,
   PRIPAD_CASES_BASE,
@@ -229,9 +230,9 @@ export async function pripadExpertAction(
   b?: unknown,
   caseIndex?: unknown,
 ): Promise<PripadExpertResult> {
-  await assertPripadToken(token)
   const idx = caseIndex === undefined || caseIndex === null ? PRIPAD_EXPERT_INDEX : Number(caseIndex)
   const { c } = caseAt(idx)
+  await assertPripadAccess(token, idx)
   const flag = flagshipOf(c)
   if (!flag) throw new Error('Taká akcia neexistuje.')
   const m = FLAGSHIP[flag]
@@ -340,8 +341,8 @@ function shuffled<T>(arr: T[]): T[] {
 }
 
 export async function pripadGetCase(token: string, index: number) {
-  await assertPripadToken(token)
   const { c, extra, index: i } = caseAt(index)
+  await assertPripadAccess(token, i)
   const mix = !flagshipOf(c)
   return {
     index: i,
@@ -368,8 +369,8 @@ export async function pripadGetCase(token: string, index: number) {
 
 /** Text nápovedy zo servera; hintNo je 1..3 (poradie obálok). */
 export async function pripadHint(token: string, index: number, hintNo: number) {
-  await assertPripadToken(token)
-  const { c, extra } = caseAt(index)
+  const { c, extra, index: i } = caseAt(index)
+  await assertPripadAccess(token, i)
   const flag = flagshipOf(c)
   const hints = flag
     ? FLAGSHIP[flag].hints
@@ -398,8 +399,8 @@ export type PripadChoice = {
  *  doteraz v klientovi; bonus za rýchlosť a odpočet nápovedí si
  *  klient pripočíta sám (pozná čas, obtiažnosť a počet nápovedí). */
 export async function pripadJudge(token: string, index: number, choice: PripadChoice) {
-  await assertPripadToken(token)
-  const { c, extra } = caseAt(index)
+  const { c, extra, index: i } = caseAt(index)
+  await assertPripadAccess(token, i)
   const pick = (v: unknown) => (typeof v === 'string' ? v : '')
   const chosen = {
     culprit: pick(choice?.culprit),
@@ -434,4 +435,400 @@ export async function pripadJudge(token: string, index: number, choice: PripadCh
     lie: extra.lie,
     key: extra.key,
   }
+}
+
+// ---------------------------------------------------------------------------
+// Miestnosť Prípadu večera (31. 12. 2026): Daniel sa sťažoval, že sa
+// k nemu hráči nemôžu pripojiť — Prípad bol len na jednom telefóne
+// (mená oddelené čiarkou) a ostatných zastavila PIN brána. Teraz
+// hostiteľ po PIN-e vytvorí miestnosť s kódom ako v ostatných hrách,
+// partia sa pripojí kódom a menom BEZ PIN-u (PIN je rovnaký aj pre
+// údržbu a moderátora, nesmie sa rozdávať) a vyšetrovanie sa všetkým
+// synchronizuje cez snapshot v games.asociacie_state.pripad.
+// Miestnosť žije v tabuľkách games/players (režim asociacie), takže
+// netreba migráciu; bežné akcie hier ju odmietnu (guard v game-core),
+// aby kód z domova neskončil v lobby Horúceho symbolu.
+// Hosťovský prístup k prípadu: auth 'room:KÓD:tokenHráča' platí len
+// pre prípad, ktorý miestnosť práve hrá — zoznam prípadov ani iné
+// prípady si hosť bez PIN-u nevytiahne.
+// ---------------------------------------------------------------------------
+
+export interface PripadRoomState {
+  version: number
+  /** Snapshot vyšetrovania z klientského panela (otvorené dôkazy,
+   *  časomiera ako endsAt, konfrontácie, obvinenie, výsledok…). */
+  snapshot: Record<string, unknown> | null
+  createdAt: string
+}
+
+function roomOf(game: Game): PripadRoomState | null {
+  if (game.mode !== 'asociacie') return null
+  const raw = (game.asociacie_state as { pripad?: unknown } | null)?.pripad
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Partial<PripadRoomState>
+  return {
+    version: typeof r.version === 'number' ? r.version : 0,
+    snapshot: r.snapshot && typeof r.snapshot === 'object'
+      ? (r.snapshot as Record<string, unknown>)
+      : null,
+    createdAt: typeof r.createdAt === 'string' ? r.createdAt : game.created_at,
+  }
+}
+
+/** Je táto hra miestnosťou Prípadu? (guard pre bežné akcie hier) */
+export function isPripadRoomGame(game: Game): boolean {
+  return roomOf(game) !== null
+}
+
+/** DB modul sa načítava lenivo: pripad.ts importuje aj jednotkový
+ *  test v node, kde jsr:@supabase/supabase-js z db.ts neexistuje. */
+let dbMod: typeof import('./db.ts') | null = null
+async function db(): Promise<typeof import('./db.ts')> {
+  dbMod ??= await import('./db.ts')
+  return dbMod
+}
+
+function bratislavaDay(now = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Bratislava',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now)
+}
+
+async function bumpStats(games: number, players: number, day = bratislavaDay()): Promise<void> {
+  try {
+    await (await db()).supabase.rpc('increment_daily_stats', { p_day: day, p_games: games, p_players: players })
+  } catch {
+    // Štatistika je len doplnok — ticho ignorovať.
+  }
+}
+
+const isTestName = (name: string) => /^zz/i.test(name.trim())
+const isTestPlayer = (testMode: unknown, name: string) => testMode === true || isTestName(name)
+
+/** Testovacia partia sa do štatistík neráta nikdy (Daniel 31. 12.
+ *  2026) — ak test vstúpi do započítanej miestnosti, spätne sa
+ *  odpočíta partia aj hráči pred ním, ako v ostatných hrách. */
+async function markRoomTestAndUncount(game: Game, playersBefore: Player[]): Promise<void> {
+  if (game.is_test) return
+  try {
+    const { data, error } = await (await db()).supabase
+      .from('games')
+      .update({ is_test: true })
+      .eq('id', game.id)
+      .or('is_test.is.null,is_test.eq.false')
+      .select('id')
+      .maybeSingle()
+    if (error || !data) return
+    game.is_test = true
+    const byDay = new Map<string, { games: number; players: number }>()
+    const add = (day: string, g: number, p: number) => {
+      const row = byDay.get(day) ?? { games: 0, players: 0 }
+      row.games += g
+      row.players += p
+      byDay.set(day, row)
+    }
+    add(bratislavaDay(new Date(game.created_at)), -1, 0)
+    for (const pl of playersBefore) {
+      if (pl.is_bot || isTestName(pl.name)) continue
+      add(bratislavaDay(new Date(pl.created_at)), 0, -1)
+    }
+    await Promise.all([...byDay.entries()].map(([day, row]) => bumpStats(row.games, row.players, day)))
+  } catch {
+    // Odpočet je poistka, nie dôvod zhodiť pripojenie.
+  }
+}
+
+function validateRoomName(name: unknown): string {
+  const clean = typeof name === 'string' ? name.trim() : ''
+  if (clean.length < 2) throw new Error('Meno musí mať aspoň 2 znaky, nech ťa kamaráti spoznajú.')
+  if (clean.length > 20) throw new Error('Meno môže mať najviac 20 znakov.')
+  return clean
+}
+
+async function fetchRoomGame(code: unknown): Promise<{ game: Game; room: PripadRoomState }> {
+  if (!(await db()).isValidGameCode(code)) throw new Error('Miestnosť s týmto kódom neexistuje.')
+  const { data, error } = await (await db()).supabase
+    .from('games')
+    .select('*')
+    .eq('code', String(code).trim().toUpperCase())
+    .maybeSingle()
+  const room = data ? roomOf(data as Game) : null
+  if (error || !data || !room) throw new Error('Miestnosť s týmto kódom neexistuje.')
+  return { game: data as Game, room }
+}
+
+async function fetchRoomPlayers(gameId: string, activeOnly = true): Promise<Player[]> {
+  let q = (await db()).supabase.from('players').select('*').eq('game_id', gameId)
+  if (activeOnly) q = q.eq('active', true)
+  const { data, error } = await q.order('created_at', { ascending: true })
+  if (error) throw new Error('Miestnosť sa nepodarilo načítať.')
+  return (data ?? []) as Player[]
+}
+
+async function touchRoomPlayer(playerId: string): Promise<void> {
+  try {
+    await (await db()).supabase.from('players').update({ last_seen_at: new Date().toISOString() }).eq('id', playerId)
+  } catch {
+    // Bez stĺpca heartbeat len chýba, pripojenie beží ďalej.
+  }
+}
+
+async function authRoomPlayer(
+  code: unknown,
+  playerToken: unknown,
+): Promise<{ game: Game; room: PripadRoomState; me: Player }> {
+  const { game, room } = await fetchRoomGame(code)
+  if (typeof playerToken !== 'string' || !playerToken) {
+    throw new Error('Tento telefón v miestnosti nie je prihlásený.')
+  }
+  const { data, error } = await (await db()).supabase
+    .from('players')
+    .select('*')
+    .eq('game_id', game.id)
+    .eq('token_hash', await (await db()).hashToken(playerToken))
+    .eq('active', true)
+    .maybeSingle()
+  if (error || !data) throw new Error('Tento telefón v miestnosti nie je prihlásený.')
+  return { game, room, me: data as Player }
+}
+
+/** Prístup k prípadu: PIN token (hostiteľ/sólo) alebo hosťovský
+ *  'room:KÓD:token' — ten platí len pre prípad, ktorý miestnosť
+ *  práve hrá podľa snapshotu. */
+async function assertPripadAccess(auth: string, caseIndex: number): Promise<void> {
+  if (typeof auth === 'string' && auth.startsWith('room:')) {
+    const rest = auth.slice('room:'.length)
+    const sep = rest.indexOf(':')
+    if (sep < 0) throw new Error('Prístup do miestnosti vypršal — pripoj sa znova kódom.')
+    const { room } = await authRoomPlayer(rest.slice(0, sep), rest.slice(sep + 1))
+    const current = room.snapshot?.caseIdx
+    if (typeof current !== 'number' || current !== caseIndex) {
+      throw new Error('Tento prípad vaša miestnosť práve nehrá.')
+    }
+    return
+  }
+  await assertPripadToken(auth)
+}
+
+/** Patrí kód miestnosti Prípadu? Domovské „Pripojiť sa kódom“ aj QR
+ *  podľa toho hosťa pošlú do Prípadu namiesto bežnej hry. */
+export async function pripadRoomInfo(code: string): Promise<{ isPripad: boolean }> {
+  if (!(await db()).isValidGameCode(code)) return { isPripad: false }
+  const { data } = await (await db()).supabase
+    .from('games')
+    .select('mode, asociacie_state')
+    .eq('code', String(code).trim().toUpperCase())
+    .maybeSingle()
+  return { isPripad: !!data && roomOf(data as Game) !== null }
+}
+
+/** Hostiteľ (po PIN-e) vytvorí miestnosť a dostane kód pre partiu. */
+export async function pripadCreateRoom(
+  token: string,
+  name: string,
+  testMode?: boolean,
+): Promise<{ code: string; playerToken: string; playerId: string; name: string; isHost: boolean }> {
+  await assertPripadToken(token)
+  const clean = validateRoomName(name)
+  let game: Game | null = null
+  let code = ''
+  for (let attempt = 0; attempt < 8; attempt++) {
+    code = (await db()).generateGameCode()
+    const { data, error } = await (await db()).supabase
+      .from('games')
+      .insert({
+        code,
+        status: 'lobby',
+        mode: 'asociacie',
+        duration_seconds: null,
+        ends_at: null,
+        round: 1,
+        target_score: null,
+        asociacie_state: {
+          pripad: { version: 0, snapshot: null, createdAt: new Date().toISOString() },
+        },
+      })
+      .select()
+      .single()
+    if (!error && data) {
+      game = data as Game
+      break
+    }
+    if (error && (error as { code?: string }).code !== '23505') {
+      console.error('pripadCreateRoom insert zlyhal:', JSON.stringify(error))
+      throw new Error('Miestnosť sa nepodarilo vytvoriť.')
+    }
+  }
+  if (!game) throw new Error('Miestnosť sa nepodarilo vytvoriť.')
+  const playerToken = (await db()).generateToken()
+  const { data: player, error: playerError } = await (await db()).supabase
+    .from('players')
+    .insert({
+      game_id: game.id,
+      name: clean,
+      token_hash: await (await db()).hashToken(playerToken),
+      is_host: true,
+      is_bot: false,
+      active: true,
+    })
+    .select()
+    .single()
+  if (playerError || !player) throw new Error('Hráča sa nepodarilo pridať.')
+  await (await db()).supabase.from('games').update({ host_player_id: (player as Player).id }).eq('id', game.id)
+  await touchRoomPlayer((player as Player).id)
+  if (isTestPlayer(testMode, clean)) {
+    await (await db()).supabase.from('games').update({ is_test: true }).eq('id', game.id)
+  } else {
+    await bumpStats(1, 1)
+  }
+  return { code, playerToken, playerId: (player as Player).id, name: clean, isHost: true }
+}
+
+/** Pripojenie partie kódom a menom — bez PIN-u, aj počas vyšetrovania
+ *  (neskorý hosť skočí rovno do rozbehnutého prípadu). Rovnaké meno
+ *  po odpojení/refreshi sa vráti na svoje miesto, aktívne meno
+ *  druhý telefón nepreberie. */
+export async function pripadJoinRoom(
+  code: string,
+  name: string,
+  testMode?: boolean,
+): Promise<{ code: string; playerToken: string; playerId: string; name: string; isHost: boolean }> {
+  const clean = validateRoomName(name)
+  const { game } = await fetchRoomGame(code)
+  const all = await fetchRoomPlayers(game.id, false)
+  const active = all.filter((p) => p.active && !p.is_bot)
+  const existing = all.find((p) => !p.is_bot && p.name.toLowerCase() === clean.toLowerCase())
+  const joiningTest = isTestPlayer(testMode, clean)
+  const alreadyTest = game.is_test === true || all.some((p) => !p.is_bot && isTestName(p.name))
+
+  if (existing) {
+    const lastSeen = existing.last_seen_at ? Date.parse(existing.last_seen_at) : 0
+    if (existing.active && Date.now() - lastSeen < 90_000) {
+      throw new Error('Toto meno už v miestnosti je. Vyber si iné.')
+    }
+    // Návrat po refreshi/odpojení: nový token, rovnaké miesto aj hostiteľstvo.
+    const playerToken = (await db()).generateToken()
+    const { error } = await (await db()).supabase
+      .from('players')
+      .update({ token_hash: await (await db()).hashToken(playerToken), active: true })
+      .eq('id', existing.id)
+    if (error) throw new Error('Pripojenie sa nepodarilo — skús to znova.')
+    await touchRoomPlayer(existing.id)
+    if (joiningTest && !alreadyTest) {
+      await markRoomTestAndUncount(game, all.filter((p) => p.id !== existing.id))
+    }
+    return {
+      code: game.code,
+      playerToken,
+      playerId: existing.id,
+      name: existing.name,
+      isHost: existing.is_host,
+    }
+  }
+
+  if (active.length >= 10) throw new Error('Miestnosť je plná (najviac 10 hráčov).')
+  const playerToken = (await db()).generateToken()
+  const { data: player, error } = await (await db()).supabase
+    .from('players')
+    .insert({
+      game_id: game.id,
+      name: clean,
+      token_hash: await (await db()).hashToken(playerToken),
+      is_host: false,
+      is_bot: false,
+      active: true,
+    })
+    .select()
+    .single()
+  if (error || !player) throw new Error('Hráča sa nepodarilo pridať.')
+  // Rekontrola kapacity po inserte (súbežné pripojenia).
+  const after = await fetchRoomPlayers(game.id)
+  if (after.filter((p) => !p.is_bot).length > 10) {
+    await (await db()).supabase.from('players').delete().eq('id', (player as Player).id)
+    throw new Error('Miestnosť je plná (najviac 10 hráčov).')
+  }
+  await touchRoomPlayer((player as Player).id)
+  if (joiningTest || alreadyTest) {
+    if (joiningTest && !alreadyTest) await markRoomTestAndUncount(game, all)
+  } else {
+    await bumpStats(0, 1)
+  }
+  return { code: game.code, playerToken, playerId: (player as Player).id, name: clean, isHost: false }
+}
+
+/** Stav miestnosti pre polling panela: hráči + snapshot vyšetrovania. */
+export async function pripadRoomState(code: string, playerToken: string) {
+  const { game, room, me } = await authRoomPlayer(code, playerToken)
+  await touchRoomPlayer(me.id)
+  const players = await fetchRoomPlayers(game.id)
+  return {
+    code: game.code,
+    status: game.status,
+    me: { id: me.id, name: me.name, isHost: me.is_host },
+    players: players
+      .filter((p) => !p.is_bot)
+      .map((p) => ({ id: p.id, name: p.name, isHost: p.is_host })),
+    version: room.version,
+    snapshot: room.snapshot,
+  }
+}
+
+/** Zápis snapshotu vyšetrovania. Verzia rastie s každou akciou
+ *  ktoréhokoľvek hráča; starší zápis (súbeh dvoch telefónov) server
+ *  odmietne vrátením aktuálnej verzie a klient si stav dotiahne. */
+export async function pripadRoomSync(
+  code: string,
+  playerToken: string,
+  version: number,
+  snapshot: Record<string, unknown> | null,
+): Promise<{ version: number; accepted: boolean }> {
+  const { game, room } = await authRoomPlayer(code, playerToken)
+  const v = Number(version)
+  if (!Number.isInteger(v) || v <= room.version) {
+    return { version: room.version, accepted: false }
+  }
+  if (snapshot !== null && (typeof snapshot !== 'object' || Array.isArray(snapshot))) {
+    throw new Error('Neplatný stav vyšetrovania.')
+  }
+  if (snapshot && JSON.stringify(snapshot).length > 60_000) {
+    throw new Error('Stav vyšetrovania je príliš veľký.')
+  }
+  const caseIdx = snapshot?.caseIdx
+  if (caseIdx !== null && caseIdx !== undefined) caseAt(caseIdx)
+  const status = snapshot?.result ? 'finished' : caseIdx != null ? 'playing' : 'lobby'
+  const next: PripadRoomState = { ...room, version: v, snapshot }
+  // CAS na verzii: zápis prejde len, ak medzitým nikto nezapísal novší.
+  const { data, error } = await (await db()).supabase
+    .from('games')
+    .update({ asociacie_state: { pripad: next }, status })
+    .eq('id', game.id)
+    .eq('asociacie_state->pripad->>version', String(room.version))
+    .select('id')
+    .maybeSingle()
+  if (error) throw new Error('Stav sa nepodarilo uložiť — skús to znova.')
+  if (!data) {
+    const fresh = await fetchRoomGame(code)
+    return { version: fresh.room.version, accepted: false }
+  }
+  return { version: v, accepted: true }
+}
+
+/** Odchod z miestnosti. Hostiteľstvo prejde na najskôr pripojeného,
+ *  prázdna miestnosť sa zmaže. */
+export async function pripadLeaveRoom(code: string, playerToken: string): Promise<{ ok: boolean }> {
+  const { game, me } = await authRoomPlayer(code, playerToken)
+  await (await db()).supabase.from('players').update({ active: false, is_host: false }).eq('id', me.id)
+  const remaining = (await fetchRoomPlayers(game.id)).filter((p) => !p.is_bot)
+  if (remaining.length === 0) {
+    await (await db()).supabase.from('games').delete().eq('id', game.id)
+    return { ok: true }
+  }
+  if (me.is_host && !remaining.some((p) => p.is_host)) {
+    await (await db()).supabase.from('players').update({ is_host: true }).eq('id', remaining[0].id)
+    await (await db()).supabase.from('games').update({ host_player_id: remaining[0].id }).eq('id', game.id)
+  }
+  return { ok: true }
 }

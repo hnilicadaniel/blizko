@@ -1450,6 +1450,8 @@ const RETRYABLE_ACTIONS = new Set([
   'subojLiveStatus',
   'subojHighScores',
   'updateSymbolSettings',
+  'pripadRoomInfo',
+  'pripadRoomState',
 ])
 
 // Presun servera na Cloudflare (29. 12. 2026): prepni na 'cloudflare'

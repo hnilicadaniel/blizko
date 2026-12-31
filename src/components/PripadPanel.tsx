@@ -1,16 +1,26 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import './pripad.css'
 import { bodWord } from '../lib/sk'
 import {
+  createPripadRoom,
   expertPripadAction,
   getPripadCase,
   getPripadHint,
+  getPripadRoomState,
   judgePripad,
+  leavePripadRoom,
   listPripadCases,
+  pripadRoomAuth,
+  syncPripadRoom,
   type PripadCaseMeta,
   type PripadCaseView,
   type PripadJudgeResult,
+  type PripadRoomSession,
 } from '../lib/pripad'
+
+const QRCodeSVG = lazy(() =>
+  import('qrcode.react').then((m) => ({ default: m.QRCodeSVG })),
+)
 import { isTestMode, isTestPlayerName } from '../lib/game'
 
 /** Prípad večera — nový dizajn ako počítačová detektívna hra
@@ -385,10 +395,22 @@ function defaultDetectiveName(): string {
 
 type Tab = 'scena' | 'mapa' | 'dokazy' | 'vypovede' | 'nastenka' | 'zapisnik' | 'obvinit'
 
-export default function PripadPanel({ token, onTokenExpired }: {
-  token: string
+export default function PripadPanel({ token, roomSession, onRoomSession, onTokenExpired }: {
+  /** PIN token hostiteľa/sóla; hosť miestnosti ho nemá (null). */
+  token: string | null
+  /** Miestnosť partie, ak je hráč pripojený kódom. */
+  roomSession?: PripadRoomSession | null
+  onRoomSession?: (s: PripadRoomSession | null) => void
   onTokenExpired: () => void
 }) {
+  const [party, setParty] = useState<PripadRoomSession | null>(roomSession ?? null)
+  const [roomPlayers, setRoomPlayers] = useState<{ id: string; name: string; isHost: boolean }[]>([])
+  const [roomBusy, setRoomBusy] = useState(false)
+  const [roomError, setRoomError] = useState('')
+  /** Auth pre akcie prípadu: PIN token, alebo hosťovský prístup
+   *  miestnosti (platí len pre práve hraný prípad). */
+  const auth = token ?? (party ? pripadRoomAuth(party) : '')
+  const canStart = !party || party.isHost
   const [names, setNames] = useState(defaultDetectiveName)
   const [minutes, setMinutes] = useState(60)
   const [difficulty, setDifficulty] = useState<'ľahká' | 'stredná' | 'ťažká'>('stredná')
@@ -460,12 +482,27 @@ export default function PripadPanel({ token, onTokenExpired }: {
   const hintBusyRef = useRef(false)
   const judgeBusyRef = useRef(false)
   const visitedRoomsRef = useRef<Set<string>>(new Set())
+  // Synchronizácia miestnosti: verzia snapshotu, časomiera ako
+  // absolútny koniec (endsAt) a poistka proti ozvene vlastného zápisu.
+  const roomVersionRef = useRef(0)
+  const roomSnapshotJsonRef = useRef('')
+  const applyingRemoteUntilRef = useRef(0)
+  const endsAtRef = useRef<number | null>(null)
+  const pausedLeftRef = useRef<number | null>(null)
+  const caseIdxRef = useRef<number | null>(null)
+  /** Snapshot sa smie zapisovať až po prvom načítaní miestnosti —
+   *  inak by čerstvo pripojený hosť prepísal vyšetrovanie prázdnym
+   *  počiatočným stavom skôr, než mu polling dotiahne ten pravý. */
+  const roomReadyRef = useRef(false)
+  const roomPollFailsRef = useRef(0)
   const addStory = (line: string) =>
     setStoryLog((log) => (log[log.length - 1] === line ? log : [...log, line]))
 
   const players = useMemo(
-    () => names.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 10),
-    [names],
+    () => party
+      ? roomPlayers.map((p) => p.name)
+      : names.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 10),
+    [names, party, roomPlayers],
   )
   const c = caseData
   const flag = c?.flagship ? FLAGSHIP[c.flagship] : undefined
@@ -487,11 +524,12 @@ export default function PripadPanel({ token, onTokenExpired }: {
   onTokenExpiredRef.current = onTokenExpired
   const fail = (e: unknown, setError: (msg: string) => void) => {
     const msg = e instanceof Error ? e.message : 'Niečo sa pokazilo — skús to znova.'
-    if (msg.includes('vypršal')) onTokenExpiredRef.current()
+    if (msg.includes('vypršal') && token) onTokenExpiredRef.current()
     else setError(msg)
   }
 
   useEffect(() => {
+    if (!token) return
     let alive = true
     setListError('')
     listPripadCases(token)
@@ -501,20 +539,24 @@ export default function PripadPanel({ token, onTokenExpired }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, listReload])
 
+  // Časomiera beží od absolútneho konca (endsAt), aby všetky
+  // telefóny v miestnosti videli rovnaký čas aj po pripojení
+  // uprostred vyšetrovania. Sólo hra si endsAt nastaví pri intre.
   useEffect(() => {
     if (!c || !introDone || paused || result || timedOut) return
-    const id = window.setInterval(() => {
-      setLeft((s) => {
-        if (s <= 1) {
-          if (c.flagship === 'chata') return s - 1
-          window.clearInterval(id)
-          if (c.flagship) setTimedOut(true)
-          else setTab('obvinit')
-          return 0
-        }
-        return s - 1
-      })
-    }, 1000)
+    const tick = () => {
+      if (endsAtRef.current == null) return
+      const s = Math.ceil((endsAtRef.current - Date.now()) / 1000)
+      if (s <= 0 && c.flagship !== 'chata') {
+        setLeft(0)
+        if (c.flagship) setTimedOut(true)
+        else setTab('obvinit')
+        return
+      }
+      setLeft(s)
+    }
+    tick()
+    const id = window.setInterval(tick, 500)
     return () => window.clearInterval(id)
   }, [c, introDone, paused, result, timedOut])
 
@@ -525,6 +567,8 @@ export default function PripadPanel({ token, onTokenExpired }: {
 
   /** Strhne čas za akciu (Expert režim) a ukáže hlášku v dialógu. */
   const spendTime = (mins: number, msg: string) => {
+    if (endsAtRef.current != null) endsAtRef.current -= mins * 60_000
+    if (pausedLeftRef.current != null) pausedLeftRef.current -= mins * 60
     setLeft((s) => (chata ? s - mins * 60 : Math.max(0, s - mins * 60)))
     setPenalties((p) => p + mins)
     setDialogue(`${msg} (−${mins} min)`)
@@ -556,13 +600,16 @@ export default function PripadPanel({ token, onTokenExpired }: {
   }
 
   const start = async (i: number) => {
-    if (loadingCase !== null) return
+    if (loadingCase !== null || !canStart) return
     setLoadingCase(i)
     setCaseError('')
     try {
-      const data = await getPripadCase(token, i)
+      const data = await getPripadCase(auth, i)
       setCaseData(data)
       setCaseIdx(i)
+      caseIdxRef.current = i
+      endsAtRef.current = null
+      pausedLeftRef.current = null
       setTab('scena')
       const preOpened = !data.expert && difficulty === 'ľahká' ? new Set([0, 7]) : new Set<number>()
       openedRef.current = new Set(preOpened)
@@ -608,7 +655,11 @@ export default function PripadPanel({ token, onTokenExpired }: {
   }
 
   const closeCase = () => {
+    if (party && !party.isHost) { void leaveRoom(); return }
     setCaseIdx(null)
+    caseIdxRef.current = null
+    endsAtRef.current = null
+    pausedLeftRef.current = null
     setCaseData(null)
     setResult(null)
     setHints([])
@@ -616,13 +667,250 @@ export default function PripadPanel({ token, onTokenExpired }: {
     stopAudio()
   }
 
+  // --- Miestnosť partie (31. 12. 2026) ---
+  // Hostiteľ po PIN-e vytvorí kód, ostatní sa pripoja kódom a menom
+  // bez PIN-u. Každá akcia ktoréhokoľvek hráča sa zapíše ako
+  // snapshot vyšetrovania a ostatné telefóny si ho do 2 s dotiahnu,
+  // takže všetci vidia rovnaké dôkazy, čas aj obvinenie.
+  const createRoom = async () => {
+    if (!token || roomBusy) return
+    setRoomBusy(true)
+    setRoomError('')
+    try {
+      const hostName = players[0] || defaultDetectiveName()
+      const session = await createPripadRoom(token, hostName, isTestMode())
+      roomVersionRef.current = 0
+      roomSnapshotJsonRef.current = ''
+      roomReadyRef.current = true
+      setParty(session)
+      setRoomPlayers([{ id: session.playerId, name: session.name, isHost: true }])
+      onRoomSession?.(session)
+    } catch (e) {
+      setRoomError(e instanceof Error ? e.message : 'Miestnosť sa nepodarilo vytvoriť.')
+    } finally {
+      setRoomBusy(false)
+    }
+  }
+
+  const leaveRoom = async () => {
+    if (!party) return
+    const session = party
+    setParty(null)
+    setRoomPlayers([])
+    roomReadyRef.current = false
+    roomVersionRef.current = 0
+    roomSnapshotJsonRef.current = ''
+    onRoomSession?.(null)
+    // Hosť bez PIN-u sa vráti na bránu, hostiteľ pokračuje sólo.
+    setCaseIdx(null)
+    caseIdxRef.current = null
+    setCaseData(null)
+    setResult(null)
+    stopAudio()
+    try { await leavePripadRoom(session) } catch { /* odchod je lokálny aj bez servera */ }
+  }
+
+  /** Snapshot celého vyšetrovania na synchronizáciu miestnosti. */
+  const buildSnapshot = (): Record<string, unknown> => ({
+    caseIdx,
+    minutes,
+    difficulty,
+    introDone,
+    endsAt: endsAtRef.current,
+    pausedLeft: pausedLeftRef.current,
+    paused,
+    timedOut,
+    leftSec: left,
+    opened: [...opened],
+    pinned: [...pinned],
+    hints,
+    room,
+    codeSolved,
+    labDone,
+    labResult,
+    phoneDone,
+    confronted: [...confronted],
+    asked: [...asked],
+    expertAnswers,
+    trust,
+    storyLog,
+    dialogue,
+    penalties,
+    weatherBlocked,
+    choice,
+    result,
+    notes,
+    ownRows,
+  })
+
+  /** Aplikuje snapshot z iného telefónu (bez ozveny späť na server). */
+  const applySnapshot = async (snap: Record<string, unknown>) => {
+    applyingRemoteUntilRef.current = Date.now() + 1500
+    const numArr = (v: unknown): number[] =>
+      Array.isArray(v) ? v.filter((x): x is number => typeof x === 'number') : []
+    const nextCase = typeof snap.caseIdx === 'number' ? snap.caseIdx : null
+    if (typeof snap.minutes === 'number') setMinutes(snap.minutes)
+    if (snap.difficulty === 'ľahká' || snap.difficulty === 'stredná' || snap.difficulty === 'ťažká') {
+      setDifficulty(snap.difficulty)
+    }
+    endsAtRef.current = typeof snap.endsAt === 'number' ? snap.endsAt : null
+    pausedLeftRef.current = typeof snap.pausedLeft === 'number' ? snap.pausedLeft : null
+    setPaused(snap.paused === true)
+    setTimedOut(snap.timedOut === true)
+    setIntroDone(snap.introDone === true)
+    if (endsAtRef.current != null && snap.introDone === true && !snap.result) {
+      setLeft(Math.ceil((endsAtRef.current - Date.now()) / 1000))
+    } else if (typeof snap.leftSec === 'number') {
+      setLeft(snap.leftSec)
+    }
+    const openedNext = new Set(numArr(snap.opened))
+    openedRef.current = new Set(openedNext)
+    setOpened(openedNext)
+    setPinned(new Set(numArr(snap.pinned)))
+    setHints(Array.isArray(snap.hints) ? snap.hints.filter((h): h is string => typeof h === 'string') : [])
+    if (typeof snap.room === 'string') setRoom(snap.room)
+    setCodeSolved(snap.codeSolved === true)
+    codeSolvedRef.current = snap.codeSolved === true
+    setLabDone(snap.labDone === true)
+    labDoneRef.current = snap.labDone === true
+    setLabResult(typeof snap.labResult === 'string' ? snap.labResult : '')
+    setPhoneDone(snap.phoneDone === true)
+    phoneDoneRef.current = snap.phoneDone === true
+    setConfronted(new Set(numArr(snap.confronted)))
+    setAsked(new Set(numArr(snap.asked)))
+    setExpertAnswers(
+      snap.expertAnswers && typeof snap.expertAnswers === 'object'
+        ? (snap.expertAnswers as Record<number, string>)
+        : {},
+    )
+    setTrust(
+      snap.trust && typeof snap.trust === 'object'
+        ? (snap.trust as Record<number, 'verim' | 'neverim'>)
+        : {},
+    )
+    setStoryLog(Array.isArray(snap.storyLog) ? snap.storyLog.filter((x): x is string => typeof x === 'string') : [])
+    setDialogue(typeof snap.dialogue === 'string' ? snap.dialogue : '')
+    setPenalties(typeof snap.penalties === 'number' ? snap.penalties : 0)
+    setWeatherBlocked(snap.weatherBlocked === true)
+    if (snap.choice && typeof snap.choice === 'object') {
+      setChoice(snap.choice as typeof choice)
+    }
+    setResult(
+      snap.result && typeof snap.result === 'object'
+        ? (snap.result as { score: number; verdict: PripadJudgeResult })
+        : null,
+    )
+    if (typeof snap.notes === 'string') setNotes(snap.notes)
+    setOwnRows(
+      Array.isArray(snap.ownRows)
+        ? (snap.ownRows as { time: string; what: string }[])
+        : [],
+    )
+    if (nextCase !== caseIdxRef.current) {
+      caseIdxRef.current = nextCase
+      setCaseIdx(nextCase)
+      if (nextCase === null) {
+        setCaseData(null)
+        stopAudio()
+      } else {
+        try {
+          const data = await getPripadCase(auth, nextCase)
+          if (caseIdxRef.current === nextCase) {
+            setCaseData(data)
+            setTab('scena')
+            visitedRoomsRef.current = new Set(
+              data.flagship ? [FLAGSHIP[data.flagship].startRoom] : [],
+            )
+          }
+        } catch (e) {
+          fail(e, setCaseError)
+        }
+      }
+    }
+  }
+
+  // Polling miestnosti: hráči + novší snapshot z iného telefónu.
+  useEffect(() => {
+    if (!party) return
+    let alive = true
+    const poll = async () => {
+      try {
+        const view = await getPripadRoomState(party)
+        if (!alive) return
+        roomReadyRef.current = true
+        roomPollFailsRef.current = 0
+        setRoomPlayers(view.players)
+        if (view.me.isHost !== party.isHost) {
+          const next = { ...party, isHost: view.me.isHost }
+          setParty(next)
+          onRoomSession?.(next)
+        }
+        if (view.version > roomVersionRef.current && view.snapshot) {
+          roomVersionRef.current = view.version
+          roomSnapshotJsonRef.current = JSON.stringify(view.snapshot)
+          await applySnapshot(view.snapshot)
+        } else if (view.version > roomVersionRef.current) {
+          roomVersionRef.current = view.version
+        }
+      } catch (e) {
+        // Výpadok siete: ďalší poll o 2 s to dobehne. Miestnosť, ktorá
+        // už neexistuje (hostiteľ ju zrušil), hosťa po pár pokusoch
+        // pustí späť na bránu namiesto večného čakania.
+        const msg = e instanceof Error ? e.message : ''
+        if (msg.includes('neexistuje') || msg.includes('nie je prihlásený')) {
+          roomPollFailsRef.current += 1
+          if (roomPollFailsRef.current >= 3 && alive) {
+            setRoomError('Miestnosť už neexistuje — hostiteľ ju zrušil.')
+            void leaveRoom()
+          }
+        }
+      }
+    }
+    void poll()
+    const id = window.setInterval(() => void poll(), 2000)
+    return () => { alive = false; window.clearInterval(id) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [party?.code, party?.playerToken])
+
+  // Zápis snapshotu po každej akcii (debounce, bez ozveny z pollingu).
+  useEffect(() => {
+    if (!party || !roomReadyRef.current) return
+    if (Date.now() < applyingRemoteUntilRef.current) return
+    const snap = buildSnapshot()
+    const json = JSON.stringify(snap)
+    if (json === roomSnapshotJsonRef.current) return
+    const id = window.setTimeout(() => {
+      if (Date.now() < applyingRemoteUntilRef.current) return
+      const version = roomVersionRef.current + 1
+      void syncPripadRoom(party, version, snap)
+        .then((res) => {
+          if (res.accepted) {
+            roomVersionRef.current = res.version
+            roomSnapshotJsonRef.current = json
+          } else if (res.version > roomVersionRef.current) {
+            // Súbeh dvoch telefónov: novší stav si dotiahne polling.
+            roomVersionRef.current = res.version
+            roomSnapshotJsonRef.current = ''
+          }
+        })
+        .catch(() => { /* ďalšia akcia/polling stav dobehne */ })
+    }, 350)
+    return () => window.clearTimeout(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    party, caseIdx, minutes, difficulty, introDone, paused, timedOut,
+    opened, pinned, hints, room, codeSolved, labDone, labResult,
+    phoneDone, confronted, asked, expertAnswers, trust, storyLog,
+    dialogue, penalties, weatherBlocked, choice, result, notes, ownRows,
+  ])
+
   const openHint = async () => {
     if (!c || caseIdx === null || !introDone || hintBusy || hintBusyRef.current || hints.length >= c.hintCount) return
     hintBusyRef.current = true
     setHintBusy(true)
     setHintError('')
     try {
-      const hintText = await getPripadHint(token, caseIdx, hints.length + 1)
+      const hintText = await getPripadHint(auth, caseIdx, hints.length + 1)
       setHints((h) => [...h, hintText])
       if (expert) spendTime(5, 'Nápoveda z centrály.')
     } catch (e) {
@@ -639,9 +927,11 @@ export default function PripadPanel({ token, onTokenExpired }: {
     setJudgeBusy(true)
     setJudgeError('')
     try {
-      const verdict = await judgePripad(token, caseIdx, choice)
+      const verdict = await judgePripad(auth, caseIdx, choice)
       const speed = Math.round((expert ? 10 : 20) * Math.max(0, left / (totalMinutes * 60)))
       const score = Math.min(100, Math.max(0, verdict.baseScore + speed - (expert ? 0 : hints.length * hintCost)))
+      endsAtRef.current = null
+      pausedLeftRef.current = null
       setResult({ score, verdict })
       stopAudio()
       if (
@@ -726,7 +1016,7 @@ export default function PripadPanel({ token, onTokenExpired }: {
     actionBusyRef.current = true
     setActionBusy(true)
     try {
-      const r = await expertPripadAction(token, 'code', codeInput.trim(), undefined, caseIdx ?? undefined)
+      const r = await expertPripadAction(auth, 'code', codeInput.trim(), undefined, caseIdx ?? undefined)
       if (r.ok) {
         codeSolvedRef.current = true
         setCodeSolved(true)
@@ -754,7 +1044,7 @@ export default function PripadPanel({ token, onTokenExpired }: {
     actionBusyRef.current = true
     setActionBusy(true)
     try {
-      const r = await expertPripadAction(token, action, undefined, undefined, caseIdx ?? undefined)
+      const r = await expertPripadAction(auth, action, undefined, undefined, caseIdx ?? undefined)
       if (action === 'lab') {
         labDoneRef.current = true
         setLabDone(true)
@@ -787,7 +1077,7 @@ export default function PripadPanel({ token, onTokenExpired }: {
     actionBusyRef.current = true
     setActionBusy(true)
     try {
-      const r = await expertPripadAction(token, 'followup', i, undefined, caseIdx ?? undefined)
+      const r = await expertPripadAction(auth, 'followup', i, undefined, caseIdx ?? undefined)
       setAsked((a) => new Set(a).add(i))
       setExpertAnswers((m) => ({ ...m, [i]: r.text }))
       spendTime(2, r.text)
@@ -805,7 +1095,7 @@ export default function PripadPanel({ token, onTokenExpired }: {
     actionBusyRef.current = true
     setActionBusy(true)
     try {
-      const r = await expertPripadAction(token, 'confront', suspect, evIdx, caseIdx ?? undefined)
+      const r = await expertPripadAction(auth, 'confront', suspect, evIdx, caseIdx ?? undefined)
       if (r.ok) {
         setConfronted((s) => new Set(s).add(suspect))
         setAsked((a) => new Set(a).add(suspect))
@@ -864,9 +1154,68 @@ export default function PripadPanel({ token, onTokenExpired }: {
     : 0
   const chapter = chapters[chapterIdx]
 
+  if (!c && party && !token) {
+    // Hosť bez PIN-u: čaká, kým hostiteľ vyberie prípad. Kód aj
+    // hráči sú vidieť, prípad sa otvorí sám zo snapshotu.
+    return (
+      <section className="pripad-panel">
+        <div className="pripad-roombox">
+          <p className="pripad-kicker">MIESTNOSŤ PRÍPADU VEČERA</p>
+          <p className="pripad-room-code">{party.code}</p>
+          <p>Si pripojený ako <strong>{party.name}</strong>. {party.isHost
+            ? 'Si hostiteľ, ale PIN ti vypršal alebo si obnovil stránku — odíď z miestnosti a zadaj PIN znova, prípad potom vyberieš ty.'
+            : 'PIN netreba — vyšetrovanie sa ti otvorí samo, keď hostiteľ vyberie prípad.'}</p>
+          <p className="label">👥 Pripojení hráči ({roomPlayers.length}/10)</p>
+          <div className="pripad-room-players">
+            {roomPlayers.map((pl) => (
+              <span key={pl.id} className="pripad-room-player">{pl.isHost ? '👑 ' : ''}{pl.name}</span>
+            ))}
+            {roomPlayers.length === 0 && <span className="pripad-muted">Načítavam hráčov…</span>}
+          </div>
+          {!party.isHost && <p className="pripad-muted"><span className="spinner" aria-hidden="true" /> Čaká sa na hostiteľa…</p>}
+          {roomError && <p className="pripad-alert" role="alert">{roomError}</p>}
+          {caseError && <p className="pripad-alert" role="alert">{caseError}</p>}
+          <button type="button" className="btn ghost" onClick={() => void leaveRoom()}>🚪 Odísť z miestnosti</button>
+        </div>
+      </section>
+    )
+  }
+
   if (!c) {
     return (
       <section className="pripad-panel">
+        <div className="pripad-roombox">
+          <p className="pripad-kicker">👥 HRAŤ S PARTIOU NA VIACERÝCH TELEFÓNOCH</p>
+          {!party ? (
+            <>
+              <p>Vytvor miestnosť a ukáž partii kód. Ostatní sa pripoja kódom a menom — <strong>PIN im netreba</strong> a vyšetrovanie budete mať všetci rovnaké na každom telefóne.</p>
+              <button type="button" className="btn pripad-start" disabled={roomBusy} onClick={() => void createRoom()}>
+                {roomBusy ? 'Vytváram miestnosť…' : '🔑 Vytvoriť miestnosť pre partiu'}
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="pripad-muted small">Kód miestnosti — ukáž ho partii (pripojenie kódom na domovskej obrazovke alebo cez Prípad večera):</p>
+              <p className="pripad-room-code">{party.code}</p>
+              <div className="pripad-room-qr">
+                <Suspense fallback={null}>
+                  <QRCodeSVG value={`https://blizko.win/?code=${party.code}`} size={132} fgColor="#171233" bgColor="#ffffff" />
+                </Suspense>
+              </div>
+              <p className="pripad-muted small">Alebo nech partia naskenuje QR fotoaparátom — stačí zadať meno.</p>
+              <p className="label">👥 Pripojení hráči ({roomPlayers.length}/10)</p>
+              <div className="pripad-room-players">
+                {roomPlayers.map((pl) => (
+                  <span key={pl.id} className="pripad-room-player">{pl.isHost ? '👑 ' : ''}{pl.name}</span>
+                ))}
+                {roomPlayers.length === 0 && <span className="pripad-muted">Zatiaľ len ty — čaká sa na partiu…</span>}
+              </div>
+              <p className="pripad-muted small">Vyber prípad nižšie a partii sa otvorí na všetkých telefónoch naraz.</p>
+              <button type="button" className="btn ghost small" onClick={() => void leaveRoom()}>🚪 Zrušiť miestnosť</button>
+            </>
+          )}
+          {roomError && <p className="pripad-alert" role="alert">{roomError}</p>}
+        </div>
         <div className="pripad-hero">
           <ExhibitImage name="expert-scena" alt="" className="pripad-hero-img" />
           <div className="pripad-hero-shade" />
@@ -929,10 +1278,12 @@ export default function PripadPanel({ token, onTokenExpired }: {
           </div>
         </div>
 
-        <label className="pripad-field">
-          Hráči (mená oddelené čiarkou, max 10)
-          <input value={names} onChange={(e) => setNames(e.target.value)} maxLength={200} />
-        </label>
+        {!party && (
+          <label className="pripad-field">
+            Hráči na tomto telefóne (mená oddelené čiarkou, max 10)
+            <input value={names} onChange={(e) => setNames(e.target.value)} maxLength={200} />
+          </label>
+        )}
 
         <h3 className="pripad-archive-title">Archív prípadov</h3>
         <p className="pripad-muted">50 prípadov v novom dizajne. Pri archíve si volíte dĺžku a obtiažnosť.</p>
@@ -998,6 +1349,7 @@ export default function PripadPanel({ token, onTokenExpired }: {
           <span>🔎 {opened.size}/{c.evidence.length}</span>
           <span>🗝️ {keyFound ?? '?'}/{c.keyCount}</span>
           <span>👥 {players.length || 1}</span>
+          {party && <span>🔑 {party.code}</span>}
         </div>
         <div className="hud-actions">
           {expert && (
@@ -1011,11 +1363,15 @@ export default function PripadPanel({ token, onTokenExpired }: {
             </button>
           )}
           {!expert && (
-            <button type="button" className="btn ghost small" onClick={() => setPaused((p) => !p)}>
+            <button type="button" className="btn ghost small" onClick={() => {
+              if (!paused) { pausedLeftRef.current = left; endsAtRef.current = null }
+              else { endsAtRef.current = Date.now() + left * 1000; pausedLeftRef.current = null }
+              setPaused((p) => !p)
+            }}>
               {paused ? '▶️ Pokračovať' : '☕ Prestávka'}
             </button>
           )}
-          <button type="button" className="btn ghost small" onClick={closeCase}>← Spisy</button>
+          <button type="button" className="btn ghost small" onClick={closeCase}>{party && !party.isHost ? '🚪 Odísť z miestnosti' : '← Spisy'}</button>
         </div>
       </header>
       <p className="hud-objective">🎯 {introDone ? objective : 'Vypočujte si intro príbehu. Časomiera zatiaľ stojí.'}</p>
@@ -1024,8 +1380,10 @@ export default function PripadPanel({ token, onTokenExpired }: {
         <div className="pripad-timeout" role="alert">
           <h3>⏰ Čas vypršal</h3>
           <p>60 minút je preč a obvinenie nepadlo. Páchateľ medzitým zmizol aj s peniazmi. Expert prípad zvládnu len tí najlepší — skúste to znova a šetrite čas na presunoch a analýzach.</p>
-          <button type="button" className="btn pripad-start" onClick={() => caseIdx !== null && void start(caseIdx)}>↻ Skúsiť znova</button>
-          <button type="button" className="btn ghost" onClick={closeCase}>← Spisy</button>
+          {canStart
+            ? <button type="button" className="btn pripad-start" onClick={() => caseIdx !== null && void start(caseIdx)}>↻ Skúsiť znova</button>
+            : <p className="pripad-muted">Hostiteľ môže prípad spustiť znova.</p>}
+          <button type="button" className="btn ghost" onClick={closeCase}>{party && !party.isHost ? '🚪 Odísť z miestnosti' : '← Spisy'}</button>
         </div>
       )}
 
@@ -1051,7 +1409,7 @@ export default function PripadPanel({ token, onTokenExpired }: {
             <p>{opened.size === 0 ? (c.flagship ? STORY[c.flagship].prologue : c.intro) : chapter.text}</p>
             {!introDone && (
               <div className="pripad-actions">
-                <button type="button" className="btn pripad-start" onClick={() => { stopAudio(); setIntroDone(true); addStory('Vyšetrovanie sa začalo. Časomiera beží.') }}>
+                <button type="button" className="btn pripad-start" onClick={() => { stopAudio(); endsAtRef.current = Date.now() + left * 1000; pausedLeftRef.current = null; setIntroDone(true); addStory('Vyšetrovanie sa začalo. Časomiera beží.') }}>
                   ▶ Začať vyšetrovanie — spustiť časomieru
                 </button>
                 <span className="pripad-muted small">⏸️ Čas zatiaľ stojí, intro si môžete vypočuť celé.</span>
@@ -1486,8 +1844,8 @@ export default function PripadPanel({ token, onTokenExpired }: {
             </div>
           )}
           <div className="pripad-actions">
-            <button type="button" className="btn pripad-start" onClick={() => caseIdx !== null && void start(caseIdx)}>↻ Hrať znova</button>
-            <button type="button" className="btn ghost" onClick={closeCase}>Ďalší prípad</button>
+            {canStart && <button type="button" className="btn pripad-start" onClick={() => caseIdx !== null && void start(caseIdx)}>↻ Hrať znova</button>}
+            <button type="button" className="btn ghost" onClick={closeCase}>{party && !party.isHost ? '🚪 Odísť z miestnosti' : 'Ďalší prípad'}</button>
           </div>
         </div>
       )}

@@ -7334,3 +7334,23 @@ html[data-season='silvester'] .app .suboj-canvas-wrap {
   .game-tile-suboj-mascot img,
   .game-tile-suboj-mascot svg { width: 150px !important; max-height: 172px; }
 }
+
+/* Po finále: návrat domov a nová hra (31. 12. 2026) — prilepené
+   dole, aby boli vidieť aj pri dlhom finále, nie len malé Odísť hore. */
+.finale-actions {
+  position: sticky;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 20;
+  display: flex;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 18px;
+  border: 1px solid rgba(212, 175, 55, 0.55);
+  background: rgba(10, 8, 32, 0.92);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(8px);
+}
+.finale-actions .btn {
+  flex: 1;
+  min-height: 54px;
+}

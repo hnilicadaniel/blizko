@@ -7602,6 +7602,53 @@ export default function App() {
     stopTicking()
   }, [refreshPushState])
 
+  // Po finále (31. 12. 2026): veľké tlačidlá Späť domov / Nová hra.
+  // Malé „Odísť" hore hráč prehliadol a po dennej výzve nemal ako
+  // zapnúť ďalšiu hru. Nová hra otvorí nastavenie tej istej hry
+  // s predvyplneným menom; odchod zo skončenej hry je best-effort,
+  // domov sa ide aj pri výpadku spojenia.
+  const leaveFinishedGame = (destination: 'home' | 'new') => {
+    if (!session || !state) return
+    const s = session
+    const mode: HomeMode = state.asociacie?.faraon
+      ? 'faraon'
+      : state.asociacie?.bingo
+        ? 'bingo'
+        : state.asociacie?.blesk
+          ? 'blesk'
+          : state.asociacie?.kto
+            ? 'ktoznas'
+            : state.mode === 'guess'
+              ? 'hadaj'
+              : state.mode === 'kresli'
+                ? 'cmaranica'
+                : state.mode === 'chameleon' ||
+                    state.mode === 'hadajkto' ||
+                    state.mode === 'asociacie' ||
+                    state.mode === 'neprezrad' ||
+                    state.mode === 'kviz' ||
+                    state.mode === 'pesnicka' ||
+                    state.mode === 'obrazok'
+                  ? state.mode
+                  : 'blizko'
+    if (state.me.name) setName(state.me.name)
+    void runAction(async () => {
+      try {
+        await game.leaveGame(s.code, s.token)
+      } catch {
+        /* skončená hra — domov sa ide aj tak */
+      }
+      goHome()
+      if (destination === 'new') {
+        setHomeMode(mode)
+        setHomeTab('domov')
+        setHomeView('game')
+        setCreateOpen(true)
+        setJoinOpen(false)
+      }
+    })
+  }
+
   // Tlačidlo Späť (13. 12. 2026): appka si vkladá history záznamy pre
   // obrazovky (domov / stránka režimu / Pravidlá / Viac / hra), aby Späť
   // išlo o krok späť v appke, nie von z webu. Listovanie karuselom
@@ -14154,6 +14201,27 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
                   Ak chcete hrať znova, hostiteľ môže rozdávať nové úlohy.
                 </p>
               ))}
+
+            {!tbActive && (
+              <div className="finale-actions">
+                <button
+                  type="button"
+                  className="btn primary big"
+                  disabled={acting}
+                  onClick={() => leaveFinishedGame('new')}
+                >
+                  ＋ Nová hra
+                </button>
+                <button
+                  type="button"
+                  className="btn ghost big"
+                  disabled={acting}
+                  onClick={() => leaveFinishedGame('home')}
+                >
+                  🏠 Späť domov
+                </button>
+              </div>
+            )}
           </>
         )}
 

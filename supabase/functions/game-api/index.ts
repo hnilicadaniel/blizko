@@ -170,6 +170,8 @@ const ACTIONS: Record<string, (...args: any[]) => Promise<any>> = {
   adminSendPush: core.adminSendPush,
   // Dopyty z blizko.win/subojmozgov do Kalendára večerov v programe.
   adminListSubojDopyty: core.adminListSubojDopyty,
+  // Stráženie hlásení chýb: len počet + čas posledného, bez textu.
+  bugReportStats: core.bugReportStats,
   // Súboj mozgov (16. 12. 2026)
   subojVerifyPin: core.subojVerifyPin,
   subojCreateEvening: core.subojCreateEvening,
@@ -293,6 +295,7 @@ const NO_PING = new Set([
   'adminSetGameEnabled',
   'adminSendPush',
   'adminListSubojDopyty',
+  'bugReportStats',
   'subojVerifyPin',
   'subojArchive',
   'subojLeague',
@@ -668,6 +671,10 @@ export async function handleGameApiRequest(req: Request): Promise<Response> {
   if (action === 'createGame') {
     limited = rateLimited(`create:${ip}`, 30, 60_000) || limited
   }
+  if (action === 'bugReportStats') {
+    // Stráženie volá 2× denne; strop je len proti zneužitiu.
+    limited = rateLimited(`bug-stats:${ip}`, 60, 60_000) || limited
+  }
   if (action === 'reportBug') {
     limited = rateLimited(`report-bug:${ip}`, 5, 60 * 60_000) || limited
   }
@@ -684,6 +691,8 @@ export async function handleGameApiRequest(req: Request): Promise<Response> {
   const ADMIN_OR_PUBLIC = new Set([
     'maintenanceVerifyPin', 'getSiteStatus', 'adminGetSettings',
     'adminSetMaintenance', 'adminSetGameEnabled', 'adminSendPush', 'adminListSubojDopyty',
+    // Stráženie hlásení musí vidieť počet aj počas údržby.
+    'bugReportStats',
     // Editor balíčkov je chránený moderátorským PIN-om a Daniel ho
     // používa z Windows programu aj počas údržby stránky.
     'subojEditorPacks', 'subojEditorGetPack', 'subojEditorSaveQuestion',

@@ -297,3 +297,24 @@ export async function adminListSubojDopyty() {
     .filter((d: SubojDopyt | null): d is SubojDopyt => !!d && !!d.id && !!d.podnik)
   return { dopyty }
 }
+
+/** Stráženie hlásení chýb (31. 12. 2026): po presune na Cloudflare
+ *  hlásenia žijú v D1, staré Supabase RPC bug_report_stats ich už
+ *  nevidí. Táto akcia vracia len počet skutočných hlásení a čas
+ *  posledného — žiadny text, meno ani e-mail. Dopyty Súboja
+ *  (hlavička „DOPYT SÚBOJ MOZGOV“) sa nepočítajú, tie si program
+ *  sťahuje cez adminListSubojDopyty. Bez PIN-u, ako getSiteStatus;
+ *  počet a čas nie sú citlivé a stráženie beží bez prihlásenia. */
+export async function bugReportStats() {
+  const { data, error, count } = await supabase
+    .from('bug_reports')
+    .select('created_at', { count: 'exact' })
+    .not('message', 'ilike', 'DOPYT SÚBOJ MOZGOV%')
+    .order('created_at', { ascending: false })
+    .limit(1)
+  if (error) throw new Error('Hlásenia sa nepodarilo načítať.')
+  return {
+    count: count ?? 0,
+    latest_at: (data?.[0]?.created_at as string | undefined) ?? null,
+  }
+}

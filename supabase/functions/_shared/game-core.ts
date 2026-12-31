@@ -118,7 +118,7 @@ export { pripadVerifyPin } from './pripad-pin.ts'
 export { pripadListCases, pripadGetCase, pripadHint, pripadJudge, pripadExpertAction, pripadRoomInfo, pripadCreateRoom, pripadJoinRoom, pripadRoomState, pripadRoomSync, pripadLeaveRoom } from './pripad.ts'
 import { isPripadRoomGame } from './pripad.ts'
 export { maintenanceVerifyPin } from './maintenance-pin.ts'
-export { getSiteStatus, adminGetSettings, adminSetMaintenance, adminSetGameEnabled, adminSendPush, adminListSubojDopyty } from './admin.ts'
+export { getSiteStatus, adminGetSettings, adminSetMaintenance, adminSetGameEnabled, adminSendPush, adminListSubojDopyty, bugReportStats } from './admin.ts'
 import { getSiteStatus as _getSiteStatus } from './admin.ts'
 import { sendClaimPushDirect } from './claim-push.ts'
 export {

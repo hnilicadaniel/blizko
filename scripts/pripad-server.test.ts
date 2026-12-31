@@ -21,7 +21,7 @@ const { pripadVerifyPin, assertPripadToken } =
   await import('../supabase/functions/_shared/pripad-pin.ts')
 const { maintenanceVerifyPin, maintenanceTokenValid, maintenanceActive } =
   await import('../supabase/functions/_shared/maintenance-pin.ts')
-const { pripadListCases, pripadGetCase, pripadHint, pripadJudge } =
+const { pripadListCases, pripadGetCase, pripadHint, pripadJudge, pripadExpertAction } =
   await import('../supabase/functions/_shared/pripad.ts')
 const { PRIPAD_CASES_BASE, CASE_EXTRA_BASE } =
   await import('../supabase/functions/_shared/data/pripadCasesBase.ts')
@@ -120,10 +120,10 @@ for (let i = 0; i < 51; i++) {
   if (FORBIDDEN.some((f) => f in view)) redacted = false
   if (view.methods.length !== 4 || view.motives.length !== 4 ||
     view.places.length !== 4 || view.times.length !== 4 ||
-    view.followups.length !== 4 || view.keyCount !== (i < 50 ? EXTRA[i].key.length : 5) ||
+    view.followups.length !== (i < 50 ? 4 : 0) || view.keyCount !== (i < 50 ? EXTRA[i].key.length : 5) ||
     view.hintCount !== 3 || !view.scene) redacted = false
 }
-check('getCase všetkých 51: bez riešenia, možnosti aj followups áno', redacted)
+check('getCase všetkých 51: bez riešenia; Expert followups nevydáva', redacted)
 await throws('getCase mimo rozsahu', () => pripadGetCase(token, 51), 'neexistuje')
 await throws('getCase záporný index', () => pripadGetCase(token, -1), 'neexistuje')
 
@@ -170,6 +170,42 @@ await throws('neúplné obvinenie neprejde',
 await throws('judge bez tokenu neprejde',
   () => pripadJudge('', 0, { culprit: 'ZzNikto', method: 'x', motive: 'x', place: 'x', time: 'x' }),
   'vypršal')
+
+console.log('Expert akcie (server)')
+const expertView = await pripadGetCase(token, 50)
+check('Expert: 12 dôkazov, 4 výpovede, followups prázdne',
+  expertView.evidence.length === 12 && expertView.statements.length === 4 &&
+  expertView.followups.length === 0)
+const evasive = await pripadExpertAction(token, 'followup', 2)
+check('Expert: páchateľ na otázku uhýba, bez priznania',
+  evasive.ok && evasive.clip === 'expert-otazka-2b' && !evasive.text.includes('v kancelárii som bol'))
+const martaAnswer = await pripadExpertAction(token, 'followup', 0)
+check('Expert: Marta odpovie o zámku a jazve',
+  martaAnswer.ok && martaAnswer.text.includes('jazvu'))
+const broken = await pripadExpertAction(token, 'confront', 2, 2)
+check('Expert: konfrontácia páchateľa s kamerou zlomí výpoveď',
+  broken.ok && broken.text.includes('v kancelárii som bol'))
+const wrongConfront = await pripadExpertAction(token, 'confront', 2, 3)
+check('Expert: zlá konfrontácia neprejde', !wrongConfront.ok)
+const goodCode = await pripadExpertAction(token, 'code', '1947')
+const badCode = await pripadExpertAction(token, 'code', '1974')
+check('Expert: kód skladu z kalendára sedí, rok samotný nie', goodCode.ok && !badCode.ok)
+const lab = await pripadExpertAction(token, 'lab')
+const phone = await pripadExpertAction(token, 'phone')
+check('Expert: lab aj telefón vydajú text zo servera',
+  lab.ok && lab.text.includes('jazva') && phone.ok && phone.text.includes('Zámok'))
+await throws('Expert akcia bez tokenu neprejde',
+  () => pripadExpertAction('', 'lab'), 'vypršal')
+await throws('Expert neznáma akcia neprejde',
+  () => pripadExpertAction(token, 'hack'), 'neexistuje')
+const expertHints = [await pripadHint(token, 50, 1), await pripadHint(token, 50, 2), await pripadHint(token, 50, 3)]
+check('Expert nápovedy sedia s časovou osou',
+  expertHints[0].text.includes('21:35') && expertHints[1].text.includes('Marty a Eleny'))
+const expertVerdict = await pripadJudge(token, 50, {
+  culprit: expertView.suspects[2], method: expertView.methods[0],
+  motive: expertView.motives[0], place: expertView.places[0], time: expertView.times[2],
+})
+check('Expert správne obvinenie: 100 bodov', expertVerdict.baseScore === 100)
 
 console.log(`\n${passed} prešlo, ${failed} zlyhalo`)
 if (failed > 0) process.exit(1)

@@ -150,6 +150,7 @@ const ACTIONS: Record<string, (...args: any[]) => Promise<any>> = {
   pripadGetCase: core.pripadGetCase,
   pripadHint: core.pripadHint,
   pripadJudge: core.pripadJudge,
+  pripadExpertAction: core.pripadExpertAction,
   // Údržba celej stránky: vstup len s PIN-om zo serverového secretu.
   maintenanceVerifyPin: core.maintenanceVerifyPin,
   // Admin akcie Windows programu (PIN údržby): údržba, hry, push.
@@ -267,6 +268,7 @@ const NO_PING = new Set([
   'pripadGetCase',
   'pripadHint',
   'pripadJudge',
+  'pripadExpertAction',
   'maintenanceVerifyPin',
   'getSiteStatus',
   'adminGetSettings',

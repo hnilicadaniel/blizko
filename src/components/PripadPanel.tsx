@@ -327,7 +327,7 @@ export default function PripadPanel({ token, onTokenExpired }: {
     audioRef.current?.pause()
     setPlaying(clip)
     try {
-      const url = await mediaUrl(`/pripad-dabing/${clip}.b64.txt?v=2`, 'audio/mpeg')
+      const url = await mediaUrl(`/pripad-dabing/${clip}.b64.txt?v=3`, 'audio/mpeg')
       const audio = new Audio(url)
       audioRef.current = audio
       audio.onended = () => setPlaying(null)

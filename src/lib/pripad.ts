@@ -29,6 +29,8 @@ export type PripadCaseView = {
   times: string[]
   evidence: { icon: string; kind: string; text: string }[]
   statements: string[]
+  /** Archív: doplňujúce odpovede s prípadom. Expert: prázdne,
+   *  odpovede vydáva server cez expertPripadAction. */
   followups: string[]
   premium: boolean
   expert?: boolean
@@ -85,4 +87,18 @@ export async function judgePripad(
   choice: PripadChoice,
 ): Promise<PripadJudgeResult> {
   return (await callGameApi('pripadJudge', [token, index, choice])) as PripadJudgeResult
+}
+
+/** Výsledok Expert akcie zo servera (konfrontácie, kód skladu,
+ *  laboratórium, telefón, doplňujúce odpovede). Správne odpovede
+ *  aj kód skladu žijú len na serveri, nie v klientskom bundle. */
+export type PripadExpertResult = { ok: boolean; text: string; clip?: string }
+
+export async function expertPripadAction(
+  token: string,
+  action: 'followup' | 'confront' | 'code' | 'lab' | 'phone',
+  a?: string | number,
+  b?: number,
+): Promise<PripadExpertResult> {
+  return (await callGameApi('pripadExpertAction', [token, action, a, b])) as PripadExpertResult
 }

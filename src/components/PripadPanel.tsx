@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import './pripad.css'
 import { bodWord } from '../lib/sk'
 import {
+  expertPripadAction,
   getPripadCase,
   getPripadHint,
   judgePripad,
@@ -28,13 +29,13 @@ const EXPERT_PORTRAITS = ['expert-marta', 'expert-denis', 'expert-jozef', 'exper
 const EXPERT_ROOMS = [
   { id: 'sala', label: 'Sála', x: 24, y: 34, evidence: [10] },
   { id: 'kancelaria', label: 'Kancelária', x: 76, y: 22, evidence: [0, 1, 5, 6, 8] },
-  { id: 'chodba', label: 'Chodba', x: 52, y: 68, evidence: [3] },
+  { id: 'chodba', label: 'Chodba', x: 52, y: 68, evidence: [3, 2] },
   { id: 'sklad', label: 'Sklad 🔒', x: 16, y: 84, evidence: [9] },
   { id: 'dvor', label: 'Zadný dvor', x: 79, y: 72, evidence: [7, 11] },
 ] as const
-/** Správne konfrontácie Expert prípadu: podozrivý -> dôkazy. */
-const EXPERT_CONFRONT: Record<number, number[]> = { 0: [6], 1: [10], 2: [1, 2, 4, 9], 3: [5] }
-const EXPERT_CODE = '1947'
+// Správne konfrontácie, kód skladu aj texty úloh Expert prípadu
+// žijú len na serveri (pripadExpertAction) — v klientskom bundle
+// by z nich šlo prečítať riešenie.
 
 function speak(text: string, pitch = 1, onEnd?: () => void) {
   try {
@@ -255,6 +256,9 @@ export default function PripadPanel({ token, onTokenExpired }: {
   const [labDone, setLabDone] = useState(false)
   const [phoneDone, setPhoneDone] = useState(false)
   const [confronted, setConfronted] = useState<Set<number>>(new Set())
+  /** Expert doplňujúce odpovede zo servera podľa podozrivého. */
+  const [expertAnswers, setExpertAnswers] = useState<Record<number, string>>({})
+  const [actionBusy, setActionBusy] = useState(false)
   const [dialogue, setDialogue] = useState('')
   const [penalties, setPenalties] = useState(0)
   const audioRef = useRef<HTMLAudioElement | null>(null)
@@ -323,7 +327,7 @@ export default function PripadPanel({ token, onTokenExpired }: {
     audioRef.current?.pause()
     setPlaying(clip)
     try {
-      const url = await mediaUrl(`/pripad-dabing/${clip}.b64.txt`, 'audio/mpeg')
+      const url = await mediaUrl(`/pripad-dabing/${clip}.b64.txt?v=2`, 'audio/mpeg')
       const audio = new Audio(url)
       audioRef.current = audio
       audio.onended = () => setPlaying(null)
@@ -373,6 +377,7 @@ export default function PripadPanel({ token, onTokenExpired }: {
       setLabDone(false)
       setPhoneDone(false)
       setConfronted(new Set())
+      setExpertAnswers({})
       setPenalties(0)
       setDialogue(data.intro)
       if (data.expert) void playClip('expert-intro', data.intro)
@@ -414,8 +419,8 @@ export default function PripadPanel({ token, onTokenExpired }: {
     setJudgeError('')
     try {
       const verdict = await judgePripad(token, caseIdx, choice)
-      const speed = Math.round(20 * (left / (totalMinutes * 60)))
-      const score = Math.max(0, verdict.baseScore + speed - (expert ? 0 : hints.length * hintCost))
+      const speed = Math.round((expert ? 10 : 20) * (left / (totalMinutes * 60)))
+      const score = Math.min(100, Math.max(0, verdict.baseScore + speed - (expert ? 0 : hints.length * hintCost)))
       setResult({ score, verdict })
       stopAudio()
       speak(score >= 80 ? 'Výborne, prípad je vyriešený.' : 'Obvinenie je podané. Pozrite si odhalenie prípadu.')
@@ -430,7 +435,7 @@ export default function PripadPanel({ token, onTokenExpired }: {
   const evidenceLocked = (i: number): string | null => {
     if (!c) return null
     if (expert) {
-      if (i === 9 && !codeSolved) return '🔒 Sklad je zamknutý na kód. Kód nájdete na mape v sklade — indícia je v kancelárii.'
+      if (i === 9 && !codeSolved) return '🔒 Sklad je zamknutý na kód. Indícia ku kódu je v kancelárii na stene, kód zadáte na mape v sklade.'
       if (i === 4 && !labDone) return '🔒 Laboratórna analýza vlákien ešte nebežala. Spustite ju v záložke Dôkazy (−5 min).'
       return null
     }
@@ -440,12 +445,15 @@ export default function PripadPanel({ token, onTokenExpired }: {
     return null
   }
 
-  const openEvidence = (i: number) => {
+  const openEvidence = (i: number, free = false) => {
     if (!c || opened.has(i)) return
     const lock = evidenceLocked(i)
     if (lock) { setDialogue(lock); return }
     setOpened((o) => new Set(o).add(i))
-    setDialogue(c.evidence[i].text)
+    // Expert: preskúmanie dôkazu stojí minútu, nech sa neoplatí
+    // otvárať všetko naslepo. Úlohy (lab/sklad) majú vlastnú cenu.
+    if (expert && !free) spendTime(1, c.evidence[i].text)
+    else setDialogue(c.evidence[i].text)
   }
 
   const moveRoom = (id: string) => {
@@ -455,36 +463,101 @@ export default function PripadPanel({ token, onTokenExpired }: {
     spendTime(2, `Presun: ${r?.label.replace(' 🔒', '') ?? id}.`)
   }
 
-  const tryCode = () => {
-    if (codeInput.trim() === EXPERT_CODE) {
-      setCodeSolved(true)
-      setDialogue('Zámok cvakol. Sklad je otvorený — pozrite sa, čo visí na vešiaku.')
-      openEvidence(9)
-    } else {
-      setCodeInput('')
-      spendTime(5, 'Zlý kód. Alarm potichu pípol a čas beží ďalej.')
+  const tryCode = async () => {
+    if (actionBusy) return
+    setActionBusy(true)
+    try {
+      const r = await expertPripadAction(token, 'code', codeInput.trim())
+      if (r.ok) {
+        setCodeSolved(true)
+        setOpened((o) => new Set(o).add(9))
+        setDialogue(`${r.text} ${c?.evidence[9].text ?? ''}`)
+      } else {
+        setCodeInput('')
+        spendTime(5, r.text)
+      }
+    } catch (e) {
+      fail(e, setCaseError)
+    } finally {
+      setActionBusy(false)
     }
   }
 
-  const confront = (suspect: number, evIdx: number) => {
-    if (!c) return
-    const good = (EXPERT_CONFRONT[suspect] ?? []).includes(evIdx)
-    if (good) {
-      setConfronted((s) => new Set(s).add(suspect))
-      setAsked((a) => new Set(a).add(suspect))
-      setTrust((t) => ({ ...t, [suspect]: 'neverim' }))
-      setDialogue(`Konfrontácia zabrala. ${c.suspects[suspect].split('–')[0].trim()} mení výpoveď — pozrite doplňujúcu odpoveď vo výsluchu.`)
-      if (expert) void playClip(`expert-otazka-${suspect}`, c.followups[suspect])
-    } else {
-      spendTime(3, 'Táto konfrontácia nikam neviedla. Podozrivý len pokrčil plecami.')
+  /** Expert úloha zo servera: laboratórium / obnovenie správy. */
+  const expertTask = async (action: 'lab' | 'phone') => {
+    if (actionBusy) return
+    setActionBusy(true)
+    try {
+      const r = await expertPripadAction(token, action)
+      if (action === 'lab') {
+        setLabDone(true)
+        setOpened((o) => new Set(o).add(4))
+      } else {
+        setPhoneDone(true)
+      }
+      spendTime(5, r.text)
+    } catch (e) {
+      fail(e, setCaseError)
+    } finally {
+      setActionBusy(false)
+    }
+  }
+
+  /** Doplňujúca otázka: Expert odpoveď vydá server (−2 min),
+   *  páchateľ bez konfrontácie uhýba. Archív ako doteraz. */
+  const askFollowup = async (i: number) => {
+    if (!c || asked.has(i) || actionBusy) return
+    if (!expert) {
+      setAsked((a) => new Set(a).add(i))
+      return
+    }
+    setActionBusy(true)
+    try {
+      const r = await expertPripadAction(token, 'followup', i)
+      setAsked((a) => new Set(a).add(i))
+      setExpertAnswers((m) => ({ ...m, [i]: r.text }))
+      spendTime(2, r.text)
+      if (r.clip) void playClip(r.clip, r.text, [1.05, 1.15, 0.85, 1.1][i])
+    } catch (e) {
+      fail(e, setCaseError)
+    } finally {
+      setActionBusy(false)
+    }
+  }
+
+  const confront = async (suspect: number, evIdx: number) => {
+    if (!c || actionBusy) return
+    setActionBusy(true)
+    try {
+      const r = await expertPripadAction(token, 'confront', suspect, evIdx)
+      if (r.ok) {
+        setConfronted((s) => new Set(s).add(suspect))
+        setAsked((a) => new Set(a).add(suspect))
+        setExpertAnswers((m) => ({ ...m, [suspect]: r.text }))
+        setTrust((t) => ({ ...t, [suspect]: 'neverim' }))
+        setDialogue(`Konfrontácia zabrala. ${c.suspects[suspect].split('–')[0].trim()} mení výpoveď: ${r.text}`)
+        if (r.clip) void playClip(r.clip, r.text, [1.05, 1.15, 0.85, 1.1][suspect])
+      } else {
+        spendTime(3, r.text)
+      }
+    } catch (e) {
+      fail(e, setCaseError)
+    } finally {
+      setActionBusy(false)
     }
   }
 
   const mm = String(Math.floor(left / 60)).padStart(2, '0')
   const ss = String(left % 60).padStart(2, '0')
-  const grade = result
-    ? result.score >= 95 ? 'S' : result.score >= 85 ? 'A' : result.score >= 70 ? 'B' : result.score >= 50 ? 'C' : 'F'
-    : ''
+  const allPartsOk = result?.verdict.parts.every((p) => p.ok) ?? false
+  const culpritOk = result?.verdict.parts[0]?.ok ?? false
+  const grade = !result ? ''
+    : expert
+      ? allPartsOk && hints.length === 0 && left >= 20 * 60 ? 'S'
+        : allPartsOk ? 'A'
+        : culpritOk && result.score >= 70 ? 'B'
+        : result.score >= 50 ? 'C' : 'F'
+      : result.score >= 95 ? 'S' : result.score >= 85 ? 'A' : result.score >= 70 ? 'B' : result.score >= 50 ? 'C' : 'F'
   const objective = !c ? ''
     : result ? 'Prípad uzavretý.'
     : opened.size === 0 ? 'Preskúmajte miesto činu a otvorte prvý dôkaz.'
@@ -502,7 +575,7 @@ export default function PripadPanel({ token, onTokenExpired }: {
           <div className="pripad-hero-text">
             <p className="pripad-kicker">EXPERT PRÍPAD · DABING · 60:00</p>
             <h2>Zmiznutý poklad krčmy</h2>
-            <p>Trezor je prázdny, zámok neporušený a štyria ľudia klamú. Len tí najlepší to stihnú za 60 minút. Jedno obvinenie, žiadny druhý pokus.</p>
+            <p>Trezor je prázdny, zámok neporušený a jeden zo štyroch ľudí klame. Len tí najlepší to stihnú za 60 minút. Jedno obvinenie, žiadny druhý pokus.</p>
             <div className="pripad-hero-meta">
               <span>👥 1–10 hráčov</span><span>⏱️ tvrdý limit 60 min</span><span>🔎 12 dôkazov</span><span>🎙️ dabované výpovede</span>
             </div>
@@ -728,7 +801,7 @@ export default function PripadPanel({ token, onTokenExpired }: {
                   placeholder="••••"
                   aria-label="Kód skladu"
                 />
-                <button type="button" className="btn pripad-start" disabled={codeInput.length !== 4} onClick={tryCode}>Odomknúť</button>
+                <button type="button" className="btn pripad-start" disabled={codeInput.length !== 4 || actionBusy} onClick={() => void tryCode()}>Odomknúť</button>
               </div>
             </div>
           )}
@@ -749,22 +822,22 @@ export default function PripadPanel({ token, onTokenExpired }: {
           <div className="pripad-progress" role="progressbar" aria-valuenow={opened.size} aria-valuemax={c.evidence.length}>
             <span style={{ width: `${(opened.size / c.evidence.length) * 100}%` }} />
           </div>
-          <p className="pripad-muted small">Otvorené dôkazy {opened.size}/{c.evidence.length} · kľúčové nájdené {keyFound ?? '?'}/{c.keyCount}{expert && penalties > 0 ? ` · stratený čas ${penalties} min` : ''}</p>
+          <p className="pripad-muted small">Otvorené dôkazy {opened.size}/{c.evidence.length} · kľúčové nájdené {keyFound ?? '?'}/{c.keyCount}{expert ? ` · otvorenie dôkazu −1 min` : ''}{expert && penalties > 0 ? ` · stratený čas ${penalties} min` : ''}</p>
           {expert && (
             <div className="pripad-actions">
               <button
                 type="button"
                 className="btn ghost small"
-                disabled={labDone || !opened.has(1)}
-                onClick={() => { setLabDone(true); spendTime(5, 'Laboratórium porovnalo odtlačok a vlákna.'); openEvidence(4) }}
+                disabled={labDone || !opened.has(1) || actionBusy}
+                onClick={() => void expertTask('lab')}
               >
                 🧪 Laboratórna analýza (−5 min){labDone ? ' ✅' : !opened.has(1) ? ' · najprv odtlačok' : ''}
               </button>
               <button
                 type="button"
                 className="btn ghost small"
-                disabled={phoneDone || !opened.has(6)}
-                onClick={() => { setPhoneDone(true); spendTime(5, 'Zmazaná správa obnovená: Jozef písal Marte „Zámok je opravený. Kód som si nezapamätal, neboj sa.“') }}
+                disabled={phoneDone || !opened.has(6) || actionBusy}
+                onClick={() => void expertTask('phone')}
               >
                 📱 Obnoviť zmazanú správu (−5 min){phoneDone ? ' ✅' : !opened.has(6) ? ' · najprv telefón' : ''}
               </button>
@@ -818,7 +891,7 @@ export default function PripadPanel({ token, onTokenExpired }: {
         <div>
           <p className="pripad-muted">
             {expert
-              ? 'Výsluch s dabingom — každý podozrivý má vlastný hlas. Doplňujúca otázka je zadarmo, konfrontácia so správnym dôkazom zlomí klamára, zlá stojí 3 minúty.'
+              ? 'Výsluch s dabingom — každý podozrivý má vlastný hlas. Doplňujúca otázka stojí 2 minúty, konfrontácia so správnym dôkazom zlomí klamára, zlá stojí 3 minúty.'
               : 'Vypočúvanie podozrivých. Pýtajte sa doplňujúce otázky a rozhodnite, komu veriť. Jedna výpoveď klame.'}
           </p>
           {dialogue && <div className="pripad-dialogue"><span className="dialogue-who">🕵️ Detektív</span><p>{dialogue}</p></div>}
@@ -845,7 +918,7 @@ export default function PripadPanel({ token, onTokenExpired }: {
                         <button
                           type="button"
                           className="btn ghost small"
-                          onClick={() => expert ? void playClip(clip, s) : (setPlaying(clip), speak(s, [0.85, 1.15, 0.95, 1.05][i % 4], () => setPlaying(null)))}
+                          onClick={() => expert ? void playClip(clip, s, [1.05, 1.15, 0.85, 1.1][i]) : (setPlaying(clip), speak(s, [0.85, 1.15, 0.95, 1.05][i % 4], () => setPlaying(null)))}
                         >
                           ▶️ {expert ? 'Prehrať dabing' : 'Prehrať audiozáznam'}
                         </button>
@@ -862,22 +935,21 @@ export default function PripadPanel({ token, onTokenExpired }: {
                       <button
                         type="button"
                         className="btn ghost small"
-                        disabled={asked.has(i)}
-                        onClick={() => {
-                          setAsked((a) => new Set(a).add(i))
-                          if (expert) void playClip(qClip, c.followups[i])
-                        }}
+                        disabled={asked.has(i) || actionBusy}
+                        onClick={() => void askFollowup(i)}
                       >
-                        ❓ Doplňujúca otázka
+                        ❓ Doplňujúca otázka{expert ? ' (−2 min)' : ''}
                       </button>
                     </div>
-                    {asked.has(i) && <p className="pripad-followup">🔎 {c.followups[i]}</p>}
+                    {asked.has(i) && (expert ? expertAnswers[i] : c.followups[i]) && (
+                      <p className="pripad-followup">🔎 {expert ? expertAnswers[i] : c.followups[i]}</p>
+                    )}
                     {expert && (
                       <div className="confront-row">
                         <span className="pripad-muted small">Konfrontovať s dôkazom:</span>
                         <div className="pills">
                           {[...opened].map((evIdx) => (
-                            <button key={evIdx} type="button" className="pill" onClick={() => confront(i, evIdx)}>
+                            <button key={evIdx} type="button" className="pill" disabled={actionBusy} onClick={() => void confront(i, evIdx)}>
                               {c.evidence[evIdx].icon} {c.evidence[evIdx].kind}
                             </button>
                           ))}
@@ -978,6 +1050,9 @@ export default function PripadPanel({ token, onTokenExpired }: {
             {(['culprit', 'method', 'motive', 'place', 'time'] as const).map((k) => <span key={k} className={choice[k] ? 'done' : ''} />)}
           </div>
           <p className="pripad-muted small">Vyplnené {Object.values(choice).filter(Boolean).length}/5 častí. Pred podaním si skontrolujte nástenku a zápisník.</p>
+          {expert && (opened.size < 8 || confronted.size === 0) && (
+            <p className="pripad-alert">⚖️ Expert obvinenie sa podáva až s dôkazmi: otvorených {opened.size}/8 dôkazov a aspoň jedna úspešná konfrontácia ({confronted.size}/1). Hádanie naslepo tu neprejde.</p>
+          )}
           {([
             ['culprit', 'Páchateľ', c.suspects],
             ['method', 'Spôsob', c.methods],
@@ -1004,7 +1079,7 @@ export default function PripadPanel({ token, onTokenExpired }: {
           <button
             type="button"
             className="btn pripad-accuse-btn"
-            disabled={judgeBusy || !choice.culprit || !choice.method || !choice.motive || !choice.place || !choice.time}
+            disabled={judgeBusy || !choice.culprit || !choice.method || !choice.motive || !choice.place || !choice.time || (expert && (opened.size < 8 || confronted.size === 0))}
             onClick={() => void accuse()}
           >
             {judgeBusy ? 'Overujem obvinenie…' : '⚖️ Podať jediné obvinenie'}
@@ -1015,9 +1090,9 @@ export default function PripadPanel({ token, onTokenExpired }: {
 
       {result && (
         <div className="pripad-result">
-          <p className={`result-stamp ${result.score >= 80 ? 'solved' : 'unsolved'}`}>{result.score >= 80 ? 'VYRIEŠENÉ' : 'ODHALENIE'}</p>
+          <p className={`result-stamp ${result.score >= 80 && culpritOk ? 'solved' : 'unsolved'}`}>{result.score >= 80 && culpritOk ? 'VYRIEŠENÉ' : 'ODHALENIE'}</p>
           <div className="result-grade" aria-label={`Hodnotenie ${grade}`}>{grade}</div>
-          <h3>{result.score >= 80 ? '🎉 Prípad vyriešený!' : '🗂️ Odhalenie prípadu'}</h3>
+          <h3>{result.score >= 80 && culpritOk ? '🎉 Prípad vyriešený!' : '🗂️ Odhalenie prípadu'}</h3>
           <p>
             <strong>{result.score} {bodWord(result.score)}</strong>
             {' · zostávajúci čas '}{mm}:{ss}

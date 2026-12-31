@@ -7205,3 +7205,120 @@ html[data-season='silvester'] .app .suboj-canvas-wrap {
   .app .game-tile-suboj { align-self: start; height: 150px; min-height: 150px; }
   .game-grid > .game-tile:not(.game-tile-suboj) { padding-bottom: 13px; }
 }
+
+/* Široké maskoty (chobotnica, ležiaca fľaša, bingo loptička) sa pri
+   object-fit: contain zmrštili do spodnej časti dlaždice za text.
+   Zväčšiť a zdvihnúť, aby ich bolo dobre vidno ako ostatných. */
+.game-grid > .game-tile-asociacie .game-tile-mascot img {
+  transform: translateY(-13%) scale(1.38);
+}
+.game-grid > .game-tile-ktoznas .game-tile-mascot img {
+  transform: translateY(-24%) scale(1.7);
+}
+.game-grid > .game-tile-bingo .game-tile-mascot img {
+  transform: translateY(-11%) scale(1.32);
+}
+
+/* Súboj mozgov — prepracovaná veľká dlaždica (Daniel 31. 12. 2026):
+   nebola fádna a prázdna. Veľký mozog na celú výšku, zlatá žiara,
+   štítky tímov/moderátora/TV a jemné ? ! dekorácie v pozadí.
+   Tmavá čierno-zlatá ako ostatné dlaždice, statická (bez animácie). */
+.app .game-tile-suboj {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  min-height: 148px;
+  padding: 0 18px 0 6px;
+  gap: 6px;
+  border: 2px solid rgba(212, 175, 55, .85);
+  outline: none;
+  border-radius: 20px;
+  background:
+    radial-gradient(340px 190px at 12% 55%, rgba(236, 72, 153, .20), transparent 65%),
+    radial-gradient(420px 220px at 88% 0%, rgba(212, 175, 55, .16), transparent 60%),
+    radial-gradient(1.5px 1.5px at 46% 18%, rgba(255,255,255,.8) 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 68% 78%, rgba(253,230,138,.8) 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 92% 62%, rgba(255,255,255,.7) 50%, transparent 51%),
+    linear-gradient(160deg, #17122b 0%, #0d0a1c 55%, #07060f 100%);
+  box-shadow: 0 14px 34px rgba(0,0,0,.55), inset 0 1px 0 rgba(253,230,138,.25);
+}
+.game-tile-suboj-decor { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.game-tile-suboj-decor span {
+  position: absolute;
+  font-weight: 900;
+  line-height: 1;
+  color: rgba(212, 175, 55, .13);
+}
+.game-tile-suboj-q1 { right: 34px; top: -18px; font-size: 110px; transform: rotate(14deg); }
+.game-tile-suboj-q2 { right: 118px; bottom: -30px; font-size: 92px; color: rgba(236,72,153,.12); transform: rotate(-10deg); }
+.game-tile-suboj-q3 { left: 38%; top: -26px; font-size: 76px; transform: rotate(-16deg); }
+.game-tile-suboj-mascot {
+  position: relative;
+  z-index: 1;
+  align-self: stretch;
+  align-items: flex-end;
+}
+.game-tile-suboj-mascot img,
+.game-tile-suboj-mascot svg {
+  width: 128px !important;
+  height: 100% !important;
+  max-height: 158px;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 12px 16px rgba(0,0,0,.5));
+}
+.game-tile-suboj-text { position: relative; z-index: 1; gap: 5px; padding: 14px 0; }
+.game-tile-suboj-kicker {
+  color: #f5c542;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 2.2px;
+  text-transform: uppercase;
+}
+.game-tile-suboj-name {
+  font-family: inherit;
+  font-size: clamp(30px, 8vw, 44px);
+  letter-spacing: .2px;
+  color: #fff;
+  text-shadow: 0 3px 0 rgba(212,175,55,.55), 0 8px 22px rgba(0,0,0,.65);
+}
+.game-tile-suboj-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 3px; }
+.game-tile-suboj-chips span {
+  background: rgba(212,175,55,.13);
+  border: 1px solid rgba(212,175,55,.45);
+  color: #fde68a;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.game-tile-suboj-arrow {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #f5c542, #d4af37);
+  color: #1a1405;
+  font-size: 28px;
+  box-shadow: 0 8px 18px rgba(0,0,0,.45);
+}
+.game-tile-suboj-live { position: relative; z-index: 1; }
+@media (max-width: 899px) {
+  .app .game-tile-suboj { min-height: 138px; padding-right: 12px; }
+  .game-tile-suboj-mascot img,
+  .game-tile-suboj-mascot svg { width: 104px !important; max-height: 142px; }
+  .game-tile-suboj-name { font-size: 29px; }
+  .game-tile-suboj-kicker { font-size: 10.5px; letter-spacing: 1.6px; }
+  .game-tile-suboj-chips span { font-size: 11.5px; padding: 3px 8px; }
+  .game-tile-suboj-arrow { width: 34px; height: 34px; font-size: 24px; }
+}
+@media (min-width: 900px) {
+  .app .game-tile-suboj { height: 168px; min-height: 168px; }
+  .game-tile-suboj-mascot img,
+  .game-tile-suboj-mascot svg { width: 150px !important; max-height: 172px; }
+}

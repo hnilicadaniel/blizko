@@ -112,6 +112,93 @@ const FLAGSHIP: Record<string, FlagshipConfig> = {
     revealClip: 'chata-odhalenie',
   },
 }
+type StoryConfig = {
+  prologue: string
+  chapters: { title: string; text: string }[]
+  evidenceStory: string[]
+  closing: string
+}
+
+/** Príbehová vrstva (31. 12. 2026): prípad sa nehrá ako zoznam
+ *  úloh, ale ako detektívny príbeh v štyroch kapitolách. Texty
+ *  nič neprezrádzajú — len vedú hráča dejom a dávajú dôkazom
+ *  význam v príbehu. Riešenie naďalej žije len na serveri. */
+const STORY: Record<string, StoryConfig> = {
+  expert: {
+    prologue: 'Večer v krčme sa chýlil ku koncu, keď Marta otvorila trezor a stuhla. Obálky s výplatami boli preč. Zámok nebol poškodený, dvere neboli vypáčené — a predsa niekto odišiel s osemtisíc eurami. Štyria ľudia boli ten večer nablízku. Jeden z nich klame.',
+    chapters: [
+      { title: 'Prázdny trezor', text: 'Začnite tam, kde sa príbeh zlomil: pri trezore. Každá stopa v kancelárii rozpráva o tom, kto tu bol a čo tu robil.' },
+      { title: 'Stopy a klamstvá', text: 'Prvé dôkazy máte v rukách, ale výpovede k nim nesedia. Niekto si večer pamätá inak, než sa naozaj stal.' },
+      { title: 'Slučka sa sťahuje', text: 'Časová os, kamera a drobné detaily začínajú tvoriť jeden obraz. Chýba už len dôkaz, ktorý klamára zlomí.' },
+      { title: 'Jediné obvinenie', text: 'Príbeh sa blíži ku koncu. Ešte raz si prejdite nástenku — obvinenie máte len jedno a páchateľ čaká na vašu chybu.' },
+    ],
+    evidenceStory: [
+      'Trezor nebol vypáčený. Niekto poznal kód — alebo si ho takmer pamätal.',
+      'Odtlačok s jazvou. Drobná stopa, ktorá môže patriť len jednému človeku v krčme.',
+      'Kamera videla postavu v modrej bunde. Tvár skrýva, čas však prezrádza veľa.',
+      'Sedem časov, jeden večer. Stačí, aby jeden z nich nesedel, a klamstvo sa ukáže.',
+      'Vlákna z bundy údržby. Niekto pri trezore nestál náhodou.',
+      'Chýbajúce peniaze z minulého mesiaca naznačujú, že toto nebola prvá návšteva trezora.',
+      'Správa o novom kóde a jedna zmazaná. Telefón si pamätá aj to, čo ľudia taja.',
+      'Stopy v blate vedú od skladu k plotu. Úniková cesta mala svoje topánky.',
+      'Kalendár na stene ukrýva viac než dátumy — ukrýva kľúč ku skladu.',
+      'Bunda, prázdna obálka a upomienka. V sklade sa príbeh takmer sám priznáva.',
+      'Denisove dlhy vyzerajú podozrivo, kým sa nepozriete na splátky.',
+      'Elena odišla a nevrátila sa. Kamera jej príbeh potvrdzuje.',
+    ],
+    closing: 'Krčma opäť stíchla. Trezor sa dá zamknúť novým kódom, ale dôvera sa opravuje dlhšie než zámok.',
+  },
+  chata: {
+    prologue: 'Snehová búrka odrezala chatu od sveta. Pri krbe sedelo päť ľudí, Viktor dopil večerný čaj — a o pol hodiny sa zosunul zo stoličky. Prežil, ale z celého večera si nič nepamätá. Niekto pri stole vie prečo. A nikto nemôže odísť.',
+    chapters: [
+      { title: 'Čaj o ôsmej', text: 'Viktor spí a chata je odrezaná od sveta. Začnite pri šálke — v nej sa príbeh začal.' },
+      { title: 'Päť ľudí, päť tajomstiev', text: 'Každý pri stole niečo tají. Nie každé tajomstvo je však zločin.' },
+      { title: 'Zločin sa stal skôr', text: 'Všetci majú alibi na chvíľu, keď Viktor skolaboval. Čo ak sa rozhodujúci moment odohral dávno predtým?' },
+      { title: 'Jediné obvinenie', text: 'Búrka vonku neutícha a páchateľ sedí medzi vami. Obvinenie máte len jedno.' },
+    ],
+    evidenceStory: [
+      'Kamera vidí červenú bundu, ale nie tvár. Niekto vedel, kde je slepý uhol.',
+      'Odtlačok v mede na šálke. Sladká stopa po ruke, ktorá čaj pripravovala.',
+      'Správa od developera a jedna zmazaná. Zajtra sa mala podpísať zmluva.',
+      'Časová os večera: čaj, kolaps a lekárka. Medzi časmi sa skrýva pravda.',
+      'Mapa chaty prezrádza tajnú chodbu, o ktorej vedia len domáci.',
+      'Kalendár s rokom založenia chaty ukrýva kód pivnice.',
+      'Odkaz písaný cudzou rukou. Niekto sa snažil napodobniť iného človeka.',
+      'V nahrávke vetra cinkne lyžička a zaznie tichý ženský hlas.',
+      'Fotografia jedálne a odraz v okne — detail, ktorý mal zostať skrytý.',
+      'Laboratórium potvrdzuje kvapky na spanie a vlákna z bundy.',
+      'Bloček z lekárne v batohu. A suma, ktorá nesedí.',
+      'V podkroví čaká schovaná zmluva aj prázdna fľaštička.',
+      'Chýbajúca slivovica a odtlačky v prachu. Marek má vlastnú hanbu.',
+      'Petrine správy developerovi vyzerajú zle — kým ich nedočítate celé.',
+      'Luciina mokrá bunda v chodbe. Niekto si ju večer požičal.',
+      'Zmluva bez podpisu: predaj chaty by dvoch ľudí pripravil o domov.',
+    ],
+    closing: 'Ráno búrka ustala a Viktor sa prebudil. Na večer si nespomenul — ale vy už viete, čo sa pri krbe naozaj stalo.',
+  },
+}
+
+const GENERIC_CHAPTERS = [
+  { title: 'Miesto činu', text: 'Príbeh sa začína tam, kde sa niečo pokazilo. Preskúmajte miesto a otvorte prvý dôkaz.' },
+  { title: 'Stopy a klamstvá', text: 'Dôkazy pribúdajú, ale výpovede k nim nesedia. Jedna z nich klame.' },
+  { title: 'Slučka sa sťahuje', text: 'Detaily začínajú tvoriť jeden obraz. Hľadajte dôkaz, ktorý všetko spojí.' },
+  { title: 'Jediné obvinenie', text: 'Príbeh sa blíži ku koncu. Obvinenie máte len jedno — podajte ho až s istotou.' },
+]
+
+function genericEvidenceStory(kind: string): string {
+  switch (kind) {
+    case 'Odtlačok': return 'Odtlačok prsta. Drobná stopa, ktorá môže patriť len jednému človeku.'
+    case 'Kamera': return 'Záznam z kamery. Obraz neklame — treba ho len správne prečítať.'
+    case 'Časová os': return 'Časy, ktoré musia sedieť s výpoveďami. Stačí jeden nesúlad.'
+    case 'Laboratórium': return 'Laboratórna správa premení podozrenie na dôkaz.'
+    case 'Správy': return 'Správy v telefóne si pamätajú aj to, čo ľudia nahlas nepovedia.'
+    case 'Dokument': return 'Dokument zo spisu. Papier znesie veľa, ale čísla a podpisy prezrádzajú.'
+    case 'Mapa': return 'Mapa miesta činu ukazuje, kadiaľ sa dalo prísť a odísť.'
+    case 'Fotografia': return 'Fotografia zachytila viac, než si páchateľ myslel.'
+    default: return 'Ďalší kúsok príbehu zapadá do skladačky.'
+  }
+}
+
 // Správne konfrontácie, kód skladu aj texty úloh Expert prípadu
 // žijú len na serveri (pripadExpertAction) — v klientskom bundle
 // by z nich šlo prečítať riešenie.
@@ -349,7 +436,20 @@ export default function PripadPanel({ token, onTokenExpired }: {
   const [topTimes, setTopTimes] = useState<{ name: string; seconds: number; grade: string }[]>(() => {
     try { return JSON.parse(localStorage.getItem('blizko-pripad-top-chata') ?? '[]') } catch { return [] }
   })
+  const [storyLog, setStoryLog] = useState<string[]>([])
   const audioRef = useRef<HTMLAudioElement | null>(null)
+  // Synchrónne zámky proti dvojkliku: stav (opened/labDone/actionBusy)
+  // sa aktualizuje až po prekreslení, takže rýchle dvojkliknutie na
+  // odtlačok či laboratórium stihlo strhnúť čas dvakrát.
+  const openedRef = useRef<Set<number>>(new Set())
+  const actionBusyRef = useRef(false)
+  const labDoneRef = useRef(false)
+  const phoneDoneRef = useRef(false)
+  const codeSolvedRef = useRef(false)
+  const hintBusyRef = useRef(false)
+  const judgeBusyRef = useRef(false)
+  const addStory = (line: string) =>
+    setStoryLog((log) => (log[log.length - 1] === line ? log : [...log, line]))
 
   const players = useMemo(
     () => names.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 10),
@@ -447,7 +547,9 @@ export default function PripadPanel({ token, onTokenExpired }: {
       setCaseData(data)
       setCaseIdx(i)
       setTab('scena')
-      setOpened(!data.expert && difficulty === 'ľahká' ? new Set([0, 7]) : new Set())
+      const preOpened = !data.expert && difficulty === 'ľahká' ? new Set([0, 7]) : new Set<number>()
+      openedRef.current = new Set(preOpened)
+      setOpened(preOpened)
       setPinned(new Set())
       setPlaying(null)
       setShowText(new Set())
@@ -467,9 +569,11 @@ export default function PripadPanel({ token, onTokenExpired }: {
       setRoom(data.flagship ? FLAGSHIP[data.flagship].startRoom : 'kancelaria')
       setWeatherBlocked(false)
       setCodeInput('')
-      setCodeSolved(false)
-      setLabDone(false)
-      setPhoneDone(false)
+      setCodeSolved(false); codeSolvedRef.current = false
+      setLabDone(false); labDoneRef.current = false
+      setPhoneDone(false); phoneDoneRef.current = false
+      actionBusyRef.current = false
+      setStoryLog([data.flagship ? STORY[data.flagship].prologue : data.intro])
       setConfronted(new Set())
       setExpertAnswers({})
       setPenalties(0)
@@ -493,7 +597,8 @@ export default function PripadPanel({ token, onTokenExpired }: {
   }
 
   const openHint = async () => {
-    if (!c || caseIdx === null || hintBusy || hints.length >= c.hintCount) return
+    if (!c || caseIdx === null || hintBusy || hintBusyRef.current || hints.length >= c.hintCount) return
+    hintBusyRef.current = true
     setHintBusy(true)
     setHintError('')
     try {
@@ -503,12 +608,14 @@ export default function PripadPanel({ token, onTokenExpired }: {
     } catch (e) {
       fail(e, setHintError)
     } finally {
+      hintBusyRef.current = false
       setHintBusy(false)
     }
   }
 
   const accuse = async () => {
-    if (!c || caseIdx === null || judgeBusy || timedOut) return
+    if (!c || caseIdx === null || judgeBusy || judgeBusyRef.current || timedOut) return
+    judgeBusyRef.current = true
     setJudgeBusy(true)
     setJudgeError('')
     try {
@@ -531,6 +638,7 @@ export default function PripadPanel({ token, onTokenExpired }: {
     } catch (e) {
       fail(e, setJudgeError)
     } finally {
+      judgeBusyRef.current = false
       setJudgeBusy(false)
     }
   }
@@ -551,10 +659,12 @@ export default function PripadPanel({ token, onTokenExpired }: {
   }
 
   const openEvidence = (i: number, free = false) => {
-    if (!c || opened.has(i)) return
+    if (!c || opened.has(i) || openedRef.current.has(i)) return
     const lock = evidenceLocked(i)
     if (lock) { setDialogue(lock); return }
+    openedRef.current.add(i)
     setOpened((o) => new Set(o).add(i))
+    addStory(c.flagship ? STORY[c.flagship].evidenceStory[i] ?? genericEvidenceStory(c.evidence[i].kind) : genericEvidenceStory(c.evidence[i].kind))
     // Expert: preskúmanie dôkazu stojí minútu, nech sa neoplatí
     // otvárať všetko naslepo. Úlohy (lab/sklad) majú vlastnú cenu.
     if (expert && !free) spendTime(1, c.evidence[i].text)
@@ -569,6 +679,7 @@ export default function PripadPanel({ token, onTokenExpired }: {
     }
     setRoom(id)
     const r = flag.rooms.find((x) => x.id === id)
+    addStory(`Presunuli ste sa do miestnosti ${r?.label.replace(' 🔒', '') ?? id}. Príbeh pokračuje tam.`)
     if (chata && !weatherBlocked && opened.size >= 6) {
       setWeatherBlocked(true)
       spendTime(5, `🌨️ Vietor zavalil chodbu snehom a presun do miestnosti ${r?.label.replace(' 🔒', '') ?? id} trval dlhšie.`)
@@ -578,13 +689,16 @@ export default function PripadPanel({ token, onTokenExpired }: {
   }
 
   const tryCode = async () => {
-    if (actionBusy) return
+    if (actionBusy || actionBusyRef.current || codeSolvedRef.current) return
+    actionBusyRef.current = true
     setActionBusy(true)
     try {
       const r = await expertPripadAction(token, 'code', codeInput.trim(), undefined, caseIdx ?? undefined)
       if (r.ok) {
+        codeSolvedRef.current = true
         setCodeSolved(true)
-        if (flag) setOpened((o) => new Set(o).add(flag.codeEvidence))
+        addStory(chata ? 'Pivnica je otvorená a za sudmi čaká tajná chodba do podkrovia.' : 'Sklad je otvorený. To, čo visí na vešiaku, mení celý príbeh.')
+        if (flag) { openedRef.current.add(flag.codeEvidence); setOpened((o) => new Set(o).add(flag.codeEvidence)) }
         setDialogue(`${r.text} ${flag ? c?.evidence[flag.codeEvidence].text ?? '' : ''}`)
       } else {
         setCodeInput('')
@@ -593,26 +707,35 @@ export default function PripadPanel({ token, onTokenExpired }: {
     } catch (e) {
       fail(e, setCaseError)
     } finally {
+      actionBusyRef.current = false
       setActionBusy(false)
     }
   }
 
   /** Expert úloha zo servera: laboratórium / obnovenie správy. */
   const expertTask = async (action: 'lab' | 'phone') => {
-    if (actionBusy) return
+    if (actionBusy || actionBusyRef.current) return
+    if (action === 'lab' && labDoneRef.current) return
+    if (action === 'phone' && phoneDoneRef.current) return
+    actionBusyRef.current = true
     setActionBusy(true)
     try {
       const r = await expertPripadAction(token, action, undefined, undefined, caseIdx ?? undefined)
       if (action === 'lab') {
+        labDoneRef.current = true
         setLabDone(true)
-        if (flag) setOpened((o) => new Set(o).add(flag.labEvidence))
+        addStory('Laboratórium prehovorilo. Stopa, ktorá bola len podozrením, je teraz dôkazom.')
+        if (flag) { openedRef.current.add(flag.labEvidence); setOpened((o) => new Set(o).add(flag.labEvidence)) }
       } else {
+        phoneDoneRef.current = true
         setPhoneDone(true)
+        addStory('Zmazaná správa je späť. Niekto dúfal, že ju už nikto neuvidí.')
       }
       spendTime(5, r.text)
     } catch (e) {
       fail(e, setCaseError)
     } finally {
+      actionBusyRef.current = false
       setActionBusy(false)
     }
   }
@@ -620,11 +743,12 @@ export default function PripadPanel({ token, onTokenExpired }: {
   /** Doplňujúca otázka: Expert odpoveď vydá server (−2 min),
    *  páchateľ bez konfrontácie uhýba. Archív ako doteraz. */
   const askFollowup = async (i: number) => {
-    if (!c || asked.has(i) || actionBusy) return
+    if (!c || asked.has(i) || actionBusy || actionBusyRef.current) return
     if (!expert) {
       setAsked((a) => new Set(a).add(i))
       return
     }
+    actionBusyRef.current = true
     setActionBusy(true)
     try {
       const r = await expertPripadAction(token, 'followup', i, undefined, caseIdx ?? undefined)
@@ -635,12 +759,14 @@ export default function PripadPanel({ token, onTokenExpired }: {
     } catch (e) {
       fail(e, setCaseError)
     } finally {
+      actionBusyRef.current = false
       setActionBusy(false)
     }
   }
 
   const confront = async (suspect: number, evIdx: number) => {
-    if (!c || actionBusy) return
+    if (!c || actionBusy || actionBusyRef.current) return
+    actionBusyRef.current = true
     setActionBusy(true)
     try {
       const r = await expertPripadAction(token, 'confront', suspect, evIdx, caseIdx ?? undefined)
@@ -649,6 +775,7 @@ export default function PripadPanel({ token, onTokenExpired }: {
         setAsked((a) => new Set(a).add(suspect))
         setExpertAnswers((m) => ({ ...m, [suspect]: r.text }))
         setTrust((t) => ({ ...t, [suspect]: 'neverim' }))
+        addStory(`Konfrontácia zlomila klamstvo. ${c.suspects[suspect].split('–')[0].trim()} mení výpoveď a príbeh sa posúva ďalej.`)
         setDialogue(`Konfrontácia zabrala. ${c.suspects[suspect].split('–')[0].trim()} mení výpoveď: ${r.text}`)
         if (r.clip) void playClip(r.clip, r.text, flag?.pitches[suspect] ?? 1)
       } else {
@@ -657,6 +784,7 @@ export default function PripadPanel({ token, onTokenExpired }: {
     } catch (e) {
       fail(e, setCaseError)
     } finally {
+      actionBusyRef.current = false
       setActionBusy(false)
     }
   }
@@ -690,6 +818,14 @@ export default function PripadPanel({ token, onTokenExpired }: {
     : expert && confronted.size === 0 ? 'Konfrontujte podozrivého s dôkazom, ktorý mu nesedí.'
     : opened.size < c.evidence.length ? 'Zbierajte dôkazy, vypočúvajte a spájajte ich na nástenke.'
     : 'Máte všetky dôkazy. Podajte jediné obvinenie.'
+
+  const chapters = c?.flagship ? STORY[c.flagship].chapters : GENERIC_CHAPTERS
+  const chapterIdx = !c ? 0
+    : result || (flag ? opened.size >= flag.accuseGate && confronted.size > 0 : opened.size >= c.evidence.length) ? 3
+    : opened.size >= Math.ceil(c.evidence.length * 2 / 3) ? 2
+    : opened.size >= Math.max(1, Math.ceil(c.evidence.length / 3)) ? 1
+    : 0
+  const chapter = chapters[chapterIdx]
 
   if (!c) {
     return (
@@ -872,16 +1008,18 @@ export default function PripadPanel({ token, onTokenExpired }: {
 
       {tab === 'scena' && (
         <div className="pripad-scene-wrap">
+          <article className="pripad-chapter">
+            <p className="pripad-kicker">KAPITOLA {chapterIdx + 1} / 4</p>
+            <h3>{chapter.title}</h3>
+            <p>{opened.size === 0 ? (c.flagship ? STORY[c.flagship].prologue : c.intro) : chapter.text}</p>
+            <div className="chapter-dots" aria-label={`Kapitola ${chapterIdx + 1} zo 4`}>
+              {chapters.map((ch, i) => <span key={ch.title} className={i <= chapterIdx ? 'done' : ''} />)}
+            </div>
+          </article>
           <div className="pripad-scene">
             <ExhibitImage name={c.scene} alt="Miesto činu" className="pripad-scene-img" />
-            {(expert
-              ? [
-                { i: 0, x: 78, y: 42, label: 'Trezor' },
-                { i: 2, x: 52, y: 24, label: 'Kamera' },
-                { i: 5, x: 38, y: 58, label: 'Účtovná kniha' },
-                { i: 6, x: 62, y: 66, label: 'Telefón' },
-                { i: 8, x: 22, y: 30, label: 'Kalendár' },
-              ]
+            {(flag
+              ? flag.hotspots
               : c.evidence.slice(0, 5).map((e, i) => ({ i, x: 18 + i * 16, y: 30 + (i % 3) * 18, label: e.kind }))
             ).map((h) => (
               <button
@@ -1033,6 +1171,7 @@ export default function PripadPanel({ token, onTokenExpired }: {
                         <span className="zoom-hint">🔍 ťukni pre zväčšenie</span>
                       </button>
                       <p>{e.text}</p>
+                      <p className="story-note">📖 {c.flagship ? STORY[c.flagship].evidenceStory[i] ?? genericEvidenceStory(e.kind) : genericEvidenceStory(e.kind)}</p>
                       <button
                         type="button"
                         className="btn ghost small"
@@ -1169,6 +1308,10 @@ export default function PripadPanel({ token, onTokenExpired }: {
       {tab === 'zapisnik' && (
         <div className="pripad-notebook">
           <h3>📓 Zápisník detektíva</h3>
+          <p className="label">📖 Príbeh vyšetrovania — kapitola {chapterIdx + 1}: {chapter.title}</p>
+          <ol className="story-log">
+            {storyLog.map((line, i) => <li key={i}>{line}</li>)}
+          </ol>
           <p className="label">Dedukcia</p>
           <div className="deduc-grid">
             {([
@@ -1213,6 +1356,11 @@ export default function PripadPanel({ token, onTokenExpired }: {
 
       {tab === 'obvinit' && !result && !timedOut && (
         <div className="pripad-accuse">
+          <article className="pripad-chapter">
+            <p className="pripad-kicker">POSLEDNÁ KAPITOLA</p>
+            <h3>{chapters[3].title}</h3>
+            <p>{chapters[3].text}</p>
+          </article>
           <p>⚖️ Obvinenie máte len <strong>jedno</strong>. {expert ? 'Zlé obvinenie znamená koniec prípadu — žiadny druhý pokus.' : 'Čiastočné body za každú správnu časť, bonus za rýchlosť.'}</p>
           <div className="accuse-progress" aria-label="Vyplnené časti obvinenia">
             {(['culprit', 'method', 'motive', 'place', 'time'] as const).map((k) => <span key={k} className={choice[k] ? 'done' : ''} />)}
@@ -1278,8 +1426,9 @@ export default function PripadPanel({ token, onTokenExpired }: {
             <br />🗝️ Kľúčové dôkazy: {result.verdict.key.map((i) => c.evidence[i].kind).join(', ')} (našli ste {keyFound ?? 0}/{result.verdict.key.length})
           </p>
           <article className="pripad-doc solution-letter">
-            <header className="doc-head"><span>ODHALENIE PRÍPADU</span></header>
+            <header className="doc-head"><span>EPILÓG — ODHALENIE PRÍPADU</span></header>
             <p>{result.verdict.reveal}</p>
+            {c.flagship && <p className="story-note">📖 {STORY[c.flagship].closing}</p>}
           </article>
           {chata && topTimes.length > 0 && (
             <div className="pripad-top">

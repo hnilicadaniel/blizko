@@ -216,3 +216,15 @@
 .pripad-hero + .pripad-hero{margin-top:16px}
 .pripad-top{background:rgba(10,10,18,.75);border:1px solid rgba(212,175,55,.55);border-radius:12px;padding:10px 14px;margin:12px 0}
 .pripad-top ol{margin:6px 0 0;padding-left:22px;color:#e9dfc6}
+
+/* Príbehové kapitoly a denník vyšetrovania */
+.pripad-chapter{background:linear-gradient(160deg,rgba(212,175,55,.16),rgba(10,10,18,.92) 65%);border:1.5px solid rgba(212,175,55,.6);border-radius:16px;padding:16px 18px;margin:0 0 14px;animation:pripad-fade .45s ease both}
+.pripad-chapter h3{margin:2px 0 6px;font-size:1.35rem;color:#f5e6c4}
+.pripad-chapter p{margin:0;color:#e9dfc6;line-height:1.65}
+.chapter-dots{display:flex;gap:6px;margin-top:12px}
+.chapter-dots span{flex:1;height:8px;border-radius:999px;background:#17142a;border:1px solid rgba(212,175,55,.4)}
+.chapter-dots span.done{background:linear-gradient(90deg,#c9a227,#e8c95a)}
+.story-note{background:rgba(212,175,55,.1);border-left:4px solid #d4af37;border-radius:10px;padding:9px 12px;color:#f5e6c4;line-height:1.55;font-style:italic}
+.story-log{margin:8px 0 16px;padding-left:22px;color:#e9dfc6;line-height:1.65}
+.story-log li{margin:7px 0}
+.story-log li::marker{color:#e8c95a;font-weight:900}

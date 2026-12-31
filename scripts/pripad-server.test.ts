@@ -233,7 +233,7 @@ check('Chata: kód pivnice je rok odzadu, rok samotný nie', chataCode.ok && !ch
 const chataLab = await pripadExpertAction(token, 'lab', undefined, undefined, 51)
 const chataPhone = await pripadExpertAction(token, 'phone', undefined, undefined, 51)
 check('Chata: lab aj telefón vydajú text zo servera',
-  chataLab.ok && chataLab.text.includes('Nine') && chataPhone.ok && chataPhone.text.includes('Developer'))
+  chataLab.ok && chataLab.text.includes('zamestnankyne') && !chataLab.text.includes('Nine') && chataPhone.ok && chataPhone.text.includes('Developer'))
 await throws('Chata akcia na archívnom prípade neprejde',
   () => pripadExpertAction(token, 'lab', undefined, undefined, 0), 'neexistuje')
 const chataHints = [await pripadHint(token, 51, 1), await pripadHint(token, 51, 2), await pripadHint(token, 51, 3)]
@@ -244,5 +244,13 @@ const chataVerdict = await pripadJudge(token, 51, {
   motive: chataView.motives[0], place: chataView.places[0], time: chataView.times[1],
 })
 check('Chata správne obvinenie: 100 bodov', chataVerdict.baseScore === 100)
+check('Vlajkové dôkazy nemenujú páchateľa (dedukcia z nepriamych stôp)',
+  !expertView.evidence.map((e) => e.text).join(' ').includes('Jozef') &&
+  !chataView.evidence.map((e) => e.text).join(' ').includes('Nina') &&
+  !chataView.evidence.map((e) => e.text).join(' ').includes('Tomáš') &&
+  !phone.text.includes('Jozef'))
+check('Časové osi vlajkových prípadov sedia minúta po minúte',
+  expertView.evidence[3].text.includes('21:10 Marta kód v trezore prestaví') &&
+  chataView.evidence[3].text.includes('zobudí sa najskôr predpoludním'))
 console.log(`\nCelkom ${passed} prešlo, ${failed} zlyhalo (vrátane Chaty)`)
 if (failed > 0) process.exit(1)

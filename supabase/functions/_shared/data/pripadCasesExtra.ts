@@ -3,6 +3,7 @@
 // riešenia nesmú byť v klientskom bundle, klient ich dostáva len
 // cez game-api akcie za PIN tokenom (../pripad.ts).
 // Príbehy prekopané 31. 12. 2026: dôkazy nemenujú páchateľa,
+// možnosti obvinenia sú rodovo neutrálne (infinitív),
 // dedukcia ide cez nepriame stopy, výpovede a časovú os.
 
 export const CASES_11_20 = [
@@ -16,19 +17,19 @@ export const CASES_11_20 = [
       "Peter Slávik – organizátor večierka"
     ],
     culprit: 1,
-    method: "Vnikol do izby náhradnou kartou údržby a náhrdelník vzal z trezora",
+    method: "Vniknúť do izby náhradnou kartou údržby a náhrdelník vziať z trezora",
     methods: [
-      "Vnikol do izby náhradnou kartou údržby a náhrdelník vzal z trezora",
-      "Vyliezol do izby cez balkón zo susednej izby",
-      "Ukradol náhrdelník hostke priamo počas večere",
-      "Prezliekol sa za chyžnú a vošiel s upratovacím vozíkom"
+      "Vniknúť do izby náhradnou kartou údržby a náhrdelník vziať z trezora",
+      "Vyliezť do izby cez balkón zo susednej izby",
+      "Ukradnúť náhrdelník hostke priamo počas večere",
+      "Prezliecť sa za chyžnú a vojsť s upratovacím vozíkom"
     ],
-    motive: "Chcel splatiť dlh z hazardných hier",
+    motive: "Splatiť dlh z hazardných hier",
     motives: [
-      "Chcel náhrdelník darovať svojej partnerke",
-      "Chcel splatiť dlh z hazardných hier",
-      "Chcel poškodiť povesť hotela",
-      "Chcel náhrdelník predať ako rodinný šperk"
+      "Náhrdelník darovať svojej partnerke",
+      "Splatiť dlh z hazardných hier",
+      "Poškodiť povesť hotela",
+      "Náhrdelník predať ako rodinný šperk"
     ],
     place: "Izba 214",
     places: [
@@ -48,7 +49,7 @@ export const CASES_11_20 = [
       {
         icon: "📸",
         kind: "Fotografia",
-        text: "Pri trezore zostal odtlačok pracovnej podrážky, ktorej v päte chýba jeden klin, a kvapka čierneho maziva. Stopa vedie od dverí k trezoru a späť, nie k balkónu."
+        text: "Pri trezore zostal odtlačok pracovnej podrážky, ktorej v päte chýba jeden klin, a kvapka čierneho maziva. Stopa vedie od dverí k trezoru a späť, nie k balkónu. Pri trezore leží aj sponka do vlasov."
       },
       {
         icon: "🖐️",
@@ -78,7 +79,7 @@ export const CASES_11_20 = [
       {
         icon: "📄",
         kind: "Dokument",
-        text: "Záznam prístupov ukazuje o 20:39 použitie karty údržby číslo 7, jedinej karty, ktorá otvára aj kotolňu. Karty chyžných majú iný prefix a v ten večer izbu 214 neotvorili."
+        text: "Záznam prístupov ukazuje o 20:39 použitie karty údržby číslo 7, jedinej karty, ktorá otvára aj kotolňu. Karty chyžných majú iný prefix a v ten večer izbu 214 neotvorili. Záznam trezora ukazuje otvorenie servisným kódom o 20:41, ktorý pozná len údržba."
       },
       {
         icon: "🕒",
@@ -104,19 +105,19 @@ export const CASES_11_20 = [
       "Sofia Rácová – maturantka"
     ],
     culprit: 2,
-    method: "Odomkol vitrínu duplikátom kľúča a pohár odniesol v taške na náradie",
+    method: "Odomknúť vitrínu duplikátom kľúča a pohár odniesť v taške na náradie",
     methods: [
-      "Rozbil sklo vitríny a pohár vytiahol rukou",
-      "Ukradol pohár počas školského plesu",
-      "Odomkol vitrínu duplikátom kľúča a pohár odniesol v taške na náradie",
-      "Vymenil pohár za plastovú napodobeninu"
+      "Rozbiť sklo vitríny a pohár vytiahnuť rukou",
+      "Ukradnúť pohár počas školského plesu",
+      "Odomknúť vitrínu duplikátom kľúča a pohár odniesť v taške na náradie",
+      "Vymeniť pohár za plastovú napodobeninu"
     ],
-    motive: "Chcel pohár predať zberateľovi a splatiť pôžičku",
+    motive: "Pohár predať zberateľovi a splatiť pôžičku",
     motives: [
-      "Chcel pohár vystaviť vo svojej triede",
-      "Chcel sa pomstiť riaditeľke za zlé známky",
-      "Chcel pohár predať zberateľovi a splatiť pôžičku",
-      "Chcel pohár roztaviť na výrobu šperkov"
+      "Pohár vystaviť vo svojej triede",
+      "Pomstiť sa riaditeľke za zlé známky",
+      "Pohár predať zberateľovi a splatiť pôžičku",
+      "Pohár roztaviť na výrobu šperkov"
     ],
     place: "Vitrína pri telocvični",
     places: [
@@ -180,7 +181,7 @@ export const CASES_11_20 = [
       "Od desiatej som kontroloval strechu a k vitríne som sa ani nepriblížil. Tašku na náradie som niesol len do dielne, pohár som v nej nemal.",
       "Písala som maturitnú skúšku od 10:00 do 11:00 v triede plnej spolužiakov a z triedy som nevyšla. Ráno som sa pri vitríne fotila, preto tam môžu byť moje stopy, ale pohár som nevzala."
     ],
-    reveal: "Páchateľom je Milan Drevko, školník. O 10:12 odomkol vitrínu duplikátom kľúča vydaným do jeho dielne a pohár odniesol v taške na náradie, aby ho predal zberateľovi a splatil pôžičku. Zelená farba v odtlačku, záplata na plášti, správa z wifi dielne a zamknutý rebrík vyvracajú jeho tvrdenie o streche. Riaditeľkin kľúč zostal zapečatený, učiteľ učil a maturantka písala skúšku; jej ranná fotografia pri vitríne bola len falošná stopa."
+    reveal: "Páchateľom je Milan Drevko, školník. O 10:12 odomkol vitrínu duplikátom kľúča vydaným do jeho dielne a pohár odniesol v taške na náradie, aby ho predal zberateľovi a splatil pôžičku. Zelená farba v odtlačku, záplata na plášti, správa z wifi dielne a nedotknutá strecha po daždi vyvracajú jeho tvrdenie o streche. Riaditeľkin kľúč zostal zapečatený, učiteľ učil a maturantka písala skúšku; jej ranná fotografia pri vitríne bola len falošná stopa."
   },
   {
     title: "Prázdna obálka vo vlaku",
@@ -192,19 +193,19 @@ export const CASES_11_20 = [
       "Laura Benková – študentka"
     ],
     culprit: 0,
-    method: "Počas kontroly lístkov vymenil obálku s peniazmi za rovnakú prázdnu obálku",
+    method: "Počas kontroly lístkov vymeniť obálku s peniazmi za rovnakú prázdnu obálku",
     methods: [
-      "Počas kontroly lístkov vymenil obálku s peniazmi za rovnakú prázdnu obálku",
-      "Rozrezal cestujúcej tašku počas zastávky",
-      "Ukradol peniaze z pokladne jedálenského vozňa",
-      "Vzal obálku z batožinového priestoru nad sedadlami"
+      "Počas kontroly lístkov vymeniť obálku s peniazmi za rovnakú prázdnu obálku",
+      "Rozrezať cestujúcej tašku počas zastávky",
+      "Ukradnúť peniaze z pokladne jedálenského vozňa",
+      "Vziať obálku z batožinového priestoru nad sedadlami"
     ],
-    motive: "Chcel zaplatiť drahú opravu svojho auta",
+    motive: "Zaplatiť drahú opravu svojho auta",
     motives: [
-      "Chcel zaplatiť drahú opravu svojho auta",
-      "Chcel peniaze darovať charite",
-      "Chcel sa pomstiť cestujúcej za sťažnosť",
-      "Chcel si kúpiť lístok na dovolenku"
+      "Zaplatiť drahú opravu svojho auta",
+      "Peniaze darovať charite",
+      "Pomstiť sa cestujúcej za sťažnosť",
+      "Kúpiť si lístok na dovolenku"
     ],
     place: "Kupé číslo 6",
     places: [
@@ -239,7 +240,7 @@ export const CASES_11_20 = [
       {
         icon: "🎥",
         kind: "Kamera",
-        text: "Kamera na chodbičke o 18:20 zachytila postavu v uniforme sprievodcu vstupovať do kupé číslo 6, tvár je mimo záberu. O 18:22 vychádza a v ruke drží dve podobné obálky."
+        text: "Kamera na chodbičke o 18:20 zachytila postavu v uniforme sprievodcu vstupovať do kupé číslo 6 s prázdnou obálkou v ruke, tvár je mimo záberu. O 18:22 vychádza s obálkou vo vrecku uniformy."
       },
       {
         icon: "🧪",
@@ -264,9 +265,9 @@ export const CASES_11_20 = [
     ],
     statements: [
       "O 18:22 som kontroloval lístky v poslednom vozni a do kupé číslo 6 som vôbec nevstúpil. Obálky som sa nedotkol, cestujúcu som videl len pri nástupe.",
-      "Obálku s malou pečiatkou v rohu som nechala vo vrecku kabáta a od 18:05 do 18:50 som sedela v jedálenskom vozni. Čašník mi tam nosil čaj a videl ma celý čas.",
+      "Obálku s malou pečiatkou v rohu som pri nástupe pred sprievodcom preložila do vrecka kabáta a nechala som ju tam a od 18:05 do 18:50 som sedela v jedálenskom vozni. Čašník mi tam nosil čaj a videl ma celý čas.",
       "Od 18:00 do 18:50 som obsluhoval hostí v jedálenskom vozni a do kupé som nešiel, kľúč od neho ani nemám. Cestujúca sedela pri okne a kabát nemala pri sebe.",
-      "V susednom kupé som mala od 18:10 do 18:35 videohovor s mamou a z kupé som nevyšla. Na chodbičke som počula sprievodcu otvárať kupé číslo 6 a kontrolovať lístky."
+      "V susednom kupé som mala od 18:10 do 18:35 videohovor s mamou a z kupé som nevyšla. Na chodbičke som počula sprievodcu otvárať kupé číslo 6, hoci v ňom nikto nesedel."
     ],
     reveal: "Páchateľom je Róbert Vlk, sprievodca. Vopred si pripravil prázdnu obálku zo služobného bloku a o 18:20 ju počas kontroly lístkov v kupé číslo 6 vymenil za obálku s peniazmi, aby zaplatil opravu auta. Uniforma na kamere, atrament v odtlačku, papier zo služobného bloku a rozpis kontrol ukazujú naňho, hoci tvrdil, že bol v poslednom vozni. Študentka bola na videohovore, čašník nemal kľúč a cestujúca sedela v jedálenskom vozni."
   },
@@ -280,19 +281,19 @@ export const CASES_11_20 = [
       "Viktor Sýkora – sezónny pracovník"
     ],
     culprit: 3,
-    method: "Naložil úle na príves a odviezol ich cez zadnú bránu po poľnej ceste",
+    method: "Naložiť úle na príves a odviezť ich cez zadnú bránu po poľnej ceste",
     methods: [
-      "Odniesol úle jeden po druhom cez hlavný dvor",
-      "Ukryl úle v stodole pod senom",
-      "Vypustil včely a úle spálil",
-      "Naložil úle na príves a odviezol ich cez zadnú bránu po poľnej ceste"
+      "Odniesť úle jeden po druhom cez hlavný dvor",
+      "Ukryť úle v stodole pod senom",
+      "Vypustiť včely a úle spáliť",
+      "Naložiť úle na príves a odviezť ich cez zadnú bránu po poľnej ceste"
     ],
-    motive: "Chcel včelstvá aj med predať kupcovi z mesta",
+    motive: "Včelstvá aj med predať kupcovi z mesta",
     motives: [
-      "Chcel včely zachrániť pred chorobou",
-      "Chcel sa pomstiť susedovi za spor o plot",
-      "Chcel med rozdať deťom v dedine",
-      "Chcel včelstvá aj med predať kupcovi z mesta"
+      "Včely zachrániť pred chorobou",
+      "Pomstiť sa susedovi za spor o plot",
+      "Med rozdať deťom v dedine",
+      "Včelstvá aj med predať kupcovi z mesta"
     ],
     place: "Včelnica za stodolou",
     places: [
@@ -347,20 +348,20 @@ export const CASES_11_20 = [
       {
         icon: "🕒",
         kind: "Časová os",
-        text: "Správca bol od 04:30 do 05:10 doma pred kamerou pri vchode, veterinárka ošetrovala kravu na inej farme od 04:00 do 05:30 a susedný farmár staval stánok na trhu od 04:00. Posteľ v ubytovni pracovníkov bola ráno nedotknutá a budík na nej zvonil o 04:00."
+        text: "Kamera pri vchode správcovho domu ukazuje, že od 04:30 do 05:10 z domu nevyšiel, veterinárka ošetrovala kravu na inej farme od 04:00 do 05:30 a susedný farmár staval stánok na trhu od 04:00. Posteľ v ubytovni pracovníkov bola ráno nedotknutá a budík na nej zvonil o 04:00."
       }
     ],
     statements: [
-      "Celú noc som bol doma a kamera pri vchode ma zachytila až ráno o šiestej. Kód zadnej brány som nikomu inému nedal, okrem sezónneho pracovníka ho poznám len ja.",
+      "Celú noc som bol doma a kamera pri vchode ukazuje, že som z domu nevyšiel. Kód zadnej brány som nikomu inému nedal, okrem sezónneho pracovníka ho poznám len ja.",
       "Mala som nočnú pohotovosť na farme v susednej dedine a od 04:00 do 05:30 som liečila chorú kravu. O úľoch som vedela, lebo som včely kontrolovala pre chorobu, ale v tú noc som na farme nebola.",
       "Od štvrtej som chystal stánok na rannom trhu a staval som ho s dvoma susedmi. So správcom máme spor o plot a príves mám tiež, ale moje kolesá sú nové a na trhu ma videlo veľa ľudí.",
       "Celú noc som spal v ubytovni a k včelnici som sa nepriblížil. Príves som v noci nepoužil, stál zaparkovaný pri ubytovni."
     ],
-    reveal: "Páchateľom je Viktor Sýkora, sezónny pracovník. O 04:44 zadal kód zadnej brány, naložil tri úle na príves pri ubytovni a o 04:50 ich odviezol po poľnej ceste, aby včelstvá aj med predal kupcovi z mesta. Opotrebované koleso, správa z wifi ubytovne, vosk na prívese a nedotknutá posteľ vyvracajú jeho tvrdenie o spánku. Susedov príves má nové kolesá a bol na trhu, veterinárka ošetrovala kravu a správca bol doma pred kamerou; psy neštekali, lebo pracovníka poznali."
+    reveal: "Páchateľom je Viktor Sýkora, sezónny pracovník. Tri úle naložil na príves pri ubytovni ešte pred svitaním, o 04:44 zadal kód zadnej brány a o 04:50 s prívesom prešiel poľnou cestou, aby včelstvá aj med predal kupcovi z mesta. Opotrebované koleso, správa z wifi ubytovne, vosk na prívese a nedotknutá posteľ vyvracajú jeho tvrdenie o spánku. Susedov príves má nové kolesá a bol na trhu, veterinárka ošetrovala kravu a správca bol doma pred kamerou; psy neštekali, lebo pracovníka poznali."
   },
   {
     title: "Zlatá minca, ktorá nebola zlatá",
-    intro: "Pri pravidelnej kontrole v múzeu sa ukázalo, že vzácna zlatá minca vo vitríne je len pozlátená kópia. Originál zmizol bez rozbitia skla a alarm mlčal. Minca mala o týždeň cestovať na výstavu do zahraničia.",
+    intro: "Pri pravidelnej kontrole v múzeu sa ukázalo, že vzácna zlatá minca vo vitríne depozitára je len pozlátená kópia. Originál zmizol bez rozbitia skla a alarm mlčal. Minca mala o týždeň cestovať na výstavu do zahraničia.",
     suspects: [
       "Pavel Urban – kurátor zbierky",
       "Klára Nemcová – reštaurátorka",
@@ -368,19 +369,19 @@ export const CASES_11_20 = [
       "Miriam Balogová – sprievodkyňa"
     ],
     culprit: 1,
-    method: "Počas čistenia nahradila originál pozlátenou kópiou",
+    method: "Počas čistenia nahradiť originál pozlátenou kópiou",
     methods: [
-      "Rozbila vitrínu v noci a mincu vzala",
-      "Počas čistenia nahradila originál pozlátenou kópiou",
-      "Ukradla mincu návštevníkovi z vrecka",
-      "Vymenila mincu počas výstavy v inom meste"
+      "Rozbiť vitrínu v noci a mincu vziať",
+      "Počas čistenia nahradiť originál pozlátenou kópiou",
+      "Ukradnúť mincu návštevníkovi z vrecka",
+      "Vymeniť mincu počas výstavy v inom meste"
     ],
-    motive: "Súkromný zberateľ jej sľúbil veľkú odmenu za originál",
+    motive: "Veľká odmena od súkromného zberateľa za originál",
     motives: [
-      "Chcela mincu nosiť ako prívesok",
-      "Súkromný zberateľ jej sľúbil veľkú odmenu za originál",
-      "Chcela dokázať, že múzeum má slabú ochranu",
-      "Chcela mincu darovať škole"
+      "Mincu nosiť ako prívesok",
+      "Veľká odmena od súkromného zberateľa za originál",
+      "Dokázať, že múzeum má slabú ochranu",
+      "Mincu darovať škole"
     ],
     place: "Depozitár mincí",
     places: [
@@ -430,7 +431,7 @@ export const CASES_11_20 = [
       {
         icon: "📄",
         kind: "Dokument",
-        text: "Protokol o čistení z 15:30 podpísala pracovníčka reštaurátorskej dielne a minca po jej práci nebola znovu odvážená. Kurátor protokol v ten deň vôbec neschvaľoval."
+        text: "Protokol o čistení z 15:30 má nečitateľný podpis a minca po čistení nebola znovu odvážená. Kurátor protokol v ten deň vôbec neschvaľoval."
       },
       {
         icon: "🕒",
@@ -456,19 +457,19 @@ export const CASES_11_20 = [
       "Tereza Vránová – predavačka"
     ],
     culprit: 2,
-    method: "Ukryl pokladničku do prázdneho vreca od múky a vyniesol ju zadným východom",
+    method: "Ukryť pokladničku do prázdneho vreca od múky a vyniesť ju zadným východom",
     methods: [
-      "Rozbil pokladňu v predajni pred zákazníkmi",
-      "Ukradol tržbu z auta majiteľky",
-      "Ukryl pokladničku do prázdneho vreca od múky a vyniesol ju zadným východom",
-      "Vzal peniaze z vrecka predavačky"
+      "Rozbiť pokladňu v predajni pred zákazníkmi",
+      "Ukradnúť tržbu z auta majiteľky",
+      "Ukryť pokladničku do prázdneho vreca od múky a vyniesť ju zadným východom",
+      "Vziať peniaze z vrecka predavačky"
     ],
-    motive: "Chcel si nazbierať na zálohu za vlastnú pekáreň",
+    motive: "Nazbierať si na zálohu za vlastnú pekáreň",
     motives: [
-      "Chcel zaplatiť pokutu za parkovanie",
-      "Chcel peniaze požičať sestre",
-      "Chcel si nazbierať na zálohu za vlastnú pekáreň",
-      "Chcel kúpiť nový bicykel"
+      "Zaplatiť pokutu za parkovanie",
+      "Peniaze požičať sestre",
+      "Nazbierať si na zálohu za vlastnú pekáreň",
+      "Kúpiť nový bicykel"
     ],
     place: "Sklad múky",
     places: [
@@ -518,7 +519,7 @@ export const CASES_11_20 = [
       {
         icon: "📄",
         kind: "Dokument",
-        text: "Podľa večernej inventúry prevzal pokladničku na uloženie do skladu pomocný pekár na rannej smene. Dodávateľ múky prístup do skladu nemá a predavačka nemá kľúč od skladu."
+        text: "Podľa večernej inventúry prevzal pokladničku na uloženie do skladu pracovník rannej smeny. Dodávateľ múky prístup do skladu nemá a predavačka nemá kľúč od skladu."
       },
       {
         icon: "🕒",
@@ -532,7 +533,7 @@ export const CASES_11_20 = [
       "Od piatej som miesil cesto pri miesiči a do skladu múky som vôbec nešiel. Vrece, ktoré som vynášal, bolo prázdne a ľahké.",
       "Do práce som prišla o 05:40 a pokladnička už chýbala, sklad bol otvorený. Kľúč od skladu nemám a dlh, ktorý mám, splácam z výplaty."
     ],
-    reveal: "Páchateľom je Samuel Rigo, pomocný pekár. Pokladničku, ktorú večer prevzal na uloženie, ukryl do prázdneho vreca od múky a o 05:10 ju vyniesol zadným východom, aby si nazbieral na zálohu za vlastnú pekáreň. Odtlačok v múke s makom, kamera s plným vrecom a inventúra ukazujú naňho a vypnutý miesič vyvracia jeho tvrdenie, že miesil cesto. Dodávateľ prišiel až o šiestej, predavačka o 05:40 a majiteľka bola doma."
+    reveal: "Páchateľom je Samuel Rigo, pomocný pekár. Pokladničku, ktorú večer prevzal na uloženie, ukryl do prázdneho vreca od múky, o 05:10 ju vyniesol zadným východom a za skladom ju vyprázdnil, aby si nazbieral na zálohu za vlastnú pekáreň. Odtlačok v múke s makom, kamera s plným vrecom a inventúra ukazujú naňho a vypnutý miesič vyvracia jeho tvrdenie, že miesil cesto. Dodávateľ prišiel až o šiestej, predavačka o 05:40 a majiteľka bola doma."
   },
   {
     title: "Bedňa, ktorá odplávala navyše",
@@ -544,19 +545,19 @@ export const CASES_11_20 = [
       "Petra Hudecová – skladníčka"
     ],
     culprit: 0,
-    method: "Žeriavom preložil bedňu na loď komplica a v systéme ju označil ako prázdne obaly",
+    method: "Žeriavom preložiť bedňu na loď komplica a v systéme ju označiť ako prázdne obaly",
     methods: [
-      "Žeriavom preložil bedňu na loď komplica a v systéme ju označil ako prázdne obaly",
-      "Odniesol bedňu na chrbte cez hlavnú bránu",
-      "Ukryl bedňu pod plachtu v sklade",
-      "Zhodil bedňu do vody pri móle"
+      "Žeriavom preložiť bedňu na loď komplica a v systéme ju označiť ako prázdne obaly",
+      "Odniesť bedňu na chrbte cez hlavnú bránu",
+      "Ukryť bedňu pod plachtu v sklade",
+      "Zhodiť bedňu do vody pri móle"
     ],
-    motive: "Mal dostať podiel z predaja ukradnutej elektroniky",
+    motive: "Podiel z predaja ukradnutej elektroniky",
     motives: [
-      "Mal dostať podiel z predaja ukradnutej elektroniky",
-      "Chcel elektroniku darovať škole",
-      "Chcel sa pomstiť kapitánovi za hádku",
-      "Chcel bedňu použiť ako nábytok"
+      "Podiel z predaja ukradnutej elektroniky",
+      "Elektroniku darovať škole",
+      "Pomstiť sa kapitánovi za hádku",
+      "Bedňu použiť ako nábytok"
     ],
     place: "Mólo číslo 3",
     places: [
@@ -596,7 +597,7 @@ export const CASES_11_20 = [
       {
         icon: "🧪",
         kind: "Laboratórium",
-        text: "Na nájdenej bedni je farba z háku veľkého žeriavu a hydraulický olej rovnaký ako v odtlačku na plombe. Bedňa sa teda presúvala žeriavom, nie ručne."
+        text: "Farba na popruhu a hydraulický olej na plombe pochádzajú z veľkého žeriavu. Bedňa sa teda presúvala žeriavom, nie ručne, a loď komplica ju odviezla bez colnej kontroly."
       },
       {
         icon: "🗺️",
@@ -632,19 +633,19 @@ export const CASES_11_20 = [
       "Oliver Fekete – náhradný herec"
     ],
     culprit: 3,
-    method: "Počas prestávky ukryl korunu do rekvizitného kufra s dvojitým dnom",
+    method: "Počas prestávky ukryť korunu do rekvizitného kufra s dvojitým dnom",
     methods: [
-      "Ukradol korunu priamo z javiska pred divákmi",
-      "Predal korunu v divadelnom bufete",
-      "Odniesol korunu cez hlavný vchod v taške",
-      "Počas prestávky ukryl korunu do rekvizitného kufra s dvojitým dnom"
+      "Ukradnúť korunu priamo z javiska pred divákmi",
+      "Predať korunu v divadelnom bufete",
+      "Odniesť korunu cez hlavný vchod v taške",
+      "Počas prestávky ukryť korunu do rekvizitného kufra s dvojitým dnom"
     ],
-    motive: "Chcel sa pomstiť za to, že nedostal hlavnú úlohu, a zrušiť premiéru",
+    motive: "Pomstiť sa za stratenú úlohu kráľa a zrušiť premiéru",
     motives: [
-      "Chcel korunu darovať svojej dcére",
-      "Chcel korunu predať zberateľovi",
-      "Chcel korunu použiť na inú inscenáciu",
-      "Chcel sa pomstiť za to, že nedostal hlavnú úlohu, a zrušiť premiéru"
+      "Korunu darovať svojej dcére",
+      "Korunu predať zberateľovi",
+      "Korunu použiť na inú inscenáciu",
+      "Pomstiť sa za stratenú úlohu kráľa a zrušiť premiéru"
     ],
     place: "Šatňa hlavnej herečky",
     places: [
@@ -684,7 +685,7 @@ export const CASES_11_20 = [
       {
         icon: "🧪",
         kind: "Laboratórium",
-        text: "Na podšívke šatne sa našli vlákna zeleného zamatu z kostýmu náhradného herca a zlaté trblietky z koruny. Kostým hlavnej herečky je červený a garderobierka zamat nenosí."
+        text: "Na podšívke šatne sa našli vlákna zeleného zamatu, aký má len jeden kostým v inscenácii, a zlaté trblietky z koruny. Kostým hlavnej herečky je červený a garderobierka zamat nenosí."
       },
       {
         icon: "🗺️",
@@ -694,7 +695,7 @@ export const CASES_11_20 = [
       {
         icon: "📄",
         kind: "Dokument",
-        text: "Podľa zoznamu rekvizít bol kufor s dvojitým dnom pridelený náhradnému hercovi na jeho rekvizity. Garderobierka má iný kufor so zámkom a k dvojitému dnu kľúč nemá."
+        text: "Podľa zoznamu rekvizít bol kufor s dvojitým dnom pridelený jednému z hercov na jeho rekvizity. Garderobierka má iný kufor so zámkom a k dvojitému dnu kľúč nemá."
       },
       {
         icon: "🕒",
@@ -704,11 +705,11 @@ export const CASES_11_20 = [
     ],
     statements: [
       "Počas prestávky od 20:00 do 20:15 som poskytovala rozhovor novinárom pred kamerami a korunu som nechala v šatni. Predtým som ju mala na hlave celé prvé dejstvo.",
-      "Celú prestávku som sedel v hľadisku a rozprával sa s kritikmi, do zákulisia som nešiel. S náhradným hercom sme sa hádali o hlavnú úlohu, ale premiéru som zrušiť nechcel.",
+      "Celú prestávku som sedel v hľadisku a rozprával sa s kritikmi, do zákulisia som nešiel. S náhradným hercom sme sa hádali o úlohu kráľa, ale premiéru som zrušiť nechcel.",
       "Šila som roztrhnutý kostým spolu s kolegyňou v garderóbe celú prestávku. Kufor s dvojitým dnom používa len náhradný herec, ja mám iný kufor so zámkom.",
       "Počas prestávky som bol v bufete a do šatní som vôbec nešiel. Kufor som niesol do skladu rekvizít ešte pred predstavením, koruna v ňom nebola."
     ],
-    reveal: "Páchateľom je Oliver Fekete, náhradný herec. Počas prestávky o 20:05 vošiel v kostýme náhradného kráľa do šatne, ukryl korunu do kufra s dvojitým dnom a odniesol ho zákulisnou chodbou, aby zrušil premiéru a pomstil sa za stratenú hlavnú úlohu. Odtlačok v líčidle, zelený zamat na kamere aj v šatni a zoznam rekvizít ukazujú naňho, hoci tvrdil, že bol v bufete. Herečka bola pred kamerami, režisér v hľadisku a garderobierka šila s kolegyňou."
+    reveal: "Páchateľom je Oliver Fekete, náhradný herec. Počas prestávky o 20:05 vošiel v kostýme náhradného kráľa do šatne, ukryl korunu do kufra s dvojitým dnom a odniesol ho zákulisnou chodbou, aby zrušil premiéru a pomstil sa za stratenú úlohu kráľa. Odtlačok v líčidle, zelený zamat na kamere aj v šatni a zoznam rekvizít ukazujú naňho, hoci tvrdil, že bol v bufete. Herečka bola pred kamerami, režisér v hľadisku a garderobierka šila s kolegyňou."
   },
   {
     title: "Rukopis, ktorý nahradila kópia",
@@ -720,19 +721,19 @@ export const CASES_11_20 = [
       "Diana Székelová – študentka"
     ],
     culprit: 2,
-    method: "Vymenil rukopis za kópiu a originál ukryl do puzdra na notebook",
+    method: "Vymeniť rukopis za kópiu a originál ukryť do puzdra na notebook",
     methods: [
-      "Rozbil vitrínu a rukopis vzal násilím",
-      "Ukradol rukopis zo skladu počas noci",
-      "Vymenil rukopis za kópiu a originál ukryl do puzdra na notebook",
-      "Požičal si rukopis domov na falošný preukaz"
+      "Rozbiť vitrínu a rukopis vziať násilím",
+      "Ukradnúť rukopis zo skladu počas noci",
+      "Vymeniť rukopis za kópiu a originál ukryť do puzdra na notebook",
+      "Požičať si rukopis domov na falošný preukaz"
     ],
-    motive: "Chcel originál predať súkromnému zberateľovi",
+    motive: "Originál predať súkromnému zberateľovi",
     motives: [
-      "Chcel rukopis darovať univerzite",
-      "Chcel z rukopisu odpísať báseň",
-      "Chcel originál predať súkromnému zberateľovi",
-      "Chcel rukopis zachrániť pred zničením"
+      "Rukopis darovať univerzite",
+      "Z rukopisu odpísať báseň",
+      "Originál predať súkromnému zberateľovi",
+      "Rukopis zachrániť pred zničením"
     ],
     place: "Študovňa vzácnych tlačí",
     places: [
@@ -772,7 +773,7 @@ export const CASES_11_20 = [
       {
         icon: "🧪",
         kind: "Laboratórium",
-        text: "Atrament kópie je moderný a papier pochádza z tlačiarne v študovni, na rezačke zostali vlákna starého papiera z originálu. Kópia teda vznikla priamo v knižnici, nie vonku."
+        text: "Atrament kópie je moderný a papier pochádza z tlačiarne v študovni, na rezačke zostali vlákna starého papiera z originálu. Kópia teda bola pripravená vopred a v študovni ju len orezali na presný rozmer."
       },
       {
         icon: "🗺️",
@@ -782,7 +783,7 @@ export const CASES_11_20 = [
       {
         icon: "📄",
         kind: "Dokument",
-        text: "Výpožičný lístok ukazuje, že rukopis bol v ten deň požičaný jedinému bádateľovi od 13:50 do 14:30 a vrátený bez kontroly vodoznaku. Knihovníčka ani archivár si ho v ten deň nepožičali."
+        text: "Výpožičný lístok ukazuje, že rukopis bol v ten deň požičaný jedinému čitateľovi od 13:50 a vrátený o 14:20 bez kontroly vodoznaku. Knihovníčka ani archivár si ho v ten deň nepožičali."
       },
       {
         icon: "🕒",
@@ -796,7 +797,7 @@ export const CASES_11_20 = [
       "Rukopis som vrátil ešte pred obedom a popoludní som v študovni nebol. Puzdro na notebook som mal prázdne, rukopis som doň nevkladal.",
       "Učila som sa v skupinovej študovni, kamera aj spolužiaci to potvrdia. Bádateľa v hnedom kabáte s puzdrom s nálepkou univerzity som videla v študovni ešte o 14:20."
     ],
-    reveal: "Páchateľom je Cyril Mráz, bádateľ. Rukopis si požičal od 13:50, v študovni ho vymenil za kópiu vytlačenú na miestnej tlačiarni a o 14:20 originál odniesol v puzdre na notebook, aby ho predal súkromnému zberateľovi. Kamera s hnedým kabátom a puzdrom, moderný atrament kópie a výpožičný lístok ukazujú naňho, hoci tvrdil, že rukopis vrátil pred obedom. Knihovníčka bola pri pulte, archivár s kolegom v suteréne a študentka pred kamerou."
+    reveal: "Páchateľom je Cyril Mráz, bádateľ. Rukopis si požičal od 13:50, v študovni ho vymenil za vopred pripravenú kópiu orezanú na miestnej rezačke a o 14:20 originál odniesol v puzdre na notebook, aby ho predal súkromnému zberateľovi. Kamera s hnedým kabátom a puzdrom, moderný atrament kópie a výpožičný lístok ukazujú naňho, hoci tvrdil, že rukopis vrátil pred obedom. Knihovníčka bola pri pulte, archivár s kolegom v suteréne a študentka pred kamerou."
   },
   {
     title: "Pokladnička pod vianočným stromčekom",
@@ -808,19 +809,19 @@ export const CASES_11_20 = [
       "Leo Nagy – muzikant pri stromčeku"
     ],
     culprit: 1,
-    method: "Počas rozsvietenia stromčeka vzal pokladničku a ukryl ju do krabice so sviečkami",
+    method: "Počas rozsvietenia stromčeka vziať pokladničku a ukryť ju do krabice so sviečkami",
     methods: [
-      "Ukradol pokladničku počas zatvárania trhu",
-      "Počas rozsvietenia stromčeka vzal pokladničku a ukryl ju do krabice so sviečkami",
-      "Vzal pokladničku z kancelárie organizátorky",
-      "Odpojil pokladničku počas ohňostroja o polnoci"
+      "Ukradnúť pokladničku počas zatvárania trhu",
+      "Počas rozsvietenia stromčeka vziať pokladničku a ukryť ju do krabice so sviečkami",
+      "Vziať pokladničku z kancelárie organizátorky",
+      "Odpojiť pokladničku počas ohňostroja o polnoci"
     ],
-    motive: "Chcel zaplatiť dlh za nájom svojho stánku",
+    motive: "Zaplatiť dlh za nájom svojho stánku",
     motives: [
-      "Chcel peniaze rozdať hudobníkom",
-      "Chcel zaplatiť dlh za nájom svojho stánku",
-      "Chcel pokladničku darovať škole",
-      "Chcel sa pomstiť organizátorke trhu"
+      "Peniaze rozdať hudobníkom",
+      "Zaplatiť dlh za nájom svojho stánku",
+      "Pokladničku darovať škole",
+      "Pomstiť sa organizátorke trhu"
     ],
     place: "Stánok s medovníkmi pri fontáne",
     places: [
@@ -870,7 +871,7 @@ export const CASES_11_20 = [
       {
         icon: "📄",
         kind: "Dokument",
-        text: "Podľa zoznamu dobrovoľníkov pomáhal zatvárať stánok s medovníkmi predajca sviečok a vedel, kde pokladnička stojí. Organizátorka ani muzikant prístup k pokladničke nemali."
+        text: "Podľa zoznamu dobrovoľníkov pomáhal zatvárať stánok s medovníkmi predajca z vedľajšieho stánku a vedel, kde pokladnička stojí. Organizátorka ani muzikant prístup k pokladničke nemali."
       },
       {
         icon: "🕒",
@@ -884,7 +885,7 @@ export const CASES_11_20 = [
       "Stála som pri stromčeku s mikrofónom a uvádzala program pred všetkými návštevníkmi. K pokladničke som prístup nemala a peniaze som počítala až po programe s predavačkou.",
       "Hral som na pódiu spolu s kapelou a videli ma stovky ľudí. Z pódia som videl, že stánok so sviečkami bol počas programu zatvorený a červenú čiapku s brmbolcom nosí predajca sviečok."
     ],
-    reveal: "Páchateľom je Hugo Baláž, predajca sviečok. Využil rozsvietenie stromčeka, o 19:30 vzal pokladničku zo stánku s medovníkmi a ukryl ju do krabice so sviečkami za fontánou, aby zaplatil dlh za nájom stánku. Odtlačok vo vosku, červená čiapka na kamere, vosk na rukoväti a zatvorený stánok ukazujú naňho, hoci tvrdil, že predával sviečky. Predavačka bola pred kamerou, organizátorka pri mikrofóne a muzikant na pódiu."
+    reveal: "Páchateľom je Hugo Baláž, predajca sviečok. Využil rozsvietenie stromčeka, o 19:30 vzal pokladničku zo stánku s medovníkmi a ukryl ju do krabice so sviečkami za fontánou, tam ju vyprázdnil a peniaze si vzal, aby zaplatil dlh za nájom stánku. Odtlačok vo vosku, červená čiapka na kamere, vosk na rukoväti a zatvorený stánok ukazujú naňho, hoci tvrdil, že predával sviečky. Predavačka bola pred kamerou, organizátorka pri mikrofóne a muzikant na pódiu."
   }
 ];
 
@@ -996,7 +997,7 @@ export const EXTRA_11_20 = [
     ],
     followups: [
       "Korunu som nechala v šatni len počas prestávky, predtým som ju mala na hlave. Rozhovor s novinármi trval od 20:00 do 20:15 pred kamerami.",
-      "Z hľadiska som videl, že do zákulisia počas prestávky nikto cudzí nešiel. Náhradný herec sa na mňa hneval, lebo hlavnú úlohu nedostal.",
+      "Z hľadiska som videl, že do zákulisia počas prestávky nikto cudzí nešiel. Náhradný herec sa na mňa hneval, lebo úlohu kráľa nedostal.",
       "Kufor s dvojitým dnom používa len náhradný herec na svoje rekvizity a zelený zamatový plášť je súčasťou jeho kostýmu. Ja som celú prestávku šila s kolegyňou.",
       "Kufor som niesol do skladu rekvizít, koruna v ňom nebola. V bufete som bol, len si ma nikto nevšimol, lebo som stál vzadu."
     ]
@@ -1042,19 +1043,19 @@ export const CASES_21_30 = [
       "Marek Sýkora – údržbár"
     ],
     culprit: 3,
-    method: "otvoril trezor skopírovaným kľúčom",
+    method: "otvoriť trezor skopírovaným kľúčom",
     methods: [
-      "vypáčil zámok trezora skrutkovačom",
-      "otvoril trezor skopírovaným kľúčom",
-      "použil pôvodný kľúč chatárky",
-      "vošiel do kancelárie oknom a trezor odomkol kódom"
+      "vypáčiť zámok trezora skrutkovačom",
+      "otvoriť trezor skopírovaným kľúčom",
+      "použiť pôvodný kľúč chatárky",
+      "vojsť do kancelárie oknom a trezor odomknúť kódom"
     ],
-    motive: "potreboval splatiť dlh z hazardných hier",
+    motive: "splatiť dlh z hazardných hier",
     motives: [
-      "chcel sa pomstiť za zníženie platu",
-      "potreboval splatiť dlh z hazardných hier",
-      "chcel peniaze pre konkurenčnú chatu",
-      "potreboval zaplatiť drahú operáciu psa"
+      "pomstiť sa za zníženie platu",
+      "splatiť dlh z hazardných hier",
+      "peniaze pre konkurenčnú chatu",
+      "zaplatiť drahú operáciu psa"
     ],
     place: "kancelária chaty",
     places: [
@@ -1099,7 +1100,7 @@ export const CASES_21_30 = [
       {
         icon: "🗺️",
         kind: "Mapa",
-        text: "Sneh pri všetkých vonkajších dverách a oknách bol nedotknutý. Do kancelárie sa dalo dostať len vnútornou chodbou z dielne, nie zvonku cez metelicu."
+        text: "Sneh pri všetkých vonkajších dverách a oknách bol nedotknutý. Do kancelárie sa dalo dostať len vnútornou chodbou, ktorá spája dielňu, jedáleň a kuchyňu, nie zvonku cez metelicu."
       },
       {
         icon: "📄",
@@ -1113,7 +1114,7 @@ export const CASES_21_30 = [
       }
     ],
     statements: [
-      "Pôvodný kľúč od trezora som mala celý večer pri sebe a z jedálne som neodišla, od 21:30 do 22:00 som mala videohovor. Kľúč som nikomu nepožičala, hoci ležal na mojom stole v kancelárii.",
+      "Pôvodný kľúč od trezora som mala celý večer pri sebe a z jedálne som neodišla, od 21:30 do 22:00 som mala videohovor. Kľúč som nikomu nepožičala, hoci minulý týždeň ležal na mojom stole v kancelárii, keď tam niekto opravoval zámku.",
       "Ošetroval som hosťa s vyvrtnutým členkom a pri ňom som bol až do desiatej. Potom som počul kroky na chodbe, ale hosťa som nemohol nechať samého.",
       "V kuchyni som pripravovala večeru pre celú chatu a kamera ma tam vidí celý večer. Z kuchyne som videla žltý plášť prejsť okolo dverí, myslela som si, že niekto ide von.",
       "Celý večer som v kôlni opravoval generátor a do kancelárie som vôbec nevkročil. Žltý plášť nosím, ale v ten večer som ho mal zavesený v dielni."
@@ -1130,19 +1131,19 @@ export const CASES_21_30 = [
       "Jozef Mráz – dodávateľ korkov"
     ],
     culprit: 0,
-    method: "vymenil pravú fľašu za naplnenú kópiu s prenesenou etiketou",
+    method: "vymeniť pravú fľašu za naplnenú kópiu s napodobenou etiketou",
     methods: [
-      "vymenil pravú fľašu za naplnenú kópiu s prenesenou etiketou",
-      "vypil víno a fľašu znova naplnil z demižóna",
-      "rozbil pravú fľašu a zlomky schoval do suda",
-      "odniesol fľašu v debne s prázdnymi fľašami"
+      "vymeniť pravú fľašu za naplnenú kópiu s napodobenou etiketou",
+      "vypiť víno a fľašu znova naplniť z demižóna",
+      "rozbiť pravú fľašu a zlomky schovať do suda",
+      "odniesť fľašu v debne s prázdnymi fľašami"
     ],
-    motive: "chcel pravú fľašu predať súkromnému zberateľovi",
+    motive: "pravú fľašu predať súkromnému zberateľovi",
     motives: [
-      "chcel pravú fľašu predať súkromnému zberateľovi",
-      "chcel poškodiť povesť vinárne",
-      "potreboval víno na rodinnú oslavu",
-      "chcel dokázať, že aukcia je podvod"
+      "pravú fľašu predať súkromnému zberateľovi",
+      "poškodiť povesť vinárne",
+      "víno na rodinnú oslavu",
+      "dokázať, že aukcia je podvod"
     ],
     place: "archívna pivnica vinárne",
     places: [
@@ -1162,17 +1163,17 @@ export const CASES_21_30 = [
       {
         icon: "📸",
         kind: "Fotografia",
-        text: "Na falošnej fľaši vidno pod etiketou drobné bubliny lepidla a čerstvo odretý okraj papiera. Etiketa teda bola prenesená z inej fľaše."
+        text: "Na falošnej fľaši vidno pod etiketou drobné bubliny lepidla a čerstvo odretý okraj papiera. Etiketa je teda napodobenina, nie pôvodná etiketa z roku 1968."
       },
       {
         icon: "🫆",
         kind: "Odtlačok",
-        text: "Na hrdle falošnej fľaše, pod novým voskom, je odtlačok prsta s jazvou od vývrtky. Odtlačok je v lepidle, ktorým sa prenášala etiketa."
+        text: "Na hrdle falošnej fľaše, pod novým voskom, je odtlačok prsta s jazvou od vývrtky. Odtlačok je v lepidle, ktorým sa lepila napodobená etiketa."
       },
       {
         icon: "💬",
         kind: "Správy",
-        text: "Správa zberateľovi zo 17:55 znie: „Originál z roku 1968 budete mať v piatok. Platba v hotovosti, bez dokladu.“ Telefón sa pripojil na wifi kancelárie someliéra."
+        text: "Správa zberateľovi zo 17:55 znie: „Originál z roku 1968 budete mať v piatok. Platba v hotovosti, bez dokladu.“ Telefón sa pripojil na wifi servisného krídla vinárne."
       },
       {
         icon: "📹",
@@ -1187,12 +1188,12 @@ export const CASES_21_30 = [
       {
         icon: "🗺️",
         kind: "Mapa",
-        text: "Z archívnej pivnice vedie servisný výťah priamo do kancelárie someliéra. Iní zamestnanci k výťahu ani do kancelárie kľúč nemajú."
+        text: "Z archívnej pivnice vedie servisný výťah priamo do servisnej kancelárie. Kľúč k výťahu majú len dvaja zamestnanci."
       },
       {
         icon: "📄",
         kind: "Dokument",
-        text: "Inventárny súpis potvrdzuje, že číslo pečate na falošnej fľaši nepatrí do archívu, ale do bežného skladu, ktorý spravuje someliér. Majiteľka ani čašníčka do bežného skladu prístup nemajú."
+        text: "Inventárny súpis potvrdzuje, že číslo pečate na falošnej fľaši nepatrí do archívu, ale do bežného skladu. Do bežného skladu majú prístup len dvaja zamestnanci."
       },
       {
         icon: "⏱️",
@@ -1206,11 +1207,11 @@ export const CASES_21_30 = [
       "Celý večer som nosila poháre medzi kuchyňou a sálou a do archívu kľúč nemám. Someliéra som videla ísť k servisnému výťahu s debnou v rukách.",
       "Korky som vyložil a o piatej som odišiel domov, vrátnik to potvrdí. Korky, ktoré som dodal, boli na bežné víno, nie na archívne fľaše."
     ],
-    reveal: "Páchateľom je Andrej Varga, someliér. Preniesol etiketu z pravej fľaše na kópiu naplnenú mladým vínom a originál o 18:20 vyniesol z archívnej pivnice v debne, aby ho predal súkromnému zberateľovi. Odtlačok s jazvou od vývrtky, zástera na kamere, mladé víno a čerstvé lepidlo ukazujú naňho, hoci tvrdil, že v pivnici nebol. Majiteľka viedla ochutnávku, čašníčka obsluhovala a dodávateľ odišiel o piatej."
+    reveal: "Páchateľom je Andrej Varga, someliér. Na kópiu naplnenú mladým vínom nalepil napodobenú etiketu a originál o 18:20 vyniesol z archívnej pivnice v debne, aby ho predal súkromnému zberateľovi. Odtlačok s jazvou od vývrtky, zástera na kamere, mladé víno a čerstvé lepidlo ukazujú naňho, hoci tvrdil, že v pivnici nebol. Majiteľka viedla ochutnávku, čašníčka obsluhovala a dodávateľ odišiel o piatej."
   },
   {
     title: "Nové pneumatiky, staré štítky",
-    intro: "V autoservise sa po zatvorení vymenili štyri nové pneumatiky za opotrebované s prelepenými štítkami. Zákazník si zámenu všimol až pri preberaní auta a nové pneumatiky zmizli. Servis čakal, že zákazník odíde spokojný.",
+    intro: "V autoservise sa po zatvorení vymenili štyri nové pneumatiky určené zákazníkovi za opotrebované s prelepenými štítkami, ktoré mu namontovali na auto. Zákazník si zámenu všimol až pri preberaní auta a nové pneumatiky zo skladu zmizli. Servis čakal, že zákazník odíde spokojný.",
     suspects: [
       "Róbert Farkaš – majiteľ servisu",
       "Dávid Szabó – mechanik",
@@ -1218,19 +1219,19 @@ export const CASES_21_30 = [
       "Ivan Kráľ – zákazník"
     ],
     culprit: 1,
-    method: "prelepil štítky a nové pneumatiky odviezol zadnou bránou",
+    method: "prelepiť štítky a nové pneumatiky odviezť zadnou bránou",
     methods: [
-      "odniesol pneumatiky cez zákaznícku čakáreň",
-      "prelepil štítky a nové pneumatiky odviezol zadnou bránou",
-      "schoval pneumatiky do zákazníkovho auta",
-      "vymenil pneumatiky už pri dodávke od výrobcu"
+      "odniesť pneumatiky cez zákaznícku čakáreň",
+      "prelepiť štítky a nové pneumatiky odviezť zadnou bránou",
+      "schovať pneumatiky do zákazníkovho auta",
+      "vymeniť pneumatiky už pri dodávke od výrobcu"
     ],
-    motive: "chcel nové pneumatiky predať cez inzerát",
+    motive: "nové pneumatiky predať cez inzerát",
     motives: [
-      "chcel poškodiť majiteľa servisu",
-      "chcel nové pneumatiky predať cez inzerát",
-      "potreboval pneumatiky na vlastné auto",
-      "chcel zakryť chybu pri objednávke"
+      "poškodiť majiteľa servisu",
+      "nové pneumatiky predať cez inzerát",
+      "pneumatiky na vlastné auto",
+      "zakryť chybu pri objednávke"
     ],
     place: "sklad pneumatík",
     places: [
@@ -1280,12 +1281,12 @@ export const CASES_21_30 = [
       {
         icon: "📄",
         kind: "Dokument",
-        text: "Skladová evidencia ukazuje, že nové pneumatiky boli prijaté ráno a ich kódy niekto večer ručne prepísal. Rukopis sa zhoduje s pracovnými listami mechanika, nie s písmom recepčnej."
+        text: "Skladová evidencia ukazuje, že nové pneumatiky boli prijaté ráno a ich kódy niekto večer ručne prepísal. Rukopis sa zhoduje s pracovnými listami z dielne, nie s písmom recepčnej."
       },
       {
         icon: "⏱️",
         kind: "Časová os",
-        text: "Majiteľ bol o 20:10 na porade dodávateľov, recepčná doma a zákazník v kine s rodinou. Telefón mechanika sa o 20:05 pripojil k sieti pri servise, hoci mal ležať chorý doma."
+        text: "Majiteľ bol o 20:10 na porade dodávateľov, recepčná doma a zákazník v kine s rodinou. Jeden telefón sa o 20:05 pripojil k sieti pri servise, hoci jeho majiteľ mal ležať chorý doma."
       }
     ],
     statements: [
@@ -1294,7 +1295,7 @@ export const CASES_21_30 = [
       "Po šiestej som odišla domov a sklad som zamkla spolu s majiteľom. Mechanik sa ráno pýtal, kedy prídu nové pneumatiky a kde budú uložené.",
       "Auto som si nechal v servise a večer som bol s rodinou v kine. Štítky na pneumatikách vyzerali nové, ale guma bola úplne zjazdená, nové gumy zadarmo som nechcel."
     ],
-    reveal: "Páchateľom je Dávid Szabó, mechanik. Po zatvorení prelepil štítky na opotrebované pneumatiky a nové o 20:10 odviezol zo skladu zadnou bránou v dodávke, aby ich predal cez inzerát. Odtlačok v oleji, kombinéza na kamere a zadná brána, ku ktorej mal kľúč len on a majiteľ na porade, ukazujú naňho. Choroba doma bola výhovorka, ktorú vyvracia telefón pri servise aj správa kupujúcemu. Recepčná odišla o šiestej a zákazník bol v kine."
+    reveal: "Páchateľom je Dávid Szabó, mechanik. Po zatvorení štítky z nových pneumatík prelepil na opotrebované, tie namontoval zákazníkovi a nové o 20:10 odviezol zo skladu zadnou bránou v dodávke, aby ich predal cez inzerát. Odtlačok v oleji, kombinéza na kamere a zadná brána, ku ktorej mal kľúč len on a majiteľ na porade, ukazujú naňho. Choroba doma bola výhovorka, ktorú vyvracia telefón pri servise aj správa kupujúcemu. Recepčná odišla o šiestej a zákazník bol v kine."
   },
   {
     title: "Vajce, ktoré zmizlo pred úsvitom",
@@ -1306,19 +1307,19 @@ export const CASES_21_30 = [
       "Ondrej Balog – údržbár"
     ],
     culprit: 2,
-    method: "použila skopírovanú vstupnú kartu a vajce ukryla v termotaške na objektívy",
+    method: "použiť skopírovanú vstupnú kartu a vajce ukryť v termotaške na objektívy",
     methods: [
-      "preliezla plot voliéry počas kŕmenia",
-      "schovala vajce do vedra s krmivom",
-      "použila skopírovanú vstupnú kartu a vajce ukryla v termotaške na objektívy",
-      "vymenila vajce za umelé pri čistení hniezda"
+      "preliezť plot voliéry počas kŕmenia",
+      "schovať vajce do vedra s krmivom",
+      "použiť skopírovanú vstupnú kartu a vajce ukryť v termotaške na objektívy",
+      "vymeniť vajce za umelé pri čistení hniezda"
     ],
-    motive: "chcela vajce predať súkromnému chovateľovi",
+    motive: "vajce predať súkromnému chovateľovi",
     motives: [
-      "chcela vajce zachrániť pred dravcami",
-      "chcela dokázať slabé zabezpečenie zoo",
-      "chcela vajce predať súkromnému chovateľovi",
-      "potrebovala vajce na vedecký výskum"
+      "vajce zachrániť pred dravcami",
+      "dokázať slabé zabezpečenie zoo",
+      "vajce predať súkromnému chovateľovi",
+      "vajce na vedecký výskum"
     ],
     place: "voliéra ar",
     places: [
@@ -1348,7 +1349,7 @@ export const CASES_21_30 = [
       {
         icon: "💬",
         kind: "Správy",
-        text: "Správa chovateľovi z 06:10 znie: „Vajce budem mať v utorok ráno. Priprav si vyhrievaný box a hotovosť.“ Telefón sa pripojil na wifi pri servisnom vchode zoo."
+        text: "Správa chovateľovi z 06:10 znie: „Vajce budem mať dnes ráno. Priprav si vyhrievaný box a hotovosť.“ Telefón sa pripojil na wifi pri servisnom vchode zoo."
       },
       {
         icon: "📹",
@@ -1358,7 +1359,7 @@ export const CASES_21_30 = [
       {
         icon: "🔬",
         kind: "Laboratórium",
-        text: "Na nohe statívu nájdeného pri voliére sú vlákna výstelky hniezda ar a červené pierko. Statív teda stál priamo pri hniezdnej búdke, nie na návštevníckej trase."
+        text: "Na dvierkach hniezdnej búdky sú vlákna výstelky hniezda ar a červené pierko a v hline pri nej odtlačok nohy statívu. Statív teda stál priamo pri hniezdnej búdke, nie na návštevníckej trase."
       },
       {
         icon: "🗺️",
@@ -1368,7 +1369,7 @@ export const CASES_21_30 = [
       {
         icon: "📄",
         kind: "Dokument",
-        text: "Záznam vstupov ukazuje o 06:31 použitie karty ošetrovateľa, ktorý mal v ten deň voľno, a karta vyslala dva signály naraz. Karta bola teda skopírovaná a ošetrovateľ vtákov bol v tom čase pri tučniakoch."
+        text: "Záznam vstupov ukazuje o 06:31 použitie karty ošetrovateľa a karta vyslala dva signály naraz. Karta bola teda skopírovaná a ošetrovateľ vtákov bol v tom čase pri tučniakoch."
       },
       {
         icon: "⏱️",
@@ -1394,19 +1395,19 @@ export const CASES_21_30 = [
       "Viktor Németh – nočný strážnik"
     ],
     culprit: 1,
-    method: "vypol alarm svojím kódom a pohár skryl do repliky brnenia",
+    method: "vypnúť alarm svojím kódom a pohár skryť do repliky brnenia",
     methods: [
-      "rozbil sklo vitríny a utiekol cez nádvorie",
-      "vypol alarm svojím kódom a pohár skryl do repliky brnenia",
-      "vymenil pohár za kópiu počas čistenia",
-      "odniesol pohár v debne s kostýmami"
+      "rozbiť sklo vitríny a utiecť cez nádvorie",
+      "vypnúť alarm svojím kódom a pohár skryť do repliky brnenia",
+      "vymeniť pohár za kópiu počas čistenia",
+      "odniesť pohár v debne s kostýmami"
     ],
-    motive: "chcel pohár predať starožitníkovi a splatiť dlhy",
+    motive: "pohár predať starožitníkovi a splatiť dlhy",
     motives: [
-      "chcel pohár vrátiť rodine pôvodných majiteľov",
-      "chcel pohár predať starožitníkovi a splatiť dlhy",
-      "chcel dokázať, že alarm hradu nefunguje",
-      "potreboval pohár ako rekvizitu na divadlo"
+      "pohár vrátiť rodine pôvodných majiteľov",
+      "pohár predať starožitníkovi a splatiť dlhy",
+      "dokázať, že alarm hradu nefunguje",
+      "pohár ako rekvizitu na divadlo"
     ],
     place: "rytierska sála",
     places: [
@@ -1482,19 +1483,19 @@ export const CASES_21_30 = [
       "Martin Varga – technický producent"
     ],
     culprit: 3,
-    method: "prihlásil sa cudzím účtom, vymazal rozhovor a naplánoval falošnú nahrávku",
+    method: "prihlásiť sa cudzím účtom, vymazať rozhovor a naplánovať falošnú nahrávku",
     methods: [
-      "zavolal do štúdia a vydával sa za políciu",
-      "prehral falošné oznámenie z mobilu v štúdiu",
-      "hackol server rádia zvonku cez internet",
-      "prihlásil sa cudzím účtom, vymazal rozhovor a naplánoval falošnú nahrávku"
+      "zavolať do štúdia a vydávať sa za políciu",
+      "prehrať falošné oznámenie z mobilu v štúdiu",
+      "hacknúť server rádia zvonku cez internet",
+      "prihlásiť sa cudzím účtom, vymazať rozhovor a naplánovať falošnú nahrávku"
     ],
-    motive: "chcel sa pomstiť za zrušenie svojej relácie",
+    motive: "pomstiť sa za zrušenie svojej relácie",
     motives: [
-      "chcel zvýšiť počúvanosť rádia",
-      "chcel získať miesto moderátorky",
-      "chcel zakryť vlastnú chybu v rozhovore",
-      "chcel sa pomstiť za zrušenie svojej relácie"
+      "zvýšiť počúvanosť rádia",
+      "získať miesto moderátorky",
+      "zakryť vlastnú chybu v rozhovore",
+      "pomstiť sa za zrušenie svojej relácie"
     ],
     place: "réžia štúdia B",
     places: [
@@ -1524,7 +1525,7 @@ export const CASES_21_30 = [
       {
         icon: "💬",
         kind: "Správy",
-        text: "Správa kolegovi z večera predtým znie: „Keď mi zrušili reláciu, zajtra ráno budú mať o zábavu postarané.“ Číslo patrilo zamestnancovi, ktorému vedenie zrušilo reláciu."
+        text: "Správa kolegovi z večera predtým znie: „Keď mi zrušili reláciu, zajtra ráno budú mať o zábavu postarané.“ Číslo patrilo zamestnancovi rádia."
       },
       {
         icon: "📹",
@@ -1534,7 +1535,7 @@ export const CASES_21_30 = [
       {
         icon: "🔬",
         kind: "Laboratórium",
-        text: "Zvuková analýza ukázala, že falošné oznámenie nahovoril upravený hlas s pauzami a výslovnosťou zhodnými s nahrávkami zrušenej relácie technického producenta. V pozadí nahrávky hučí klimatizácia réžie štúdia B."
+        text: "Zvuková analýza ukázala, že falošné oznámenie nahovoril upravený hlas s pauzami a výslovnosťou zhodnými s nahrávkami zrušenej relácie. V pozadí nahrávky hučí klimatizácia réžie štúdia B."
       },
       {
         icon: "🗺️",
@@ -1562,7 +1563,7 @@ export const CASES_21_30 = [
   },
   {
     title: "Kazeta z tržnice",
-    intro: "Na mestskej tržnici zmizla počas krátkeho výpadku svetla pokladničná kazeta s tržbou stánku s medom. Namiesto nej zostala prázdna kazeta z iného stánku. Tržba mala ísť na nájom a zásoby na zimu.",
+    intro: "Na mestskej tržnici zmizla počas krátkeho výpadku svetla zo skladu za stánkami pokladničná kazeta s tržbou stánku s medom. Namiesto nej zostala prázdna kazeta z iného stánku. Tržba mala ísť na nájom a zásoby na zimu.",
     suspects: [
       "Ľubomír Kelemen – predavač kvetov",
       "Anna Dobiášová – predavačka medu",
@@ -1570,19 +1571,19 @@ export const CASES_21_30 = [
       "Veronika Pappová – predavačka zeleniny"
     ],
     culprit: 0,
-    method: "počas výpadku svetla vymenil plnú kazetu za prázdnu",
+    method: "počas výpadku svetla vymeniť plnú kazetu za prázdnu",
     methods: [
-      "počas výpadku svetla vymenil plnú kazetu za prázdnu",
-      "ukradol kazetu v noci po zatvorení tržnice",
-      "vzal peniaze priamo z pokladne pred zákazníkmi",
-      "schoval kazetu do debny s medovými pohármi"
+      "počas výpadku svetla vymeniť plnú kazetu za prázdnu",
+      "ukradnúť kazetu v noci po zatvorení tržnice",
+      "vziať peniaze priamo z pokladne pred zákazníkmi",
+      "schovať kazetu do debny s medovými pohármi"
     ],
-    motive: "potreboval zaplatiť dlh za nájom svojho stánku",
+    motive: "zaplatiť dlh za nájom svojho stánku",
     motives: [
-      "potreboval zaplatiť dlh za nájom svojho stánku",
-      "chcel Annu vyhnať z tržnice",
-      "potreboval peniaze na novú dodávku kvetov",
-      "chcel dokázať, že správca kradne"
+      "zaplatiť dlh za nájom svojho stánku",
+      "Annu vyhnať z tržnice",
+      "peniaze na novú dodávku kvetov",
+      "dokázať, že správca kradne"
     ],
     place: "sklad za stánkami",
     places: [
@@ -1658,19 +1659,19 @@ export const CASES_21_30 = [
       "Renáta Szűcsová – pokladníčka"
     ],
     culprit: 2,
-    method: "otvoril skrinku servisným kľúčom a medailu schoval do záchranárskeho vaku",
+    method: "otvoriť skrinku servisným kľúčom a medailu schovať do záchranárskeho vaku",
     methods: [
-      "vypáčil skrinku skrutkovačom",
-      "vzal medailu priamo z pódia pri odovzdávaní",
-      "otvoril skrinku servisným kľúčom a medailu schoval do záchranárskeho vaku",
-      "vymenil medailu za čokoládovú napodobeninu"
+      "vypáčiť skrinku skrutkovačom",
+      "vziať medailu priamo z pódia pri odovzdávaní",
+      "otvoriť skrinku servisným kľúčom a medailu schovať do záchranárskeho vaku",
+      "vymeniť medailu za čokoládovú napodobeninu"
     ],
-    motive: "chcel medailu predať zberateľovi športových trofejí",
+    motive: "medailu predať zberateľovi športových trofejí",
     motives: [
-      "chcel medailu pre vlastnú zbierku",
-      "chcel potrestať plavca za aroganciu",
-      "chcel medailu predať zberateľovi športových trofejí",
-      "potreboval medailu ako zálohu na dlh"
+      "medailu pre vlastnú zbierku",
+      "potrestať plavca za aroganciu",
+      "medailu predať zberateľovi športových trofejí",
+      "medailu ako zálohu na dlh"
     ],
     place: "šatňa personálu",
     places: [
@@ -1710,7 +1711,7 @@ export const CASES_21_30 = [
       {
         icon: "🔬",
         kind: "Laboratórium",
-        text: "Vo vnútri záchranárskeho vaku nájdeného v šatni personálu sa našli zlaté šupinky z medaily a chlórovaná voda. Vak patrí plavčíkovi na službe, nie trénerovi ani pokladníčke."
+        text: "Vo vnútri záchranárskeho vaku nájdeného v šatni personálu sa našli zlaté šupinky z medaily a chlórovaná voda. Vak patrí do výbavy služby pri bazéne, nie trénerovi ani pokladníčke."
       },
       {
         icon: "🗺️",
@@ -1720,7 +1721,7 @@ export const CASES_21_30 = [
       {
         icon: "📄",
         kind: "Dokument",
-        text: "Záznam servisných kľúčov ukazuje, že kľúč od skriniek si o 19:45 vzal plavčík na službe a vrátil ho o 19:58. Tréner ani pokladníčka kľúč v ten večer nemali."
+        text: "Záznam servisných kľúčov ukazuje, že kľúč od skriniek bol o 19:45 vydaný a vrátený o 19:58, podpis pri vydaní je nečitateľný. Tréner ani pokladníčka kľúč v ten večer nemali."
       },
       {
         icon: "⏱️",
@@ -1746,19 +1747,19 @@ export const CASES_21_30 = [
       "Dominik Szabó – grafik"
     ],
     culprit: 3,
-    method: "po smene vytlačil vstupenky navyše a vymazal záznam úlohy",
+    method: "po smene vytlačiť vstupenky navyše a vymazať záznam úlohy",
     methods: [
-      "skopíroval vstupenky na domácej tlačiarni",
-      "ukradol hotové vstupenky zo skladu",
-      "predal vstupenky určené na reklamáciu",
-      "po smene vytlačil vstupenky navyše a vymazal záznam úlohy"
+      "skopírovať vstupenky na domácej tlačiarni",
+      "ukradnúť hotové vstupenky zo skladu",
+      "predať vstupenky určené na reklamáciu",
+      "po smene vytlačiť vstupenky navyše a vymazať záznam úlohy"
     ],
-    motive: "chcel vstupenky predať načierno pred festivalom",
+    motive: "vstupenky predať načierno pred festivalom",
     motives: [
-      "chcel dokázať, že tlačiareň je ľahko zneužiteľná",
-      "potreboval vstupenky pre kamarátov zadarmo",
-      "chcel poškodiť organizátora festivalu",
-      "chcel vstupenky predať načierno pred festivalom"
+      "dokázať, že tlačiareň je ľahko zneužiteľná",
+      "vstupenky pre kamarátov zadarmo",
+      "poškodiť organizátora festivalu",
+      "vstupenky predať načierno pred festivalom"
     ],
     place: "tlačová hala",
     places: [
@@ -1822,7 +1823,7 @@ export const CASES_21_30 = [
       "Celú noc som inventarizoval papier v sklade a kamera to potvrdí. Papier na vstupenky chýbal presne na dvesto kusov, ale do tlačovej haly som nešiel.",
       "Odišiel som domov o ôsmej a do tlačiarne som sa už nevrátil. Kamerový záznam musí byť z iného dňa, mikinu s logom štúdia nosí veľa ľudí."
     ],
-    reveal: "Páchateľom je Dominik Szabó, grafik. Zostal po smene v tlačiarni, o 23:15 vytlačil v tlačovej hale dvesto vstupeniek navyše, opečiatkoval ich razidlom grafického štúdia a vymazal záznam úlohy, aby vstupenky predal načierno pred festivalom. Mikina na kamere, atrament z nočnej šarže a počítadlo stroja ukazujú naňho, hoci tvrdil, že odišiel o ôsmej. Majiteľ bol doma, tlačiarenka vo vlaku a skladník pred kamerou."
+    reveal: "Páchateľom je Dominik Szabó, grafik. Po zamknutí tlačiarne zostal skrytý v grafickom štúdiu a o 23:15 vytlačil v tlačovej hale dvesto vstupeniek navyše, opečiatkoval ich razidlom grafického štúdia a vymazal záznam úlohy, aby vstupenky predal načierno pred festivalom. Mikina na kamere, atrament z nočnej šarže a počítadlo stroja ukazujú naňho, hoci tvrdil, že odišiel o ôsmej. Majiteľ bol doma, tlačiarenka vo vlaku a skladník pred kamerou."
   },
   {
     title: "Meteorit, ktorý bol z plastu",
@@ -1834,19 +1835,19 @@ export const CASES_21_30 = [
       "Zuzana Kerekesová – sprievodkyňa"
     ],
     culprit: 1,
-    method: "vymenila meteorit za maketu a pravý ukryla v puzdre na okuláre",
+    method: "vymeniť meteorit za maketu a pravý ukryť v puzdre na okuláre",
     methods: [
-      "rozbila vitrínu a utiekla cez kupolu",
-      "vymenila meteorit za maketu a pravý ukryla v puzdre na okuláre",
-      "odniesla meteorit v batohu počas prehliadky",
-      "schovala meteorit do pivnice observatória"
+      "rozbiť vitrínu a utiecť cez kupolu",
+      "vymeniť meteorit za maketu a pravý ukryť v puzdre na okuláre",
+      "odniesť meteorit v batohu počas prehliadky",
+      "schovať meteorit do pivnice observatória"
     ],
-    motive: "chcela meteorit predať zberateľovi a financovať svoj výskum",
+    motive: "meteorit predať zberateľovi a financovať svoj výskum",
     motives: [
-      "chcela meteorit zachrániť pred zlým skladovaním",
-      "chcela meteorit predať zberateľovi a financovať svoj výskum",
-      "chcela dokázať, že meteorit je falošný",
-      "potrebovala meteorit na prednášku v zahraničí"
+      "meteorit zachrániť pred zlým skladovaním",
+      "meteorit predať zberateľovi a financovať svoj výskum",
+      "dokázať, že meteorit je falošný",
+      "meteorit na prednášku v zahraničí"
     ],
     place: "kupola observatória",
     places: [
@@ -1876,27 +1877,27 @@ export const CASES_21_30 = [
       {
         icon: "💬",
         kind: "Správy",
-        text: "Správa zberateľovi z 01:55 znie: „Pravý kus budete mať v sobotu. Peniaze pôjdu na môj výskum, nikto sa nič nedozvie.“ Telefón sa pripojil na wifi pracovne astronómky."
+        text: "Správa zberateľovi z 01:55 znie: „Pravý kus budete mať v sobotu. Peniaze pôjdu na môj výskum, nikto sa nič nedozvie.“ Telefón sa pripojil na wifi pracovne s modelmi planét."
       },
       {
         icon: "📹",
         kind: "Kamera",
-        text: "Kamera o 02:20 zachytila postavu v tmavom svetri s hviezdnym vzorom s puzdrom na okuláre v kupole, tvár zakrýva tieň ďalekohľadu. Postava odchádza úzkym schodiskom smerom k pracovni astronómky."
+        text: "Kamera o 02:20 zachytila postavu v tmavom svetri s hviezdnym vzorom s puzdrom na okuláre v kupole, tvár zakrýva tieň ďalekohľadu. Postava odchádza úzkym schodiskom smerom k pracovni s modelmi planét."
       },
       {
         icon: "🔬",
         kind: "Laboratórium",
-        text: "Maketa je zo živice a farby z pracovne astronómky a na rukavici nájdenej v kupole sú kovové čiastočky z pravého meteoritu. Forma meteoritu zostala v pracovni medzi modelmi planét."
+        text: "Maketa je zo živice a farby na modely planét a na rukavici nájdenej v kupole sú kovové čiastočky z pravého meteoritu. Forma meteoritu zostala medzi modelmi planét v pracovni."
       },
       {
         icon: "🗺️",
         kind: "Mapa",
-        text: "Z kupoly vedie úzke schodisko priamo do pracovne astronómky mimo hlavnej chodby s kamerami. Z prednáškovej sály ani knižnice sa do kupoly bez kamery dostať nedá."
+        text: "Z kupoly vedie úzke schodisko priamo do pracovne s modelmi planét mimo hlavnej chodby s kamerami. Z prednáškovej sály ani knižnice sa do kupoly bez kamery dostať nedá."
       },
       {
         icon: "📄",
         kind: "Dokument",
-        text: "Záznam ďalekohľadu ukazuje, že o 02:20 bol ďalekohľad namierený na Mesiac z účtu astronómky. Riaditeľ bol v tom čase na konferencii a technik doma."
+        text: "Záznam ďalekohľadu ukazuje, že o 02:20 bol ďalekohľad namierený na Mesiac z účtu použitého v kupole. Riaditeľ bol v tom čase na konferencii a technik doma."
       },
       {
         icon: "⏱️",
@@ -1910,7 +1911,7 @@ export const CASES_21_30 = [
       "Po večernej údržbe som odišiel domov a spal som. Živicové formy si astronómka vyrábala na modely planét pre deti, ja živicu nepoužívam.",
       "Mala som voľno a celý víkend som bola u rodičov. Astronómka sa ma pýtala, kedy bude výstava meteoritu pre verejnosť a či bude vitrína zamknutá."
     ],
-    reveal: "Páchateľkou je Laura Benková, astronómka. V pracovni vyrobila živicovú maketu, o 02:20 v kupole vymenila meteorit vo vitríne a pravý ukryla v puzdre na okuláre, aby ho predala zberateľovi a financovala svoj výskum. Odtlačok v živici, sveter s hviezdnym vzorom na kamere a maketa z jej pracovne ukazujú na ňu, hoci tvrdila, že pozorovala z domu. Riaditeľ bol na konferencii, technik doma a sprievodkyňa u rodičov."
+    reveal: "Páchateľkou je Laura Benková, astronómka. V pracovni vyrobila živicovú maketu, o 02:20 v kupole skopírovaným kľúčom otvorila vitrínu a vymenila meteorit a pravý ukryla v puzdre na okuláre, aby ho predala zberateľovi a financovala svoj výskum. Odtlačok v živici, sveter s hviezdnym vzorom na kamere a maketa z pracovne s modelmi ukazujú na ňu, hoci tvrdila, že pozorovala z domu. Riaditeľ bol na konferencii, technik doma a sprievodkyňa u rodičov."
   }
 ];
 
@@ -1923,7 +1924,7 @@ export const EXTRA_21_30 = [
       6
     ],
     followups: [
-      "Kľúč od trezora som nikdy nikomu nepožičala, údržbár ho však videl na mojom stole v kancelárii. Videohovor v jedálni trval do 22:00.",
+      "Kľúč od trezora som nikdy nikomu nepožičala, údržbár ho však minulý týždeň videl na mojom stole v kancelárii pri oprave zámky. Videohovor v jedálni trval do 22:00.",
       "Zraneného hosťa som ošetroval do desiatej, potom som počul kroky na chodbe. Žltý plášť so záplatou nosí údržbár, my vodcovia máme červené bundy.",
       "Z kuchyne som videla žltý plášť prejsť okolo dverí smerom ku kancelárii. Údržbár si minulý týždeň v dielni porezal palec a má na ňom jazvu.",
       "Generátor síce bežal, ale ja som ho len kontroloval. Do kancelárie som nešiel, prisahám, plášť si mohol vziať ktokoľvek z dielne."
@@ -2063,10 +2064,10 @@ export const CASES_31_40 = [
     intro: "Večer v kúpeľnom dome voňal eukalyptom a chlórom a po poslednom programe zostala recepcia na pár minút prázdna. Hosťka, ktorá si do trezoru uložila zlatý medailón po starej mame, našla po návrate len prázdnu priehradku. Trezor nebol vypáčený a v budove boli už len štyria zamestnanci.",
     suspects: ["Elena Vargová – recepčná", "Marek Slanina – masér", "Petra Kováčiková – fyzioterapeutka", "Jozef Hruška – údržbár"],
     culprit: 1,
-    method: "Otvoril trezor náhradným kľúčom a medailón ukryl medzi čisté uteráky",
-    methods: ["Rozbil okno kancelárie a trezor vypáčil skrutkovačom", "Otvoril trezor náhradným kľúčom a medailón ukryl medzi čisté uteráky", "Vymenil medailón za napodobeninu už pri jeho prevzatí", "Ukryl sa v bazéne a do kancelárie vošiel vetracou šachtou"],
-    motive: "Potreboval rýchlo splatiť dlh za prenájom masérne",
-    motives: ["Chcel sa pomstiť hosťke za sťažnosť na kúpeľný dom", "Potreboval rýchlo splatiť dlh za prenájom masérne", "Chcel medailón darovať svojej dcére k narodeninám", "Chcel dokázať, že zabezpečenie kúpeľov je slabé"],
+    method: "Otvoriť trezor náhradným kľúčom a medailón ukryť medzi čisté uteráky",
+    methods: ["Rozbiť okno kancelárie a trezor vypáčiť skrutkovačom", "Otvoriť trezor náhradným kľúčom a medailón ukryť medzi čisté uteráky", "Vymeniť medailón za napodobeninu už pri jeho prevzatí", "Ukryť sa v bazéne a do kancelárie vojsť vetracou šachtou"],
+    motive: "Rýchlo splatiť dlh za prenájom masérne",
+    motives: ["Pomstiť sa hosťke za sťažnosť na kúpeľný dom", "Rýchlo splatiť dlh za prenájom masérne", "Medailón darovať svojej dcére k narodeninám", "Dokázať, že zabezpečenie kúpeľov je slabé"],
     place: "Kancelária za recepciou kúpeľného domu",
     places: ["Masérňa na prvom poschodí", "Šatňa pri bazéne", "Kancelária za recepciou kúpeľného domu", "Kotolňa v suteréne"],
     time: "21:40",
@@ -2075,11 +2076,11 @@ export const CASES_31_40 = [
       { icon: "📸", kind: "Fotografia", text: "Na dlažbe pri trezore sa leskne vlhký odtlačok sandálu s tenkým remienkom a vedľa neho leží tyrkysová niť. Žiadna stopa ťažkej topánky ani lodičky tam nie je." },
       { icon: "👆", kind: "Odtlačok", text: "Na vnútornej strane dvierok trezoru zostal čiastočný odtlačok palca v tenkej vrstve voňavého oleja. Niekto trezor otváral holou, nedávno namastenou rukou." },
       { icon: "💬", kind: "Správy", text: "Na telefóne zabudnutom v zamestnaneckej šatni svieti popoludňajšia upomienka: dlh za prenájom pracovného priestoru treba uhradiť do rána, inak priestor pripadne inému. Odpoveď znie: „Do polnoci to vybavím.“ Meno majiteľa telefónu na displeji nie je." },
-      { icon: "🎥", kind: "Kamera", text: "Kamera na chodbe zachytila o 21:38 postavu, ktorej tvár zakrýva veľký balík tyrkysových uterákov. Vidieť len sandále s tenkým remienkom. O 21:42 sa tá istá postava vracia smerom od recepcie už bez balíka." },
+      { icon: "🎥", kind: "Kamera", text: "Kamera na chodbe zachytila o 21:38 postavu, ktorej tvár zakrýva veľký balík tyrkysových uterákov. Vidieť len sandále s tenkým remienkom. O 21:42 sa tá istá postava vracia smerom od recepcie s jedným uterákom prehodeným cez ruku." },
       { icon: "🧪", kind: "Laboratórium", text: "Olej z trezoru je eukalyptová masážna zmes a tyrkysová niť pochádza z uterákov, ktoré sa používajú v masérňach. Pri bazéne majú uteráky bielu farbu a na cvičenie sa používa mentolový gél." },
       { icon: "🗺️", kind: "Mapa", text: "Servisná chodba spája poschodie s masérňami a šatňou priamo s kanceláriou za recepciou. Z kotolne ani od bazéna sa do nej nedá vstúpiť bez prechodu okolo kamery pri schodisku, ktorá v tom čase nikoho nezachytila." },
-      { icon: "📄", kind: "Dokument", text: "V knihe kľúčov chýba podpis pri náhradnom kľúči od trezoru. Kľúč visel v uzamknutej skrinke na poschodí s masérňami a ráno sa našiel zavesený háčikom nahor, hoci večer ho recepčná uložila háčikom nadol." },
-      { icon: "🕐", kind: "Časová os", text: "21:32 recepčná odišla k vchodu privítať oneskorených hostí. 21:38 postava s balíkom uterákov vošla do servisnej chodby. 21:40 bol trezor otvorený. 21:44 sa recepčná vrátila a zistila stratu." },
+      { icon: "📄", kind: "Dokument", text: "V knihe kľúčov chýba podpis pri náhradnom kľúči od trezoru. Kľúč visel v skrinke na poschodí s masérňami, ktorá v ten večer zostala odomknutá a ráno sa našiel zavesený háčikom nahor, hoci večer ho recepčná uložila háčikom nadol." },
+      { icon: "🕐", kind: "Časová os", text: "21:32 recepčná odišla k vchodu privítať oneskorených hostí. 21:38 postava s balíkom uterákov vošla do servisnej chodby. Medzitým bola recepcia prázdna. 21:44 sa recepčná vrátila a zistila stratu." },
     ],
     statements: [
       "Od 21:30 som bola pri vchode s dvoma hosťami a zapisovala som ich do knihy, podpisy aj kamera pri dverách to potvrdzujú. Nosím čierne lodičky a náhradný kľúč som večer zavesila do skrinky háčikom nadol.",
@@ -2087,17 +2088,17 @@ export const CASES_31_40 = [
       "Od 21:15 do 22:00 som viedla cvičenie v bazéne pred šiestimi hosťami a z vody som vyšla až po ohlásení krádeže. Nosím biele bazénové šľapky a pri cvičení používam mentolový gél, nie masážny olej.",
       "Celý večer som opravoval čerpadlo v kotolni a každých desať minút som zapisoval tlak do denníka. Mám ťažké pracovné topánky a ruky mi voňali strojovým olejom, nie eukalyptom.",
     ],
-    reveal: "Páchateľom je Marek Slanina. Kamera síce neukazuje tvár, ale sandále s tenkým remienkom, balík tyrkysových uterákov z masérní a eukalyptový olej na trezore sedia len na neho: Petra bola v bazéne v bielych šľapkách s mentolovým gélom, Elena v lodičkách pri hosťoch a Jozef v ťažkých topánkach v kotolni. O 21:38 prešiel Marek servisnou chodbou, náhradným kľúčom otvoril trezor a medailón ukryl medzi uteráky, ktoré nechal pri recepcii. Telefón v šatni s upomienkou za prenájom masérne vysvetľuje prečo: dlh musel splatiť do rána. Jeho tvrdenie, že k recepcii nešiel a uteráky neprenášal, vyvracia kamera.",
+    reveal: "Páchateľom je Marek Slanina. Kamera síce neukazuje tvár, ale sandále s tenkým remienkom, balík tyrkysových uterákov z masérní a eukalyptový olej na trezore sedia len na neho: Petra bola v bazéne v bielych šľapkách s mentolovým gélom, Elena v lodičkách pri hosťoch a Jozef v ťažkých topánkach v kotolni. O 21:38 prešiel Marek servisnou chodbou, náhradným kľúčom otvoril trezor a medailón ukryl do uteráka, ktorý si prehodil cez ruku. Telefón v šatni s upomienkou za prenájom masérne vysvetľuje prečo: dlh musel splatiť do rána. Jeho tvrdenie, že k recepcii nešiel a uteráky neprenášal, vyvracia kamera.",
   },
   {
     title: "Tablet z hangára číslo dva",
     intro: "Pred úsvitom bolo na malom letisku ticho, len v rose sa leskli stopy a z veže znelo hlásenie počasia. Navigačný tablet leteckej školy, pripravený na ranný výcvik, zmizol z držiaka v hangári číslo dva bez jediného poškodeného zámku. Prví žiaci mali doraziť až o hodinu.",
     suspects: ["Nina Balogová – dispečerka", "Tomáš Urban – inštruktor lietania", "Lucia Ferková – správkyňa hangárov", "Rastislav Múdry – letecký mechanik"],
     culprit: 3,
-    method: "Vošiel bočnými dverami pomocou servisného kódu a tablet ukryl v skrinke na náradie",
-    methods: ["Prekĺzol dovnútra cez otvorený strešný svetlík", "Požičal si tablet na let a zabudol ho v lietadle", "Vošiel bočnými dverami pomocou servisného kódu a tablet ukryl v skrinke na náradie", "Rozrezal zámku hangára a tablet odniesol cez hlavnú bránu"],
-    motive: "Chcel tablet predať a zaplatiť opravu vlastného lietadla",
-    motives: ["Chcel tablet predať a zaplatiť opravu vlastného lietadla", "Chcel zabrániť rannému výcviku svojho rivala", "Chcel si z tabletu stiahnuť skúšobné otázky", "Chcel tablet darovať synovi na hranie"],
+    method: "Vojsť bočnými dverami pomocou servisného kódu a tablet ukryť v skrinke na náradie",
+    methods: ["Prekĺznuť dovnútra cez otvorený strešný svetlík", "Požičať si tablet na let a zabudnúť ho v lietadle", "Vojsť bočnými dverami pomocou servisného kódu a tablet ukryť v skrinke na náradie", "Rozrezať zámku hangára a tablet odniesť cez hlavnú bránu"],
+    motive: "Tablet predať a zaplatiť opravu vlastného lietadla",
+    motives: ["Tablet predať a zaplatiť opravu vlastného lietadla", "Zabrániť rannému výcviku svojho rivala", "Z si tabletu stiahnuť skúšobné otázky", "Tablet darovať synovi na hranie"],
     place: "Hangár číslo dva",
     places: ["Riadiaca veža", "Hangár číslo dva", "Učebňa leteckej školy", "Parkovisko pred letiskom"],
     time: "05:50",
@@ -2106,11 +2107,11 @@ export const CASES_31_40 = [
       { icon: "📸", kind: "Fotografia", text: "V rose vedú stopy pracovných topánok od bočných dverí hangára smerom k dielni. V ľavej stope je hlboký zárez naprieč podrážkou a v pravej sa leskne čierna šmuha maziva." },
       { icon: "👆", kind: "Odtlačok", text: "Na prázdnom držiaku tabletu zostal odtlačok prsta so stopou čierneho maziva, aké sa používa pri údržbe motorov. Tablet niekto vyberal rukou, ktorá nedávno pracovala na motore." },
       { icon: "💬", kind: "Správy", text: "Na telefóne s krytom s nálepkou vrtule, zabudnutom večer v dielni, je správa odoslaná o 21:14: „Zajtra budem mať navigačný tablet na predaj, len bez dokladov. Ozvi sa ráno.“ Komu telefón patrí, správa neprezrádza." },
-      { icon: "🎥", kind: "Kamera", text: "Kamera pri dielni zachytila o 05:47 postavu v oranžovej reflexnej veste s roztrhnutým ľavým rukávom a s ortézou na pravom zápästí. Nesie plochý predmet zabalený v handre a tvár má odvrátenú od kamery." },
+      { icon: "🎥", kind: "Kamera", text: "Kamera pri dielni zachytila o 05:52 postavu v oranžovej reflexnej veste s roztrhnutým ľavým rukávom a s ortézou na pravom zápästí. Nesie plochý predmet zabalený v handre a tvár má odvrátenú od kamery." },
       { icon: "🧪", kind: "Laboratórium", text: "Na handre nájdenej v skrinke na náradie sa našli kovové piliny a mazivo zhodné s látkou na držiaku tabletu. Handra predtým slúžila pri práci na motore." },
       { icon: "🗺️", kind: "Mapa", text: "Bočné dvere hangára vedú priamo k dielni a z veže na ne nie je vidieť. Hlavný vchod aj učebňa sú pod kamerami a v tom čase nimi nikto neprešiel." },
       { icon: "📄", kind: "Dokument", text: "Záznam prístupov ukazuje, že o 05:49 bol na bočných dverách zadaný servisný kód. Kód sa mení každý mesiac a poznajú ho len dvaja ľudia z údržby; externý servis v ten deň na letisku vôbec nebol." },
-      { icon: "🕐", kind: "Časová os", text: "05:35 z veže začalo vysielanie počasia každých pätnásť minút. 05:47 kamera zachytila postavu s plochým predmetom. 05:49 bol zadaný servisný kód a o 05:50 tablet zmizol. 06:05 sa našiel prázdny držiak." },
+      { icon: "🕐", kind: "Časová os", text: "05:35 z veže začalo vysielanie počasia každých pätnásť minút. 05:49 bol zadaný servisný kód. 05:52 kamera zachytila postavu s plochým predmetom smerom k dielni. 06:05 sa našiel prázdny držiak." },
     ],
     statements: [
       "Od 05:30 som bola vo veži a každých pätnásť minút som vysielala správu o počasí, záznam vysielania to potvrdzuje. Nosím žltú vestu a servisný kód bočných dverí nepoznám.",
@@ -2125,23 +2126,23 @@ export const CASES_31_40 = [
     intro: "V chladiacej pivnici remeselného pivovaru to voňalo chmeľom a kvasnicami a v sklenenej nádobe bublala materská kultúra, z ktorej sa varí najznámejšie pivo podniku. Ráno bola nádoba prázdna a dvere pivnice nepoškodené. Bez kultúry by sa výroba zastavila na celé týždne.",
     suspects: ["Ondrej Kráľ – hlavný sládok", "Simona Pavlíková – laborantka", "Filip Drotár – šofér rozvozu", "Katarína Weissová – majiteľka pivovaru"],
     culprit: 2,
-    method: "Preniesol kultúru v termoske cez nakladaciu rampu do rozvozovej dodávky",
-    methods: ["Vylial kultúru do kanalizácie počas čistenia nádrží", "Preniesol kultúru v termoske cez nakladaciu rampu do rozvozovej dodávky", "Zamkol kultúru do sudu a odoslal ju ako bežnú objednávku", "Vymenil označenia nádob, aby kultúra skončila v odpade"],
-    motive: "Chcel kultúru predať konkurenčnému pivovaru",
-    motives: ["Chcel kultúru predať konkurenčnému pivovaru", "Chcel prinútiť majiteľku zvýšiť mu plat", "Chcel si doma uvariť rovnaké pivo pre priateľov", "Chcel zakryť chybu pri poslednej várke"],
+    method: "Preniesť kultúru v termoske cez nakladaciu rampu do rozvozovej dodávky",
+    methods: ["Vyliať kultúru do kanalizácie počas čistenia nádrží", "Preniesť kultúru v termoske cez nakladaciu rampu do rozvozovej dodávky", "Zamknúť kultúru do sudu a odoslať ju ako bežnú objednávku", "Vymeniť označenia nádob, aby kultúra skončila v odpade"],
+    motive: "Kultúru predať konkurenčnému pivovaru",
+    motives: ["Kultúru predať konkurenčnému pivovaru", "Prinútiť majiteľku zvýšiť mu plat", "Doma si uvariť rovnaké pivo pre priateľov", "Zakryť chybu pri poslednej várke"],
     place: "Chladiaca pivnica pivovaru",
     places: ["Varňa", "Degustačná miestnosť", "Chladiaca pivnica pivovaru", "Kancelária majiteľky"],
     time: "02:15",
     times: ["23:40", "02:15", "05:05", "18:30"],
     evidence: [
-      { icon: "📸", kind: "Fotografia", text: "Pri nakladacej rampe stojí modrá termoska s nálepkou s číslom dodávky 4. Na jej viečku je čerstvá kvapka svetlej kvasnicovej peny, hoci termoska má slúžiť len na čaj pre posádku." },
+      { icon: "📸", kind: "Fotografia", text: "V dodávke číslo 4 sa našla modrá termoska s nálepkou s číslom dodávky 4. Na jej viečku je čerstvá kvapka svetlej kvasnicovej peny, hoci termoska má slúžiť len na čaj pre posádku." },
       { icon: "👆", kind: "Odtlačok", text: "Na dverách chladiaceho boxu sa našiel odtlačok pracovnej rukavice, ktorej chýba hrot na palci. Rukavica bola nedávno v chlade a na povrchu zostala vlhká stopa." },
       { icon: "💬", kind: "Správy", text: "Z telefónu zabudnutého v kabíne dodávky číslo 4 odišla o 01:40 správa: „Kultúru budem mať o druhej. Priprav peniaze a chladničku, prídem cez rampu.“ Príjemca je uložený len ako „konkurencia“." },
       { icon: "🎥", kind: "Kamera", text: "Kamera na rampe zachytila o 02:17 postavu v šiltovke, ako ukladá modrú termosku do dodávky číslo 4. Tvár zakrýva šilt a rozvoz mal začať až o šiestej ráno." },
       { icon: "🧪", kind: "Laboratórium", text: "Vzorka peny z viečka termosky obsahuje presne tú istú kvasnicovú kultúru, ktorá chýba z chladiacej pivnice. Bežné pivné kvasnice z varne majú iný profil." },
       { icon: "🗺️", kind: "Mapa", text: "Z chladiacej pivnice vedie na rampu krátka chodba mimo varne. Túto trasu používajú pri nočnom nakladaní len ľudia od rozvozu; z kancelárie ani z varne sa na ňu nedá dostať bez prechodu okolo kamery." },
-      { icon: "📄", kind: "Dokument", text: "Rozvozový list bol prepísaný: nočný výjazd je dopísaný iným perom a číslo tachometra nesedí s údajom z predchádzajúceho večera. Podpis pri dopísanom riadku je nečitateľný." },
-      { icon: "🕐", kind: "Časová os", text: "01:50 bola kultúra skontrolovaná a zapísaná jej teplota. 02:10 sa otvorila pivnica. 02:15 kultúra zmizla. 02:17 postava naložila termosku do dodávky číslo 4." },
+      { icon: "📄", kind: "Dokument", text: "Rozvozový list bol prepísaný: nočný výjazd je dopísaný iným perom a číslo tachometra nesedí s údajom z predchádzajúceho večera. Podpis pri dopísanom riadku je nečitateľný a dodávka číslo 4 je podľa listu pridelená jedinému šoférovi." },
+      { icon: "🕐", kind: "Časová os", text: "01:50 bola kultúra skontrolovaná a zapísaná jej teplota. 02:10 sa otvorila pivnica. 02:15 pivnica bola znova zatvorená. 02:17 postava naložila termosku do dodávky číslo 4." },
     ],
     statements: [
       "Večer som bol doma a o polnoci som telefonoval s dodávateľom chmeľu, záznam hovoru to potvrdzuje. Kľúč od pivnice mám, ale dodávkou číslo 4 nejazdím a pracovné rukavice nenosím.",
@@ -2156,10 +2157,10 @@ export const CASES_31_40 = [
     intro: "Po zatvorení mestskej galérie zostal v depozitári len prázdny rám malého, ale cenného obrazu pripraveného na výstavu. Alarm mlčal a sklo nebolo rozbité. Obraz zmizol v krátkej chvíli medzi zatvorením a odchodom posledných zamestnancov.",
     suspects: ["Adam Révész – reštaurátor", "Marta Ilavská – kurátorka", "Peter Szabó – pracovník ostrahy", "Anna Kmeťová – sprievodkyňa"],
     culprit: 0,
-    method: "Zabalil obraz do obalu na plagáty a vyniesol ho zamestnaneckým východom",
-    methods: ["Zabalil obraz do obalu na plagáty a vyniesol ho zamestnaneckým východom", "Ukryl obraz za veľkú tapisériu vo výstavnej sále", "Poslal obraz poštou ako falošnú výpožičku", "Vyrezal plátno z rámu a schoval ho do dáždnika"],
-    motive: "Chcel obraz predať súkromnému zberateľovi a splatiť svoje dlhy",
-    motives: ["Chcel obraz vystaviť pod vlastným menom", "Chcel zabrániť výstave, s ktorou nesúhlasil", "Chcel obraz predať súkromnému zberateľovi a splatiť svoje dlhy", "Chcel kurátorku pripraviť o pracovné miesto"],
+    method: "Zabaliť obraz do obalu na plagáty a vyniesť ho zamestnaneckým východom",
+    methods: ["Zabaliť obraz do obalu na plagáty a vyniesť ho zamestnaneckým východom", "Ukryť obraz za veľkú tapisériu vo výstavnej sále", "Poslať obraz poštou ako falošnú výpožičku", "Vyrezať plátno z rámu a schovať ho do dáždnika"],
+    motive: "Obraz predať súkromnému zberateľovi a splatiť svoje dlhy",
+    motives: ["Obraz vystaviť pod vlastným menom", "Zabrániť výstave, s ktorou bol nesúhlas", "Obraz predať súkromnému zberateľovi a splatiť svoje dlhy", "Kurátorku pripraviť o pracovné miesto"],
     place: "Depozitár galérie",
     places: ["Vstupná hala", "Depozitár galérie", "Kaviareň galérie", "Výstavná sála"],
     time: "18:20",
@@ -2172,7 +2173,7 @@ export const CASES_31_40 = [
       { icon: "🧪", kind: "Laboratórium", text: "Vlákna z hnedej pásky obsahujú rovnaký pigment a lak, aké sa používajú na chýbajúcom obraze. Páska sa s obrazom musela dotknúť ešte pred odnesením." },
       { icon: "🗺️", kind: "Mapa", text: "Z depozitára sa dá zamestnaneckým východom odísť bez prechodu cez vstupnú halu. Východ otvára len čipová karta zamestnanca a záznam ukazuje jedno otvorenie o 18:24." },
       { icon: "📄", kind: "Dokument", text: "V protokole o manipulácii s obrazom je o 18:05 podpis, ktorý sa nedá prečítať, a poznámka „kontrola laku“. V ten deň sa lak na obraze oficiálne nekontroloval a nikto takú prácu nenahlásil." },
-      { icon: "🕐", kind: "Časová os", text: "18:00 galéria zatvorila pre verejnosť. 18:05 niekto podpísal protokol v depozitári. 18:20 obraz zmizol z rámu. 18:24 postava s obalom na plagáty odišla zamestnaneckým východom." },
+      { icon: "🕐", kind: "Časová os", text: "18:00 galéria zatvorila pre verejnosť. 18:05 niekto podpísal protokol v depozitári. 18:20 depozitár bol prázdny. 18:24 postava s obalom na plagáty odišla zamestnaneckým východom." },
     ],
     statements: [
       "Celé popoludnie som bol vo svojej dielni v pracovnej zástere a do depozitára som vôbec nešiel. Obal na plagáty som niesol len preto, že som si domov bral vlastné výkresy.",
@@ -2187,10 +2188,10 @@ export const CASES_31_40 = [
     intro: "V klubovni vysokoškolského internátu sa celý semester zbierali peniaze na spoločný výlet a pokladnička bola takmer plná. Krátko pred polnocou zmizla z uzamknutej miestnosti bez poškodených dverí. V budove bolo v noci len niekoľko ľudí.",
     suspects: ["Viera Poláková – vychovávateľka", "Nikola Hroncová – študentka", "Dávid Kollár – študent", "Štefan Beňo – správca internátu"],
     culprit: 3,
-    method: "Otvoril klubovňu správcovským kľúčom a pokladničku ukryl do skrine s čistiacimi prostriedkami",
-    methods: ["Vyliezol do klubovne cez pootvorené okno", "Požičal si kartu spolubývajúceho a peniaze vzal z pokladničky", "Otvoril klubovňu správcovským kľúčom a pokladničku ukryl do skrine s čistiacimi prostriedkami", "Vymenil pokladničku za rovnakú prázdnu počas upratovania"],
-    motive: "Chcel peniazmi zaplatiť opravu svojho auta",
-    motives: ["Chcel kúpiť lístky na koncert pre celú chodbu", "Chcel peniazmi zaplatiť opravu svojho auta", "Chcel výlet zrušiť, lebo s ním nesúhlasil", "Chcel peniaze požičať sestre na učebnice"],
+    method: "Otvoriť klubovňu správcovským kľúčom a pokladničku ukryť do skrine s čistiacimi prostriedkami",
+    methods: ["Vyliezť do klubovne cez pootvorené okno", "Požičať si kartu spolubývajúceho a peniaze vziať z pokladničky", "Otvoriť klubovňu správcovským kľúčom a pokladničku ukryť do skrine s čistiacimi prostriedkami", "Vymeniť pokladničku za rovnakú prázdnu počas upratovania"],
+    motive: "Peniazmi zaplatiť opravu svojho auta",
+    motives: ["Kúpiť lístky na koncert pre celú chodbu", "Peniazmi zaplatiť opravu svojho auta", "Výlet zrušiť pre nesúhlas s ním", "Peniaze požičať sestre na učebnice"],
     place: "Klubovňa vysokoškolského internátu",
     places: ["Jedáleň internátu", "Klubovňa vysokoškolského internátu", "Práčovňa v suteréne", "Vrátnica"],
     time: "23:10",
@@ -2198,12 +2199,12 @@ export const CASES_31_40 = [
     evidence: [
       { icon: "📸", kind: "Fotografia", text: "Na prahu klubovne je stopa gumenej podrážky a kvapka modrého čistiaceho prostriedku. Rovnaká stopa vedie po chodbe ku skrini s čistiacimi prostriedkami a tam sa stráca." },
       { icon: "👆", kind: "Odtlačok", text: "Na viečku pokladničky, nájdenej neskôr v skrini s čistiacimi prostriedkami, zostal odtlačok palca s tenkou jazvou naprieč bruškom. Pokladničku niekto prenášal holou rukou a ukryl ju medzi fľašami." },
-      { icon: "💬", kind: "Správy", text: "Z telefónu položeného v správcovskej kancelárii odišla večer správa automechanikovi: „Zajtra ráno ti zaplatím celú opravu v hotovosti, peniaze už budem mať.“ Odosielateľ sa v správe nepredstavuje." },
+      { icon: "💬", kind: "Správy", text: "Z telefónu položeného v kancelárii pri vrátnici odišla večer správa automechanikovi: „Zajtra ráno ti zaplatím celú opravu v hotovosti, peniaze už budem mať.“ Odosielateľ sa v správe nepredstavuje." },
       { icon: "🎥", kind: "Kamera", text: "Kamera na chodbe zachytila o 23:08 postavu so zväzkom kľúčov s červeným príveskom pri dverách klubovne. Tvár je v tieni a o štyri minúty neskôr postava odchádza smerom ku skrini s čistiacimi prostriedkami." },
       { icon: "🧪", kind: "Laboratórium", text: "Modrá látka z prahu klubovne je rovnaký čistiaci prostriedok, aký sa používa zo skrine na chodbe. Na rukaviciach nájdených v tej istej skrini je ho čerstvá vrstva." },
       { icon: "🗺️", kind: "Mapa", text: "Skriňa s čistiacimi prostriedkami je len niekoľko metrov od klubovne a z vrátnice na ňu nie je vidieť. Študenti do nej nemajú prístup a jej kľúč je na tom istom zväzku ako kľúč od klubovne." },
       { icon: "📄", kind: "Dokument", text: "V zozname kľúčov je zapísané, že kľúč číslo 7 od klubovne aj skrine bol vydaný len jednému zamestnancovi a náhradný je zapečatený u riaditeľky. Vychovávateľka má vlastný strieborný kľúč len od klubovne, nie od skrine." },
-      { icon: "🕐", kind: "Časová os", text: "22:50 pokladnička bola odovzdaná a zamknutá v klubovni. 23:08 postava s červeným príveskom vošla ku klubovni. 23:10 pokladnička zmizla. 23:20 bola zistená strata." },
+      { icon: "🕐", kind: "Časová os", text: "22:50 pokladnička bola odovzdaná a zamknutá v klubovni. 23:08 postava s červeným príveskom vošla ku klubovni. 23:12 postava odišla ku skrini s čistiacimi prostriedkami. 23:20 bola zistená strata." },
     ],
     statements: [
       "Pokladničku som o 22:50 zamkla v klubovni svojím strieborným kľúčom a potom som bola na vrátnici s nočnou službou. Kľúč som mala celý čas vo vrecku a od skrine s čistiacimi prostriedkami kľúč nemám.",
@@ -2211,17 +2212,17 @@ export const CASES_31_40 = [
       "Celý večer som bol v knižnici a vrátil som sa až o 23:40, vstupná karta aj knihovníčka to potvrdzujú. Do klubovne som v noci vôbec nešiel.",
       "Po desiatej som už bol doma a do internátu som sa v noci nevrátil. Zväzok kľúčov s červeným príveskom je môj, to áno, ale nechal som ho v kancelárii a jazvu na palci mám z práce.",
     ],
-    reveal: "Pokladničku vzal Štefan Beňo. Kamera ukazuje jeho zväzok kľúčov s červeným príveskom, odtlačok palca s jazvou zostal na viečku a modrý čistiaci prostriedok viedol od klubovne k jeho skrini, do ktorej študenti ani vychovávateľka nemajú kľúč. Viera bola na vrátnici, Nikola sa učila so spolubývajúcou a Dávid bol v knižnici. Štefan o 23:08 otvoril klubovňu kľúčom číslo 7, pokladničku ukryl medzi čistiace prostriedky a peniaze chcel ráno zaplatiť automechanikovi, ako sľubovala správa z jeho kancelárie. Jeho tvrdenie, že bol doma, vyvracia kamera aj odtlačok.",
+    reveal: "Pokladničku vzal Štefan Beňo. Kamera ukazuje jeho zväzok kľúčov s červeným príveskom, odtlačok palca s jazvou zostal na viečku a modrý čistiaci prostriedok viedol od klubovne k jeho skrini, do ktorej študenti ani vychovávateľka nemajú kľúč. Viera bola na vrátnici, Nikola sa učila so spolubývajúcou a Dávid bol v knižnici. Štefan o 23:08 otvoril klubovňu kľúčom číslo 7, pokladničku ukryl medzi čistiace prostriedky a peniaze chcel ráno zaplatiť automechanikovi, ako sľubovala správa z kancelárie pri vrátnici. Jeho tvrdenie, že bol doma, vyvracia kamera aj odtlačok.",
   },
   {
     title: "Trofejný kapor pred pretekmi",
     intro: "Noc pred rybárskymi pretekmi ležala nad rybníkom hmla a v ohradenej sádke pomaly krúžil trofejný kapor, hlavná atrakcia podujatia. Ráno bola sádka prázdna, plot nepoškodený a ostatné ryby na mieste. Kapor zmizol ešte pred svitaním.",
     suspects: ["Jana Medveďová – organizátorka pretekov", "Boris Lipka – rybársky hospodár", "Roman Farkaš – predavač v bufete", "Eva Šimková – dobrovoľná ochrankyňa prírody"],
     culprit: 1,
-    method: "Odomkol sádku náhradným kľúčom a kapra odviezol v nádrži na prívese",
-    methods: ["Pretrhol sieť a kapra vytiahol člnom cez rybník", "Odomkol sádku náhradným kľúčom a kapra odviezol v nádrži na prívese", "Vypustil vodu zo sádky a kapra vzal v podberáku", "Ukryl kapra v mraziacom boxe bufetu"],
-    motive: "Chcel kapra predať súkromnému majiteľovi rybníka",
-    motives: ["Chcel kapra vypustiť do voľnej prírody", "Chcel kapra predať súkromnému majiteľovi rybníka", "Chcel preteky zrušiť, lebo sa bál búrky", "Chcel kapra darovať zoologickej záhrade"],
+    method: "Odomknúť sádku náhradným kľúčom a kapra odviezť v nádrži na prívese",
+    methods: ["Pretrhnúť sieť a kapra vytiahnuť člnom cez rybník", "Odomknúť sádku náhradným kľúčom a kapra odviezť v nádrži na prívese", "Vypustiť vodu zo sádky a kapra vziať v podberáku", "Ukryť kapra v mraziacom boxe bufetu"],
+    motive: "Kapra predať súkromnému majiteľovi rybníka",
+    motives: ["Kapra vypustiť do voľnej prírody", "Kapra predať súkromnému majiteľovi rybníka", "Preteky zrušiť zo strachu z búrky", "Kapra darovať zoologickej záhrade"],
     place: "Ohradená sádka pri rybníku",
     places: ["Bufet pri hrádzi", "Ohradená sádka pri rybníku", "Lodenica", "Parkovisko pre pretekárov"],
     time: "04:30",
@@ -2231,10 +2232,10 @@ export const CASES_31_40 = [
       { icon: "👆", kind: "Odtlačok", text: "Na zámke sádky zostal odtlačok prsta v rybárskej rukavici so stopou krmiva. Zámku otváral niekto, kto v ten večer pripravoval krmivo pre ryby." },
       { icon: "💬", kind: "Správy", text: "Z telefónu zabudnutého v lodenici odišla o 03:55 správa: „Kapor bude o pol piatej naložený. Príves postav za hrádzu, aby ho nebolo vidieť.“ Príjemca je uložený len ako „rybník“." },
       { icon: "🎥", kind: "Kamera", text: "Kamera na hrádzi zachytila o 04:34 auto s prívesom a veľkou nádržou, v ktorej špliecha voda. Vodič má klobúk stiahnutý do čela a poznávaciu značku zakrýva blato." },
-      { icon: "🧪", kind: "Laboratórium", text: "Voda a šupina nájdená pri sádke pochádzajú z kapra chovaného v sádke; šupina má rovnaké nezvyčajné sfarbenie ako trofejný kapor a v nádrži na prívese by po ňom zostala rovnaká stopa." },
+      { icon: "🧪", kind: "Laboratórium", text: "Voda a šupina nájdená pri sádke pochádzajú z kapra chovaného v sádke; šupina má rovnaké nezvyčajné sfarbenie ako trofejný kapor." },
       { icon: "🗺️", kind: "Mapa", text: "Od sádky vedie poľná cesta za hrádzu mimo hlavného parkoviska. Túto skratku poznajú len ľudia, ktorí sa o rybník starajú celý rok; od bufetu ani z parkoviska sa na ňu nedá dostať bez prechodu okolo kamery." },
       { icon: "📄", kind: "Dokument", text: "Evidencia kľúčov ukazuje, že náhradný kľúč od sádky si večer prevzal jeden človek a ráno ho vrátil mokrý. Podpis pri prevzatí je rozmazaný od vody a nedá sa prečítať." },
-      { icon: "🕐", kind: "Časová os", text: "04:10 kontrola pri sádke potvrdila, že kapor tam ešte bol. 04:30 bola zámka odomknutá. 04:34 auto s prívesom odišlo za hrádzu. 05:15 bola zistená strata." },
+      { icon: "🕐", kind: "Časová os", text: "04:10 kontrola pri sádke potvrdila, že kapor tam ešte bol. 04:30 pri sádke bolo počuť zámku a špliechanie vody. 04:34 auto s prívesom odišlo za hrádzu. 05:15 bola zistená strata." },
     ],
     statements: [
       "Noc pred pretekmi som bola doma a pripravovala som štartovné čísla, správy pretekárom to potvrdzujú. Na rybník som prišla až o 05:15 a hneď som ohlásila stratu kapra.",
@@ -2249,10 +2250,10 @@ export const CASES_31_40 = [
     intro: "Počas prestávky večerného predstavenia stíchla manéž a v šatni artistov zostala len otvorená prázdna škatuľka. Vzácny prsteň hlavnej akrobatky zmizol zo zamknutej šatne, kam sa diváci nemohli dostať. Predstavenie muselo pokračovať, akoby sa nič nestalo.",
     suspects: ["Viktor Lano – kúzelník", "Sára Belková – akrobatka", "Michal Huba – ošetrovateľ koní", "Denisa Králiková – pokladníčka"],
     culprit: 0,
-    method: "Ukryl prsteň do falošného dna kufra na rekvizity",
-    methods: ["Ukryl prsteň do falošného dna kufra na rekvizity", "Prehodil prsteň cez okno šatne komplicovi", "Zašil prsteň do kostýmu akrobatky", "Ukryl prsteň v krmive pre kone"],
-    motive: "Chcel prsteň predať a založiť si vlastné vystúpenie",
-    motives: ["Chcel akrobatku prinútiť odísť z cirkusu", "Chcel prsteň použiť ako rekvizitu v novom triku", "Chcel prsteň predať a založiť si vlastné vystúpenie", "Chcel sa pomstiť riaditeľovi cirkusu"],
+    method: "Ukryť prsteň do falošného dna kufra na rekvizity",
+    methods: ["Ukryť prsteň do falošného dna kufra na rekvizity", "Prehodiť prsteň cez okno šatne komplicovi", "Zašiť prsteň do kostýmu akrobatky", "Ukryť prsteň v krmive pre kone"],
+    motive: "Prsteň predať a založiť si vlastné vystúpenie",
+    motives: ["Akrobatku prinútiť odísť z cirkusu", "Prsteň použiť ako rekvizitu v novom triku", "Prsteň predať a založiť si vlastné vystúpenie", "Pomstiť sa riaditeľovi cirkusu"],
     place: "Šatňa artistov v cirkusovom šapite",
     places: ["Pokladňa pri vchode", "Stajňa za šapitom", "Šatňa artistov v cirkusovom šapite", "Manéž"],
     time: "20:50",
@@ -2263,9 +2264,9 @@ export const CASES_31_40 = [
       { icon: "💬", kind: "Správy", text: "Z telefónu položeného v prípravni odišla pred predstavením správa záložni: „Dnes večer prinesiem zlatý prsteň so zeleným kameňom. Potrebujem peniaze na vlastnú šou.“ Odosielateľ sa nepodpísal." },
       { icon: "🎥", kind: "Kamera", text: "Kamera v zákulisí zachytila o 20:48 postavu v veste s plochými zlatými trblietkami, ako vchádza do šatne artistov. Tvár má odvrátenú a v ruke drží kufor na rekvizity." },
       { icon: "🧪", kind: "Laboratórium", text: "Vo falošnom dne kufra sa našli zelené čiastočky z kameňa prsteňa a ploché zlaté trblietky. Prsteň tam musel byť ukrytý aspoň krátko po krádeži." },
-      { icon: "🗺️", kind: "Mapa", text: "Šatňa artistov je spojená s prípravňou krátkou chodbou mimo kamery pri manéži. Z pokladne ani zo stajne sa do nej nedá prísť bez prechodu okolo kamery v zákulisí, ktorá v tom čase nikoho iného nezachytila." },
+      { icon: "🗺️", kind: "Mapa", text: "Šatňa artistov je spojená s prípravňou krátkou chodbou mimo kamery pri manéži a dvere z prípravne sa otvárajú kľúčom účinkujúcich. Z pokladne ani zo stajne sa do nej nedá prísť bez prechodu okolo kamery v zákulisí, ktorá v tom čase nikoho iného nezachytila." },
       { icon: "📄", kind: "Dokument", text: "Program predstavenia ukazuje, že počas prestávky od 20:40 do 21:00 bolo jedno číslo mimo manéže a jeho účinkujúci čakal v prípravni. Ostatní boli v tom čase na svojich miestach pred divákmi alebo pri koňoch." },
-      { icon: "🕐", kind: "Časová os", text: "20:40 začala prestávka. 20:48 postava v trblietavej veste vošla do šatne. 20:50 prsteň zmizol. 20:55 bola nájdená prázdna škatuľka." },
+      { icon: "🕐", kind: "Časová os", text: "20:40 začala prestávka. 20:48 postava v trblietavej veste vošla do šatne. 20:50 v šatni bolo ticho a škatuľka zostala otvorená. 20:55 bola nájdená prázdna škatuľka." },
     ],
     statements: [
       "Počas prestávky som čakal pri manéži a do šatne artistov som vôbec nešiel. Vestu s plochými zlatými trblietkami a kufor na rekvizity mám, ale kufor som mal celý čas pri sebe a nikto sa ho nedotkol.",
@@ -2280,10 +2281,10 @@ export const CASES_31_40 = [
     intro: "Krátko po zatvorení malej pobočky banky zostala v trezore len prázdna obálka s číslom rannej zásielky. Zapečatená obálka s hotovosťou na prevoz zmizla bez poškodeného trezoru a bez alarmu. Niekto z prítomných musel poznať poriadok v trezorovej miestnosti.",
     suspects: ["Henrich Molnár – riaditeľ pobočky", "Iveta Gašparová – finančná poradkyňa", "Klaudia Nemcová – pokladníčka", "Roman Štefánik – technik bankomatu"],
     culprit: 2,
-    method: "Vymenila zapečatenú obálku za prázdnu s rovnakým číslom",
-    methods: ["Odomkla trezor kódom riaditeľa a hotovosť vzala v taške", "Vymenila zapečatenú obálku za prázdnu s rovnakým číslom", "Ukryla obálku v bankomate počas jeho údržby", "Poslala obálku do inej pobočky bez záznamu"],
-    motive: "Chcela hotovosťou zakryť vlastnú chybu v účtoch",
-    motives: ["Chcela riaditeľa pripraviť o miesto", "Chcela hotovosť použiť na dovolenku", "Chcela hotovosťou zakryť vlastnú chybu v účtoch", "Chcela pomôcť klientovi splatiť úver"],
+    method: "Vymeniť zapečatenú obálku za prázdnu s rovnakým číslom",
+    methods: ["Odomknúť trezor kódom riaditeľa a hotovosť vziať v taške", "Vymeniť zapečatenú obálku za prázdnu s rovnakým číslom", "Ukryť obálku v bankomate počas jeho údržby", "Poslať obálku do inej pobočky bez záznamu"],
+    motive: "Hotovosťou zakryť vlastnú chybu v účtoch",
+    motives: ["Riaditeľa pripraviť o miesto", "Hotovosť použiť na dovolenku", "Hotovosťou zakryť vlastnú chybu v účtoch", "Pomôcť klientovi splatiť úver"],
     place: "Trezorová miestnosť malej pobočky banky",
     places: ["Poradenská kancelária", "Priestor bankomatu", "Trezorová miestnosť malej pobočky banky", "Vstupná hala pobočky"],
     time: "17:35",
@@ -2296,7 +2297,7 @@ export const CASES_31_40 = [
       { icon: "🧪", kind: "Laboratórium", text: "Lepidlo a modrý atrament na prázdnej obálke pochádzajú zo stola číslo 2 pri pokladni, nie z centrálneho skladu banky. Sedmička v čísle je napísaná s vodorovnou čiarkou." },
       { icon: "🗺️", kind: "Mapa", text: "Trezorová miestnosť susedí len s pokladňou. Z poradenskej kancelárie ani od bankomatu sa do nej nedá vstúpiť bez záznamu prístupovej karty a taký záznam v tom čase chýba." },
       { icon: "📄", kind: "Dokument", text: "Evidencia pečatí ukazuje, že číslo na prázdnej obálke bolo prepísané a pôvodné číslo je v knihe zapísané dvakrát, raz s inou poslednou číslicou. Rukopis v knihe má sedmičky s vodorovnou čiarkou." },
-      { icon: "🕐", kind: "Časová os", text: "17:20 pobočka bola zamknutá pre verejnosť. 17:33 postava vymenila obálky. 17:35 pôvodná obálka zmizla. 17:45 všetci zamestnanci odišli." },
+      { icon: "🕐", kind: "Časová os", text: "17:20 pobočka bola zamknutá pre verejnosť. 17:33 postava vymenila obálky. 17:35 v trezore ležala len obálka s prepísaným číslom. 17:45 všetci zamestnanci odišli." },
     ],
     statements: [
       "Po zatvorení som bol na videohovore s centrálou a do trezorovej miestnosti som nešiel, záznam hovoru trvá až do 17:50. Píšem čiernym perom a sedmičky bez čiarky.",
@@ -2304,17 +2305,17 @@ export const CASES_31_40 = [
       "Obálku som pripravila ešte pred zatvorením pri svojom stole číslo 2 a potom som už do trezorovej miestnosti nešla. Modrým perom píšem a sedmičku robím s čiarkou, ale žiadnu druhú obálku som nemala.",
       "Bankomat som opravoval do 17:15 a potom som odišiel, servisný záznam aj kamera pri vchode to potvrdzujú. Do trezorovej miestnosti prístup nemám.",
     ],
-    reveal: "Obálku vymenila Klaudia Nemcová. Modrý atrament a sedmička s čiarkou na prepísanom čísle, lepidlo zo stola číslo 2 a správa od pokladne o nesediacej pokladni vedú k nej; kamera o 17:33 ukazuje výmenu obálok v trezorovej miestnosti. Henrich bol na videohovore, Iveta s klientom bez prístupu a Roman odišiel už o 17:15. Klaudia pripravila prázdnu obálku s rovnakým číslom, pôvodnú ukryla vo svojej zásuvke a hotovosťou chcela zakryť vlastnú chybu v účtoch. Jej tvrdenie, že po zatvorení do trezorovej miestnosti nešla, vyvracia kamera aj evidencia pečatí.",
+    reveal: "Obálku vymenila Klaudia Nemcová. Modrý atrament a sedmička s čiarkou na prepísanom čísle, lepidlo zo stola číslo 2 a správa od pokladne o nesediacej pokladni vedú k nej; kamera o 17:33 ukazuje výmenu obálok v trezorovej miestnosti. Henrich bol na videohovore, Iveta s klientom bez prístupu a Roman odišiel už o 17:15. Klaudia pripravila prázdnu obálku s rovnakým číslom, pôvodnú ukryla v zásuvke trezorovej miestnosti a hotovosťou chcela zakryť vlastnú chybu v účtoch a prázdna obálka jej mala získať čas do rána. Jej tvrdenie, že po zatvorení do trezorovej miestnosti nešla, vyvracia kamera aj evidencia pečatí.",
   },
   {
     title: "Vzácna orchidea zo skleníka",
     intro: "Skoro ráno, ešte pred otvorením predajne, zmizla zo súkromného pestovateľského skleníka vzácna orchidea pripravená na výstavu. Sklo nebolo rozbité a ostatné rastliny zostali nedotknuté. Po orchidei zostal len prázdny kvetináč a pár lupienkov pri servisnom vchode.",
     suspects: ["Laura Benková – botanička", "Oľga Tóthová – správkyňa skleníka", "Nina Kráľová – dobrovoľníčka", "Samuel Drahoš – záhradník"],
     culprit: 3,
-    method: "Preniesol orchideu v prepravke na sadenice cez servisný vchod",
-    methods: ["Spustil orchideu lanom cez strešné okno skleníka", "Ukryl orchideu medzi kompostom v záhradnom vozíku", "Preniesol orchideu v prepravke na sadenice cez servisný vchod", "Vymenil orchideu za podobnú rastlinu z predajne"],
-    motive: "Chcel orchideu predať súkromnému zberateľovi",
-    motives: ["Chcel orchideu predať súkromnému zberateľovi", "Chcel výstavu zrušiť, lebo nesúhlasil s jej témou", "Chcel orchideu darovať matke k sviatku", "Chcel dokázať, že skleník nie je bezpečný"],
+    method: "Preniesť orchideu v prepravke na sadenice cez servisný vchod",
+    methods: ["Spustiť orchideu lanom cez strešné okno skleníka", "Ukryť orchideu medzi kompostom v záhradnom vozíku", "Preniesť orchideu v prepravke na sadenice cez servisný vchod", "Vymeniť orchideu za podobnú rastlinu z predajne"],
+    motive: "Orchideu predať súkromnému zberateľovi",
+    motives: ["Orchideu predať súkromnému zberateľovi", "Výstavu zrušiť pre nesúhlas s jej témou", "Orchideu darovať matke k sviatku", "Dokázať, že skleník nie je bezpečný"],
     place: "Tropický pestovateľský skleník",
     places: ["Predajňa rastlín", "Tropický pestovateľský skleník", "Kancelária správkyne", "Vonkajšie záhony"],
     time: "06:10",
@@ -2327,7 +2328,7 @@ export const CASES_31_40 = [
       { icon: "🧪", kind: "Laboratórium", text: "Peľ a substrát z prepravky nájdenej pri parkovisku sa zhodujú so vzácnou orchideou zo skleníka, nie s bežnými sadenicami z vonkajších záhonov." },
       { icon: "🗺️", kind: "Mapa", text: "Servisný vchod vedie z tropického skleníka priamo na zásobovacie parkovisko. Hlavný vchod pre návštevníkov bol v tom čase zamknutý a predajňa ešte zatvorená." },
       { icon: "📄", kind: "Dokument", text: "Záznam prístupov ukazuje, že o 06:05 bol na servisnom vchode použitý čip končiaci číslom 47. Ostatné čipy sa v ten deň prihlásili až po siedmej hodine." },
-      { icon: "🕐", kind: "Časová os", text: "05:55 nočný strážnik skontroloval orchideu na mieste. 06:05 čip 47 otvoril servisný vchod. 06:10 orchidea zmizla. 06:12 postava v zelenej čiapke odišla s prepravkou." },
+      { icon: "🕐", kind: "Časová os", text: "05:55 nočný strážnik skontroloval orchideu na mieste. 06:05 čip 47 otvoril servisný vchod. 06:10 v skleníku zostal len prázdny kvetináč. 06:12 postava v zelenej čiapke odišla s prepravkou." },
     ],
     statements: [
       "Do skleníka som prišla až o 07:30 a hneď som si všimla prázdne miesto po orchidei. Ráno som bola doma a pripravovala prednášku, môj čip končí číslom 12.",
@@ -2342,10 +2343,10 @@ export const CASES_31_40 = [
     intro: "Počas večerného cvičenia hasičov na dvore zmizla zo skladu výstroje historická prilba, ktorá mala byť vystavená na oslavách založenia zboru. Skrinka s prilbou nebola vypáčená. Kým všetci cvičili vonku, niekto vošiel dovnútra.",
     suspects: ["Peter Vlček – veliteľ zboru", "Martin Šebesta – mechanik vozidiel", "Lucia Hanzelová – dobrovoľná hasička", "Karol Fiala – správca zbrojnice"],
     culprit: 1,
-    method: "Ukryl prilbu do športovej tašky a vyniesol ju cez dielňu",
-    methods: ["Ukryl prilbu do športovej tašky a vyniesol ju cez dielňu", "Zabalil prilbu do hadice a uložil ju do zásahového auta", "Prehodil prilbu cez plot zbrojnice komplicovi", "Zamkol prilbu do skrinky na náradie a kľúč zahodil"],
-    motive: "Chcel prilbu predať zberateľovi a splatiť dlh",
-    motives: ["Chcel prilbu nosiť na vlastných oslavách", "Chcel prilbu predať zberateľovi a splatiť dlh", "Chcel veliteľa pripraviť o dôveru zboru", "Chcel prilbu požičať do múzea v susednej obci"],
+    method: "Ukryť prilbu do športovej tašky a vyniesť ju cez dielňu",
+    methods: ["Ukryť prilbu do športovej tašky a vyniesť ju cez dielňu", "Zabaliť prilbu do hadice a uložiť ju do zásahového auta", "Prehodiť prilbu cez plot zbrojnice komplicovi", "Zamknúť prilbu do skrinky na náradie a kľúč zahodiť"],
+    motive: "Prilbu predať zberateľovi a splatiť dlh",
+    motives: ["Prilbu nosiť na vlastných oslavách", "Prilbu predať zberateľovi a splatiť dlh", "Veliteľa pripraviť o dôveru zboru", "Prilbu požičať do múzea v susednej obci"],
     place: "Sklad výstroje hasičskej zbrojnice",
     places: ["Dvor zbrojnice", "Sklad výstroje hasičskej zbrojnice", "Zasadacia miestnosť", "Garáž zásahových áut"],
     time: "19:45",
@@ -2355,10 +2356,10 @@ export const CASES_31_40 = [
       { icon: "👆", kind: "Odtlačok", text: "Na vnútornej strane skrinky s prilbou zostal odtlačok prsta v motorovom oleji. Skrinku otváral niekto, kto mal ruky od práce na motore a neutrel si ich." },
       { icon: "💬", kind: "Správy", text: "Z telefónu položeného v dielni odišla pred cvičením správa: „Historickú prilbu budem mať dnes večer. Zaplatíš hneď a bez otázok.“ Príjemca je uložený len ako „zberateľ“." },
       { icon: "🎥", kind: "Kamera", text: "Kamera pri dielni zachytila o 19:47 postavu v montérkach so športovou taškou, ktorá mala okrúhly tvar prilby. Na cvičenie tá istá postava prišla s taškou naplocho zloženou." },
-      { icon: "🧪", kind: "Laboratórium", text: "V športovej taške nájdenej v dielni sa našli mosadzné čiastočky a leštiaca pasta rovnaké ako na historickej prilbe. Taška predtým slúžila len na športové oblečenie." },
+      { icon: "🧪", kind: "Laboratórium", text: "V športovej taške nájdenej za dielňou sa našli mosadzné čiastočky a leštiaca pasta rovnaké ako na historickej prilbe. Taška predtým slúžila len na športové oblečenie." },
       { icon: "🗺️", kind: "Mapa", text: "Zo skladu výstroje vedie do dielne bočná chodba, ktorú počas cvičenia nikto nesledoval. Z dvora ani zo zasadacej miestnosti sa do nej nedá vojsť nepozorovane." },
       { icon: "📄", kind: "Dokument", text: "V knihe výstroje je o 19:40 zápis o prevzatí kľúča od skladu s nečitateľným podpisom. Kľúč bol vrátený až po cvičení a v knihe chýba poznámka, na čo bol použitý." },
-      { icon: "🕐", kind: "Časová os", text: "19:30 začalo cvičenie na dvore. 19:40 niekto prevzal kľúč od skladu. 19:45 prilba zmizla. 19:47 postava v montérkach odišla cez dielňu so športovou taškou." },
+      { icon: "🕐", kind: "Časová os", text: "19:30 začalo cvičenie na dvore. 19:40 niekto prevzal kľúč od skladu. 19:45 v sklade bolo ticho a skrinka zostala pootvorená. 19:47 postava v montérkach odišla cez dielňu so športovou taškou." },
     ],
     statements: [
       "Celé cvičenie som viedol na dvore a videlo ma dvanásť hasičov. Do skladu som vošiel až po cvičení, keď sme zistili, že prilba chýba, a montérky som nemal.",
@@ -2366,7 +2367,7 @@ export const CASES_31_40 = [
       "Od začiatku cvičenia som bola pri hadiciach na dvore s ostatnými hasičmi. Kľúč od skladu som nikdy nemala a do dielne som nešla.",
       "Počas cvičenia som pripravoval občerstvenie v zasadacej miestnosti a zapisoval účasť. Zo zasadacej miestnosti som odišiel až po ohlásení straty.",
     ],
-    reveal: "Prilbu ukradol Martin Šebesta. Odtlačok v motorovom oleji v skrinke, postava v montérkach s okrúhlou športovou taškou na kamere o 19:47 a mosadzné čiastočky v taške v dielni sedia na neho; telefón v dielni navyše sľuboval prilbu zberateľovi ešte pred cvičením. Peter viedol cvičenie pred dvanástimi hasičmi, Lucia bola pri hadiciach a Karol v zasadacej miestnosti. Martin o 19:40 prevzal kľúč od skladu, prilbu ukryl do tašky a vyniesol ju cez dielňu, aby ju predal a splatil dlh. Jeho tvrdenie, že bol len pri aute, vyvracia kamera aj kniha výstroje.",
+    reveal: "Prilbu ukradol Martin Šebesta. Odtlačok v motorovom oleji v skrinke, postava v montérkach s okrúhlou športovou taškou na kamere o 19:47 a mosadzné čiastočky v taške nájdenej za dielňou sedia na neho; telefón v dielni navyše sľuboval prilbu zberateľovi ešte pred cvičením. Peter viedol cvičenie pred dvanástimi hasičmi, Lucia bola pri hadiciach a Karol v zasadacej miestnosti. Martin o 19:40 prevzal kľúč od skladu, prilbu ukryl do tašky a vyniesol ju cez dielňu a prázdnu tašku nechal za dielňou, aby prilbu predal a splatil dlh. Jeho tvrdenie, že bol len pri aute, vyvracia kamera aj kniha výstroje.",
   },
 ];
 
@@ -2447,7 +2448,7 @@ export const EXTRA_31_40 = [
     followups: [
       "Henrich predloží záznam videohovoru s centrálou, ktorý trval počas celej krádeže. Píše čiernym perom.",
       "Iveta ukáže záznam schôdzky s klientom a klient potvrdí jej odchod hlavným vchodom. Prístup do trezorovej miestnosti nemá.",
-      "Klaudia tvrdí, že druhá obálka bola len cvičná. Nevie vysvetliť prepísané číslo so sedmičkou s čiarkou ani to, prečo pôvodná obálka skončila v jej zásuvke.",
+      "Klaudia tvrdí, že druhá obálka bola len cvičná. Nevie vysvetliť prepísané číslo so sedmičkou s čiarkou ani to, prečo pôvodná obálka skončila v zásuvke trezorovej miestnosti.",
       "Roman predloží servisný záznam bankomatu a kamerový záznam svojho odchodu pred pol šiestou.",
     ],
   },
@@ -2479,18 +2480,18 @@ export const CASES_41_50 = [
     intro: "Počas večernej prehliadky zámku sa v knižnici leskla vitrína so smaragdovým náhrdelníkom, ktorý mal ráno putovať na výstavu. Keď návštevníci odišli, vo vitríne ležala len napodobenina a alarm sa ani raz nespustil. Sklo zostalo nepoškodené, takže zlodej poznal zámok aj bezpečnostný kód.",
     suspects: ["Ondrej Varga – kastelán", "Lenka Hrušková – reštaurátorka", "Tomáš Belko – sprievodca", "Marta Kováčová – kuchárka"],
     culprit: 1,
-    method: "Vymenila náhrdelník za repliku a alarm vypla kódom z reštaurátorskej dielne",
-    methods: ["Rozbila sklo vitríny a utiekla cez okno", "Vymenila náhrdelník za repliku a alarm vypla kódom z reštaurátorskej dielne", "Ukryla náhrdelník v kuchynskom vozíku", "Odpojila elektrinu v celom zámku"],
-    motive: "Chcela splatiť dlh za svoju súkromnú dielňu",
-    motives: ["Žiarlila na kastelána", "Chcela splatiť dlh za svoju súkromnú dielňu", "Chcela prekaziť výstavu", "Potrebovala náhrdelník na svadbu"],
+    method: "Vymeniť náhrdelník za repliku a alarm vypnúť kódom z reštaurátorskej dielne",
+    methods: ["Rozbiť sklo vitríny a utiecť cez okno", "Vymeniť náhrdelník za repliku a alarm vypnúť kódom z reštaurátorskej dielne", "Ukryť náhrdelník v kuchynskom vozíku", "Odpojiť elektrinu v celom zámku"],
+    motive: "Splatiť dlh za svoju súkromnú dielňu",
+    motives: ["Žiarlivosť na kastelána", "Splatiť dlh za svoju súkromnú dielňu", "Prekaziť výstavu", "Náhrdelník na svadbu"],
     place: "Knižnica zámku",
     places: ["Zámocká kaplnka", "Knižnica zámku", "Zámocká kuchyňa", "Veža zámku"],
     time: "21:40",
     times: ["19:15", "20:05", "21:40", "23:10"],
     evidence: [
-      { icon: "📷", kind: "Fotografia", text: "Na fotografii vitríny z 21:52 sa v skle odráža žena v modrom pracovnom plášti s malou drevenou škatuľkou v ruke. Tvár jej zakrýva odlesk svetla." },
+      { icon: "📷", kind: "Fotografia", text: "Na fotografii vitríny z 21:42 sa v skle odráža žena v modrom pracovnom plášti s malou drevenou škatuľkou v ruke. Tvár jej zakrýva odlesk svetla." },
       { icon: "🖐️", kind: "Odtlačok", text: "Na vnútornej strane zámky vitríny je čerstvý odtlačok palca v tenkej vrstve reštaurátorského lepidla. Vitrínu otváral niekto, kto v ten deň pracoval s lepidlom." },
-      { icon: "💬", kind: "Správy", text: "Z telefónu položeného v reštaurátorskej dielni odišla o 22:03 správa: „Zajtra ti dlh vrátim celý, už mám riešenie.“ Odosielateľka sa v správe nepredstavuje." },
+      { icon: "💬", kind: "Správy", text: "Z telefónu položeného v reštaurátorskej dielni odišla o 22:03 správa: „Zajtra ti dlh vrátim celý, už mám riešenie.“ Odosielateľ sa v správe nepredstavuje." },
       { icon: "🎥", kind: "Kamera", text: "Kamera na chodbe zachytila o 21:38 ženu v modrom pracovnom plášti vstupovať do knižnice a o 21:46 vychádzať s kabelkou, ktorú predtým nemala. Tvár má sklonenú k zemi." },
       { icon: "🧪", kind: "Laboratórium", text: "Na replike vo vitríne našli laboranti čerstvé zvyšky reštaurátorského lepidla, ktoré používa len zámocká dielňa. Replika bola slepená len pred pár hodinami." },
       { icon: "🗺️", kind: "Mapa", text: "Plán zámku ukazuje, že z knižnice vedie do dielne úzka chodba mimo hlavnej kamery, ktorú pozná len personál. Z kuchyne ani z kaplnky sa do knižnice nedá dostať bez prechodu okolo kamery." },
@@ -2508,13 +2509,13 @@ export const CASES_41_50 = [
   },
   {
     title: "Kryštál z hlbokej jaskyne",
-    intro: "V neprístupnej Sieni ticha objavil výskumný tím vzácny ametystový kryštál, ktorý mal putovať do múzea. Pri návrate na povrch bol prepravný box podozrivo ľahký rovnako ako predtým, ale vnútri ležal len obyčajný kameň rovnakej hmotnosti. Kryštál musel zmiznúť počas prestávky hlboko pod zemou.",
+    intro: "V neprístupnej Sieni ticha objavil výskumný tím vzácny ametystový kryštál, ktorý mal putovať do múzea. Pri návrate na povrch prepravný box nebol o nič ľahší, ale vnútri ležal len obyčajný kameň rovnakej hmotnosti. Kryštál musel zmiznúť počas prestávky hlboko pod zemou.",
     suspects: ["Peter Šoltés – vedúci expedície", "Nina Krajčová – geologička", "Róbert Farkaš – jaskynný sprievodca", "Silvia Medveďová – fotografka"],
     culprit: 2,
-    method: "Počas prestávky vymenil kryštál za kameň a ukryl ho vo svojej výbave",
-    methods: ["Zhodil kryštál do podzemnej rieky", "Ukradol kryštál až v múzeu", "Počas prestávky vymenil kryštál za kameň a ukryl ho vo svojej výbave", "Predal kryštál inému tímu pri vchode"],
-    motive: "Chcel kryštál predať súkromnému zberateľovi",
-    motives: ["Chcel kryštál predať súkromnému zberateľovi", "Bál sa, že objav ohrozí jaskyňu", "Chcel sa pomstiť vedúcemu expedície", "Potreboval kryštál na vedecký pokus"],
+    method: "Počas prestávky vymeniť kryštál za kameň a ukryť ho vo svojej výbave",
+    methods: ["Zhodiť kryštál do podzemnej rieky", "Ukradnúť kryštál až v múzeu", "Počas prestávky vymeniť kryštál za kameň a ukryť ho vo svojej výbave", "Predať kryštál inému tímu pri vchode"],
+    motive: "Kryštál predať súkromnému zberateľovi",
+    motives: ["Kryštál predať súkromnému zberateľovi", "Strach, že objav ohrozí jaskyňu", "Pomstiť sa vedúcemu expedície", "Kryštál na vedecký pokus"],
     place: "Sieň ticha v jaskyni",
     places: ["Vchod do jaskyne", "Sieň ticha v jaskyni", "Podzemná rieka", "Parkovisko pred jaskyňou"],
     time: "15:20",
@@ -2530,7 +2531,7 @@ export const CASES_41_50 = [
       { icon: "⏱️", kind: "Časová os", text: "Box bol skontrolovaný o 15:05 a znova až o 15:35. Medzitým bola prestávka v Sieni ticha a merania pri podzemnej rieke prebiehali v rovnakom čase." },
     ],
     statements: [
-      "Kryštál som osobne vložil do boxu a zapečatil ho o 15:05. Počas prestávky som meral teplotu pri rieke spolu s Ninou a červenú prilbu nemám.",
+      "Kryštál som osobne vložil do boxu a zatvoril ho o 15:05. Počas prestávky som meral teplotu pri rieke spolu s Ninou a červenú prilbu nemám.",
       "Celú prestávku som s Petrom zapisovala merania pri rieke. K boxu som sa vrátila až so všetkými o 15:35 a bočnú chodbu nepoznám.",
       "Pri boxe som vôbec nebol, sedel som pri vchode do bočnej chodby a jedol som. Červenú prilbu s nálepkou blesku nosím a bočnú chodbu poznám z tímu najlepšie.",
       "Fotila som výzdobu siene a na jednej snímke som zachytila aj box a postavu v červenej prilbe. Z jaskyne som vyšla medzi prvými a batoh som mala len s fotoaparátom.",
@@ -2543,10 +2544,10 @@ export const CASES_41_50 = [
     intro: "V posledný deň nakrúcania oslavoval štáb koniec práce, kým v strižni na produkčnom počítači nezostali namiesto kľúčových záberov záverečnej scény len prázdne súbory. Bez záberov by musel štáb drahú scénu nakrúcať znova. Niekto z prítomných mal dôvod film poškodiť práve v tú noc.",
     suspects: ["Adam Král – režisér", "Eva Szabóová – strihačka", "Martin Duda – kameraman", "Katarína Poláková – producentka"],
     culprit: 0,
-    method: "Zábery zmazal vlastným prístupom a kópiu ukryl na záložnom disku",
-    methods: ["Polial počítač kávou", "Zábery zmazal vlastným prístupom a kópiu ukryl na záložnom disku", "Ukradol kameru z pľacu", "Vymenil pamäťové karty pred nakrúcaním"],
-    motive: "Chcel donútiť producentku, aby mu schválila drahšie pretáčanie konca",
-    motives: ["Chcela získať zábery pre konkurenciu", "Chcel donútiť producentku, aby mu schválila drahšie pretáčanie konca", "Chcel zakryť vlastnú chybu kamery", "Chcela film úplne zastaviť"],
+    method: "Zábery zmazať vlastným prístupom a kópiu ukryť na záložnom disku",
+    methods: ["Poliať počítač kávou", "Zábery zmazať vlastným prístupom a kópiu ukryť na záložnom disku", "Ukradnúť kameru z pľacu", "Vymeniť pamäťové karty pred nakrúcaním"],
+    motive: "Donútiť producentku, aby mu schválila drahšie pretáčanie konca",
+    motives: ["Získať zábery pre konkurenciu", "Donútiť producentku, aby mu schválila drahšie pretáčanie konca", "Zakryť vlastnú chybu kamery", "Film úplne zastaviť"],
     place: "Strižňa na pľaci",
     places: ["Maskérňa", "Strižňa na pľaci", "Herecká šatňa", "Parkovisko štábu"],
     time: "22:15",
@@ -2559,7 +2560,7 @@ export const CASES_41_50 = [
       { icon: "🧪", kind: "Laboratórium", text: "Technici obnovili záznam systému: súbory o 22:15 zmazal účet AD-01 a súčasne sa kopírovali na externý disk. Účty štábu sa prideľujú podľa iniciálok a poradia v tíme." },
       { icon: "🗺️", kind: "Mapa", text: "Plán pľacu ukazuje, že strižňa má len jeden vchod, ktorý sníma kamera; okná boli zamknuté zvnútra. Kto zmazal zábery, musel vojsť dverami medzi 22:12 a 22:21." },
       { icon: "📄", kind: "Dokument", text: "V produkčných papieroch je písomné zamietnutie žiadosti o drahé pretáčanie záveru filmu z toho istého dňa. Podpis žiadateľa je nečitateľný a rozpočet bol podľa dokumentu vyčerpaný." },
-      { icon: "⏱️", kind: "Časová os", text: "Zábery boli skontrolované o 21:30, zmazané o 22:15 a chýbajúce zistili o 22:40. Medzitým prebiehala oslava a večera mimo pľacu." },
+      { icon: "⏱️", kind: "Časová os", text: "Zábery boli skontrolované o 21:30, systém zaznamenal zmazanie o 22:15 a chýbajúce zistili o 22:40. Medzitým prebiehala oslava a večera mimo pľacu." },
     ],
     statements: [
       "Do strižne som v noci vôbec nešiel, oslavoval som s hercami v čiernej mikine s bielym pruhom. Nový koniec mi producentka v ten deň zamietla, to je pravda, ale do strižne som nešiel.",
@@ -2575,10 +2576,10 @@ export const CASES_41_50 = [
     intro: "Počas nočnej jazdy vlakom si cestujúca položila kufrík so šperkami k stolu v reštauračnom vozni a na minútu odišla. Keď sa vrátila, kufrík bol preč a vlak medzi dvoma stanicami nezastavil. Ukryť ho musel niekto, kto bol vo vozni prítomný.",
     suspects: ["Juraj Hlinka – čašník", "Barbora Kissová – kuchárka", "Filip Novotný – sprievodca", "Zuzana Malá – cestujúca"],
     culprit: 0,
-    method: "Kufrík počas obsluhy posunul pod obrus a neskôr ho ukryl v sklade vozňa",
-    methods: ["Vyhodil kufrík z okna vlaku", "Kufrík počas obsluhy posunul pod obrus a neskôr ho ukryl v sklade vozňa", "Vymenil kufrík za svoj batoh na stanici", "Schoval kufrík pod sedadlo v inom vozni"],
-    motive: "Potreboval peniaze na hazardné dlhy",
-    motives: ["Chcela šperky nosiť na ples", "Potreboval peniaze na hazardné dlhy", "Chcel sa pomstiť cestujúcej", "Myslel si, že kufrík patrí jemu"],
+    method: "Kufrík počas obsluhy posunúť pod obrus a neskôr ho ukryť v sklade vozňa",
+    methods: ["Vyhodiť kufrík z okna vlaku", "Kufrík počas obsluhy posunúť pod obrus a neskôr ho ukryť v sklade vozňa", "Vymeniť kufrík za svoj batoh na stanici", "Schovať kufrík pod sedadlo v inom vozni"],
+    motive: "Peniaze na hazardné dlhy",
+    motives: ["Šperky nosiť na ples", "Peniaze na hazardné dlhy", "Pomstiť sa cestujúcej", "Mylná domnienka, že kufrík patrí jemu"],
     place: "Reštauračný vozeň vlaku",
     places: ["Nástupište stanice", "Reštauračný vozeň vlaku", "Kuchynka vozňa", "Kupe prvej triedy"],
     time: "23:05",
@@ -2597,7 +2598,7 @@ export const CASES_41_50 = [
       "Kufríka som sa ani nedotkol, obsluhoval som len druhú stranu vozňa. Manžetové gombíky v tvare kotvy a zásteru nosím, to áno, a čaj som podával pri okne.",
       "Celý čas som bola v kuchynke a pripravovala objednávky, kamerový záznam to potvrdzuje. Do skladu som v noci nešla, hoci kľúč od neho mám.",
       "O 23:05 som kontroloval lístky o tri vozne ďalej, čo dokazuje môj záznamník. Do reštauračného vozňa som v tom čase vôbec neprišiel.",
-      "Kufrík som mala pri nohách a odišla som len na minútu umyť si ruky. Obsluha mi medzitým priniesla čaj a keď som sa vrátila, kufrík chýbal.",
+      "Kufrík som mala na stole vedľa obrusu a odišla som len na minútu umyť si ruky. Obsluha mi medzitým priniesla čaj a keď som sa vrátila, kufrík chýbal.",
     ],
     reveal: "Kufrík ukradol čašník Juraj Hlinka. Ruka s jeho manžetovým gombíkom v tvare kotvy siaha na fotografii pod obrus, kamera o 23:12 ukazuje postavu v zástere s hranatým predmetom do skladu a na zástere zostali zlaté čiastočky zo zapínania. Barbora bola celý čas v kuchynke pod kamerou, Filip kontroloval lístky o tri vozne ďalej a Zuzana odišla len na minútu. Juraj o 23:05 kufrík pod obrusom posunul zo stola, neskôr ho ukryl v sklade a hazardné dlhy chcel splatiť zo šperkov, ako naznačuje výpis aj správa zo skladu. Jeho tvrdenie, že sa kufríka nedotkol, vyvracia fotografia.",
     premium: true,
@@ -2607,10 +2608,10 @@ export const CASES_41_50 = [
     intro: "Počas búrky na skalnatom pobreží maják na dvadsať minút zhasol a rybárska loď takmer narazila na útes. Technik neskôr zistil, že svetlo niekto vypol ručne a poškodil záložný spínač, aby výpadok vyzeral ako porucha. V tú noc bol pri majáku len málokto.",
     suspects: ["Ivan Brezina – správca majáka", "Petra Vargová – meteorologička", "Dávid Šimko – rybár", "Lucia Ferková – turistka"],
     culprit: 2,
-    method: "Vypol hlavné svetlo a poškodil záložný spínač skrutkovačom",
-    methods: ["Prestrihol kábel pri pobreží", "Vypol hlavné svetlo a poškodil záložný spínač skrutkovačom", "Zakryl svetlo plachtou", "Vylial do generátora vodu"],
-    motive: "Chcel, aby konkurenčná loď zmeškala ranný výkup rýb",
-    motives: ["Chcela odfotiť búrku bez svetla", "Chcel, aby konkurenčná loď zmeškala ranný výkup rýb", "Chcel dokázať, že maják je zbytočný", "Bála sa, že svetlo priťahuje blesky"],
+    method: "Vypnúť hlavné svetlo a poškodiť záložný spínač skrutkovačom",
+    methods: ["Prestrihnúť kábel pri pobreží", "Vypnúť hlavné svetlo a poškodiť záložný spínač skrutkovačom", "Zakryť svetlo plachtou", "Vyliať do generátora vodu"],
+    motive: "Zmeškanie ranného výkupu konkurenčnou loďou",
+    motives: ["Odfotiť búrku bez svetla", "Zmeškanie ranného výkupu konkurenčnou loďou", "Dokázať, že maják je zbytočný", "Strach, že svetlo priťahuje blesky"],
     place: "Lampáreň majáka",
     places: ["Prístav", "Lampáreň majáka", "Meteorologická stanica", "Rybárska chata"],
     time: "01:30",
@@ -2639,10 +2640,10 @@ export const CASES_41_50 = [
     intro: "Vzácna porcelánová váza, ktorú starožitníctvo predalo zberateľovi, sa pri odovzdaní ukázala ako lacná napodobenina. Originál musel niekto vymeniť počas týždňa, keď váza čakala v uzamknutej vitríne na odvoz. Vitrína sa otvárala len zriedka a vždy z konkrétneho dôvodu.",
     suspects: ["Helena Urbanová – majiteľka obchodu", "Viktor Lacko – predavač", "Simona Rybárová – odhadkyňa", "Oto Mráz – reštaurátor porcelánu"],
     culprit: 3,
-    method: "Pri čistení vymenil originál za vlastnú napodobeninu",
-    methods: ["Rozbil originál a črepy zahodil", "Pri čistení vymenil originál za vlastnú napodobeninu", "Predal originál cez internet z obchodu", "Ukryl originál v pivnici obchodu"],
-    motive: "Chcel originál predať inému zberateľovi za vyššiu cenu",
-    motives: ["Chcela obchod zavrieť", "Chcel originál predať inému zberateľovi za vyššiu cenu", "Chcela dokázať, že váza je falošná", "Potreboval vázu ako dar"],
+    method: "Pri čistení vymeniť originál za vlastnú napodobeninu",
+    methods: ["Rozbiť originál a črepy zahodiť", "Pri čistení vymeniť originál za vlastnú napodobeninu", "Predať originál cez internet z obchodu", "Ukryť originál v pivnici obchodu"],
+    motive: "Originál predať inému zberateľovi za vyššiu cenu",
+    motives: ["Obchod zavrieť", "Originál predať inému zberateľovi za vyššiu cenu", "Dokázať, že váza je falošná", "Vázu ako dar"],
     place: "Dielňa reštaurátora",
     places: ["Výklad obchodu", "Dielňa reštaurátora", "Pivnica obchodu", "Kancelária majiteľky"],
     time: "16:45",
@@ -2661,7 +2662,7 @@ export const CASES_41_50 = [
       "Vázu som predala v dobrej viere a vitrínu otváram len pred svedkami. O výmene som nič nevedela a do dielne v stredu nešla.",
       "Vo vitríne som vázu videl každý deň, ale nikdy som ju nevyberal. Kľúč od dielne nemám a pec na porcelán nepoužívam.",
       "Originál som v pondelok osobne overila podľa starej značky na dne. Potom som bola na služobnej ceste a do obchodu som sa vrátila až v piatok.",
-      "Vázu som len vyčistil a hneď vrátil, veľkú tašku nosím na náradie. Pec v dielni používam na opravy porcelánu a veľkú tašku mám na náradie.",
+      "Vázu som len vyčistil a hneď vrátil, veľkú tašku nosím na náradie. Pec v dielni používam na opravy porcelánu.",
     ],
     reveal: "Originál vymenil reštaurátor Oto Mráz. Dve vázy na fotografii z dielne, odtlačok prsta v glazúre napodobeniny a rozbor potvrdzujúci čerstvú pec v dielni sedia na neho; kamera ho o 16:45 zachytila odchádzať s veľkou taškou. Helena otvárala vitrínu len pred svedkami, Viktor nemá kľúč od dielne a Simona bola od pondelka na služobnej ceste. Oto pri čistení nahradil originál vlastnou napodobeninou a originál si odniesol, aby ho predal inému zberateľovi drahšie, ako sľubovala správa z dielne. Jeho tvrdenie, že vázu hneď vrátil, vyvracia kniha opráv s dvojdňovým prevzatím.",
     premium: true,
@@ -2671,10 +2672,10 @@ export const CASES_41_50 = [
     intro: "Hodinu pred slávnostným koncertom zmizli z uzamknutej šatne vzácne husle sólistky. Puzdro zostalo na mieste, ale bolo prázdne a dvere šatne neboli poškodené. Zlodej musel použiť náhradný kľúč a poznať chodby koncertnej siene.",
     suspects: ["Klára Vargová – sólistka", "Boris Tóth – ladič nástrojov", "Adriana Szűcsová – manažérka siene", "Michal Ondrejka – violončelista"],
     culprit: 1,
-    method: "Otvoril šatňu náhradným kľúčom a husle ukryl v puzdre na náradie",
-    methods: ["Vylomil dvere šatne", "Otvoril šatňu náhradným kľúčom a husle ukryl v puzdre na náradie", "Ukradol celé puzdro z javiska", "Vymenil husle za cvičné počas skúšky"],
-    motive: "Chcel husle predať, aby zaplatil dlhy svojej dielne",
-    motives: ["Chcela zrušiť koncert", "Chcel husle predať, aby zaplatil dlhy svojej dielne", "Žiarlil na sólistku", "Chcela husle požičať dcére"],
+    method: "Otvoriť šatňu náhradným kľúčom a husle ukryť v puzdre na náradie",
+    methods: ["Vylomiť dvere šatne", "Otvoriť šatňu náhradným kľúčom a husle ukryť v puzdre na náradie", "Ukradnúť celé puzdro z javiska", "Vymeniť husle za cvičné počas skúšky"],
+    motive: "Husle predať na zaplatenie dlhov svojej dielne",
+    motives: ["Zrušiť koncert", "Husle predať na zaplatenie dlhov svojej dielne", "Žiarlivosť na sólistku", "Husle požičať dcére"],
     place: "Šatňa sólistky",
     places: ["Koncertné javisko", "Šatňa sólistky", "Foyer siene", "Skúšobňa orchestra"],
     time: "18:10",
@@ -2687,7 +2688,7 @@ export const CASES_41_50 = [
       { icon: "🧪", kind: "Laboratórium", text: "V puzdre na náradie nájdenom v dielni našli kolofóniu a vlákna z výstelky puzdra vzácnych huslí. Husle v ňom museli byť uložené aspoň krátko." },
       { icon: "🗺️", kind: "Mapa", text: "Plán siene ukazuje, že náhradný kľúč od šatní visí v ladičovej dielni, kam má prístup len jeden človek. Z foyer ani zo skúšobne sa do dielne nedá dostať bez prechodu okolo kamery." },
       { icon: "📄", kind: "Dokument", text: "Súpis kľúčov dokazuje, že náhradný kľúč bol v ten večer použitý a vrátený až po koncerte. V dielni leží aj upomienka za dlhy dielne bez viditeľného mena." },
-      { icon: "⏱️", kind: "Časová os", text: "Husle boli uložené o 17:50, zmiznutie zistili o 18:25 a medzitým bola šatňa otvorená len raz, o 18:10. Orchester v tom čase cvičil v skúšobni." },
+      { icon: "⏱️", kind: "Časová os", text: "Husle boli uložené o 17:50, zmiznutie zistili o 18:25 a medzitým bola šatňa otvorená len raz, medzi 18:08 a 18:13. Orchester v tom čase cvičil v skúšobni." },
     ],
     statements: [
       "Husle som uložila do šatne o 17:50 a odišla na skúšku. Keď som sa o 18:25 vrátila, puzdro bolo prázdne a hnedý sveter nenosím.",
@@ -2701,12 +2702,12 @@ export const CASES_41_50 = [
   {
     title: "Sabotáž na lyžiarskom vleku",
     intro: "Ráno pred pretekmi sa lanový vlek v lyžiarskom stredisku zastavil a preteky museli o dve hodiny odložiť. Technik zistil, že niekto v noci uvoľnil poistku motora a odpojil snímač, aby porucha vyzerala ako opotrebovanie. Strojovňa bola zamknutá a svahy ešte prázdne.",
-    suspects: ["Rastislav Kuna – vedúci vleku", "Natália Bérešová – pretekárka", "Štefan Pál – údržbár", "Veronika Hložná – trénerka"],
+    suspects: ["Rastislav Kuna – vedúci vleku", "Natália Bérešová – pretekárka iného klubu", "Štefan Pál – údržbár", "Veronika Hložná – trénerka"],
     culprit: 3,
-    method: "Uvoľnila poistku motora a odpojila snímač vleku",
-    methods: ["Prerezala lano vleku", "Nasypala do motora piesok", "Uvoľnila poistku motora a odpojila snímač vleku", "Ukradla ovládací panel vleku"],
-    motive: "Chcela odložiť preteky, lebo jej zverenkyňa nebola fit",
-    motives: ["Chcel ušetriť na údržbe", "Chcela odložiť preteky, lebo jej zverenkyňa nebola fit", "Chcel zvýšiť cenu lístkov", "Bála sa pretekov"],
+    method: "Uvoľniť poistku motora a odpojiť snímač vleku",
+    methods: ["Prerezať lano vleku", "Nasypať do motora piesok", "Uvoľniť poistku motora a odpojiť snímač vleku", "Ukradnúť ovládací panel vleku"],
+    motive: "Odložiť preteky, lebo jej zverenkyňa nebola fit",
+    motives: ["Ušetriť na údržbe", "Odložiť preteky, lebo jej zverenkyňa nebola fit", "Zvýšiť cenu lístkov", "Strach z pretekov"],
     place: "Strojovňa vleku",
     places: ["Štart pretekov", "Strojovňa vleku", "Chata strediska", "Parkovisko strediska"],
     time: "05:40",
@@ -2717,9 +2718,9 @@ export const CASES_41_50 = [
       { icon: "💬", kind: "Správy", text: "Z telefónu položeného na chate trénerov odišla večer správa: „Ak sa preteky posunú, stihneš sa doliečiť. Nechaj to na mňa.“ Príjemkyňa je uložená len ako „zverenkyňa“." },
       { icon: "🎥", kind: "Kamera", text: "Kamera pri vleku ukazuje ženu v červenej bunde s bielym pruhom vstupovať do strojovne o 05:36 a vychádzať o 05:47. Tvár má odvrátenú od kamery." },
       { icon: "🧪", kind: "Laboratórium", text: "Na rukaviciach nájdených pri chate trénerov našli rovnaké mazivo, aké sa používa len v strojovni vleku. Rukavice boli ešte vlhké od snehu." },
-      { icon: "🗺️", kind: "Mapa", text: "Mapa strediska ukazuje, že k strojovni vedie z chaty trénerov skratka mimo osvetlených svahov. Z dediny ani od štartu sa tam nedá dostať bez prechodu okolo kamery." },
+      { icon: "🗺️", kind: "Mapa", text: "Mapa strediska ukazuje, že k strojovni vedie z chaty trénerov skratka mimo osvetlených svahov a náhradný kľúč od strojovne visí na chate trénerov pre prípad núdze. Z dediny ani od štartu sa tam nedá dostať bez prechodu okolo kamery." },
       { icon: "📄", kind: "Dokument", text: "Na chate leží lekárska správa bez viditeľného mena: zranené koleno, preteky v ten deň neodporúčané. Správa bola vystavená deň pred pretekmi." },
-      { icon: "⏱️", kind: "Časová os", text: "Vlek bol skontrolovaný o 22:00 v poriadku, poistka bola uvoľnená okolo 05:40 a poruchu zistili o 07:30. Medzitým sa pretekárky pripravovali na štarte." },
+      { icon: "⏱️", kind: "Časová os", text: "Vlek bol skontrolovaný o 22:00 v poriadku, kamera zachytila postavu pri strojovni medzi 05:36 a 05:47 a poruchu zistili o 07:30. Medzitým sa pretekárky pripravovali na štarte." },
     ],
     statements: [
       "Večer som vlek skontroloval a zamkol strojovňu o 22:00. Ráno som prišiel až o siedmej, keď už poruchu hlásili, a červenú bundu nenosím.",
@@ -2735,10 +2736,10 @@ export const CASES_41_50 = [
     intro: "Z uzamknutého skleníka botanickej záhrady zmizla vzácna čierna orchidea, ktorá kvitne len raz za niekoľko rokov. Dvere neboli poškodené a rastlina zmizla v noci pred jej slávnostným predstavením verejnosti. Ráno zostal len prázdny kvetináč a vlhká stopa na chodníku.",
     suspects: ["Milan Zajac – hlavný záhradník", "Iveta Kráľová – botanička", "Denis Oravec – nočný strážnik", "Paula Švecová – sprievodkyňa"],
     culprit: 1,
-    method: "Orchideu odniesla v prepravke na sadenice počas večernej kontroly",
-    methods: ["Rozbila sklo skleníka", "Orchideu odniesla v prepravke na sadenice počas večernej kontroly", "Predala orchideu priamo v skleníku", "Zakopala orchideu v záhrade"],
-    motive: "Chcela orchideu predať súkromnému pestovateľovi",
-    motives: ["Chcel orchideu zachrániť pred návštevníkmi", "Chcela orchideu predať súkromnému pestovateľovi", "Zaspal počas služby", "Chcela orchideu odfotiť"],
+    method: "Orchideu odniesť v prepravke na sadenice počas večernej kontroly",
+    methods: ["Rozbiť sklo skleníka", "Orchideu odniesť v prepravke na sadenice počas večernej kontroly", "Predať orchideu priamo v skleníku", "Zakopať orchideu v záhrade"],
+    motive: "Orchideu predať súkromnému pestovateľovi",
+    motives: ["Orchideu zachrániť pred návštevníkmi", "Orchideu predať súkromnému pestovateľovi", "Zaspať počas služby", "Orchideu odfotiť"],
     place: "Tropický skleník",
     places: ["Vchod záhrady", "Tropický skleník", "Kancelária záhradníkov", "Jazierko v záhrade"],
     time: "20:25",
@@ -2748,9 +2749,9 @@ export const CASES_41_50 = [
       { icon: "🖐️", kind: "Odtlačok", text: "Na prázdnom kvetináči sú čerstvé odtlačky prstov v tropickej zemine. Rastlinu niekto vyberal holými rukami počas večernej kontroly." },
       { icon: "💬", kind: "Správy", text: "Z telefónu položeného v kancelárii záhradníkov odišla správa: „Čierna kráska je pripravená. Prines peniaze zajtra ráno.“ Príjemca je uložený len ako „pestovateľ“." },
       { icon: "🎥", kind: "Kamera", text: "Kamera skleníka zachytila o 20:25 ženu v zelenom plášti vkladať orchideu do prepravky a odchádzať bočným vchodom. Tvár zakrýva list veľkej rastliny." },
-      { icon: "🧪", kind: "Laboratórium", text: "V aute na parkovisku zamestnancov našli peľ a zeminu z tropického skleníka, ktorá sa inde v záhrade nepoužíva. Poznávaciu značku auta zakrývalo blato." },
+      { icon: "🧪", kind: "Laboratórium", text: "V prepravke nájdenej pri parkovisku zamestnancov našli peľ a zeminu z tropického skleníka, ktorá sa inde v záhrade nepoužíva." },
       { icon: "🗺️", kind: "Mapa", text: "Plán záhrady ukazuje, že bočný vchod skleníka vedie priamo na parkovisko zamestnancov a sníma ho len jedna kamera. Hlavný vchod bol po zatvorení zamknutý." },
-      { icon: "📄", kind: "Dokument", text: "Kniha vstupov dokazuje, že si večer niekto požičal kľúč od skleníka a vrátil ho až ráno. Podpis pri kľúči je nečitateľný a čas prevzatia je 20:15." },
+      { icon: "📄", kind: "Dokument", text: "Kniha vstupov dokazuje, že si večer niekto z vrátnice požičal kľúč od skleníka a vrátil ho až ráno. Podpis pri kľúči je nečitateľný a čas prevzatia je 20:15." },
       { icon: "⏱️", kind: "Časová os", text: "Orchidea bola na mieste o 20:00, večerná kontrola prebehla o 20:25 a ráno o 07:00 už chýbala. Medzitým prebiehali nočné obchôdzky záhrady." },
     ],
     statements: [
@@ -2759,31 +2760,31 @@ export const CASES_41_50 = [
       "Celú noc som obchádzal záhradu a do skleníka som nevstúpil; moje záznamy z obchôdzok to potvrdzujú. Kľúč od skleníka som večer prevzal od hlavného záhradníka.",
       "Po zatvorení záhrady som odišla s návštevníkmi a v skleníku som v ten deň vôbec nebola. Zelený plášť ani prepravku nemám.",
     ],
-    reveal: "Orchideu ukradla botanička Iveta Kráľová. Žena v jej zelenom plášti na fotografii aj kamere o 20:25, odtlačky v tropickej zemine na kvetináči a peľ v aute na parkovisku zamestnancov tvoria jeden reťazec. Milan skleník zamkol o 19:00 a odišiel domov, Denis celú noc obchádzal záhradu a Paula odišla s návštevníkmi. Iveta si o 20:15 požičala kľúč, počas večernej kontroly vložila orchideu do prepravky a odniesla ju bočným vchodom, aby ju predala súkromnému pestovateľovi. Jej tvrdenie, že orchideu kontrolovala len cez sklo, vyvracia kamera.",
+    reveal: "Orchideu ukradla botanička Iveta Kráľová. Žena v jej zelenom plášti na fotografii aj kamere o 20:25, odtlačky v tropickej zemine na kvetináči a peľ v prepravke pri parkovisku zamestnancov tvoria jeden reťazec. Milan skleník zamkol o 19:00 a odišiel domov, Denis celú noc obchádzal záhradu a Paula odišla s návštevníkmi. Iveta si o 20:15 požičala kľúč, počas večernej kontroly vložila orchideu do prepravky a odniesla ju bočným vchodom, aby ju predala súkromnému pestovateľovi. Jej tvrdenie, že orchideu kontrolovala len cez sklo, vyvracia kamera.",
     premium: true,
   },
   {
     title: "Tržba z nočného klubu",
-    intro: "Po sobotnej párty chýbala v trezore nočného klubu polovica tržby, hoci trezor nebol poškodený a kód poznali len štyria ľudia. Peniaze zmizli medzi zatvorením klubu a ranným odvozom tržby do banky. V kancelárii zostala len prázdna obálka a vôňa dymu z parketu.",
+    intro: "Po sobotnej párty chýbala v trezore nočného klubu polovica tržby, hoci trezor nebol poškodený a kód poznali len traja ľudia. Peniaze zmizli medzi zatvorením klubu a ranným odvozom tržby do banky. V kancelárii zostala len prázdna obálka a vôňa dymu z parketu.",
     suspects: ["Roman Balog – majiteľ klubu", "Kristína Farkašová – barmanka", "Ľuboš Gajdoš – dídžej", "Tímea Nagyová – účtovníčka"],
     culprit: 2,
-    method: "Trezor otvoril kódom odpozorovaným z kabíny a časť tržby ukryl v kufri na platne",
-    methods: ["Vylomil trezor páčidlom", "Ukradol peniaze priamo z pokladne", "Trezor otvoril kódom odpozorovaným z kabíny a časť tržby ukryl v kufri na platne", "Vymenil obálky s tržbou v banke"],
-    motive: "Potreboval peniaze na vlastné nahrávacie štúdio",
-    motives: ["Chcel klub predať", "Chcela vyššiu výplatu", "Potreboval peniaze na vlastné nahrávacie štúdio", "Chcela zakryť chybu v účtovníctve"],
+    method: "Trezor otvoriť kódom odpozorovaným z kabíny a časť tržby ukryť v kufri na platne",
+    methods: ["Vylomiť trezor páčidlom", "Ukradnúť peniaze priamo z pokladne", "Trezor otvoriť kódom odpozorovaným z kabíny a časť tržby ukryť v kufri na platne", "Vymeniť obálky s tržbou v banke"],
+    motive: "Peniaze na vlastné nahrávacie štúdio",
+    motives: ["Klub predať", "Vyššiu výplatu", "Peniaze na vlastné nahrávacie štúdio", "Zakryť chybu v účtovníctve"],
     place: "Kancelária klubu",
     places: ["Tanečný parket", "Kancelária klubu", "Bar klubu", "Šatňa hostí"],
     time: "04:20",
     times: ["01:00", "02:45", "04:20", "07:30"],
     evidence: [
       { icon: "📷", kind: "Fotografia", text: "Fotografia z párty ukazuje postavu so slúchadlami okolo krku pri dverách kancelárie, ako sleduje zadávanie kódu trezora. Tvár jej zakrýva farebné svetlo." },
-      { icon: "🖐️", kind: "Odtlačok", text: "Na klávesnici trezora je čerstvý odtlačok prsta so stopou fluorescenčného prášku. Trezor otváral niekto, kto sa predtým dotkol označených bankoviek." },
+      { icon: "🖐️", kind: "Odtlačok", text: "Na klávesnici trezora je čerstvý odtlačok prsta so stopou fluorescenčného prášku. Prášok sa na klávesnicu preniesol z rúk, ktoré predtým držali označené bankovky, pri zatváraní trezora." },
       { icon: "💬", kind: "Správy", text: "Z telefónu položeného v kabíne odišla o 04:50 správa: „Štúdio bude! Peniaze už mám, nepýtaj sa odkiaľ.“ Príjemca je uložený len ako „kamarát“." },
       { icon: "🎥", kind: "Kamera", text: "Kamera chodby zachytila postavu so slúchadlami okolo krku vstupovať do kancelárie o 04:17 a vychádzať o 04:26 s ťažkým kufrom na platne. Tvár je odvrátená." },
       { icon: "🧪", kind: "Laboratórium", text: "Na bankovkách nájdených v kufri na platne v kabíne sú stopy fluorescenčného prášku, ktorým klub označuje tržbu. Kufor bol po párty nezvyčajne ťažký." },
       { icon: "🗺️", kind: "Mapa", text: "Plán klubu ukazuje, že z kabíny je priamy výhľad na klávesnicu trezora v kancelárii, keď sú dvere pootvorené. Z baru ani zo šatne kód vidieť nemožno." },
       { icon: "📄", kind: "Dokument", text: "Účtovný záznam dokazuje, že tržba bola o 03:30 spočítaná celá a do trezora vložená pred svedkami. Ráno polovica chýbala, hoci trezor nebol poškodený." },
-      { icon: "⏱️", kind: "Časová os", text: "Klub zatvorili o 04:00, trezor bol otvorený o 04:20 a chýbajúce peniaze zistili o 07:30. Medzitým odišla obsluha baru taxíkom." },
+      { icon: "⏱️", kind: "Časová os", text: "Klub zatvorili o 04:00, záznam trezora ukazuje otvorenie o 04:20 a chýbajúce peniaze zistili o 07:30. Medzitým odišla obsluha baru taxíkom." },
     ],
     statements: [
       "Tržbu som o 03:30 vložil do trezora pred Kristínou a Tímeou a potom som odišiel domov. Slúchadlá okolo krku nenosím a kufor na platne nemám.",
@@ -2811,7 +2812,7 @@ export const EXTRA_41_50 = [
     lie: 2,
     key: [0, 2, 5],
     followups: [
-      "Peter ukáže zápis o zapečatení boxu o 15:05 a merania pri rieke, ktoré zapisoval s Ninou.",
+      "Peter ukáže zápis o zatvorení boxu o 15:05 a merania pri rieke, ktoré zapisoval s Ninou.",
       "Nina predloží záznam meraní z prestávky a potvrdí, že k boxu sa vrátila až o 15:35 so všetkými.",
       "Róbert tvrdí, že pri boxe len prechádzal. Nevie vysvetliť fotografiu v červenej prilbe pri otvorenom boxe ani ťažký balík prekladaný do auta.",
       "Silvia predloží všetky snímky z prestávky; na jednej je postava v červenej prilbe pri boxe a ona sama fotila výzdobu siene.",

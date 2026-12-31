@@ -125,7 +125,7 @@ type StoryConfig = {
  *  význam v príbehu. Riešenie naďalej žije len na serveri. */
 const STORY: Record<string, StoryConfig> = {
   expert: {
-    prologue: 'Marta vám zavolala o trištvrte na desať. Trezor v kancelárii bol otvorený a prázdny, zámok neporušený a 8 000 € na výplaty preč. Polícii už volala, ale kým dorazí, nikto z krčmy neodíde — štyria ľudia, ktorí boli večer nablízku, čakajú v sále. Marta vám verí a vy ste najbližšie: máte 60 minút, kým prípad prevezme polícia a obvinenie už nebude vaše. Jeden zo štyroch klame.',
+    prologue: 'Marta vám zavolala o trištvrte na desať. Trezor v kancelárii bol otvorený a prázdny, zámok neporušený a 8 000 € na výplaty preč. Polícii už volala a všetkých štyroch ľudí, ktorí boli večer nablízku, zavolala späť do sály — kým polícia dorazí, nikto z krčmy neodíde. Marta vám verí a vy ste najbližšie: máte 60 minút, kým prípad prevezme polícia a obvinenie už nebude vaše. Jeden zo štyroch klame.',
     chapters: [
       { title: 'Prázdny trezor', text: 'Začnite v kancelárii pri trezore. Záznam pokusov o kód a odtlačok na číselníku povedia, či sem niekto vošiel silou, alebo s vedomosťou, ktorú nemal mať.' },
       { title: 'Stopy a klamstvá', text: 'Kamera, časová os a výpovede si začínajú odporovať. Všímajte si minúty: kto bol kde medzi 21:30 a 21:45.' },
@@ -142,14 +142,14 @@ const STORY: Record<string, StoryConfig> = {
       'Správa o novom kóde, staré varovanie a jedna zmazaná. Telefón si pamätá aj to, čo ľudia taja.',
       'Stopy pracovných topánok od skladu k plotu. Únik neviedol hlavným vchodom.',
       'Kalendár s rokom založenia a zakrúžkovanými pondelkami ukrýva kľúč ku skladu.',
-      'Bunda s blatom, prázdna obálka a upomienka vo vrecku. V sklade sa príbeh takmer sám priznáva.',
+      'Bunda s blatom, prázdna obálka a upomienka vo vrecku. Sklad ukrýva viac než prepravky.',
       'Denisove dlhy vyzerajú podozrivo, kým sa nepozriete na splátky a na kameru zo sály.',
       'Elena odišla o 21:15 a nevrátila sa. Kamera jej príbeh potvrdzuje.',
     ],
-    closing: 'Krčma opäť stíchla. Trezor sa dá zamknúť novým kódom — tentoraz celým, nielen poslednou číslicou. Dôvera sa však opravuje dlhšie než zámok.',
+    closing: 'Hotovosť sa našla u páchateľa doma za rohom a výplaty sa vrátili do trezora. Krčma opäť stíchla. Trezor sa dá zamknúť novým kódom — tentoraz celým, nielen poslednou číslicou. Dôvera sa však opravuje dlhšie než zámok.',
   },
   chata: {
-    prologue: 'Na chatu ste prišli ako hosť a snehová búrka vás odrezala spolu s ostatnými. Pri krbe sedeli chatárka Nina s bratom Tomášom, ktorí tu bývajú aj pracujú, hostia Petra a Marek a fotografka Lucia. Viktor dopil večerný čaj a o pol hodiny sa zosunul zo stoličky. Prežil, ale z večera si nič nepamätá a lekárka po telefóne povedala, že do rána sa k chate nikto nedostane. Kým sa cesty uvoľnia, pravda je len medzi piatimi ľuďmi pri krbe — a vy ste jediný pri stole, kto nemá čo tajiť.',
+    prologue: 'Na chatu ste prišli ako hosť a snehová búrka vás odrezala spolu s ostatnými. Pri krbe sedeli chatárka Nina s bratom Tomášom, ktorí tu bývajú aj pracujú, hostia Petra a Marek a fotografka Lucia. Viktor pil večerný čaj pri krbe a o pol hodiny sa zosunul zo stoličky. Prežil, ale z večera si nič nepamätá a lekárka po telefóne povedala, že sa zobudí najskôr predpoludním a do rána sa k chate nikto nedostane. Kým sa cesty uvoľnia, pravda je len medzi piatimi podozrivými pri krbe — a vy ste jediný pri stole, kto nemá čo tajiť.',
     chapters: [
       { title: 'Čaj o ôsmej', text: 'Viktor spí a búrka vonku neutícha. Začnite pri šálke a časovej osi: čaj sa varil o pol ôsmej, kolaps prišiel až o štvrť na deväť.' },
       { title: 'Päť ľudí, päť tajomstiev', text: 'Každý pri stole niečo tají — dlhy, správy, fotografie bez dovolenia. Nie každé tajomstvo je však zločin a nie každá červená bunda patrí svojej majiteľke.' },
@@ -170,11 +170,11 @@ const STORY: Record<string, StoryConfig> = {
       'Bloček z lekárne v batohu: kvapky na spanie kúpené včera, medzi medom a čajom.',
       'V podkroví čaká schovaná zmluva aj prázdna fľaštička, odložené naraz v zhone.',
       'Chýbajúca slivovica a odtlačky v prachu. Marek má vlastnú hanbu.',
-      'Petrine správy: chcela chatu kúpiť sama a súrodencov nechať bývať. Čakala len na úver.',
-      'Luciina mokrá bunda v chodbe. Niekto si ju večer požičal.',
-      'Zmluva bez podpisu: predaj by Ninu s bratom Tomášom pripravil o domov aj prácu.',
+      'Petrine správy o kúpe chaty a úvere. Jej plán mal vlastný termín.',
+      'Luciina mokrá bunda v chodbe. Visela tam, hoci kamera videla červenú bundu v kuchyni.',
+      'Zmluva bez podpisu: predaj by chatárku s bratom pripravil o domov aj prácu.',
     ],
-    closing: 'Ráno búrka ustala a Viktor sa prebudil. Na večer si nespomenul — ale vy už viete, čo sa o 19:40 v kuchyni naozaj stalo.',
+    closing: 'Búrka ustala a Viktor sa prebudil až predpoludním, keď už developerova lehota vypršala. Na večer si nespomenul — ale vy už viete, čo sa o 19:40 v kuchyni naozaj stalo.',
   },
 }
 

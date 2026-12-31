@@ -437,6 +437,9 @@ export default function PripadPanel({ token, onTokenExpired }: {
     try { return JSON.parse(localStorage.getItem('blizko-pripad-top-chata') ?? '[]') } catch { return [] }
   })
   const [storyLog, setStoryLog] = useState<string[]>([])
+  /** Intro najprv, časomiera až potom: kým hráč po intre neklikne
+   *  na začatie vyšetrovania, čas stojí a akcie sú zamknuté. */
+  const [introDone, setIntroDone] = useState(false)
   const audioRef = useRef<HTMLAudioElement | null>(null)
   // Synchrónne zámky proti dvojkliku: stav (opened/labDone/actionBusy)
   // sa aktualizuje až po prekreslení, takže rýchle dvojkliknutie na
@@ -485,7 +488,7 @@ export default function PripadPanel({ token, onTokenExpired }: {
   }, [token, listReload])
 
   useEffect(() => {
-    if (!c || paused || result || timedOut) return
+    if (!c || !introDone || paused || result || timedOut) return
     const id = window.setInterval(() => {
       setLeft((s) => {
         if (s <= 1) {
@@ -499,7 +502,7 @@ export default function PripadPanel({ token, onTokenExpired }: {
       })
     }, 1000)
     return () => window.clearInterval(id)
-  }, [c, paused, result, timedOut])
+  }, [c, introDone, paused, result, timedOut])
 
   useEffect(() => () => {
     stopSpeak()
@@ -574,6 +577,7 @@ export default function PripadPanel({ token, onTokenExpired }: {
       setPhoneDone(false); phoneDoneRef.current = false
       actionBusyRef.current = false
       setStoryLog([data.flagship ? STORY[data.flagship].prologue : data.intro])
+      setIntroDone(false)
       setConfronted(new Set())
       setExpertAnswers({})
       setPenalties(0)
@@ -660,6 +664,7 @@ export default function PripadPanel({ token, onTokenExpired }: {
 
   const openEvidence = (i: number, free = false) => {
     if (!c || opened.has(i) || openedRef.current.has(i)) return
+    if (!introDone) { setDialogue('Najprv si vypočujte intro príbehu. Časomiera sa spustí až po kliknutí na Začať vyšetrovanie.'); return }
     const lock = evidenceLocked(i)
     if (lock) { setDialogue(lock); return }
     openedRef.current.add(i)
@@ -672,7 +677,7 @@ export default function PripadPanel({ token, onTokenExpired }: {
   }
 
   const moveRoom = (id: string) => {
-    if (id === room || !flag) return
+    if (id === room || !flag || !introDone) return
     if (chata && id === 'podkrovie' && !codeSolved) {
       setDialogue('🔒 Do podkrovia vedie len tajná chodba z pivnice. Pivnica je zamknutá na kód.')
       return
@@ -957,7 +962,7 @@ export default function PripadPanel({ token, onTokenExpired }: {
           <strong>{c.title}</strong>
         </div>
         <div className="hud-stats">
-          <span className={left < 300 ? 'hud-timer low' : 'hud-timer'}>⏱️ {clock}{chata && overtime ? ' nad limit' : ''}</span>
+          <span className={left < 300 && introDone ? 'hud-timer low' : 'hud-timer'}>{introDone ? `⏱️ ${clock}${chata && overtime ? ' nad limit' : ''}` : `⏸️ intro · ${clock}`}</span>
           <span>🔎 {opened.size}/{c.evidence.length}</span>
           <span>🗝️ {keyFound ?? '?'}/{c.keyCount}</span>
           <span>👥 {players.length || 1}</span>
@@ -981,7 +986,7 @@ export default function PripadPanel({ token, onTokenExpired }: {
           <button type="button" className="btn ghost small" onClick={closeCase}>← Spisy</button>
         </div>
       </header>
-      <p className="hud-objective">🎯 {objective}</p>
+      <p className="hud-objective">🎯 {introDone ? objective : 'Vypočujte si intro príbehu. Časomiera zatiaľ stojí.'}</p>
       {paused && <p className="pripad-alert">☕ Prestávka – časomiera stojí.</p>}
       {timedOut && !result && (
         <div className="pripad-timeout" role="alert">
@@ -1002,7 +1007,7 @@ export default function PripadPanel({ token, onTokenExpired }: {
           ['zapisnik', '📓 Zápisník'],
           ['obvinit', '⚖️ Obviniť'],
         ] as [Tab, string][]).map(([t, label]) => (
-          <button key={t} type="button" className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>{label}</button>
+          <button key={t} type="button" className={tab === t ? 'active' : ''} disabled={!introDone && t !== 'scena'} onClick={() => setTab(t)}>{label}</button>
         ))}
       </nav>
 
@@ -1012,6 +1017,14 @@ export default function PripadPanel({ token, onTokenExpired }: {
             <p className="pripad-kicker">KAPITOLA {chapterIdx + 1} / 4</p>
             <h3>{chapter.title}</h3>
             <p>{opened.size === 0 ? (c.flagship ? STORY[c.flagship].prologue : c.intro) : chapter.text}</p>
+            {!introDone && (
+              <div className="pripad-actions">
+                <button type="button" className="btn pripad-start" onClick={() => { stopAudio(); setIntroDone(true); addStory('Vyšetrovanie sa začalo. Časomiera beží.') }}>
+                  ▶ Začať vyšetrovanie — spustiť časomieru
+                </button>
+                <span className="pripad-muted small">⏸️ Čas zatiaľ stojí, intro si môžete vypočuť celé.</span>
+              </div>
+            )}
             <div className="chapter-dots" aria-label={`Kapitola ${chapterIdx + 1} zo 4`}>
               {chapters.map((ch, i) => <span key={ch.title} className={i <= chapterIdx ? 'done' : ''} />)}
             </div>

@@ -7209,11 +7209,23 @@ html[data-season='silvester'] .app .suboj-canvas-wrap {
 /* Široké maskoty (chobotnica, ležiaca fľaša, bingo loptička) sa pri
    object-fit: contain zmrštili do spodnej časti dlaždice za text.
    Zväčšiť a zdvihnúť, aby ich bolo dobre vidno ako ostatných. */
+.game-grid > .game-tile-asociacie .game-tile-mascot,
+.game-grid > .game-tile-ktoznas .game-tile-mascot {
+  align-items: flex-start;
+}
+.game-grid > .game-tile-asociacie .game-tile-mascot img,
+.game-grid > .game-tile-ktoznas .game-tile-mascot img {
+  flex: 0 0 auto;
+  height: 76% !important;
+  margin-top: 2px;
+  object-position: center top;
+  transform: none;
+}
 .game-grid > .game-tile-asociacie .game-tile-mascot img {
-  transform: translateY(-13%) scale(1.38);
+  width: 118% !important;
 }
 .game-grid > .game-tile-ktoznas .game-tile-mascot img {
-  transform: translateY(-24%) scale(1.7);
+  width: 132% !important;
 }
 .game-grid > .game-tile-bingo .game-tile-mascot img {
   transform: translateY(-11%) scale(1.32);

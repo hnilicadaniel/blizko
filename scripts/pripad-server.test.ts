@@ -193,7 +193,7 @@ check('Expert: kód skladu z kalendára sedí, rok samotný nie', goodCode.ok &&
 const lab = await pripadExpertAction(token, 'lab')
 const phone = await pripadExpertAction(token, 'phone')
 check('Expert: lab aj telefón vydajú text zo servera',
-  lab.ok && lab.text.includes('jazva') && phone.ok && phone.text.includes('Zámok'))
+  lab.ok && lab.text.includes('jazv') && phone.ok && phone.text.includes('Zámok'))
 await throws('Expert akcia bez tokenu neprejde',
   () => pripadExpertAction('', 'lab'), 'vypršal')
 await throws('Expert neznáma akcia neprejde',

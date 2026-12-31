@@ -9221,14 +9221,22 @@ export default function App() {
         aria-label="Súboj mozgov — kvízový večer v krčme"
         onClick={() => { if (!game.isTestMode() && isGameDisabled('suboj')) { showToast('🧠 Súboj mozgov je momentálne vypnutý.') } else { setSubojPage(true); window.history.replaceState(null, '', '/subojmozgov'); showIntro('suboj') } }}
       >
+        <span className="game-tile-suboj-decor" aria-hidden="true">
+          <span className="game-tile-suboj-q1">?</span>
+          <span className="game-tile-suboj-q2">!</span>
+          <span className="game-tile-suboj-q3">?</span>
+        </span>
         <span className="game-tile-suboj-mascot" aria-hidden="true">
           {/* Mozog patrí Súboju mozgov; chobotnica len Horúcemu symbolu (Daniel 18. 12. 2026). */}
           <MascotImg mode="asociacie" file="mozog" size={72} />
         </span>
         <span className="game-tile-suboj-text">
-          <span className="game-tile-suboj-name">🧠 Súboj mozgov</span>
-          <span className="game-tile-suboj-sub">
-            Kvízový večer v krčme · tímy pri stoloch · moderátor a TV
+          <span className="game-tile-suboj-kicker">Kvízový večer v krčme</span>
+          <span className="game-tile-suboj-name">Súboj mozgov</span>
+          <span className="game-tile-suboj-chips" aria-hidden="true">
+            <span>👥 Tímy pri stoloch</span>
+            <span>🎤 Moderátor</span>
+            <span>📺 TV obrazovka</span>
           </span>
         </span>
         {subojLive?.live ? (

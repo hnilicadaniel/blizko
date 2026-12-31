@@ -1246,6 +1246,8 @@ export interface ObrazokView {
   eliminatedMe: boolean
   lastChanceEndsAt: string | null
   lastChanceGuessedMe: boolean
+  /** Môj čakajúci preklep na potvrdenie — návrh vidím len ja. */
+  typoConfirmMe: { guessText: string; suggestion: string } | null
   guesses: { name: string; text: string; correct: boolean; lastChance: boolean; timedOut: boolean }[]
   streaks: { name: string; streak: number }[]
   correctCounts: { name: string; count: number }[]
@@ -2238,8 +2240,16 @@ export async function buzzObrazok(code: string, token: string): Promise<void> {
 }
 export async function guessObrazok(code: string,
 token: string,
-  text: string,): Promise<'correct' | 'wrong'> {
-  return await callGameApi('guessObrazok', [code, token, text]) as 'correct' | 'wrong'
+  text: string,): Promise<'correct' | 'wrong' | 'typo'> {
+  return await callGameApi('guessObrazok', [code, token, text]) as 'correct' | 'wrong' | 'typo'
+}
+/** Potvrdenie preklepu: Áno = tip platí ako správny, Nie = nesprávny. */
+export async function confirmObrazokTypo(
+  code: string,
+  token: string,
+  accept: boolean,
+): Promise<'correct' | 'wrong'> {
+  return await callGameApi('confirmObrazokTypo', [code, token, accept]) as 'correct' | 'wrong'
 }
 export async function nextObrazokRound(code: string, token: string): Promise<void> {
   await callGameApi('nextObrazokRound', [code, token])

@@ -99,6 +99,7 @@ export function ObrazokPanel({
   tiebreakWinnerName,
   onBuzz,
   onGuess,
+  onConfirmTypo,
   onNext,
   onRematch,
 }: {
@@ -109,7 +110,8 @@ export function ObrazokPanel({
   /** Víťaz rozstrelu pri remíze (R5) — má prednosť pred winnerNames. */
   tiebreakWinnerName?: string | null
   onBuzz: () => void
-  onGuess: (text: string) => Promise<'correct' | 'wrong' | null>
+  onGuess: (text: string) => Promise<'correct' | 'wrong' | 'typo' | null>
+  onConfirmTypo: (accept: boolean) => Promise<'correct' | 'wrong' | null>
   onNext: () => void
   onRematch: () => void
 }) {
@@ -268,9 +270,28 @@ export function ObrazokPanel({
 `❌ „${text}" to nie je — v tomto kole už tipovať nemôžeš.`,
         )
         setGuess('')
-      } else if (res === 'correct') {
+      } else if (res === 'correct' || res === 'typo') {
+        // Pri preklepe sa ukáže „Mali ste na mysli: …?" z view —
+        // tip sa zapíše až po potvrdení Áno/Nie.
         setWrongMsg('')
         setGuess('')
+      }
+    })
+  }
+
+  const confirmTypo = (accept: boolean) => {
+    if (acting) return
+    const pending = view.typoConfirmMe
+    void onConfirmTypo(accept).then((res) => {
+      if (res === 'wrong') {
+        playObrazokWrong()
+        if (pending) {
+          setWrongMsg(
+`❌ „${pending.guessText}" to nie je — v tomto kole už tipovať nemôžeš.`,
+          )
+        }
+      } else if (res === 'correct') {
+        setWrongMsg('')
       }
     })
   }
@@ -576,7 +597,39 @@ export function ObrazokPanel({
 
           {wrongMsg && <p className="obrazok-wrong">{wrongMsg}</p>}
 
-          {canGuess && !guessExpired ? (
+          {view.typoConfirmMe ? (
+            <div
+              className="obrazok-typo-confirm"
+              role="alertdialog"
+              aria-label={`Mali ste na mysli: ${view.typoConfirmMe.suggestion}?`}
+            >
+              <p className="obrazok-buzzed">
+                Mali ste na mysli: {view.typoConfirmMe.suggestion}?
+              </p>
+              <p className="muted small">
+                Napísané: „{view.typoConfirmMe.guessText}". Ak áno, tip platí
+                ako správny.
+              </p>
+              <div className="row center-row">
+                <button
+                  type="button"
+                  className="btn primary big"
+                  disabled={acting}
+                  onClick={() => confirmTypo(true)}
+                >
+                  ✅ Áno
+                </button>
+                <button
+                  type="button"
+                  className="btn big"
+                  disabled={acting}
+                  onClick={() => confirmTypo(false)}
+                >
+                  Nie
+                </button>
+              </div>
+            </div>
+          ) : canGuess && !guessExpired ? (
             <div className="obrazok-guess-form">
               <p className="obrazok-buzzed">
                 {isLast ? '⏰ Posledná šanca — čo je to?' : '🙋 Tipuješ ty — čo je to?'}

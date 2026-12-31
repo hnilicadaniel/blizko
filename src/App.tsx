@@ -1559,15 +1559,15 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
     },
     {
       title: 'Kto vie, ťukne „Viem!"',
-      text: 'Odkrývanie sa zastaví a tipuješ písaním v appke, máš na to 10 sekúnd. Appka uzná aj preklepy, gramatiku a písanie bez diakritiky; pri osobách stačí priezvisko.',
+      text: 'Odkrývanie sa zastaví a tipuješ písaním v appke, máš na to 10 sekúnd. Appka uzná aj preklepy, gramatiku a písanie bez diakritiky; pri osobách stačí priezvisko. Pri tesnom preklepe (Hlobus) sa opýta „Mali ste na mysli: Glóbus?“ a tip platí až po tvojom Áno.',
     },
     {
       title: 'Nesprávny tip = bez bodu',
-      text: 'Po nesprávnom tipe v tomto kole už tipovať nemôžeš, len v poslednej šanci. Ak sa prihlásili viacerí, možnosť dostane ďalší vo fronte. Séria správnych 🔥 dáva bonusový bod za každú ďalšiu.',
+      text: 'Po nesprávnom tipe v tomto kole už tipovať nemôžeš, len v poslednej šanci. Ak sa prihlásili viacerí, možnosť dostane ďalší vo fronte. Ak už hádali všetci, obrázok sa odhalí hneď. Séria správnych 🔥 dáva bonusový bod za každú ďalšiu.',
     },
     {
       title: 'Posledná šanca pre všetkých',
-      text: 'Po úplnom odkrytí beží ešte 5 sekúnd — tipujú všetci naraz, správne je za 1 bod.',
+      text: 'Po úplnom odkrytí beží ešte 5 sekúnd — tipujú všetci naraz, správne je za 1 bod. Ak už v nej hádali všetci, obrázok sa odhalí hneď.',
     },
     {
       title: 'Kolá, cieľ alebo denná výzva',
@@ -8832,6 +8832,23 @@ export default function App() {
     return res
   }
 
+  const confirmObrazokTypo = async (accept: boolean) => {
+    if (!session) return null
+    const s = session
+    let res: Awaited<ReturnType<typeof game.confirmObrazokTypo>> | null = null
+    const error = await runAction(
+      async () => {
+        res = await game.confirmObrazokTypo(s.code, s.token, accept)
+      },
+      { silentError: true },
+    )
+    if (error) {
+      showToast(error)
+      return null
+    }
+    return res
+  }
+
   const nextObrazokRound = () => {
     if (!session) return
     void runAction(async () => {
@@ -13595,6 +13612,7 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
                   isHost={state.me.isHost}
                   onBuzz={buzzObrazok}
                   onGuess={guessObrazok}
+                  onConfirmTypo={confirmObrazokTypo}
                   onNext={nextObrazokRound}
                   onRematch={rematchGame}
                 /></Suspense>
@@ -14106,6 +14124,7 @@ body 5→1 podľa odkrytia). Nesprávny tip je bez bodu, ale môžeš hádať ď
                 }
                 onBuzz={buzzObrazok}
                 onGuess={guessObrazok}
+                  onConfirmTypo={confirmObrazokTypo}
                 onNext={nextObrazokRound}
                 onRematch={rematchGame}
               /></Suspense>

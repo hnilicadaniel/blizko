@@ -1365,6 +1365,19 @@ export interface ObrazokGuess {
   timedOut?: boolean
 }
 
+/** Čakajúce potvrdenie preklepu (Daniel 31. 12. 2026): tip bol
+ *  tesne vedľa správneho názvu (Hlobus → Glóbus), appka sa hráča
+ *  opýta „Mali ste na mysli: …?" a tip platí až po jeho Áno.
+ *  Návrh vidí len ten hráč (obrazokView.typoConfirmMe). Bez
+ *  potvrdenia do confirmEndsAt sa tip počíta ako nesprávny. */
+export interface ObrazokTypoConfirm {
+  playerId: string
+  guessText: string
+  suggestion: string
+  lastChance: boolean
+  confirmEndsAt: string
+}
+
 export interface ObrazokGalleryItem {
   round: number
   img: string
@@ -1421,6 +1434,8 @@ export interface ObrazokState {
   /** Kto už v poslednej šanci tipoval (jeden pokus). */
   lastChanceGuessedIds: string[]
   guesses: ObrazokGuess[]
+  /** Nepotvrdené preklepy čakajúce na Áno/Nie hráča. */
+  typoConfirms?: ObrazokTypoConfirm[]
   streaks: Record<string, number>
   correctCounts: Record<string, number>
   lastPoints: Record<string, number>
@@ -1478,6 +1493,8 @@ export interface ObrazokView {
   eliminatedMe: boolean
   lastChanceEndsAt: string | null
   lastChanceGuessedMe: boolean
+  /** Môj čakajúci preklep na potvrdenie — návrh vidím len ja. */
+  typoConfirmMe: { guessText: string; suggestion: string } | null
   guesses: { name: string; text: string; correct: boolean; lastChance: boolean; timedOut: boolean }[]
   streaks: { name: string; streak: number }[]
   correctCounts: { name: string; count: number }[]
@@ -12051,6 +12068,7 @@ function emptyObrazokState(): ObrazokState {
     lastChanceEndsAt: null,
     lastChanceGuessedIds: [],
     guesses: [],
+    typoConfirms: [],
     streaks: {},
     correctCounts: {},
     lastPoints: {},
@@ -12195,6 +12213,7 @@ function setupObrazokRound(
   s.lastChanceEndsAt = null
   s.lastChanceGuessedIds = []
   s.guesses = []
+  s.typoConfirms = []
   s.lastPoints = {}
   s.revealedBy = null
   s.revealedPct = null
@@ -12220,6 +12239,7 @@ function finalizeObrazokRound(
   s.buzzEndsAt = null
   s.pauseStartedAt = null
   s.lastChanceEndsAt = null
+  s.typoConfirms = []
   const streaks: Record<string, number> = {}
   for (const id of Object.keys(s.streaks ?? {})) streaks[id] = 0
   if (winnerId) {
@@ -12261,12 +12281,113 @@ function finalizeObrazokRound(
 }
 
 /**
+ * Ak už hádali všetci (a nikto neuhádol), obrázok sa odhalí hneď
+ * (Daniel 31. 12. 2026) — nečaká sa na úplné odkrytie ani na
+ * koniec poslednej šance. V kole to znamená, že všetci hráči sú
+ * po nesprávnom tipe vonku a fronta je prázdna; v poslednej šanci,
+ * že všetci už tipovali. Čakajúci preklep odhalenie blokuje, kým
+ * ho hráč nepotvrdí alebo nevyprší.
+ */
+function obrazokRevealIfAllGuessed(
+  s: ObrazokState,
+  playerIds: string[] | null,
+  now: number,
+): boolean {
+  if (!playerIds || playerIds.length === 0) return false
+  if ((s.typoConfirms ?? []).length > 0) return false
+  if (s.phase === 'round') {
+    if ((s.buzzQueue ?? []).length > 0) return false
+    const eliminated = new Set(s.eliminatedIds ?? [])
+    if (!playerIds.every((id) => eliminated.has(id))) return false
+    const revealedCount = obrazokRevealedCount(s, now)
+    finalizeObrazokRound(
+      s,
+      null,
+      0,
+      Math.round((revealedCount / OBRAZOK_TILES) * 100),
+      (revealedCount / OBRAZOK_TILES) * obrazokRevealTotalMs(s),
+    )
+    return true
+  }
+  if (s.phase === 'last') {
+    const guessed = new Set(s.lastChanceGuessedIds ?? [])
+    if (!playerIds.every((id) => guessed.has(id))) return false
+    const lastElapsed =
+      obrazokRevealTotalMs(s) +
+      Math.max(
+        0,
+        OBRAZOK_LAST_CHANCE_SECONDS * 1000 -
+          (s.lastChanceEndsAt ? Date.parse(s.lastChanceEndsAt) - now : 0),
+      )
+    finalizeObrazokRound(s, null, 0, 100, lastElapsed)
+    return true
+  }
+  return false
+}
+
+/** Nesprávny tip: záznam, séria padá, v kole hráč vypadáva a
+ *  možnosť dostane ďalší z fronty (B6); keď už hádali všetci,
+ *  kolo sa hneď odhalí. */
+function applyObrazokWrongGuess(
+  s: ObrazokState,
+  playerId: string,
+  text: string,
+  lastChance: boolean,
+  now: number,
+  playerIds: string[] | null,
+): void {
+  s.guesses = [
+    ...(s.guesses ?? []),
+    { playerId, text, correct: false, at: new Date(now).toISOString(), lastChance },
+  ]
+  s.streaks = { ...s.streaks, [playerId]: 0 }
+  if (lastChance) {
+    s.lastChanceGuessedIds = [
+      ...new Set([...(s.lastChanceGuessedIds ?? []), playerId]),
+    ]
+  } else {
+    s.eliminatedIds = [...new Set([...(s.eliminatedIds ?? []), playerId])]
+    s.buzzQueue = (s.buzzQueue ?? []).filter((q) => q.playerId !== playerId)
+    if (s.buzzQueue.length > 0) {
+      s.buzzEndsAt = new Date(now + OBRAZOK_BUZZ_SECONDS * 1000).toISOString()
+    } else {
+      s.buzzEndsAt = null
+      if (s.pauseStartedAt) {
+        s.pausedMs = (s.pausedMs ?? 0) + Math.max(0, now - Date.parse(s.pauseStartedAt))
+        s.pauseStartedAt = null
+      }
+    }
+  }
+  obrazokRevealIfAllGuessed(s, playerIds, now)
+}
+
+/**
  * Lenivé uzavretie časov kola (polling všetkých hráčov):
  * vypršaný tip (B4) posunie frontu (B6), úplné odkrytie otvorí
  * 5 s poslednú šancu (O4), jej vypršanie kolo odhalí bez víťaza.
+ * Nepotvrdený preklep po lehote platí ako nesprávny tip a keď už
+ * hádali všetci, odhalí sa hneď (playerIds = aktuálni hráči).
  * Mutuje klon stavu; vráti true, keď sa niečo zmenilo.
  */
-function expireObrazokState(s: ObrazokState, now = Date.now()): boolean {
+function expireObrazokState(
+  s: ObrazokState,
+  now = Date.now(),
+  playerIds: string[] | null = null,
+): boolean {
+  let changed = false
+  if (s.phase === 'round' || s.phase === 'last') {
+    const pending = s.typoConfirms ?? []
+    const expired = pending.filter((p) => now >= Date.parse(p.confirmEndsAt))
+    if (expired.length > 0) {
+      s.typoConfirms = pending.filter((p) => now < Date.parse(p.confirmEndsAt))
+      for (const p of expired) {
+        if (s.phase !== 'round' && s.phase !== 'last') break
+        applyObrazokWrongGuess(s, p.playerId, p.guessText, p.lastChance, now, playerIds)
+      }
+      changed = true
+    }
+    if (obrazokRevealIfAllGuessed(s, playerIds, now)) return true
+  }
   if (s.phase === 'round') {
     const active = (s.buzzQueue ?? [])[0]
     if (active && s.buzzEndsAt && now >= Date.parse(s.buzzEndsAt)) {
@@ -12297,6 +12418,8 @@ function expireObrazokState(s: ObrazokState, now = Date.now()): boolean {
           s.pauseStartedAt = null
         }
       }
+      // Ak už hádali (alebo im vypršal čas) všetci, odhaľ hneď.
+      obrazokRevealIfAllGuessed(s, playerIds, now)
       return true
     }
     if ((s.buzzQueue ?? []).length === 0 && obrazokRevealedCount(s, now) >= OBRAZOK_TILES) {
@@ -12316,7 +12439,7 @@ function expireObrazokState(s: ObrazokState, now = Date.now()): boolean {
       }
       return true
     }
-    return false
+    return changed
   }
   if (s.phase === 'last' && s.lastChanceEndsAt && now >= Date.parse(s.lastChanceEndsAt)) {
     finalizeObrazokRound(
@@ -12328,12 +12451,13 @@ function expireObrazokState(s: ObrazokState, now = Date.now()): boolean {
     )
     return true
   }
-  return false
+  return changed
 }
 
 async function expireObrazokIfNeeded(gameId: string): Promise<boolean> {
+  const playerIds = (await fetchPlayers(gameId)).map((p) => p.id)
   const { changed } = await updateModeState<ObrazokState>(gameId, 'obrazok_state', (s) =>
-    expireObrazokState(s) ? s : null,
+    expireObrazokState(s, Date.now(), playerIds) ? s : null,
   )
   return changed
 }
@@ -12424,6 +12548,15 @@ function obrazokView(
     eliminatedMe: (state.eliminatedIds ?? []).includes(me.id),
     lastChanceEndsAt: phase === 'last' ? lastChanceEndsAt : null,
     lastChanceGuessedMe: (state.lastChanceGuessedIds ?? []).includes(me.id),
+    // Návrh opravy preklepu vidí len hráč, ktorý tipoval — ostatným
+    // sa názov obrázka pred odhalením neposiela.
+    typoConfirmMe: (() => {
+      if (phase !== 'round' && phase !== 'last') return null
+      const pending = (state.typoConfirms ?? []).find((p) => p.playerId === me.id)
+      return pending
+        ? { guessText: pending.guessText, suggestion: pending.suggestion }
+        : null
+    })(),
     guesses: (state.guesses ?? []).map((g) => ({
       name: nameOf(g.playerId),
       text: g.text,
@@ -12901,54 +13034,130 @@ export function obrazokGuessMatches(
 }
 
 /**
+ * Návrh opravy preklepu (Daniel 31. 12. 2026): tip, ktorý
+ * obrazokGuessMatches neuznal, ale je tesne vedľa názvu/aliasu
+ * (Hlobus → Glóbus — prvé písmeno zle), sa hráčovi ponúkne na
+ * potvrdenie „Mali ste na mysli: Glóbus?". Rovnaká tolerancia
+ * ako pri automatickom uznaní preklepu, len bez podmienky, že
+ * prvé písmeno sedí; prehodené susedné písmená sa počítajú ako
+ * jeden preklep. Vracia kanonický názov obrázka, inak null.
+ */
+export function obrazokTypoSuggestion(
+  picture: { name: string; aliases: string[]; category: string },
+  guess: string,
+): string | null {
+  if (obrazokGuessMatches(picture, guess)) return null
+  const g = obrazokNormalize(guess).replace(/ /g, '')
+  if (g.length < 3) return null
+  const candidates = new Set<string>()
+  for (const raw of [picture.name, ...(picture.aliases ?? [])]) {
+    const c = obrazokNormalize(raw)
+    if (!c) continue
+    candidates.add(c.replace(/ /g, ''))
+    // Hlavné slovo / priezvisko z viacslovného názvu.
+    for (const token of c.split(' ')) {
+      if (token.length >= 4 && !OBRAZOK_VSEOBECNE.has(token)) candidates.add(token)
+    }
+  }
+  for (const c of candidates) {
+    const tol = c.length <= 6 ? 1 : c.length <= 12 ? 2 : 3
+    if (Math.abs(g.length - c.length) > tol) continue
+    let dist = levenshtein(g, c)
+    if (dist > tol && g.length === c.length) {
+      // Prehodené susedné písmená (golbus → globus) = jeden preklep.
+      const diff = [...g].map((ch, i) => (ch === c[i] ? -1 : i)).filter((i) => i >= 0)
+      if (
+        diff.length === 2 &&
+        diff[1] === diff[0] + 1 &&
+        g[diff[0]] === c[diff[1]] &&
+        g[diff[1]] === c[diff[0]]
+      ) {
+        dist = 1
+      }
+    }
+    if (dist <= tol) return picture.name
+  }
+  return null
+}
+
+/** Lehota na potvrdenie preklepu — v kole aj v poslednej šanci
+ *  má hráč dosť času ťuknúť Áno/Nie, hra dovtedy čaká. */
+export const OBRAZOK_TYPO_CONFIRM_SECONDS = 15
+
+/**
  * Písaný tip. V kole tipuje aktívny z fronty (10 s, B4); nesprávny
- * tip je bez bodu, ale hráč môže hádať ďalej (Daniel 13. 12. 2026)
- * a možnosť dostane ďalší vo fronte (B6). V poslednej šanci tipujú
- * všetci naraz, správne je za 1 bod (B5). Správny tip kolo odhalí.
+ * tip je bez bodu a možnosť dostane ďalší vo fronte (B6). V
+ * poslednej šanci tipujú všetci naraz, správne je za 1 bod (B5).
+ * Správny tip kolo odhalí. Tesný preklep (Hlobus) sa najprv ponúkne
+ * na potvrdenie (výsledok 'typo', Daniel 31. 12. 2026) — tip sa
+ * zapíše až po Áno/Nie v confirmObrazokTypo. Keď už hádali
+ * všetci, obrázok sa odhalí hneď.
  */
 export async function guessObrazok(
   code: string,
   token: string,
   text: string,
-): Promise<'correct' | 'wrong'> {
+): Promise<'correct' | 'wrong' | 'typo'> {
   const { game, me } = await loadGame(code, token)
   if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
   if (game.mode !== 'obrazok') throw new Error('Toto nie je režim Čo je to?.')
   const clean = String(text ?? '').trim().slice(0, 60)
   if (!clean) throw new Error('Napíš tip — čo je na obrázku?')
   await expireObrazokIfNeeded(game.id)
-  let result: 'correct' | 'wrong' = 'wrong'
+  const playerIds = (await fetchPlayers(game.id)).map((p) => p.id)
+  let result: 'correct' | 'wrong' | 'typo' = 'wrong'
   let points: Record<string, number> = {}
   const { changed } = await updateModeState<ObrazokState>(game.id, 'obrazok_state', (s) => {
     points = {}
     result = 'wrong'
     const now = Date.now()
-    expireObrazokState(s, now)
+    expireObrazokState(s, now, playerIds)
     if (!s.picture) return null
+    if ((s.typoConfirms ?? []).some((p) => p.playerId === me.id)) {
+      throw new Error('Najprv potvrď, či si mal/a na mysli navrhnuté slovo.')
+    }
     if (s.phase === 'last') {
       if ((s.lastChanceGuessedIds ?? []).includes(me.id)) throw new Error('V poslednej šanci máš len jeden tip.')
-      s.lastChanceGuessedIds = [...(s.lastChanceGuessedIds ?? []), me.id]
       const correct = obrazokGuessMatches(s.picture, clean)
-      s.guesses = [
-        ...(s.guesses ?? []),
-        { playerId: me.id, text: clean, correct, at: new Date(now).toISOString(), lastChance: true },
-      ]
-      const lastElapsed =
-        obrazokRevealTotalMs(s) +
-        Math.max(
-          0,
-          OBRAZOK_LAST_CHANCE_SECONDS * 1000 -
-            (s.lastChanceEndsAt ? Date.parse(s.lastChanceEndsAt) - now : 0),
-        )
       if (correct) {
+        s.lastChanceGuessedIds = [...(s.lastChanceGuessedIds ?? []), me.id]
+        s.guesses = [
+          ...(s.guesses ?? []),
+          { playerId: me.id, text: clean, correct, at: new Date(now).toISOString(), lastChance: true },
+        ]
+        const lastElapsed =
+          obrazokRevealTotalMs(s) +
+          Math.max(
+            0,
+            OBRAZOK_LAST_CHANCE_SECONDS * 1000 -
+              (s.lastChanceEndsAt ? Date.parse(s.lastChanceEndsAt) - now : 0),
+          )
         points = finalizeObrazokRound(s, me.id, 1, 100, lastElapsed)
         result = 'correct'
-      } else {
-        s.streaks = { ...s.streaks, [me.id]: 0 }
-        result = 'wrong'
-        // Po nesprávnom tipe sa môže hádať ďalej aj v poslednej
-        // šanci (Daniel 13. 12. 2026) — kolo uzavrie až vypršanie.
+        return s
       }
+      const suggestion = obrazokTypoSuggestion(s.picture, clean)
+      if (suggestion) {
+        const confirmEndsAt = now + OBRAZOK_TYPO_CONFIRM_SECONDS * 1000
+        s.typoConfirms = [
+          ...(s.typoConfirms ?? []),
+          {
+            playerId: me.id,
+            guessText: clean,
+            suggestion,
+            lastChance: true,
+            confirmEndsAt: new Date(confirmEndsAt).toISOString(),
+          },
+        ]
+        // Posledná šanca sa predĺži, kým hráč preklep nepotvrdí.
+        if (!s.lastChanceEndsAt || Date.parse(s.lastChanceEndsAt) < confirmEndsAt) {
+          s.lastChanceEndsAt = new Date(confirmEndsAt).toISOString()
+        }
+        result = 'typo'
+        return s
+      }
+      applyObrazokWrongGuess(s, me.id, clean, true, now, playerIds)
+      result = 'wrong'
       return s
     }
     if (s.phase !== 'round') return null
@@ -12960,11 +13169,11 @@ export async function guessObrazok(
       throw new Error('Najprv ťukni „Viem!" — tipuje len prihlásený hráč.')
     }
     const correct = obrazokGuessMatches(s.picture, clean)
-    s.guesses = [
-      ...(s.guesses ?? []),
-      { playerId: me.id, text: clean, correct, at: new Date(now).toISOString(), lastChance: false },
-    ]
     if (correct) {
+      s.guesses = [
+        ...(s.guesses ?? []),
+        { playerId: me.id, text: clean, correct, at: new Date(now).toISOString(), lastChance: false },
+      ]
       const pct = Math.round((active.revealedCount / OBRAZOK_TILES) * 100)
       const elapsed = (active.revealedCount / OBRAZOK_TILES) * obrazokRevealTotalMs(s)
       points = finalizeObrazokRound(
@@ -12975,27 +13184,109 @@ export async function guessObrazok(
         elapsed,
       )
       result = 'correct'
-    } else {
-      // Nesprávny tip: bez bodu, ale hráč môže hádať ďalej
-      // (Daniel 13. 12. 2026 ruší B3); možnosť dostane ďalší
-      // prihlásený z fronty (B6), pauza pokračuje.
-      s.streaks = { ...s.streaks, [me.id]: 0 }
-      s.eliminatedIds = [...new Set([...(s.eliminatedIds ?? []), me.id])]
-      s.buzzQueue = (s.buzzQueue ?? []).slice(1)
-      if (s.buzzQueue.length > 0) {
-        s.buzzEndsAt = new Date(now + OBRAZOK_BUZZ_SECONDS * 1000).toISOString()
-      } else {
-        s.buzzEndsAt = null
-        if (s.pauseStartedAt) {
-          s.pausedMs = (s.pausedMs ?? 0) + Math.max(0, now - Date.parse(s.pauseStartedAt))
-          s.pauseStartedAt = null
-        }
-      }
-      result = 'wrong'
+      return s
     }
+    const suggestion = obrazokTypoSuggestion(s.picture, clean)
+    if (suggestion) {
+      const confirmEndsAt = now + OBRAZOK_TYPO_CONFIRM_SECONDS * 1000
+      s.typoConfirms = [
+        ...(s.typoConfirms ?? []),
+        {
+          playerId: me.id,
+          guessText: clean,
+          suggestion,
+          lastChance: false,
+          confirmEndsAt: new Date(confirmEndsAt).toISOString(),
+        },
+      ]
+      // Čas na tip beží ďalej ako lehota na potvrdenie; odkrývanie
+      // ostáva zastavené, kým hráč neodpovie.
+      s.buzzEndsAt = new Date(confirmEndsAt).toISOString()
+      result = 'typo'
+      return s
+    }
+    // Nesprávny tip: bez bodu, možnosť dostane ďalší prihlásený
+    // z fronty (B6); ak už hádali všetci, obrázok sa odhalí hneď.
+    applyObrazokWrongGuess(s, me.id, clean, false, now, playerIds)
+    result = 'wrong'
     return s
   })
   if (!changed) throw new Error('Kolo práve nebeží.')
+  await applyPoints(points)
+  return result
+}
+
+/**
+ * Potvrdenie preklepu (Daniel 31. 12. 2026): Áno = hráč skutočne
+ * myslel navrhnuté slovo, tip platí ako správny; Nie = pôvodný
+ * tip bol nesprávny so všetkými dôsledkami (vypadnutie z kola /
+ * minutá posledná šanca, prípadne okamžité odhalenie, ak už
+ * hádali všetci).
+ */
+export async function confirmObrazokTypo(
+  code: string,
+  token: string,
+  accept: boolean,
+): Promise<'correct' | 'wrong'> {
+  const { game, me } = await loadGame(code, token)
+  if (game.status !== 'playing') throw new Error('Hra práve nebeží.')
+  if (game.mode !== 'obrazok') throw new Error('Toto nie je režim Čo je to?.')
+  await expireObrazokIfNeeded(game.id)
+  const playerIds = (await fetchPlayers(game.id)).map((p) => p.id)
+  let result: 'correct' | 'wrong' = 'wrong'
+  let points: Record<string, number> = {}
+  const { changed } = await updateModeState<ObrazokState>(game.id, 'obrazok_state', (s) => {
+    points = {}
+    result = 'wrong'
+    const now = Date.now()
+    expireObrazokState(s, now, playerIds)
+    const pending = (s.typoConfirms ?? []).find((p) => p.playerId === me.id)
+    if (!pending || !s.picture) return null
+    s.typoConfirms = (s.typoConfirms ?? []).filter((p) => p.playerId !== me.id)
+    if (!accept) {
+      applyObrazokWrongGuess(s, me.id, pending.guessText, pending.lastChance, now, playerIds)
+      result = 'wrong'
+      return s
+    }
+    s.guesses = [
+      ...(s.guesses ?? []),
+      {
+        playerId: me.id,
+        text: `${pending.guessText} → ${pending.suggestion}`,
+        correct: true,
+        at: new Date(now).toISOString(),
+        lastChance: pending.lastChance,
+      },
+    ]
+    if (pending.lastChance) {
+      s.lastChanceGuessedIds = [...(s.lastChanceGuessedIds ?? []), me.id]
+      const lastElapsed =
+        obrazokRevealTotalMs(s) +
+        Math.max(
+          0,
+          OBRAZOK_LAST_CHANCE_SECONDS * 1000 -
+            (s.lastChanceEndsAt ? Date.parse(s.lastChanceEndsAt) - now : 0),
+        )
+      points = finalizeObrazokRound(s, me.id, 1, 100, lastElapsed)
+    } else {
+      const active = (s.buzzQueue ?? [])[0]
+      const revealedCount = active?.playerId === me.id
+        ? active.revealedCount
+        : obrazokRevealedCount(s, now)
+      const pct = Math.round((revealedCount / OBRAZOK_TILES) * 100)
+      const elapsed = (revealedCount / OBRAZOK_TILES) * obrazokRevealTotalMs(s)
+      points = finalizeObrazokRound(
+        s,
+        me.id,
+        obrazokPointsForRevealed(revealedCount),
+        pct,
+        elapsed,
+      )
+    }
+    result = 'correct'
+    return s
+  })
+  if (!changed) throw new Error('Žiadny preklep na potvrdenie — lehota možno vypršala.')
   await applyPoints(points)
   return result
 }

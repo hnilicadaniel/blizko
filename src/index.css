@@ -5738,6 +5738,16 @@ html[data-theme] .app .home-grid-hint, html[data-theme] .app .grid-hint { color:
 .obrazok-viem-wrap { margin-top: 12px; }
 .obrazok-viem { width: 100%; max-width: 420px; }
 .obrazok-guess-form { margin-top: 8px; }
+.obrazok-typo-confirm {
+  margin: 12px auto 4px;
+  max-width: 460px;
+  padding: 14px 16px;
+  border: 2px solid #67e8f9;
+  border-radius: 16px;
+  background: #ecfeff;
+}
+.obrazok-typo-confirm .obrazok-buzzed { font-size: 23px; margin-top: 0; }
+.obrazok-typo-confirm .row { gap: 10px; margin-top: 10px; }
 .obrazok-guess-row { gap: 8px; }
 .obrazok-guess-row input { flex: 1; min-width: 0; }
 .obrazok-revealed-name { font-size: 29px; font-weight: 900; color: #164e63; margin: 8px 0 2px; }
@@ -6926,6 +6936,7 @@ html[data-season='silvester'] .app .pesnicka-segment,
 html[data-season='silvester'] .app .pesnicka-result,
 html[data-season='silvester'] .app .pesnicka-guesses li,
 html[data-season='silvester'] .app .obrazok-chip,
+html[data-season='silvester'] .app .obrazok-typo-confirm,
 html[data-season='silvester'] .app .obrazok-guesses li,
 html[data-season='silvester'] .app .obrazok-gallery-item,
 html[data-season='silvester'] .app .blesk-result-unique,

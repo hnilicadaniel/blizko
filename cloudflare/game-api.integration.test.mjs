@@ -397,6 +397,118 @@ check('adminListSubojDopyty (bez PIN-u)', dopyty.status === 200 && Array.isArray
   }
 }
 
+// Potvrdenie preklepu + okamžité odhalenie, keď hádali všetci
+// (Daniel 31. 12. 2026): Hlobus → „Mali ste na mysli: Glóbus?",
+// tip platí až po Áno; po Nie / nesprávnom tipe všetkých sa
+// obrázok odhalí hneď, bez čakania na odkrytie a poslednú šancu.
+{
+  const setObrazokState = (code, mutate) => {
+    const row = env.DB.sqlite.prepare('SELECT data FROM games WHERE code = ?').get(code)
+    const data = JSON.parse(row.data)
+    mutate(data.obrazok_state)
+    env.DB.sqlite.prepare('UPDATE games SET data = ? WHERE code = ?')
+      .run(JSON.stringify(data), code)
+  }
+  const globus = {
+    id: '714', name: 'Glóbus', aliases: ['Globe'], category: 'veci',
+    difficulty: 1, img: 'https://upload.wikimedia.org/globus.jpg',
+  }
+  const viewOf = async (code, token) =>
+    (await call('getState', [code, token])).body.result?.obrazok
+
+  // Sólo: preklep čaká na potvrdenie, Áno = správny tip.
+  const c1 = await call('createGame', ['ZzPreklep', null, 'obrazok', null, true])
+  const code1 = c1.body.result?.code
+  const tok1 = c1.body.result?.token
+  await call('startGame', [code1, tok1])
+  setObrazokState(code1, (st) => {
+    st.picture = { ...globus }
+    st.startedAt = new Date(Date.now() - 1000).toISOString()
+  })
+  await call('buzzObrazok', [code1, tok1])
+  const typoRes = await call('guessObrazok', [code1, tok1, 'Hlobus'])
+  check('Čo je to?: Hlobus je preklep na potvrdenie, nie nesprávny tip',
+    typoRes.body.result === 'typo', JSON.stringify(typoRes.body).slice(0, 160))
+  const typoView = await viewOf(code1, tok1)
+  check('Čo je to?: hráč vidí „Mali ste na mysli: Glóbus?" a kolo beží ďalej',
+    typoView?.typoConfirmMe?.suggestion === 'Glóbus' &&
+      typoView?.typoConfirmMe?.guessText === 'Hlobus' &&
+      typoView?.phase === 'round' && typoView?.guesses?.length === 0,
+    JSON.stringify(typoView?.typoConfirmMe))
+  const confirmRes = await call('confirmObrazokTypo', [code1, tok1, true])
+  const afterYes = await viewOf(code1, tok1)
+  check('Čo je to?: po Áno tip platí ako správny a kolo sa odhalí',
+    confirmRes.body.result === 'correct' && afterYes?.phase === 'reveal' &&
+      afterYes?.revealed?.name === 'Glóbus' &&
+      afterYes?.guesses?.[0]?.correct === true,
+    JSON.stringify({ confirmRes: confirmRes.body, phase: afterYes?.phase }))
+
+  // Sólo: nesprávny tip = hádali všetci → odhalenie hneď.
+  const c2 = await call('createGame', ['ZzVsetci', null, 'obrazok', null, true])
+  const code2 = c2.body.result?.code
+  const tok2 = c2.body.result?.token
+  await call('startGame', [code2, tok2])
+  setObrazokState(code2, (st) => {
+    st.picture = { ...globus }
+    st.startedAt = new Date(Date.now() - 1000).toISOString()
+  })
+  await call('buzzObrazok', [code2, tok2])
+  const wrongRes = await call('guessObrazok', [code2, tok2, 'auto'])
+  const afterWrong = await viewOf(code2, tok2)
+  check('Čo je to?: sólo nesprávny tip odhalí obrázok hneď',
+    wrongRes.body.result === 'wrong' && afterWrong?.phase === 'reveal' &&
+      afterWrong?.revealed?.name === 'Glóbus',
+    JSON.stringify({ wrongRes: wrongRes.body, phase: afterWrong?.phase }))
+
+  // Dvaja hráči: po nesprávnom tipe druhého sa odhalí hneď.
+  const c3 = await call('createGame', ['ZzDvajaA', null, 'obrazok', null, true])
+  const code3 = c3.body.result?.code
+  const tok3a = c3.body.result?.token
+  const joined3 = await call('joinGame', [code3, 'ZzDvajaB', true])
+  const tok3b = joined3.body.result?.token
+  await call('startGame', [code3, tok3a])
+  setObrazokState(code3, (st) => {
+    st.picture = { ...globus }
+    st.startedAt = new Date(Date.now() - 1000).toISOString()
+  })
+  await call('buzzObrazok', [code3, tok3a])
+  await call('guessObrazok', [code3, tok3a, 'auto'])
+  const midView = await viewOf(code3, tok3a)
+  check('Čo je to?: po prvom nesprávnom tipe kolo ešte beží',
+    midView?.phase === 'round', JSON.stringify({ phase: midView?.phase }))
+  await call('buzzObrazok', [code3, tok3b])
+  await call('guessObrazok', [code3, tok3b, 'vlak'])
+  const afterBoth = await viewOf(code3, tok3a)
+  check('Čo je to?: keď hádali všetci, obrázok sa odhalí hneď',
+    afterBoth?.phase === 'reveal' && afterBoth?.revealed?.name === 'Glóbus',
+    JSON.stringify({ phase: afterBoth?.phase }))
+
+  // Posledná šanca sólo: preklep + Nie = nesprávny tip a hneď odhalenie.
+  const c4 = await call('createGame', ['ZzPosledna', null, 'obrazok', null, true])
+  const code4 = c4.body.result?.code
+  const tok4 = c4.body.result?.token
+  await call('startGame', [code4, tok4])
+  setObrazokState(code4, (st) => {
+    st.picture = { ...globus }
+    st.phase = 'last'
+    st.buzzQueue = []
+    st.lastChanceEndsAt = new Date(Date.now() + 60_000).toISOString()
+    st.lastChanceGuessedIds = []
+  })
+  const lastTypo = await call('guessObrazok', [code4, tok4, 'Hlobus'])
+  const lastTypoView = await viewOf(code4, tok4)
+  check('Čo je to?: preklep sa potvrdzuje aj v poslednej šanci',
+    lastTypo.body.result === 'typo' &&
+      lastTypoView?.typoConfirmMe?.suggestion === 'Glóbus',
+    JSON.stringify(lastTypo.body).slice(0, 160))
+  const noRes = await call('confirmObrazokTypo', [code4, tok4, false])
+  const afterNo = await viewOf(code4, tok4)
+  check('Čo je to?: po Nie v poslednej šanci sa odhalí hneď',
+    noRes.body.result === 'wrong' && afterNo?.phase === 'reveal' &&
+      afterNo?.revealed?.name === 'Glóbus',
+    JSON.stringify({ noRes: noRes.body, phase: afterNo?.phase }))
+}
+
 // Testy sa do štatistík nepočítajú nikdy (Daniel 31. 12. 2026):
 // ani testovací hráč v už započítanej partii, ani bežné meno
 // v testovacej partii, ani návštevník v testovacom režime.

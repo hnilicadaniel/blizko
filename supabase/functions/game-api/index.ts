@@ -125,6 +125,7 @@ const ACTIONS: Record<string, (...args: any[]) => Promise<any>> = {
   updateObrazokSettings: core.updateObrazokSettings,
   buzzObrazok: core.buzzObrazok,
   guessObrazok: core.guessObrazok,
+  confirmObrazokTypo: core.confirmObrazokTypo,
   nextObrazokRound: core.nextObrazokRound,
   claimMission: core.claimMission,
   withdrawClaim: core.withdrawClaim,

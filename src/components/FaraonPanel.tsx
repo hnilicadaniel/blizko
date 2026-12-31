@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { shareGameResult } from '../lib/shareResult'
 import type {
   FaraonCard,
@@ -61,6 +61,15 @@ export function faraonCardName(c: FaraonCard): string {
 }
 
 const cardKey = (c: FaraonCard) => `${c.suit}:${c.rank}`
+
+/** Letiaca karta nad stolom: od hráča na kopu alebo z balíčka k hráčovi. */
+interface CardFlight {
+  id: string
+  card: FaraonCard | null // null = rub karty (ťahanie z balíčka)
+  from: { x: number; y: number }
+  to: { x: number; y: number }
+  delay: number // ms, ťahy idú postupne za sebou
+}
 
 /** Slovenské skloňovanie po číslovke: 1 karta, 2–4 karty, 0 a 5+ kariet. */
 function plural(n: number, one: string, few: string, many: string): string {
@@ -402,6 +411,15 @@ export function FaraonPanel({
   })
   useFaraonMusic(musicOn && view.phase !== 'finished')
 
+  // Animácie kariet: panel a miesta na stole, odkiaľ/kam karty letia.
+  const panelRef = useRef<HTMLElement | null>(null)
+  const seatRefs = useRef(new Map<string, HTMLDivElement>())
+  const deckRef = useRef<HTMLDivElement | null>(null)
+  const pileRef = useRef<HTMLDivElement | null>(null)
+  const handRef = useRef<HTMLDivElement | null>(null)
+  const [flights, setFlights] = useState<CardFlight[]>([])
+  const flightEndRef = useRef(0)
+
   const handKeys = useMemo(() => view.myHand.map(cardKey).join(','), [view.myHand])
   // Po zmene ruky (ťah prebehol) výber zruš.
   useEffect(() => {
@@ -461,7 +479,71 @@ export function FaraonPanel({
       return
     }
     if (!lastMove || lastMove.seq === seenSeqRef.current) return
+    const prevSeq = seenSeqRef.current
     seenSeqRef.current = lastMove.seq
+    // Karty letia po stole: položené od hráča na kopu, ťahané
+    // z balíčka k hráčovi. Viac ťahov naraz (boti) ide postupne,
+    // aby bolo vidieť každú kartu zvlášť.
+    try {
+      const panel = panelRef.current
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      if (panel && !reduced) {
+        const pr = panel.getBoundingClientRect()
+        const center = (el: Element | null | undefined) => {
+          if (!el) return null
+          const r = el.getBoundingClientRect()
+          return { x: r.left - pr.left + r.width / 2, y: r.top - pr.top + r.height / 2 }
+        }
+        const seatCenter = (name: string, mine: boolean) => {
+          if (mine) return center(handRef.current) ?? center(seatRefs.current.get(myId))
+          const seat = view.seats.find((x) => x.name === name)
+          return seat ? center(seatRefs.current.get(seat.id)) : null
+        }
+        const pile = center(pileRef.current)
+        const deck = center(deckRef.current)
+        const now = performance.now()
+        let cursor = Math.max(0, flightEndRef.current - now)
+        const fresh: CardFlight[] = []
+        for (const m of view.lastMoves.filter((x) => x.seq > prevSeq)) {
+          if (m.kind === 'play' || m.kind === 'defense' || m.kind === 'return') {
+            const from = seatCenter(m.name, m.mine)
+            if (from && pile) {
+              m.cards.forEach((card, i) =>
+                fresh.push({ id: `${m.seq}-p${i}`, card, from, to: pile, delay: cursor + i * 110 }),
+              )
+              cursor += 520 + Math.max(0, m.cards.length - 1) * 110
+            }
+            if (m.kind === 'return' && m.returnedName && deck) {
+              const to = seatCenter(m.returnedName, false)
+              if (to) {
+                for (let i = 0; i < Math.min(m.drew ?? 3, 3); i++)
+                  fresh.push({ id: `${m.seq}-r${i}`, card: null, from: deck, to, delay: cursor + i * 110 })
+                cursor += 520
+              }
+            }
+          } else if (m.kind === 'draw' || m.kind === 'penalty') {
+            const to = seatCenter(m.name, m.mine)
+            const n = Math.min(m.kind === 'penalty' ? (m.drew ?? m.pendingCount ?? 1) : 1, 6)
+            if (deck && to) {
+              for (let i = 0; i < n; i++)
+                fresh.push({ id: `${m.seq}-d${i}`, card: null, from: deck, to, delay: cursor + i * 110 })
+              cursor += 520 + Math.max(0, n - 1) * 110
+            }
+          }
+        }
+        if (fresh.length) {
+          flightEndRef.current = now + cursor + 650
+          setFlights((prev) => [...prev, ...fresh].slice(-24))
+          const ids = new Set(fresh.map((f) => f.id))
+          window.setTimeout(
+            () => setFlights((prev) => prev.filter((f) => !ids.has(f.id))),
+            cursor + 700,
+          )
+        }
+      }
+    } catch {
+      /* animácia je len vizuálna, hra beží aj bez nej */
+    }
     if (lastMove.kind === 'play' && lastMove.cards[0]?.rank === '7') {
       setEffect('shake')
       playFaraonSeven()
@@ -558,10 +640,35 @@ export function FaraonPanel({
 
   return (
     <section
+      ref={panelRef}
       className={`card faraon-panel${effect ? ` faraon-effect-${effect}` : ''}${
         view.activeSuit ? ` faraon-suit-${view.activeSuit}` : ''
       }`}
     >
+      {flights.map((f) => (
+        <div
+          key={f.id}
+          className="faraon-flight"
+          aria-hidden="true"
+          style={
+            {
+              '--fx': `${f.from.x}px`,
+              '--fy': `${f.from.y}px`,
+              '--tx': `${f.to.x}px`,
+              '--ty': `${f.to.y}px`,
+              animationDelay: `${f.delay}ms`,
+            } as CSSProperties
+          }
+        >
+          {f.card ? (
+            <PlayingCard card={f.card} big />
+          ) : (
+            <div className="faraon-card-back faraon-flight-back">
+              <span>▲</span>
+            </div>
+          )}
+        </div>
+      ))}
       <div className="faraon-head">
         <p className="muted">
           👑 Faraón · kolo {view.round}
@@ -583,6 +690,10 @@ export function FaraonPanel({
         {view.seats.map((seat) => (
           <div
             key={seat.id}
+            ref={(el) => {
+              if (el) seatRefs.current.set(seat.id, el)
+              else seatRefs.current.delete(seat.id)
+            }}
             className={`faraon-seat${seat.isTurn ? ' faraon-seat-turn' : ''}${
               seat.id === myId ? ' faraon-seat-me' : ''
             }`}
@@ -609,13 +720,13 @@ export function FaraonPanel({
 
       {(view.phase === 'playing' || view.phase === 'roundEnd') && view.topCard && (
         <div className="faraon-table">
-          <div className="faraon-deck" aria-label={`Balíček: ${view.deckCount} ${cardsWord(view.deckCount)}`}>
+          <div className="faraon-deck" ref={deckRef} aria-label={`Balíček: ${view.deckCount} ${cardsWord(view.deckCount)}`}>
             <div className="faraon-card-back" aria-hidden="true">
               <span>▲</span>
             </div>
             <span className="muted small">{view.deckCount}</span>
           </div>
-          <div className="faraon-pile">
+          <div className="faraon-pile" ref={pileRef}>
             <PlayingCard card={view.topCard} big />
             {view.activeSuit && view.activeSuit !== view.topCard.suit && (
               <span className="faraon-active-suit">
@@ -664,7 +775,7 @@ export function FaraonPanel({
 
           {view.inRound && (
             <>
-              <div className="faraon-hand" aria-label="Tvoje karty">
+              <div className="faraon-hand" ref={handRef} aria-label="Tvoje karty">
                 {view.myHand.map((card, i) => (
                   <PlayingCard
                     key={cardKey(card)}

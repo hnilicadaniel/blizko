@@ -98,8 +98,8 @@ let st = await view(code, host)
 check('lobby: divák označený', st.asociacie.clovece.spectatorNames.includes('ZzDivak'))
 await call('startGame', [code, host])
 st = await view(code, host)
-check('štart sólo: hostiteľ + 2 boti, doska 30',
-  st.asociacie.clovece.order.length === 3 && st.asociacie.clovece.track === 30 &&
+check('štart sólo: hostiteľ + 2 boti, doska pre 4 (40)',
+  st.asociacie.clovece.order.length === 3 && st.asociacie.clovece.track === 40 &&
   st.asociacie.clovece.order.filter((p) => p.isBot).length === 2,
   JSON.stringify(st.asociacie.clovece.order.map((p) => p.name)))
 const divakView = await view(code, divak.body.result.token)

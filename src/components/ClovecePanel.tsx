@@ -1,6 +1,9 @@
 // ♟️ Človeče nehnevaj sa — herný panel (31. 12. 2026, brožúra 35/35).
 // Klasická farebná doska (nie čierno-zlatá), UI okolo tmavé ako
-// zvyšok Blizka. Doska podľa počtu hráčov: 10 políčok na hráča.
+// zvyšok Blizka. Dosky podľa schválených návrhov (31. 12. 2026):
+// 2–4 hráči vždy štvorhráčska krížová doska s veľkými kruhovými
+// domčekmi v rohoch (prázdny domček ostane prázdny), 5–6 hráčov
+// väčšia kruhová šesťhráčska doska.
 // Animácia hodu kockou, figúrka skáče po políčkach (prechod podľa
 // rýchlosti animácií z nastavení), zvuk hodu a vyhodenia.
 import { useEffect, useRef } from 'react'
@@ -11,48 +14,88 @@ import './clovece.css'
 const REACTIONS = ['😂', '😱', '🔥', '👏', '😡', '🍀', '🎲', '🏆']
 const SPEED_MS = { slow: 1400, normal: 900, fast: 450 } as const
 
-function trackPos(track: number, abs: number): { x: number; y: number } {
-  const min = 11
-  const side = 78
-  const perimeter = side * 4
-  let d = ((abs % track) / track) * perimeter
-  if (d < side) return { x: min + d, y: min }
-  d -= side
-  if (d < side) return { x: min + side, y: min + d }
-  d -= side
-  if (d < side) return { x: min + side - d, y: min + side }
-  d -= side
-  return { x: min, y: min + side - d }
+
+const SLOT_COLORS = ['#dc2626', '#2563eb', '#16a34a', '#eab308', '#9333ea', '#f97316']
+const SLOT_LIGHT = ['#fee2e2', '#dbeafe', '#dcfce7', '#fef9c3', '#f3e8ff', '#ffedd5']
+const WOOD = '#92400e'
+const CREAM = '#fcf4dc'
+
+type Pt = { x: number; y: number }
+const cell4 = (c: number, r: number): Pt => ({ x: ((c + 0.5) * 100) / 11, y: ((r + 0.5) * 100) / 11 })
+const polar = (angleDeg: number, radius: number): Pt => {
+  const a = (angleDeg * Math.PI) / 180
+  return { x: 50 + radius * Math.cos(a), y: 50 + radius * Math.sin(a) }
 }
 
-function pawnPos(
+// Dráha štvorhráčskej dosky (40 políčok, kríž 11×11). Štarty:
+// červený abs 0 = (4,1), modrý 10 = (9,4), zelený 20 = (6,9),
+// žltý 30 = (1,6) — v smere hodinových ručičiek.
+const TRACK4: [number, number][] = [
+  [4, 1], [4, 0], [5, 0], [6, 0], [6, 1], [6, 2], [6, 3], [6, 4], [7, 4], [8, 4],
+  [9, 4], [10, 4], [10, 5], [10, 6], [9, 6], [8, 6], [7, 6], [6, 6], [6, 7], [6, 8],
+  [6, 9], [6, 10], [5, 10], [4, 10], [4, 9], [4, 8], [4, 7], [4, 6], [3, 6], [2, 6],
+  [1, 6], [0, 6], [0, 5], [0, 4], [1, 4], [2, 4], [3, 4], [4, 4], [4, 3], [4, 2],
+]
+const HOME4: [number, number][][] = [
+  [[5, 1], [5, 2], [5, 3], [5, 4]],
+  [[9, 5], [8, 5], [7, 5], [6, 5]],
+  [[5, 9], [5, 8], [5, 7], [5, 6]],
+  [[1, 5], [2, 5], [3, 5], [4, 5]],
+]
+const CORNER4: Pt[] = [
+  { x: 14.1, y: 14.1 }, { x: 85.9, y: 14.1 }, { x: 85.9, y: 85.9 }, { x: 14.1, y: 85.9 },
+]
+const HOME6_RADII = [23.1, 18.4, 13.8, 9.6]
+
+function boardSlots(view: CloveceView): 4 | 6 {
+  return view.order.length > 4 || view.track > 40 ? 6 : 4
+}
+
+function trackCellPos(slots: 4 | 6, abs: number): Pt {
+  if (slots === 4) {
+    const [c, r] = TRACK4[((abs % 40) + 40) % 40]
+    return cell4(c, r)
+  }
+  return polar(-90 + abs * 6, 28.3)
+}
+
+function homeCellPos(slots: 4 | 6, playerIdx: number, k: number): Pt {
+  if (slots === 4) {
+    const [c, r] = HOME4[playerIdx][k]
+    return cell4(c, r)
+  }
+  return polar(-90 + playerIdx * 60, HOME6_RADII[k])
+}
+
+function baseCenter(slots: 4 | 6, playerIdx: number): Pt {
+  return slots === 4 ? CORNER4[playerIdx] : polar(-90 + playerIdx * 60, 37)
+}
+
+function baseSpotPos(slots: 4 | 6, playerIdx: number, pawnIdx: number): Pt {
+  const center = baseCenter(slots, playerIdx)
+  const off = slots === 4 ? 5.7 : 3.6
+  return {
+    x: center.x + (pawnIdx % 2 === 0 ? -off : off),
+    y: center.y + (pawnIdx < 2 ? -off : off),
+  }
+}
+
+function pawnPlacement(
   view: CloveceView,
+  slots: 4 | 6,
   playerIdx: number,
   progress: number,
   pawnIdx: number,
-): { x: number; y: number } {
-  const startAbs = playerIdx * 10
-  const start = trackPos(view.track, startAbs)
+): { pos: Pt; key: string } {
   if (progress === -1) {
-    // Základňa: štyri miesta smerom von od štartu.
-    const dx = start.x - 50
-    const dy = start.y - 50
-    const len = Math.hypot(dx, dy) || 1
-    const bx = start.x + (dx / len) * 2
-    const by = start.y + (dy / len) * 2
-    const ox = (pawnIdx % 2 === 0 ? -1 : 1) * 3.4
-    const oy = (pawnIdx < 2 ? -1 : 1) * 3.4
-    return {
-      x: Math.max(4, Math.min(96, bx + ox)),
-      y: Math.max(4, Math.min(96, by + oy)),
-    }
+    return { pos: baseSpotPos(slots, playerIdx, pawnIdx), key: `base-${playerIdx}-${pawnIdx}` }
   }
   if (progress >= view.track) {
-    const k = progress - view.track
-    const t = (k + 1) / 5.6
-    return { x: start.x + (50 - start.x) * t, y: start.y + (50 - start.y) * t }
+    const k = Math.min(3, progress - view.track)
+    return { pos: homeCellPos(slots, playerIdx, k), key: `home-${playerIdx}-${k}` }
   }
-  return trackPos(view.track, startAbs + progress)
+  const abs = (playerIdx * 10 + progress) % view.track
+  return { pos: trackCellPos(slots, abs), key: `track-${abs}` }
 }
 
 function Dice({ value, rollAt }: { value: number | null; rollAt: number }) {
@@ -129,37 +172,50 @@ export function ClovecePanel({
     return () => window.clearTimeout(t)
   }, [isHost, view.phase, view.currentIsBot, view.currentId, view.dice, view.speed, onBotStep])
 
-  const starts = new Set(view.order.map((_, i) => i * 10))
-  const cellCounts = new Map<string, number>()
-  const pawnEls: React.ReactNode[] = []
-  view.order.forEach((player, pi) => {
-    player.pawns.forEach((progress, pawnIdx) => {
-      const pos = pawnPos(view, pi, progress, pawnIdx)
-      const key = `${Math.round(pos.x * 2)}:${Math.round(pos.y * 2)}`
-      const seen = cellCounts.get(key) ?? 0
-      cellCounts.set(key, seen + 1)
-      const offset = seen === 0 ? { x: 0, y: 0 } : { x: (seen % 2 ? 1.8 : -1.8), y: seen > 1 ? 1.8 : -1.2 }
-      const legal = view.isMyTurn && view.dice !== null && view.legalPawns.includes(pawnIdx) &&
-        player.id === myId
-      const justMoved = view.lastMove?.playerId === player.id && view.lastMove?.pawn === pawnIdx
-      pawnEls.push(
-        <g
-          key={`${player.id}-${pawnIdx}`}
-          className={`clovece-pawn${legal ? ' legal' : ''}${justMoved ? ' just-moved' : ''}`}
-          style={{
-            transform: `translate(${pos.x + offset.x}px, ${pos.y + offset.y}px)`,
-            transitionDuration: `${Math.round(SPEED_MS[view.speed] * 0.7)}ms`,
-          }}
-          onClick={legal && !acting ? () => onMove(pawnIdx) : undefined}
-          role={legal ? 'button' : undefined}
-          aria-label={legal ? `Pohnúť figúrkou ${pawnIdx + 1}` : undefined}
-        >
-          <circle cx="0" cy="-1.6" r="2.1" fill={player.color} stroke="#171233" strokeWidth="0.55" />
-          <path d="M-1.7 0.2 Q0 1 1.7 0.2 L2.5 3.4 Q0 4.3 -2.5 3.4 Z" fill={player.color} stroke="#171233" strokeWidth="0.55" strokeLinejoin="round" />
-          <circle cx="-0.7" cy="-2.3" r="0.55" fill="#fff" opacity="0.8" />
-        </g>,
-      )
-    })
+  const slots = boardSlots(view)
+  const placements = view.order.flatMap((player, pi) =>
+    player.pawns.map((progress, pawnIdx) => ({
+      player, pawnIdx,
+      ...pawnPlacement(view, slots, pi, progress, pawnIdx),
+    })),
+  )
+  const cellTotals = new Map<string, number>()
+  for (const pl of placements) cellTotals.set(pl.key, (cellTotals.get(pl.key) ?? 0) + 1)
+  const cellSeen = new Map<string, number>()
+  const pawnEls: React.ReactNode[] = placements.map(({ player, pawnIdx, pos, key }) => {
+    const total = cellTotals.get(key) ?? 1
+    const seen = cellSeen.get(key) ?? 0
+    cellSeen.set(key, seen + 1)
+    const spread = slots === 4 ? 1.9 : 1.35
+    const offset = total === 1
+      ? { x: 0, y: 0 }
+      : total === 2
+        ? { x: seen === 0 ? -spread : spread, y: 0 }
+        : { x: (seen % 2 === 0 ? -spread : spread), y: seen < 2 ? -spread * 0.8 : spread * 0.8 }
+    const baseScale = slots === 4 ? 0.95 : 0.62
+    const scale = baseScale * (total === 1 ? 1 : 0.78)
+    const legal = view.isMyTurn && view.dice !== null && view.legalPawns.includes(pawnIdx) &&
+      player.id === myId
+    const justMoved = view.lastMove?.playerId === player.id && view.lastMove?.pawn === pawnIdx
+    return (
+      <g
+        key={`${player.id}-${pawnIdx}`}
+        className={`clovece-pawn${legal ? ' legal' : ''}${justMoved ? ' just-moved' : ''}`}
+        style={{
+          transform: `translate(${pos.x + offset.x}px, ${pos.y + offset.y}px) scale(${scale})`,
+          transitionDuration: `${Math.round(SPEED_MS[view.speed] * 0.7)}ms`,
+        }}
+        onClick={legal && !acting ? () => onMove(pawnIdx) : undefined}
+        role={legal ? 'button' : undefined}
+        aria-label={legal ? `Pohnúť figúrkou ${pawnIdx + 1}` : undefined}
+      >
+        {legal && <circle cx="0" cy="0" r="4.6" fill="transparent" />}
+        <ellipse cx="0" cy="3.7" rx="2.3" ry="0.8" fill="rgba(0,0,0,0.25)" />
+        <path d="M-2.2 3.4 L2.2 3.4 L0.95 0.1 L-0.95 0.1 Z" fill={player.color} stroke="#fff" strokeWidth="0.55" strokeLinejoin="round" />
+        <circle cx="0" cy="-1.7" r="2.05" fill={player.color} stroke="#fff" strokeWidth="0.55" />
+        <circle cx="-0.7" cy="-2.4" r="0.55" fill="#fff" opacity="0.85" />
+      </g>
+    )
   })
 
   return (
@@ -186,44 +242,124 @@ export function ClovecePanel({
 
       <div className="clovece-board-wrap">
         <svg className="clovece-board" viewBox="0 0 100 100" role="img" aria-label="Doska Človeče">
-          <rect x="1.5" y="1.5" width="97" height="97" rx="7" fill="#fdf6e3" stroke="#92400e" strokeWidth="1.6" />
-          {view.order.map((player, pi) => {
-            const start = trackPos(view.track, pi * 10)
+          {slots === 4 ? (
+            <>
+              <rect x="0.8" y="0.8" width="98.4" height="98.4" rx="6" fill={WOOD} />
+              <rect x="2.2" y="2.2" width="95.6" height="95.6" rx="5" fill={CREAM} />
+              {[18, 30, 42, 58, 70, 82].map((y) => (
+                <line key={y} x1="5" y1={y} x2="95" y2={y + 1.6} stroke="#d2b482" strokeWidth="0.45" opacity="0.5" />
+              ))}
+            </>
+          ) : (
+            <>
+              <circle cx="50" cy="50" r="49.2" fill={WOOD} />
+              <circle cx="50" cy="50" r="47.4" fill={CREAM} />
+              {Array.from({ length: 6 }, (_, i) => {
+                const a0 = -90 + i * 60 - 30
+                const p1 = polar(a0, 47.4)
+                const p2 = polar(a0 + 60, 47.4)
+                return (
+                  <path
+                    key={i}
+                    d={`M50 50 L${p1.x} ${p1.y} A47.4 47.4 0 0 1 ${p2.x} ${p2.y} Z`}
+                    fill={SLOT_LIGHT[i]} opacity="0.55"
+                  />
+                )
+              })}
+              <circle cx="50" cy="50" r="47.4" fill="none" stroke={WOOD} strokeWidth="0.7" />
+            </>
+          )}
+
+          {/* Domčeky všetkých miest dosky (prázdne ostávajú prázdne). */}
+          {Array.from({ length: slots }, (_, pi) => {
+            const center = baseCenter(slots, pi)
+            const baseR = slots === 4 ? 13.4 : 8.8
+            const spotR = slots === 4 ? 4.1 : 2.7
             return (
-              <g key={`home-${player.id}`}>
+              <g key={`base-${pi}`}>
+                <circle cx={center.x} cy={center.y} r={baseR} fill={slots === 4 ? SLOT_LIGHT[pi] : '#ffffff'}
+                  stroke={SLOT_COLORS[pi]} strokeWidth={slots === 4 ? 1 : 0.85} />
+                {slots === 4 && (
+                  <circle cx={center.x} cy={center.y} r={baseR - 2.4} fill="none"
+                    stroke={SLOT_COLORS[pi]} strokeWidth="0.35" />
+                )}
                 {[0, 1, 2, 3].map((k) => {
-                  const t = (k + 1) / 5.6
+                  const spot = baseSpotPos(slots, pi, k)
                   return (
-                    <rect
-                      key={k}
-                      x={start.x + (50 - start.x) * t - 2.7}
-                      y={start.y + (50 - start.y) * t - 2.7}
-                      width="5.4" height="5.4" rx="1.4"
-                      fill={player.color} opacity="0.75" stroke="#171233" strokeWidth="0.4"
-                    />
+                    <circle key={k} cx={spot.x} cy={spot.y} r={spotR}
+                      fill={slots === 4 ? '#ffffff' : SLOT_LIGHT[pi]}
+                      stroke={SLOT_COLORS[pi]} strokeWidth="0.55" />
                   )
                 })}
               </g>
             )
           })}
-          {Array.from({ length: view.track }, (_, abs) => {
-            const pos = trackPos(view.track, abs)
-            const startIdx = view.order.findIndex((_, i) => i * 10 === abs)
+
+          {/* Cieľové rady do stredu. */}
+          {Array.from({ length: slots }, (_, pi) =>
+            [0, 1, 2, 3].map((k) => {
+              const pos = homeCellPos(slots, pi, k)
+              return (
+                <circle key={`home-${pi}-${k}`} cx={pos.x} cy={pos.y} r={slots === 4 ? 3.7 : 2.1}
+                  fill={SLOT_COLORS[pi]} stroke="#ffffff" strokeWidth="0.45" />
+              )
+            }),
+          )}
+
+          {/* Dráha; štartovacie políčka vo farbách miest dosky. */}
+          {Array.from({ length: slots === 4 ? 40 : 60 }, (_, abs) => {
+            const pos = trackCellPos(slots, abs)
+            const isStart = abs % 10 === 0
+            const slotIdx = abs / 10
             return (
               <g key={abs}>
-                <circle
-                  cx={pos.x} cy={pos.y} r="3.1"
-                  fill={startIdx >= 0 ? view.order[startIdx].color : '#ffffff'}
-                  stroke="#171233" strokeWidth="0.45"
-                />
-                {starts.has(abs) && (
-                  <text x={pos.x} y={pos.y + 1.5} textAnchor="middle" fontSize="4.4" fill="#fff">★</text>
+                <circle cx={pos.x} cy={pos.y} r={slots === 4 ? 3.7 : 1.95}
+                  fill={isStart ? SLOT_COLORS[slotIdx] : '#ffffff'}
+                  stroke={isStart ? '#ffffff' : '#82738f'} strokeWidth="0.45" />
+                {isStart && (
+                  <text x={pos.x} y={pos.y + (slots === 4 ? 1.35 : 0.95)} textAnchor="middle"
+                    fontSize={slots === 4 ? 4 : 2.7} fontWeight="bold" fill="#fff">★</text>
                 )}
               </g>
             )
           })}
-          <circle cx="50" cy="50" r="7.5" fill="#f5c542" stroke="#92400e" strokeWidth="1" />
-          <text x="50" y="53.6" textAnchor="middle" fontSize="9">🏆</text>
+
+          {slots === 4 && ([[5, 0, 0], [10, 5, 90], [5, 10, 180], [0, 5, 270]] as const).map(([c, r, rot]) => {
+            const pos = cell4(c, r)
+            return (
+              <text key={`${c}-${r}`} x={pos.x} y={pos.y + 1.1} textAnchor="middle" fontSize="3.2"
+                fill="#96825a" transform={`rotate(${rot} ${pos.x} ${pos.y})`}>➤</text>
+            )
+          })}
+
+          {/* Stred dosky. */}
+          {slots === 4 ? (
+            <>
+              {[0, 1, 2, 3].map((i) => {
+                const a0 = -135 + i * 90
+                const p1 = polar(a0, 7.6)
+                const p2 = polar(a0 + 90, 7.6)
+                return (
+                  <path key={i}
+                    d={`M50 50 L${p1.x} ${p1.y} A7.6 7.6 0 0 1 ${p2.x} ${p2.y} Z`}
+                    fill={SLOT_COLORS[i]} stroke="#ffffff" strokeWidth="0.45" />
+                )
+              })}
+              <circle cx="50" cy="50" r="3.9" fill="#ffd700" stroke={WOOD} strokeWidth="0.55" />
+              <text x="50" y="51.5" textAnchor="middle" fontSize="4.4" fontWeight="bold" fill={WOOD}>★</text>
+            </>
+          ) : (
+            <>
+              <polygon
+                points={Array.from({ length: 6 }, (_, i) => {
+                  const pt = polar(-90 + i * 60, 6.8)
+                  return `${pt.x},${pt.y}`
+                }).join(' ')}
+                fill="#ffd700" stroke={WOOD} strokeWidth="0.55" strokeLinejoin="round"
+              />
+              <text x="50" y="51.7" textAnchor="middle" fontSize="5" fontWeight="bold" fill={WOOD}>★</text>
+            </>
+          )}
           {pawnEls}
         </svg>
       </div>

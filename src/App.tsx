@@ -1649,9 +1649,9 @@ const RULES: Record<HomeMode, { title: string; text: string }[]> = {
   ],
   clovece: [
     { title: 'Šestka nasadí a hádžeš znova', text: 'Figúrka ide z domčeka von len na šestku a po šestke hádžeš ešte raz. Kým máš všetky figúrky doma, máš na šestku tri pokusy.' },
-    { title: 'Vyhadzovanie a bezpečné štarty', text: 'Keď stúpiš na súperovu figúrku, ide späť do domčeka. Na štartovacích políčkach so hviezdou sa nevyhadzuje.' },
+    { title: 'Vyhadzovanie a domčeky', text: 'Keď stúpiš na súperovu figúrku, ide späť do domčeka. Na domček súpera sa nestáva — ťah na jeho štartovacie políčko so hviezdou nie je dovolený, prejsť cez neho sa smie.' },
     { title: 'Blokáda a odraz od cieľa', text: 'Vlastné figúrky sa neprekrývajú a na okruhu sa cez vlastnú figúrku nedá prejsť. Keď prehodíš koniec cieľového domčeka, figúrka sa odrazí naspäť.' },
-    { title: 'Výhra a dohrávanie', text: 'Vyhráva, kto má prvý všetky 4 figúrky v cieli. Potom sa dohráva o 2. a 3. miesto. Doska rastie s počtom hráčov: 10 políčok na hráča (4 hráči = klasických 40).' },
+    { title: 'Výhra a dohrávanie', text: 'Vyhráva, kto má prvý všetky 4 figúrky v cieli. Potom sa dohráva o 2. a 3. miesto. Pre 2–4 hráčov je vždy klasická štvorhráčska doska, pre 5–6 väčšia šesťhráčska.' },
     { title: 'Sólo, boti a diváci', text: 'Sám hráš proti botom, počet si vyberieš v nastaveniach. Diváci môžu dosku len sledovať, napríklad na TV.' },
   ],
   sarady: [

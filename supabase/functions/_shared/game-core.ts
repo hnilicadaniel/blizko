@@ -10312,12 +10312,12 @@ export async function nextBingoRound(code: string, token: string): Promise<void>
 
 
 // --- ♟️ Človeče nehnevaj sa (31. 12. 2026, brožúra 35/35) ----------------
-// 2–6 hráčov, každý na svojom telefóne, doska podľa počtu hráčov
-// (10 políčok na hráča; 4 = klasických 40). Sólo proti botom s
+// 2–6 hráčov, každý na svojom telefóne; 2–4 vždy klasická
+// štvorhráčska doska (40), 5–6 väčšia šesťhráčska (60). Sólo s
 // výberom počtu botov, diváci len pozerajú (napr. TV). Klasické
 // pravidlá: šestka = nasadenie + hod navyše, tri pokusy na šestku
 // kým sú všetky figúrky doma, vyhadzovanie, blokáda vlastných
-// figúrok, odraz od konca cieľa, bezpečné štarty, výhra = 4 v cieli,
+// figúrok, odraz od konca cieľa, na domček súpera sa nestáva, výhra = 4 v cieli,
 // dohráva sa o 2. a 3. miesto. Bez časového limitu a bez
 // automatického ťahu. Dlaždica zablokovaná ako Už čoskoro.
 

@@ -1,8 +1,9 @@
 // Človeče nehnevaj sa — čistá logika (31. 12. 2026, brožúra 35/35:
 // 23 ÁNO, 11 NIE, 1 NESKÔR). Bez databázy, testovateľná v node.
 //
-// Doska podľa počtu hráčov: 10 políčok na hráča (4 hráči = klasických
-// 40, 2 = 20, 3 = 30, 5 = 50, 6 = 60). Každý má 4 figúrky, cieľový
+// Doska: 2–4 hráči vždy klasická štvorhráčska (40 políčok, aj keď
+// hrajú len traja), 5–6 hráčov väčšia šesťhráčska (60 políčok).
+// Každý má 4 figúrky, cieľový
 // domček 4 políčka. Postup figúrky: -1 domček (základňa), 0..track-1
 // okruh od vlastného štartu, track..track+3 cieľový domček.
 // Prehodenie konca cieľa = odraz naspäť (presný hod je NESKÔR).
@@ -11,8 +12,9 @@
 // prekrývať — na vlastnú figúrku sa nedá stúpiť a na okruhu sa cez
 // ňu nedá ani prejsť (blokáda). V cieľovom domčeku sa cez vlastnú
 // figúrku prejsť smie (inak by sa domček nedal zaplniť), stúpiť na
-// ňu nie. Štartovacie políčka sú bezpečné: nevyhadzuje sa na nich,
-// figúrky tam môžu stáť spolu.
+// ňu nie. Na domček súpera sa nestáva (Daniel, 31. 12. 2026): ťah
+// končiaci na súperovom štartovacom políčku nie je dovolený.
+// Prejsť cez neho sa smie, vlastný štart je v poriadku.
 
 export type CloveceSpeed = 'slow' | 'normal' | 'fast'
 
@@ -90,7 +92,7 @@ export function cloveceStart(s: CloveceState, humanIds: string[]): void {
   if (total > 6) throw new Error('Človeče je pre najviac 6 hráčov.')
   s.botIds = Array.from({ length: bots }, (_, i) => `bot:${i + 1}`)
   s.order = [...players, ...s.botIds]
-  s.track = total * 10
+  s.track = total <= 4 ? 40 : 60
   s.pawns = {}
   for (const id of s.order) s.pawns[id] = [-1, -1, -1, -1]
   s.currentIdx = 0
@@ -123,6 +125,11 @@ export function cloveceAbsolute(s: CloveceState, id: string, progress: number): 
 
 function isSafeCell(s: CloveceState, abs: number): boolean {
   return s.order.some((id) => cloveceStartOffset(s, id) === abs)
+}
+
+/** Štartovacie políčko (domček) niektorého súpera daného hráča. */
+function isOpponentStart(s: CloveceState, id: string, abs: number): boolean {
+  return s.order.some((other) => other !== id && cloveceStartOffset(s, other) === abs)
 }
 
 /** Cieľ postupu po hode vrátane odrazu od konca cieľa. */
@@ -159,8 +166,10 @@ export function cloveceLegalMoves(s: CloveceState, id: string, dice: number): Cl
       }
       if (blocked) continue
     }
-    let captures: string | null = null
     const abs = cloveceAbsolute(s, id, to)
+    // Na domček súpera sa nestáva.
+    if (abs !== null && isOpponentStart(s, id, abs)) continue
+    let captures: string | null = null
     if (abs !== null && !isSafeCell(s, abs)) {
       for (const other of s.order) {
         if (other === id) continue

@@ -20,7 +20,7 @@ function check(name: string, cond: boolean, detail = ''): void {
 }
 
 console.log('Doska podľa počtu hráčov')
-for (const [humans, track] of [[2, 20], [3, 30], [4, 40], [5, 50], [6, 60]] as const) {
+for (const [humans, track] of [[2, 40], [3, 40], [4, 40], [5, 60], [6, 60]] as const) {
   const s = emptyCloveceState()
   cloveceStart(s, Array.from({ length: humans }, (_, i) => `ZzHrac${i}`))
   check(`${humans} hráči = ${track} políčok`, s.track === track && s.order.length === humans)
@@ -55,16 +55,16 @@ cloveceRoll(s, 5)
 cloveceMove(s, 0)
 check('po nešestke ide ďalší', s.pawns.ZzB[0] === 5 && cloveceCurrentId(s) === 'ZzC')
 
-console.log('Vyhadzovanie a bezpečné štarty')
+console.log('Vyhadzovanie a domček súpera')
 const cap = emptyCloveceState()
 cloveceStart(cap, ['ZzA', 'ZzB'])
 cap.pawns.ZzA = [5, -1, -1, -1]
-cap.pawns.ZzB = [15, -1, -1, -1] // abs: A 5, B (10+15)%20=5 — rovnaké políčko
+cap.pawns.ZzB = [35, -1, -1, -1] // abs: A 5, B (10+35)%40=5 — rovnaké políčko
 cap.currentIdx = 0
 cap.attemptsLeft = 1
 cloveceRoll(cap, 1)
 cloveceMove(cap, 0)
-check('stúpenie vedľa nevyhodí', cap.pawns.ZzB[0] === 15)
+check('stúpenie vedľa nevyhodí', cap.pawns.ZzB[0] === 35)
 cap.pawns.ZzA[0] = 4
 cap.currentIdx = 0
 cloveceRoll(cap, 1)
@@ -72,20 +72,24 @@ const capMove = cloveceLegalMoves(cap, 'ZzA', 1)[0]
 check('ťah na súpera je vyhodenie', capMove.captures === 'ZzB')
 cloveceMove(cap, 0)
 check('súper ide domov', cap.pawns.ZzB[0] === -1)
+// Na domček súpera sa nestáva: ťah končiaci na B štarte (abs 10)
+// nie je dovolený, ani keď tam B figúrka nestojí.
 const safe = emptyCloveceState()
 cloveceStart(safe, ['ZzA', 'ZzB'])
-safe.pawns.ZzA = [9, -1, -1, -1]
+safe.pawns.ZzA = [9, 20, -1, -1]
 safe.pawns.ZzB = [0, -1, -1, -1] // B na svojom štarte abs 10
 safe.currentIdx = 0
-cloveceRoll(safe, 1)
-check('na bezpečnom štarte sa nevyhadzuje', cloveceLegalMoves(safe, 'ZzA', 1)[0].captures === null)
-cloveceMove(safe, 0)
-check('figúrky stoja spolu na štarte', safe.pawns.ZzA[0] === 10 && safe.pawns.ZzB[0] === 0)
+check('na domček súpera sa nestáva', cloveceLegalMoves(safe, 'ZzA', 1).every((m) => m.pawn !== 0))
+check('iná figúrka ťahať smie (cez domček sa prechádza)', cloveceLegalMoves(safe, 'ZzA', 2).some((m) => m.pawn === 0 && m.to === 11))
+safe.pawns.ZzB = [-1, -1, -1, -1]
+check('ani na prázdny súperov štart sa nestáva', cloveceLegalMoves(safe, 'ZzA', 1).every((m) => m.pawn !== 0))
+check('vlastný štart je dovolený (nasadenie šestkou)',
+  cloveceLegalMoves(safe, 'ZzB', 6).length === 4)
 
 console.log('Blokáda vlastných figúrok')
 const block = emptyCloveceState()
 cloveceStart(block, ['ZzA', 'ZzB'])
-block.pawns.ZzA = [5, 7, -1, -1]
+block.pawns.ZzA = [4, 6, -1, -1]
 block.currentIdx = 0
 check('na vlastnú figúrku sa nedá stúpiť', cloveceLegalMoves(block, 'ZzA', 2).every((m) => m.pawn !== 0))
 check('cez vlastnú figúrku sa nedá prejsť', cloveceLegalMoves(block, 'ZzA', 3).every((m) => m.pawn !== 0))

@@ -7410,3 +7410,17 @@ html[data-season='silvester'] .app .sarady-logo { color: #f5c542; }
   color: #fff; text-align: center; padding: 28px 18px;
 }
 .pause-overlay h2 { font-size: 40px; margin: 0 0 8px; color: #f5c542; }
+
+/* Dlaždice hier natrvalo tmavé so zlatým rámom (Daniel 1. 1. 2027):
+   platí vo všetkých sezónnych témach aj bez témy, nielen silvestrovskej.
+   PF 2027 a ohňostroje ostávajú len silvestrovské (30. 12. – 2. 1.). */
+.app .game-tile,
+html[data-season] .app .game-tile {
+  background: linear-gradient(165deg, #241d33 0%, #14101f 55%, #050508 100%) !important;
+  border: 2px solid #d4af37;
+  color: #fff7e6;
+  box-shadow: 0 14px 28px rgba(0,0,0,.6), inset 0 0 22px rgba(212,175,55,.12);
+}
+.app .game-tile .game-tile-name,
+.app .game-tile .game-tile-players,
+.app .game-tile .mini-logo-sm { color: #fff7e6 !important; }
